@@ -63,3 +63,12 @@ def test_the_submit_button_is_found_and_one_bad_control_does_not_end_the_run(pag
                     profile_path="profiles/test.json")
     assert end["success"]["submit_reached"] and end["outcome"] == "needs_person", end["reason"]
     assert "Location" in end["reason"] and page.locator("#_name").input_value()
+
+
+def test_a_radio_group_headed_by_a_label_takes_its_question_and_required_from_it(page):
+    page.set_content("""<fieldset><label class="_heading _required_x" for="group-1">Which role is yours?</label>
+      <div><input type="radio" id="a" name="g"><label for="a">Lead</label></div>
+      <div><input type="radio" id="b" name="g"><label for="b">Support</label></div></fieldset>""")
+    (group,) = read_fields(page, company="Acme")
+    assert (group.label, group.required, [o.label for o in group.options]) == ("Which role is yours?", True,
+                                                                            ["Lead", "Support"])
