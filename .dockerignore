@@ -1,7 +1,6 @@
 .git
 .venv
 **/__pycache__
-profiles
 browser-profiles
 **/*-profile
 secrets
