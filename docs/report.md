@@ -56,7 +56,7 @@ On a new job it reads the form, looks up each question, works out the answer fro
 | Our normal call | 32 | 6 | 3 | 18 | 2,023 |
 | Short call | 23 | 15 | 19 | 2 | 1,203 |
 
-It reads less, but it is wrong far less often, and what it cannot read goes to a person. ("Wrong" is strict: any of five parts differs, and neither call was shown the answer options.) With one question it used 864 tokens on average. We *forecast* about 82% fewer tokens with it, and about 93% over a direct API connection without the tool's fixed part. Neither is a result. *(`evidence/experiments/tiny_compare-20261223T221358980273Z.json`)*
+It reads less, but it is wrong far less often, and what it cannot read goes to a person. ("Wrong" is strict: any of five parts differs, and neither call was shown the answer options.) With one question it used 864 tokens on average. We *forecast* about 82% fewer tokens with it, and about 93% over a direct API connection without the tool's fixed part. Neither is a result. *(`evidence/experiments/tiny_compare-20261223T221358980273Z.json`; script `experiments/tiny_compare.py` at commit 84d6322)*
 
 ## 3. How similar is similar enough?
 
@@ -145,7 +145,7 @@ Only completed runs enter this table; jobs that needed a person are priced over 
 
 Similarity finds *more* matches than our rules. We dropped it because it also answers wrongly, once on a legal question, and our rule fixed beforehand was "no wrong legal match". *(Threshold: `evidence/experiments/similarity-20261223T192021268378Z.json`; unseen questions and raw output: [PENDING: published by the tester after the runs].)*
 
-**Dropped 2: an apprentice.** The AI labelled 760 question wordings from 100 other companies once, and a small free model on our own machine learned from those labels. The labels were good: on our 267 questions the AI agreed with our own on 253. The small model was not. At its best it answered 13 of the 156 questions the rules did not know, 11 correctly and 2 wrongly, far from our limit of 1 wrong in 100, and only 1 of 25 forms no longer needed AI. Learning cost for this and a related trial: 101,229 tokens. *(`evidence/experiments/apprentice-20261223T195233661499Z.json`)*
+**Dropped 2: an apprentice.** The AI labelled 760 question wordings from 100 other companies once, and a small free model on our own machine learned from those labels. The labels were good: on our 267 questions the AI agreed with our own on 253. The small model was not. At its best it answered 13 of the 156 questions the rules did not know, 11 correctly and 2 wrongly, far from our limit of 1 wrong in 100, and only 1 of 25 forms no longer needed AI. Learning cost for this and a related trial: 101,229 tokens. *(`evidence/experiments/apprentice-20261223T195233661499Z.json`; script `experiments/apprentice.py` at commit ede2f03)*
 
 **Three real failures.** Screenshots, causes and fixes for these and others are in `evidence/failures/failures.md`:
 
@@ -161,6 +161,7 @@ Similarity finds *more* matches than our rules. We dropped it because it also an
 - **Small samples:** 5 jobs, one first run, one round. Which company came first decides much of the saving. Even 5 of 5 would only support "about 57% or better", so we do not claim a higher success rate than the baseline.
 - **This will not always succeed.** CAPTCHAs, account sign-ups and email codes are passed to a person, never bypassed.
 - **Where the jobs came from:** picked by a rule fixed beforehand, from companies nobody had tuned on; not at random from LinkedIn. No form was swapped for an easier one. Fingerprints of the job list and of the person's answers were published before the first run (`docs/experiments.md` §3).
+- **Where it ran:** [PENDING: A, `host` in the raw logs.] The agent uses its own browser, never a personal one. The brief asks for a server or a container; [PENDING: container job, what was shown there].
 - **The helping person was a tester,** with answers written before the runs. [PENDING: A2, whether baseline help rounds were dropped.]
 - **Written by us, not learned by the agent:** the form reader, the list of meanings, the rules and the guard. **Learned:** site details, question wordings, option meanings.
 - **AI help:** AI coding agents (Claude Code) wrote most of the code, tests and this text, directed by the author. The applicant is fictional, and no application was submitted.
