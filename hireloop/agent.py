@@ -431,7 +431,14 @@ class Run:
 
     def ask_person(self, job: Job) -> None:
         """Put all waiting questions to the person at once and fill exactly what they chose."""
-        batch, self.waiting = self.waiting, []
+        batch, self.waiting = [], self.waiting
+        for question in self.waiting:  # what this person already answered here is not asked again
+            known = question.may_save and self.person.saved(question.field, job.company)
+            if not (known and self.apply_reply(job, replace(question, may_save=False), known)):
+                batch.append(question)
+        self.waiting = []
+        if not batch:
+            return
         self.check_wall()
         started = time.monotonic()
         replies = list(self.person.ask(batch))
