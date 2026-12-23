@@ -26,6 +26,7 @@ SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com":
 GREENHOUSE_JOB = "https://boards-api.greenhouse.io/v1/boards/{company}/jobs/{job_id}"
 GREENHOUSE_FORM = "https://boards.greenhouse.io/embed/job_app?for={company}&token={job_id}"
 SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}],
+          "ashby": [{"by": "role", "value": "button", "name": "Submit Application"}],
           "lever": [{"by": "css", "value": "#btn-submit, [data-qa=btn-submit]"},
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
@@ -277,6 +278,16 @@ class Run:
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         return fields
 
+    def options_or_skip(self, job: Job, field):
+        """One control that cannot be opened is reported and left to the person; the others go on."""
+        try:
+            return self.list_options(job, field)
+        except Stop:
+            raise
+        except Exception as failure:
+            self.log.write("error", message=f"could not open {field.key}: {type(failure).__name__}"[:300])
+            return replace(field, control="unsupported", options_complete=False)
+
     def list_options(self, job: Job, field):
         if field.control not in ("combobox", "multiselect"):
             return field
@@ -417,6 +428,8 @@ class Run:
         """Fill one field and read it back: (ok, method, expected, actual)."""
         controls, spec, frame = self.controls, self.spec(field), self.frame
         control = field.control
+        if control == "unsupported":
+            raise ControlError("a control the agent could not open")
         if control == "file":
             path = self.profile_path.resolve().parent.parent / answer.text
             controls.set_file(spec, path, frame)
@@ -479,7 +492,7 @@ class Run:
             self.check_wall()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
-            fields = [self.list_options(job, f) for f in fields]
+            fields = [self.options_or_skip(job, f) for f in fields]
             self.step("read", "page", "rule", detail={"fields": len(fields)})
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
@@ -745,6 +758,10 @@ class Run:
             if field.required:
                 self.leave_open(field, meaning, "follow-up box: the answer above does not clearly ask for it")
             return
+        if field.control == "unsupported" and field.required:  # never silently missing
+            self.step("answer", field.key, "skip", ok=False, field=field)
+            self.leave_open(field, meaning, "a control the agent could not open")
+            return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
         if answer and answer.canonical == "yes" \
@@ -799,7 +816,7 @@ class Run:
                 self.log.write("error", message=f"not saved: {field.key}: {refused}"[:300])
         for field, meaning in self.seen:
             ident = next((at.value for at in field.locators if at.by == "id"), "")
-            if ident and not ident.startswith("question_") and not ident.isdigit() \
+            if ident and not ident.startswith(("question_", "hireloop-")) and not ident.isdigit() \
                     and meanings.KINDS.get(meaning.meaning) in ("contact", "document"):
                 standard[ident] = asdict(meaning)
         recipe = {"recognise": {"hosts": [urlsplit(self.controls.scope(self.frame).url).hostname], "markers": []},

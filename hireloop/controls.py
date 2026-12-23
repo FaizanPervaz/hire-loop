@@ -39,6 +39,12 @@ _READ_COMBOBOX = """e => {
 }"""
 
 
+# One of two buttons reading Yes and No, never one that could submit.
+_IS_CHOICE_BUTTON = """e => e.tagName === 'BUTTON' && e.type === 'button' && /^\\s*(yes|no)\\s*$/i.test(e.textContent)"""
+_PRESSED = """e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-checked') === 'true'
+  || /(^|[\\s_-])(active|selected|checked)/i.test(e.className)"""
+
+
 class SubmitRefused(Exception):
     """A click or key press that could submit the application."""
 
@@ -211,6 +217,9 @@ class Controls:
         """Tick a radio button or checkbox."""
         box = self.find(locators, frame)
         self._guard(box.element_handle(timeout=self.timeout_ms))
+        if box.evaluate(_IS_CHOICE_BUTTON):  # a Yes/No pair made of buttons
+            box.click(timeout=self.timeout_ms)
+            return
         box.check(timeout=self.timeout_ms)
 
     def set_file(self, locators: list[dict], path: Path, frame: list[str] | None = None) -> None:
@@ -225,6 +234,8 @@ class Controls:
             return self.find(locators, frame, hidden_ok=True).evaluate("e => [...e.files].map(f => f.name)")
         field = self.find(locators, frame)
         if control in ("radio", "checkbox"):
+            if field.evaluate(_IS_CHOICE_BUTTON):
+                return field.evaluate(_PRESSED)
             return field.is_checked()
         if control in ("combobox", "multiselect", "typeahead"):
             return field.evaluate(_READ_COMBOBOX)
