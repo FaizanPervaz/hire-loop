@@ -6,7 +6,7 @@ import re
 import subprocess
 import sys
 import time
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -14,9 +14,9 @@ from hireloop import ai, cache, meanings, profile as profiles, success
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
-from hireloop.runlog import RunLog, counter_text
+from hireloop.runlog import RunLog, counter_text, read_run
 from hireloop.text import normalise, refers_back
-from hireloop.types import Job, Meaning, Option
+from hireloop.types import Answer, Field, Job, Meaning, Option
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
               "myworkdayjobs.com": "workday"}
@@ -54,6 +54,18 @@ SCHEMA = {
             "type": "object", "required": ["meaning"],
             "properties": {"meaning": {"type": "string"}}}}}}},
 }
+
+
+IN_BROWSER = "in-browser"  # the person's reply: "I fill this one on the page"
+
+
+@dataclass(eq=False)
+class OpenQuestion:
+    """A required question the agent may not or cannot answer."""
+
+    field: Field
+    why: str
+    may_save: bool = False
 
 
 class Stop(Exception):
@@ -135,11 +147,14 @@ def option_map(field, proposed: dict) -> dict:
 class Run:
     """One application: read, understand, answer, fill, read back, judge."""
 
-    def __init__(self, page, url: str, snap, profile, profile_path: Path, log, no_ai: bool):
+    def __init__(self, page, url: str, snap, profile, profile_path: Path, log, no_ai: bool, person=None):
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
         self.site_known = False
+        self.person, self.helped = person, False
+        self.waiting: list[OpenQuestion] = []  # not yet put to the person
+        self.left: list[OpenQuestion] = []  # put to the person and still open
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
@@ -189,11 +204,11 @@ class Run:
             fields.append(field)
         return fields
 
-    def list_options(self, job: Job, field):
+    def list_options(self, field, job: Job | None = None):
         if field.control not in ("combobox", "multiselect"):
             return field
         # What filled this field on a good run decides its kind, so a slow page cannot change the path.
-        known = self.snap.method(job, f"fill:{field.key}")
+        known = self.snap.method(job, f"fill:{field.key}") if job else None
         if known and known[0] == "type_then_pick":
             return replace(field, control="typeahead", options_complete=False)
         labels = self.controls.list_options(self.spec(field), self.frame)
@@ -356,14 +371,22 @@ class Run:
     def fill_page(self, job: Job) -> list[str]:
         handled: set[tuple] = set()
         keys: list[str] = []
-        for _ in range(MAX_PASSES):
+        passes = 0
+        while True:
             fields = [f for f in self.read(job) if (f.key, f.occurrence) not in handled]
             if not fields:
+                if self.person and self.waiting:
+                    self.ask_person()
+                    continue
+                self.stop_if_open()
                 return keys
+            passes += 1
+            if passes > MAX_PASSES:
+                raise Stop("failed", "fields kept appearing")
             self.check_wall()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
-            fields = [self.list_options(job, f) for f in fields]
+            fields = [self.list_options(f, job) for f in fields]
             self.step("read", "page", "rule", detail={"fields": len(fields)})
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
@@ -396,7 +419,67 @@ class Run:
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
-        raise Stop("failed", "fields kept appearing")
+
+    # the person
+
+    def leave_open(self, field, meaning: Meaning, why: str) -> None:
+        may_save = getattr(self.person, "may_save", None)
+        self.waiting.append(OpenQuestion(field, why, bool(may_save and may_save(meaning, field))))
+
+    def stop_if_open(self) -> None:
+        still = self.left + self.waiting
+        if still:
+            raise Stop("needs_person", "; ".join(f"{q.why}: {q.field.label}" for q in still)[:600])
+
+    def ask_person(self) -> None:
+        """Put all waiting questions to the person at once, then fill exactly what they chose."""
+        batch, self.waiting = self.waiting, []
+        self.check_wall()
+        self.log.write("human_help", reason=f"asked {len(batch)} questions")
+        started = time.monotonic()
+        replies = self.person.ask(batch)
+        self.helped = True
+        self.step("answer", "person", "person", ms=int((time.monotonic() - started) * 1000),
+                  detail={"asked": len(batch)})
+        self.check_wall()
+        for question, reply in zip(batch, list(replies) + [None] * len(batch)):
+            field = question.field
+            done = self.apply_reply(field, reply)
+            self.step("answer", field.key, "person" if done else "skip", ok=done)
+            if not done:
+                self.left.append(question)
+        self.page.wait_for_timeout(500)
+
+    def apply_reply(self, field, reply) -> bool:
+        """Fill one reply. The person's words are never written to the log."""
+        if reply is None:
+            return False
+        try:
+            if reply is IN_BROWSER or reply == IN_BROWSER:
+                held = self.controls.read(field.control, self.spec(field), self.frame) \
+                    if field.control not in ("radio", "checkbox_group") else \
+                    any(self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame)
+                        for o in field.options)
+                return bool(held)
+            text = reply.label if isinstance(reply, Option) else str(reply).strip()
+            option = None
+            if self.needs_options(field):
+                wanted = normalise(text, "")
+                hits = [o for o in field.options if o == reply or normalise(o.label, "") == wanted]
+                if len(hits) != 1:
+                    return False
+                option = hits[0]
+            elif field.control == "checkbox" and normalise(text, "") != "yes":
+                return False
+            if not text:
+                return False
+            ok, how, _, _ = self.fill(field, Answer(text, text), option)
+        except Exception as failure:  # the person can still do it by hand
+            self.log.write("error", message=f"reply not filled: {field.key}: {type(failure).__name__}")
+            return False
+        self.readbacks.append(ok)
+        self.step("fill", field.key, how, ok=ok, detail={"control": field.control, "by": "person"})
+        return ok
 
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
@@ -413,8 +496,10 @@ class Run:
     def one_field(self, job, field, meaning, method, level, saved) -> None:
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         if method == "ai" and meaning.meaning in WORK_STATUS:
-            if field.required:
-                raise Stop("needs_person", f"work-status question read only by the AI: {field.label}"[:300])
+            if field.required:  # the AI's reading is not passed on: the person reads the question itself
+                self.step("answer", field.key, "skip", ok=False, detail={"why": "work status"})
+                self.leave_open(field, meaning, "work-status question for you to answer")
+                return
             # Left blank, which states nothing; the cache keeps it as unknown so it is not paid for again.
             self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"})
             return
@@ -434,7 +519,7 @@ class Run:
             if field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                raise Stop("needs_person", f"{why} for required {kind} question: {field.label}"[:300])
+                self.leave_open(field, meaning, f"{why} for required {kind} question")
             return
         started = time.monotonic()
         try:
@@ -485,7 +570,8 @@ def _git_sha() -> str:
     return found.stdout.strip() or "unknown"
 
 
-def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None) -> dict:
+def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
+        person=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     profile = profiles.load(profile_path)
@@ -495,7 +581,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
-        agent = Run(page, url, snap, profile, profile_path, log, no_ai)
+        agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
@@ -523,7 +609,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
-            page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)
+            if not agent.helped:  # a picture would hold what the person typed
+                page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)
             agent.learn(job, keys)
             agent.snap.save(log.run_id, log)
         except Exception as failure:
@@ -531,11 +618,36 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     return log.end(outcome=outcome, reason=reason, success=judged)
 
 
+def _person(args):
+    """The terminal the questions go to, or None while person.py is not there."""
+    try:
+        from hireloop import person
+    except ImportError:
+        return None
+    return person
+
+
+def _show_list(log_path: Path) -> None:
+    try:
+        from hireloop import summary
+    except ImportError:
+        return
+    steps = [line for line in read_run(log_path)[0] if line.get("event") == "step"]
+    print("\n".join(summary.lines(steps)) if not isinstance(summary.lines(steps), str) else summary.lines(steps))
+
+
 def command(args) -> int:
     """`hireloop run <url>`: exit 0 ready, 1 failed, 2 needs a person."""
-    with open_page(headed=args.headed) as page:
+    assist = getattr(args, "assist", False)
+    terminal = assist and sys.stdin.isatty()
+    with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
-                  no_ai=args.no_ai, counter=sys.stderr)
-    print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
-    print(counter_text(end, end["duration_ms"] / 1000))
+                  no_ai=args.no_ai, counter=sys.stderr, person=_person(args) if terminal else None)
+        print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
+        print(counter_text(end, end["duration_ms"] / 1000))
+        if assist:
+            _show_list(Path(args.runs) / f"{end['run_id']}.jsonl")
+        if terminal:  # the form stays open for the person; submission stays blocked
+            print("TEST PROFILE: do not submit.")
+            input("Check the form in the browser, then press Enter to close it. ")
     return {"ready": 0, "needs_person": 2}.get(end["outcome"], 1)
