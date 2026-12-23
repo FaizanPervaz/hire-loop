@@ -195,11 +195,11 @@ class Run:
             fields.append(field)
         return fields
 
-    def list_options(self, field, job: Job | None = None):
+    def list_options(self, job: Job, field):
         if field.control not in ("combobox", "multiselect"):
             return field
         # What filled this field on a good run decides its kind, so a slow page cannot change the path.
-        known = self.snap.method(job, f"fill:{field.key}") if job else None
+        known = self.snap.method(job, f"fill:{field.key}")
         if known and known[0] == "type_then_pick":
             return replace(field, control="typeahead", options_complete=False)
         labels = self.controls.list_options(self.spec(field), self.frame)
@@ -381,7 +381,7 @@ class Run:
             self.check_wall()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
-            fields = [self.list_options(f, job) for f in fields]
+            fields = [self.list_options(job, f) for f in fields]
             self.step("read", "page", "rule", detail={"fields": len(fields)})
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
@@ -655,6 +655,7 @@ def command(args) -> int:
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist:  # the log is closed and the cache saved: the page is only looked at from here
+            page.context.set_offline(True)  # for good: the test profile's application can never leave
             steps = [line for line in read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
                      if line.get("event") == "step"]
             if person:

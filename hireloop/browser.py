@@ -9,7 +9,22 @@ from playwright.sync_api import Page, sync_playwright
 SUBMIT_BARRIER = """
 (() => {
   const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
-  window.addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); }, true);
+  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); };
+  window.addEventListener('submit', stop, true);
+  // A button can also send by script, with no submit event: its clicks and keys are cancelled too.
+  const sends = /submit|finish|complete|confirm|\\bsend\\b|\\bapply\\b/i, onward = /^\\s*(next|continue)\\s*$/i;
+  const submitLike = e => {
+    const el = e.composedPath().find(n => n.matches && n.matches('button, input[type=submit], input[type=image], input[type=button], a, [role=button]'));
+    if (!el) return false;
+    const names = [el.getAttribute('aria-label'), el.innerText, el.tagName === 'INPUT' ? el.value : '', el.title]
+        .map(n => (n || '').trim()).filter(Boolean);
+    if (names.some(n => sends.test(n))) return true;
+    const submits = !!el.form && (el.type === 'submit' || el.type === 'image');
+    return submits && !names.some(n => onward.test(n));
+  };
+  window.addEventListener('click', e => { if (submitLike(e)) stop(e); }, true);
+  for (const type of ['keydown', 'keyup', 'keypress'])
+    window.addEventListener(type, e => { if ((e.key === 'Enter' || e.key === ' ') && submitLike(e)) stop(e); }, true);
   HTMLFormElement.prototype.submit = blocked;
   HTMLFormElement.prototype.requestSubmit = blocked;
 })();
