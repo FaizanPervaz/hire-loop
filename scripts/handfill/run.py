@@ -43,28 +43,36 @@ RESUME = """<h1>Jordan Sample</h1><p>jordan.sample@example.com, +1 415 555 0132,
 <h2>Education</h2><p>BSc Computer Science, Example University, 2020.</p>"""
 
 
+def form_scope(page, frame: list[str]):
+    """The page, or the frame that holds the form."""
+    for css in frame:
+        page = page.wait_for_selector(css, timeout=20000).content_frame()
+    return page
+
+
 def apply(controls: Controls, field: dict, resume: Path) -> tuple[bool, object]:
     """Fill one field and read it back. Returns (ok, what the page holds)."""
     control, locators, value = field["control"], field.get("locators"), field.get("value")
+    frame = field["frame"]
     if control == "file":
-        controls.set_file(locators, resume)
+        controls.set_file(locators, resume, frame=frame)
         controls.page.wait_for_timeout(3000)
         # The site may replace the input after the upload, so read the file name the page shows.
-        shown = controls.page.get_by_text(resume.name, exact=True).filter(visible=True).count() > 0
+        shown = form_scope(controls.page, frame).get_by_text(resume.name, exact=True).filter(visible=True).count() > 0
         return shown, resume.name if shown else "file name not shown"
     if control in ("text", "textarea"):
-        controls.set_value(locators, value)
+        controls.set_value(locators, value, frame=frame)
     elif control == "combobox":
-        picked = controls.open_then_pick(locators, value)
+        picked = controls.open_then_pick(locators, value, frame=frame)
     elif control == "multiselect":
-        picked = [controls.open_then_pick(locators, option) for option in value]
+        picked = [controls.open_then_pick(locators, option, frame=frame) for option in value]
     elif control == "typeahead":
-        picked = controls.type_then_pick(locators, value, query=field.get("query"))
+        picked = controls.type_then_pick(locators, value, frame=frame, query=field.get("query"))
     elif control == "checkbox":
-        controls.check(locators)
+        controls.check(locators, frame=frame)
     else:
         raise ValueError(f"unknown control {control}")
-    actual = controls.read(control, locators)
+    actual = controls.read(control, locators, frame=frame)
     if control == "checkbox":
         return actual is True, actual
     if control in ("combobox", "multiselect", "typeahead"):
@@ -89,7 +97,8 @@ def main(spec_path: str) -> int:
         log.flush()
         seq += 1
 
-    url = f"https://boards.greenhouse.io/embed/job_app?for={company}&token={spec['job_id']}"
+    url = spec.get("url") or f"https://boards.greenhouse.io/embed/job_app?for={company}&token={spec['job_id']}"
+    frame = spec.get("frame", [])
     write("run_start", agent="hand", url=url)
     rows, unfilled, outcome, reason = [], None, "failed", None
     try:
@@ -97,7 +106,10 @@ def main(spec_path: str) -> int:
             resume = shots / "jordan-sample-resume.pdf"
             page.set_content(RESUME)
             page.pdf(path=str(resume))
-            page.goto(url, wait_until="networkidle", timeout=45000)
+            page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            form = form_scope(page, frame)
+            form.wait_for_selector("#first_name", timeout=30000)
+            page.wait_for_timeout(3000)
             controls = Controls(page, SUBMIT)
             for field in spec["fields"]:
                 if controls.captcha_shown():
@@ -106,7 +118,7 @@ def main(spec_path: str) -> int:
                     break
                 started = time.monotonic()
                 try:
-                    ok, actual = apply(controls, field, resume)
+                    ok, actual = apply(controls, {**field, "frame": frame}, resume)
                     error = None
                 except Exception as exc:  # one failed field must not hide the others
                     ok, actual, error = False, None, f"{type(exc).__name__}: {str(exc)[:300]}"
@@ -117,9 +129,9 @@ def main(spec_path: str) -> int:
                       detail={"expected": field.get("value"), "actual": actual, "error": error},
                       ms=int((time.monotonic() - started) * 1000))
             page.wait_for_timeout(1000)
-            unfilled = page.evaluate(UNFILLED)
+            unfilled = form.evaluate(UNFILLED)
             page.screenshot(path=shots / "final.png", full_page=True)
-            submit_reached = page.get_by_role("button", name="Submit application").filter(visible=True).count() == 1
+            submit_reached = form.get_by_role("button", name="Submit application").filter(visible=True).count() == 1
             blocked = controls.blocked_submits()
             if reason is None:
                 good = all(r[3] for r in rows) and not unfilled and submit_reached and not blocked
