@@ -225,7 +225,8 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 {"ts": "2026-01-05T09:58:21.700Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 58, "event": "run_end", "outcome": "ready", "reason": null, "success": {"ok": true, "required_filled": true, "readback_equal": true, "no_visible_errors": true, "submit_reached": true, "submit_not_pressed": true}, "ai_calls": 1, "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "total_tokens": 1426, "tokens_known": true, "list_cost_usd": 0.01662, "duration_ms": 21580, "human_help": 0, "path_hash": "sha256:51d0"}
 ```
 
-- `agent`: `learn` or `baseline`.
+- `agent`: `learn` or `baseline`; `experiment` for an experiment's calls and `hand` for a hand trial. `report` averages only `learn` and `baseline`, counts the others on their own lines, and names a log it cannot read.
+- An `ai_call` made with the CLI's default setup has `setup: "default"`.
 - On a failed `ai_call`, `error` is `{"kind": "rate_limited", "message": "rate limited or overloaded"}`: an `AIError.kind` and a fixed text. `route` is `cli`, `api`, or `unknown` when `HIRELOOP_AI_ROUTE` names neither.
 - `run_end` has `wrong_answers`: the count against the expected answers for that job, or null when not checked.
 - An `ai_call` line has `env_dropped`, the names (never the values) of variables removed from the CLI's environment, when any were.
@@ -274,6 +275,8 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - `schema` is checked here and not sent: `system` states the wanted shape. A schema keyword that cannot be checked is refused before any call.
 - The `cli` route runs in an empty temporary folder and removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX` and `_FOUNDRY` switches from its environment. Its cost is the CLI's own figure.
 - The `api` route is used only when `HIRELOOP_AI_ROUTE=api`; neither route falls back to the other. It sends the key only to `api.anthropic.com` (or a loopback address in tests), refuses redirects and allows 16,000 output tokens.
+- `lean=False` leaves the lean flags and the system prompt out. Only `experiments/cli_overhead.py` uses it.
+- A command line over 32,000 characters is refused as `other` before the CLI starts.
 - `api` cost is the token counts times a price table in `ai.py`, which holds the model, a price per token type, the source page and the date read. A model not in the table has cost null, shown as "unknown", never 0.
 
 ## 9. Submit guard

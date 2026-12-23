@@ -188,6 +188,34 @@ def test_unusable_replies_fail_closed_with_their_tokens(log, cli, reply, kind):
     assert tokens(line) == [2, 0, 720, 9] and line["reply"] == reply
 
 
+@pytest.mark.parametrize("cost", ["NaN", "Infinity", "-1"])
+def test_a_cli_cost_that_is_not_a_number_is_unknown_and_still_logged(log, cli, cost):
+    cli(stdout=envelope().replace("0.005948", cost))
+    ask(log)
+    (line,) = calls(log)
+    assert line["list_cost_usd"] is None and tokens(line) == [2, 0, 720, 9]
+
+
+def test_a_system_prompt_too_long_for_the_command_line_is_not_reported_as_missing_cli(log, cli):
+    cli(stdout=envelope())
+    assert tokens(failed(log, "other", system="x" * 40_000)) == [0] * 4
+
+
+def test_the_default_setup_sends_no_lean_flags(log, cli):
+    seen = cli(stdout=envelope())
+    ask(log, system="", lean=False)
+    assert seen()["argv"] == ["-p", "--model", ai.MODEL, "--output-format", "json"]
+    assert calls(log)[0]["setup"] == "default"
+
+
+@pytest.mark.parametrize("extra", [{"system": "sys"}, {"system": "", "route": "api"}])
+def test_the_default_setup_is_refused_where_it_cannot_be_honoured(log, monkeypatch, extra):
+    monkeypatch.setenv("HIRELOOP_AI_ROUTE", extra.pop("route", "cli"))
+    with pytest.raises(ValueError):
+        ask(log, lean=False, **extra)
+    assert calls(log) == []
+
+
 def test_a_fenced_reply_is_read(log, cli):
     cli(stdout=envelope(result='```json\n{"ok": true}\n```'))
     assert ask(log) == {"ok": True}
@@ -355,6 +383,12 @@ def test_api_cut_off_or_refused_answers_fail(log, server, extra):
 def test_api_key_echoed_in_a_reply_is_redacted(log, server):
     server["body"] = message(text=f"your key is {MARKER}")
     assert failed(log, "bad_json", api_url=server["url"])["reply"] == "your key is [redacted]"
+
+
+def test_api_key_echoed_in_a_usable_reply_is_not_returned(log, server):
+    server["body"] = message(text=json.dumps({"note": MARKER}))
+    value = ask(log, api_url=server["url"], schema={"type": "object"})
+    assert value == {"note": "[redacted]"}
 
 
 @pytest.mark.parametrize("key", ["", "   "])

@@ -1,11 +1,16 @@
 """``report``: totals from raw run logs only (spec 6). No run is ever left out."""
 
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from statistics import mean
 
 from hireloop.runlog import read_run, totals
+
+
+COUNTED = ("baseline", "learn")
+_OTHER_NAMES = {"hand": "hand trials", "experiment": "experiment runs"}
 
 
 def summarise_run(path) -> dict:
@@ -93,7 +98,7 @@ def render(runs: list[dict]) -> str:
     """The report text for summarised runs."""
     header = ["runs of", "runs", "tokens/run", "essay tokens/run (in the total)", "list-price equivalent/run", "success",
               "seconds/run", "wrong answers", "runs a person helped"]
-    agents = sorted({r["agent"] for r in runs}, key=lambda a: (a != "baseline", a != "learn", a))
+    agents = sorted({r["agent"] for r in runs})
     table = [header] + [_row(a, [r for r in runs if r["agent"] == a]) for a in agents]
     widths = [max(len(row[i]) for row in table) for i in range(len(header))]
     out = ["  ".join(cell.ljust(w) for cell, w in zip(row, widths)).rstrip() for row in table]
@@ -128,5 +133,25 @@ def command(args) -> int:
     if not paths:
         print(f"hireloop: no run logs in {args.runs}", file=sys.stderr)
         return 1
-    print(render([summarise_run(p) for p in paths]))
+    runs, unread, others = [], [], Counter()
+    for path in paths:
+        try:
+            run = summarise_run(path)
+        except Exception:  # a log of another shape must be named, not stop the report
+            unread.append(path.name)
+            continue
+        if run["agent"] in COUNTED:
+            runs.append(run)
+        elif run["agent"] == "unknown":
+            unread.append(path.name)
+        else:
+            others[run["agent"]] += 1
+    if runs:
+        print(render(runs))
+    else:
+        print("no learn or baseline runs")
+    for agent, count in sorted(others.items()):
+        print(f"{_OTHER_NAMES.get(agent, agent + ' runs')}, not counted: {count}")
+    for name in unread:
+        print(f"could not be read: {name}")
     return 0

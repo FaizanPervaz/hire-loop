@@ -82,9 +82,21 @@ def test_wrong_answers_travel_from_run_end_to_the_report(tmp_path, capsys):
     assert "2 (1 runs not checked)" in report(tmp_path, capsys)
 
 
-def test_an_empty_file_is_still_a_run(tmp_path, capsys):
-    (tmp_path / "x.jsonl").write_text("")
-    assert "x: crashed" in report(tmp_path, capsys)
+def test_hand_trials_and_experiments_are_listed_and_never_averaged(tmp_path, capsys):
+    make_run(tmp_path, "learn", False, 100)
+    make_run(tmp_path, "hand", None, 9000)
+    make_run(tmp_path, "hand", None, 9000)
+    make_run(tmp_path, "experiment", None, 7000)
+    out = report(tmp_path, capsys)
+    assert "hand trials, not counted: 2" in out and "experiment runs, not counted: 1" in out
+    assert out.splitlines()[1].split()[:3] == ["learn", "1", "100"]
+    assert "9000" not in out and "7000" not in out
+
+
+@pytest.mark.parametrize("content", ["", "garbage", '{"event": "run_start", "job": 5, "agent": "learn"}'])
+def test_a_log_that_cannot_be_read_is_named(tmp_path, capsys, content):
+    (tmp_path / "x.jsonl").write_text(content)
+    assert "could not be read: x.jsonl" in report(tmp_path, capsys)
 
 
 def test_no_logs_is_a_failure(tmp_path, capsys):

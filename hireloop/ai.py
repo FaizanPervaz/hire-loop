@@ -6,6 +6,7 @@ or carried in an exception.
 """
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -23,6 +24,8 @@ PURPOSES = frozenset({"understand", "layout", "repair", "essay", "custom", "base
 
 API_URL = "https://api.anthropic.com/v1/messages"
 API_MAX_TOKENS = 16000
+# Windows limits a command line to 32,767 characters, and reports more as a missing file.
+MAX_COMMAND_LINE = 32_000
 
 # US dollars per million tokens at list price.
 PRICE_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing"
@@ -97,11 +100,14 @@ def ask(
     attempt: int = 1,
     timeout_s: float = 60,
     api_url: str = API_URL,
+    lean: bool = True,
 ) -> dict:
     """One model call, one ai_call log line. Returns JSON valid against schema, or raises AIError.
 
     The schema is checked here, not sent: ``system`` states the wanted shape.
     ``api_url`` exists for tests and may only be changed to a loopback address.
+    ``lean=False`` runs the CLI with its default setup, for the overhead experiment
+    only: it needs the cli route and an empty ``system``.
     """
     if purpose not in PURPOSES:
         raise ValueError(f"unknown purpose: {purpose}")
@@ -109,11 +115,13 @@ def ask(
 
     route = os.environ.get("HIRELOOP_AI_ROUTE") or "cli"
     key = os.environ.get("ANTHROPIC_API_KEY", "") if route == "api" else ""
+    if not lean and (route != "cli" or system):
+        raise ValueError("the default setup needs the cli route and an empty system")
     started = time.monotonic()
     interrupted = None
     try:
         if route == "cli":
-            result = _ask_cli(system, prompt, timeout_s)
+            result = _ask_cli(system, prompt, timeout_s, lean)
         elif route == "api":
             result = _ask_api(system, prompt, timeout_s, key, api_url)
         else:
@@ -123,6 +131,9 @@ def ask(
     except BaseException as stop:  # Ctrl-C during a paid call: log it, then stop
         result, interrupted = _Result("other"), stop
 
+    # An echoed key is removed before the reply is parsed, logged or returned.
+    if key and result.reply:
+        result.reply = result.reply.replace(key, "[redacted]")
     value = None
     if result.kind is None:
         result.kind, value = _parse(result.reply, schema)
@@ -132,6 +143,8 @@ def ask(
 
     tokens = result.tokens or dict.fromkeys(TOKEN_FIELDS)
     extra = {"env_dropped": result.env_dropped} if result.env_dropped else {}
+    if not lean:
+        extra["setup"] = "default"
     log.write(
         "ai_call",
         call_id=f"c{1 + sum(line['event'] == 'ai_call' for line in log.lines)}",
@@ -147,7 +160,7 @@ def ask(
         error=None if result.kind is None else {"kind": result.kind, "message": _MESSAGES[result.kind]},
         system=clean(system),
         prompt=clean(prompt),
-        reply=clean(result.reply),
+        reply=result.reply,
         **extra,
     )
     if interrupted is not None:
@@ -271,14 +284,17 @@ def _zero() -> dict:
     return dict.fromkeys(TOKEN_FIELDS, 0)
 
 
-def _ask_cli(system: str, prompt: str, timeout_s: float) -> _Result:
+def _ask_cli(system: str, prompt: str, timeout_s: float, lean: bool = True) -> _Result:
     command = _find_cli()
     if command is None:
         return _Result("not_installed", _zero(), 0.0)
     env = dict(os.environ)
     dropped = [name for name in DROPPED_ENV if env.pop(name, None) is not None]
-    command += ["-p", "--model", MODEL, "--output-format", "json", "--tools", "",
-                "--strict-mcp-config", "--setting-sources", "", "--system-prompt", system]
+    command += ["-p", "--model", MODEL, "--output-format", "json"]
+    if lean:
+        command += ["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", system]
+    if len(subprocess.list2cmdline(command)) > MAX_COMMAND_LINE:
+        return _Result("other", _zero(), 0.0, env_dropped=dropped)
     try:
         # An empty folder: project instruction files would otherwise add tokens.
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -304,7 +320,8 @@ def _read_envelope(returncode: int, stdout: str, stderr: str) -> _Result:
         return _Result(_classify(None, stderr + stdout) if returncode else "other")
     tokens = _sum_models(envelope.get("modelUsage"))
     cost = envelope.get("total_cost_usd")
-    cost = float(cost) if tokens is not None and isinstance(cost, (int, float)) else None
+    usable = isinstance(cost, (int, float)) and math.isfinite(cost) and cost >= 0
+    cost = float(cost) if tokens is not None and usable else None
     text = envelope.get("result")
     if is_error is False and returncode == 0:
         return _Result(None, tokens, cost, text if isinstance(text, str) else None)
