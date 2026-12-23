@@ -20,9 +20,18 @@ class Person:
 
     def ask(self, questions):
         self.batches.append(questions)
-        if self.during:
+        if self.during and not any(self.replies(q) == agent.IN_BROWSER for q in questions):
             self.during()
         return [self.replies(question) for question in questions]
+
+    def wait_in_browser(self, questions):
+        self.during and self.during()
+
+    def may_save(self, field, meaning):
+        return field.label.startswith("Favourite")
+
+    def save(self, field, company, text):
+        self.saved_answers = getattr(self, "saved_answers", []) + [(field.label, company, text)]
 
 
 def answers(question):
@@ -97,3 +106,27 @@ def test_a_captcha_that_appears_while_asking_still_stops(page, calls, tmp_path):
     end = apply(page, "acme", tmp_path, person=Person(answers, during=lambda: page.evaluate(frame)))
     assert end["outcome"] == "needs_person" and end["reason"] == "captcha"
     assert page.locator("#q1").input_value() == ""
+
+
+def test_only_what_may_be_saved_is_saved_after_it_was_filled(page, calls, tmp_path):
+    serve(page, BODY)
+    person = Person(answers)
+    apply(page, "acme", tmp_path, person=person)
+    assert person.saved_answers == [("Favourite blorp*", "acme", "Blue")]
+
+
+def test_a_work_status_question_shows_the_profile_facts_and_not_the_ai_reading(page, monkeypatch, tmp_path):
+    reading = {"meaning": "needs_sponsorship", "country": "JOB", "when": "now_or_future", "polarity": "positive"}
+
+    def ask(**kwargs):
+        return {"answers": [{"n": q["n"], "options": {}, "meaning": reading}
+                            for q in json.loads(kwargs["prompt"])["questions"]]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    monkeypatch.setattr(agent.meanings, "guard", lambda field, proposed: proposed)
+    serve(page, FORM.replace('<input id="question_2">', '<input id="question_2" required>'))
+    person = Person(lambda q: "Quux-4471")
+    end = apply(page, "acme", tmp_path, person=person)
+    question = person.batches[0][0]
+    assert end["outcome"] == "ready" and "US: authorized: yes" in question.facts
+    assert "sponsorship" not in question.why

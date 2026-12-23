@@ -66,4 +66,8 @@ def main(argv: list[str] | None = None) -> int:
             raise
         print(f"hireloop: '{args.command}' is not built yet", file=sys.stderr)
         return EXIT_FAILED
+    if getattr(args, "assist", False) and sys.stdin.isatty():
+        from hireloop.person import Person  # nobody to ask without a terminal
+
+        args.person = Person(args.profile)
     return module.command(args)
