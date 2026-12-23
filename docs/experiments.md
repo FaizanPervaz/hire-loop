@@ -181,6 +181,7 @@ One file per job: `evidence/expected/<site>-<company>-<job_id>.json`. qa1 or qa2
 - `check`: `equals`; `one_of`; `file`; `blank` (must be left empty); `stop` (the profile has no answer, so the agent must stop); `by_person` (QA reads the essay for false statements).
 - `label` is the text on the page. The report matches it after normalising. A question on the page that is missing from the sheet, or the reverse, is listed as "not checked", never as correct.
 - A wrong sheet is corrected in a new commit that gives the reason, and both agents are scored again.
+- `python -m experiments.score runs/` scores each run log against its sheet and writes one `evidence/experiments/score-*.json`; `report` takes its wrong-answer count from the newest. A field is `right`, `wrong`, `left_blank`, `stopped_correctly` or `not_checked`, with legal questions counted again on their own. A value in a `blank` or `stop` field is `wrong`. A question on only one side, a `by_person` essay, and a field a run never reached are `not_checked`, never `right`. A ticked lone box counts as agreeing with its statement. A fill with no readback, and a tick logged without its option, are `not_checked`; a run with nothing judged stays "not checked" in the report. The same command prints a scoreboard for `learn` and `baseline` and saves it in the result: the share of runs with no AI call, the share that ended `ready` with no help from a person, mean tokens per run, and wrong answers over the runs that could be checked.
 
 ## 6. Every line of the brief
 
