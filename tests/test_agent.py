@@ -367,12 +367,26 @@ def test_a_file_the_page_holds_but_does_not_name_is_read_back_from_the_input(pag
     assert (end["outcome"], end["reason"]) == ("ready", None)
 
 
-def test_a_value_the_page_drops_after_the_readback_is_not_counted_as_filled(page, calls, tmp_path):
-    forgetful = ('<label for="location_x">Current location</label><input id="location_x">'
-                 '<script>let box = document.getElementById("location_x"); document.addEventListener("focusin", e => '
-                 '{ if (e.target !== box && box.value) box.dataset.seen = 1; if (e.target !== box) '
-                 'setTimeout(() => box.value = "", 50); });</script>'
-                 '<label for="after_x">LinkedIn Profile</label><input id="after_x"><button>Submit application</button>')
-    serve(page, FORM.replace("<button>Submit application</button>", forgetful))
+def forgetful(script):
+    """The form with a location box that a script empties, and one more field filled after it."""
+    body = ('<label for="location_x">Current location</label><input id="location_x">'
+            '<label for="after_x">LinkedIn Profile</label><input id="after_x">'
+            f'<script>const box = document.getElementById("location_x"); {script}</script>'
+            '<button>Submit application</button>')
+    return FORM.replace("<button>Submit application</button>", body)
+
+
+def test_a_box_that_clears_itself_a_second_after_it_is_left_is_named_as_lost(page, calls, tmp_path):
+    serve(page, forgetful('box.addEventListener("blur", () => setTimeout(() => box.value = "", 1000));'))
     end = apply(page, "acme", tmp_path)
     assert end["outcome"] == "failed" and not end["success"]["readback_equal"]
+    assert end["reason"] == "lost after filling: Current location"
+    assert page.locator("#location_x").input_value() == ""
+
+
+def test_a_box_cleared_once_by_another_field_is_filled_again(page, calls, tmp_path):
+    serve(page, forgetful('document.getElementById("after_x").addEventListener("input", '
+                          '() => box.value = "", {once: true});'))
+    end = apply(page, "acme", tmp_path)
+    assert (end["outcome"], end["reason"]) == ("ready", None)
+    assert page.locator("#location_x").input_value() == "San Francisco, California, United States"

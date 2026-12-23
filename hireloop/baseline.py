@@ -157,12 +157,23 @@ class Baseline(Run):
             ok, method, expected, actual = False, "set_value", None, None
             error = f"{type(failure).__name__}: {str(failure)[:200]}"
         self.results[ident] = ok
+        if ok:
+            self.filled[ident] = (field, Answer(value, value), option, expected, None)
         self.step("fill", field.key, method, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error})
         return "ok" if ok else (error or "readback differs")
 
+    def recheck(self) -> str:
+        """The same last reading as the learning agent, of the page in front of us. Returns what was lost."""
+        readings = self.check_kept()
+        self.results.update(readings)
+        lost = self.lost(readings)
+        self.filled.clear()  # a page that is left cannot be read again
+        return lost
+
     def next_page(self) -> str:
+        self.recheck()
         filled = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame)["required_filled"]
         button = self.controls.scope(self.frame).get_by_role("button", name="Next", exact=True).or_(
             self.controls.scope(self.frame).get_by_role("button", name="Continue", exact=True))
@@ -250,6 +261,12 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
         reason = f"{type(failure).__name__}: {str(failure)[:300]}"
         log.write("error", message=reason)
     if agent and job:
+        lost = ""
+        try:
+            lost = agent.recheck()
+        except Exception as failure:
+            agent.results["recheck"] = False
+            log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators,
                                   list(agent.results.values()), agent.frame)
         judged["required_filled"] = judged["required_filled"] and agent.pages_filled
@@ -257,6 +274,8 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
+            if lost:
+                reason = f"lost after filling: {lost}"[:300]
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
             page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)
