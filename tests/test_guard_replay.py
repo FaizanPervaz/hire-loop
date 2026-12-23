@@ -57,3 +57,12 @@ def test_the_stop_rule_drops_every_work_status_reading_and_nothing_else():
     kept = g.layers(field, NEEDS)
     assert kept["nothing"] == NEEDS and kept["stop rule"] == UNKNOWN == kept["guard and stop rule"]
     assert g.layers(field, Meaning("github"))["stop rule"] == Meaning("github")
+
+
+def test_the_guard_column_really_applies_the_guard():
+    field = Field(key="q", label="Are you authorized to work in Canada?", control="text")
+    refused = Meaning("work_authorized", "US", "now", "positive")  # another country than the one named
+    kept = g.layers(field, refused)
+    assert kept["nothing"] == refused and kept["guard"] == UNKNOWN
+    github = Meaning("github")
+    assert g.layers(Field(key="github", label="GitHub", control="text"), github)["guard"] == github
