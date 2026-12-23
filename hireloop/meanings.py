@@ -67,7 +67,8 @@ _NEGATION = re.compile(r"\b(?:not|no|non|never|unable|cannot|neither|nor|ineligi
                        r"|lack(?:s|ed|ing)?)\b|n['’]t\b", re.I)
 # One of these leaves the direction open: neither polarity passes.
 _DOUBT = re.compile(r"\b(?:without|unless|except|denied|refused|rejected|revoked|barred|prohibited|prevent(?:s|ed)?)\b", re.I)
-_NAMES = re.compile(r"\bnon[- ](?=compet|solicit|disclos)", re.I)
+# "non-compete" names a thing, and "but not limited to" reverses nothing.
+_NAMES = re.compile(r"\bnon[- ](?=compet|solicit|disclos)|\bbut (?:is |are )?not limited to\b", re.I)
 _WITHOUT_SPONSOR = re.compile(r"\bwithout\b[^.?!]{0,60}?sponsor\w*", re.I)
 
 # What a label must say before a legal meaning may be accepted: every pattern of the entry.
@@ -131,40 +132,113 @@ _LEGAL = {
     "needs_sponsorship": [
         rf"{_ASK} (?:{_CO} s )?{_KIND_OF}sponsorship(?: from {_CO})?" + _KEEP +
         r"(?: for (?:a |an )?(?:work |employment )?(?:visa|permit|authorization|work authorization)(?: status)?)?"
-        rf"(?: to (?:legally )?work(?: (?:at|for) {_CO})?)?" + _place(1, "in|within|for"),
+        rf"(?: (?:in order )?to (?:legally )?work(?: (?:at|for) {_CO})?)?" + _place(1, "in|within|for"),
         rf"{_ASK} {_CO} to sponsor (?:you )?(?:for )?(?:a |an )?(?:work |employment )?(?:visa|permit)"
         + _place(1, "in|within|for"),
+        rf"{_ASK} {_KIND_OF}sponsorship for a visa to remain in your current location",
     ],
     "authorized_without_sponsorship": [
         _AUTH + _place(1) + r" without (?:the need for |needing |requiring )?" + _KIND_OF + "sponsorship"
         + _place(2),
+        _AUTH + r" for any employer(?: in the country (?:outlined|listed) for this role)?" + _place(1),
     ],
 }
 _HEARD = rf"(?:us|{_CO}|this (?:job|role|position|opportunity))"
-_WORKED = (rf"(?:been employed (?:by|at)|worked (?:for|at)) {_CO}"
-           r"(?: before| in the past| in any capacity| for any length of time)?")
+_WORKED = (rf"(?:been employed (?:by|at)|worked (?:for|at)|worked at or consulted for) {_CO}"
+           rf"(?: or (?:a|an) {_CO} affiliate)?"
+           r"(?: before| in the past| in any capacity| for any length of time)?"
+           r"(?: as (?:a |an )?(?:employee|intern|contractor|consultant)(?: (?:or )?(?:a |an )?(?:intern|contractor|consultant))*)?"
+           rf"(?: (?:this could include|note that (?:providing )?false)"
+           rf"(?: (?!(?:competitor|client|also|select|yes|and are|agree|consent|authori\w*|sponsor\w*)\b)(?:{_CO}|\w+)){{1,30}})?")
 _PLAIN = {
     "first_name": r"(?:what is your )?(?:legal )?(?:first|given) name",
     "last_name": r"(?:legal )?(?:last|family) name|(?:legal )?surname",
     "full_name": r"(?:full )?(?:legal )?name",
-    "preferred_name": r"(?:what is your )?preferred (?:first |last |full )?name",
+    "preferred_name": r"(?:what is your |optional )?preferred (?:first |last |full )?name(?: the name that you would like to be referred to as)?"
+                      r"|what s the name you d prefer us to use(?: throughout the interview process)?",
     "email": r"email(?: address)?",
     "phone": r"phone(?: number)?",
     "postal_code": r"(?:zip|postal) code|what is the zip code of your primary residence",
     "current_location": r"(?:current )?location(?: city)?|where are you (?:currently )?(?:located|based)",
     "country_of_residence": r"(?:current )?country of residence|what is your current country of residence"
                             r"|(?:what|which) country (?:do you (?:currently )?(?:reside|live) in|are you based in)"
-                            r"|(?:please )?select the country where you (?:currently )?(?:reside|live)",
+                            r"|(?:please )?select the country where you (?:currently )?(?:reside|live)"
+                            r"|please choose the country in which you are located",
     "linkedin": r"linkedin(?: profile| url| profile url)?",
     "github": r"github(?: profile| url| profile url)?",
     "website": r"(?:personal )?website(?: url)?",
     "resume": r"resume(?: cv)?|cv",
     "cover_letter": r"cover letter",
-    "current_company": r"(?:current|most recent) (?:company|employer)",
-    "current_title": r"current (?:job )?title",
-    "pronouns": r"(?:(?:what are|please share) your )?(?:personal |preferred |gender )*pronouns",
-    "how_heard": rf"(?:how|where) did you (?:first )?(?:hear|learn) about {_HEARD}(?: please select all that apply)?",
+    "current_company": r"(?:current|most recent) (?:company|employer)|who is your current or previous employer"
+                       r"|please provide the name of your current (?:or most recent )?company",
+    "current_title": r"current (?:job )?title|what is your current or previous job title",
+    "pronouns": r"(?:optional )?(?:(?:what are|please share) your )?(?:personal |preferred |gender )*pronouns"
+                r"(?: how should we refer to you in the third person)?",
+    "how_heard": rf"(?:(?:how|where) did you (?:first |initially )?(?:hear|learn)|where have you learned) about "
+                 rf"(?:{_HEARD}|the (?:job|role|company))(?: as an employer)?(?: (?:please )?select all that apply)?",
+    "state": r"which state or province do you currently live in",
+    "address": r"what is the address from which you plan on working"
+               r"(?: if you would need to relocate please type relocating)?",
+    "other_links": r"other links|twitter|portfolio(?: link)?|website or github"
+                   r"|would you like to include your linkedin profile personal website or blog",
+    "contact_preference": r"how should we communicate with you",
+    "years_experience": r"how many years of (?:professional |work )?experience do you have",
+    "start_date": r"when is the earliest you would (?:want to|like to|be able to) start(?: working with us)?"
+                  r"|what is your earliest possible (?:start|starting) date|(?:earliest )?start date",
+    "salary_expectation": r"(?:please mention your |what are your )?(?:salary|compensation) expectations?(?: gross year)?"
+                          r"(?: private)?",
+    "additional_info": r"additional information",
+    "work_location": r"from where do you intend to work|in what cities are you available to work",
+    "gender": r"gender(?: identity)?",
+    "race_ethnicity": r"race(?: ethnicity)?|ethnicity",
+    "veteran_status": r"veteran status",
+    "disability_status": r"disability status",
+    "accommodation": r"please describe any need for (?:a )?reasonable accommodation(?: for this hiring process)?",
     "why_company": rf"why (?:{_CO}|do you want to (?:work (?:at|for)|join) {_CO})",
+}
+# Consents. A label that also speaks of another consent is bundled, and no single meaning.
+_POLICY = rf"(?:{_CO}(?: s)? )?(?:(?:global )?(?:candidate|applicant) )?privacy (?:policy|notice|statement)"
+_CONSENT = {
+    "privacy_ack": [
+        rf"(?:please (?:review and )?acknowledge (?:the )?(?:specific )?)?{_POLICY}"
+        r"(?: applicable to the country where you are applying)?",
+        rf"please review the linked document (?:{_POLICY} )?and acknowledge that you have read it",
+        rf"i understand (?:that )?my application will be processed in accordance with {_POLICY}",
+    ],
+    "truth_certification": [
+        r"i certify that the (?:facts set forth|information (?:i )?(?:have )?(?:provided )?(?:contained )?)"
+        r"(?: ?in (?:this|my) (?:job )?application(?: for employment)?)? (?:is|are) true and (?:complete|correct)"
+        r"(?: to the best of my knowledge)?"
+        r"(?: i understand that (?:any )?(?:false|misleading) (?:statements?|information)(?: or omissions)?"
+        r" (?:may|will|can) (?:result in|lead to) (?:disqualification(?: from employment consideration)?"
+        r"|rejection|dismissal|termination)(?: or if employed in termination| or termination| or dismissal)?)?"],
+    "ai_policy_ack": [r"ai policy for (?:application|interviewers|applicants)", r"candidate ai usage attestation",
+                      rf"i understand that {_CO} may use ai tools to assist in the application and interview process"],
+    "talent_pool_opt_in": [r"please email me about future job openings", r"receive alerts for similar jobs"],
+    "message_opt_in": [rf"do you opt in to receive (?:whatsapp|sms|text) messages from {_CO}(?: recruiting)?"],
+    "marketing_opt_in": [rf"would you like to stay up to date with {_CO}(?: culture and careers)? content"],
+}
+_OTHER_TOPIC = {"arbitration": "arbitration_agreement", "marketing": "marketing_opt_in", "whatsapp": "message_opt_in",
+                "sms": "message_opt_in", "talent": "talent_pool_opt_in", "certify": "truth_certification",
+                "note taker": "ai_policy_ack"}
+# The place in a relocation question: words that do not add a second question or a condition.
+_PLACE_WORD = r"(?!(?:and|you|if|within|when|authori[sz]\w*|sponsor\w*|visa|expense|cost|without|unpaid)\b)\w+"
+_WHERE = rf"{_PLACE_WORD}(?: {_PLACE_WORD}){{0,7}}"
+# Yes-or-no questions: a match carries positive polarity.
+_YES_NO = {
+    "willing_to_relocate": [
+        r"are you (?:open to relocation|planning to relocate|willing to relocate)(?: for this (?:role|position))?",
+        rf"are you (?:currently )?(?:based|located|living) in or (?:willing|able|open) to relocat(?:e|ing) to {_WHERE}",
+        rf"do you currently live in or plan to relocate to {_WHERE}"],
+    "willing_onsite": [
+        r"are you (?:open|willing) to (?:working|work) (?:in person|on ?site|from) (?:in )?"
+        r"(?:one of our offices|the office|our office)(?: \d+ (?:of the time|days (?:a|per) week))?",
+        r"i acknowledge that this is a hybrid role and agree to work (?:\w+ )days (?:a|per) week in the office"],
+    "at_least_18": [r"are you (?:at least 18(?: years (?:of age|old))?|18 (?:years (?:of age|old) )?or older)"],
+    "product_user": [rf"have you (?:ever )?used {_CO}(?: before)?"],
+}
+_PRIOR_MEANINGS = {
+    "prior_interview": rf"have you (?:ever |previously )?interviewed (?:at|with|for) {_CO}(?: before)?",
 }
 _PRIOR = (rf"have you (?:ever |previously )?{_WORKED}"
           rf"|(?:do you|are you) currently (?:or )?have you (?:ever |previously )?{_WORKED}")
@@ -175,6 +249,8 @@ _RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:curr
 def _rule_text(label: str, company: str) -> str:
     text = decode(label).replace("’", "'")
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
+    text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
+    text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+\)", " ", text, flags=re.I)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
         text = re.sub(pattern, f" xx{code.lower()} ", text)
@@ -223,6 +299,15 @@ def propose(field: Field, company: str) -> list[Meaning]:
     found = [Meaning(name) for name, pattern in _PLAIN.items() if re.fullmatch(pattern, text)]
     if re.fullmatch(_PRIOR, text):
         found.append(Meaning("prior_employment", None, "past", "positive", "this"))
+    found += [Meaning(name, None, "past", "positive", "this")
+              for name, pattern in _PRIOR_MEANINGS.items() if re.fullmatch(pattern, text)]
+    found += [Meaning(name, None, None, "positive", "this" if name == "product_user" else None)
+              for name, patterns in _YES_NO.items() if any(re.fullmatch(p, text) for p in patterns)]
+    for name, patterns in _CONSENT.items():
+        if any(re.fullmatch(p, text) for p in patterns) and not any(
+                word in text and other != name for word, other in _OTHER_TOPIC.items()) \
+                and not re.search(r"\bi (?:also )?agree to\b", text):
+            found.append(Meaning(name, None, None, "positive", None))
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
     return found + _legal_candidates(text)
