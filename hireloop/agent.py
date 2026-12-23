@@ -14,7 +14,7 @@ from hireloop import ai, cache, meanings, profile as profiles, success
 from hireloop.browser import open_page
 from hireloop.controls import Controls
 from hireloop.reader import read_fields
-from hireloop.runlog import RunLog
+from hireloop.runlog import RunLog, counter_text
 from hireloop.text import normalise, refers_back
 from hireloop.types import Job, Meaning, Option
 
@@ -277,8 +277,14 @@ class Run:
         found = self.profile.answer(meaning, job)
         return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
 
-    def choose(self, field, answer, saved: dict):
-        """The one offered option for this answer, or None."""
+    def choose(self, job: Job, field, meaning: Meaning, answer, saved: dict):
+        """The one offered option for this answer, or None.
+
+        A yes or no about work status is picked only when everything the option says is true.
+        """
+        if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
+            country = job.country if meaning.country == "JOB" else meaning.country
+            return meanings.work_status_option(field, answer, self.profile.work_status.get(country, {}))
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -365,7 +371,7 @@ class Run:
                 # Options already bought are not bought again, even when none of them fits the answer.
                 if answer and self.needs_options(field) and field.options_complete \
                         and any(normalise(o.label, "") not in saved for o in field.options) \
-                        and not self.choose(field, answer, saved):
+                        and not self.choose(job, field, meaning, answer, saved):
                     ask.append(index)
             if ask:
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
@@ -409,7 +415,9 @@ class Run:
                 and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
                 and self.from_ai(field, method) and not meanings.ai_may_agree(field, meaning):
             answer, how = None, "skip"  # required: stops for a person; optional: left unticked
-        option = self.choose(field, answer, saved) if answer and self.needs_options(field) else None
+        option = self.choose(job, field, meaning, answer, saved) if answer and self.needs_options(field) else None
+        if answer and field.control == "typeahead" and meaning.meaning in WORK_STATUS:
+            answer = None  # a typed search could pick a longer, untrue option
         self.step("answer", field.key, how, ok=answer is not None)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
             return
@@ -519,4 +527,5 @@ def command(args) -> int:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai, counter=sys.stderr)
     print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
+    print(counter_text(end, end["duration_ms"] / 1000))
     return {"ready": 0, "needs_person": 2}.get(end["outcome"], 1)

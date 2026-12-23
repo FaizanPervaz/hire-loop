@@ -1,5 +1,7 @@
 """First run and repeat on a local Greenhouse-style form, with the AI stubbed."""
 
+import argparse
+import contextlib
 import json
 from pathlib import Path
 
@@ -310,3 +312,31 @@ def test_a_stopped_run_keeps_the_job_shape_of_the_good_one(page, calls, tmp_path
     cache = tmp_path / "cache"
     saved = json.loads((cache / "versions" / f"{(cache / 'CURRENT').read_text()}.json").read_text(encoding="utf-8"))
     assert saved["jobs"] and all(job["field_keys"] for job in saved["jobs"].values())
+
+
+def authorization(first_option):
+    return FORM.replace('<option value="1">Yes</option>', f'<option value="1">{first_option}</option>')
+
+
+def test_a_yes_that_also_claims_future_sponsorship_is_never_picked(page, calls, tmp_path):
+    serve(page, authorization("Yes, but I will need sponsorship in the future"))
+    end = apply(page, "acme", tmp_path)
+    assert end["outcome"] == "needs_person" and "authorized" in end["reason"]
+    assert page.locator("#question_1").input_value() == ""
+
+
+def test_a_yes_whose_every_claim_is_true_is_picked(page, calls, tmp_path):
+    serve(page, authorization("Yes, and I will not require sponsorship"))
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
+    assert page.locator("#question_1").input_value() == "1"
+
+
+def test_the_command_ends_by_showing_tokens_cost_and_ai_calls(monkeypatch, capsys):
+    end = {"run_id": "r1", "outcome": "ready", "reason": None, "ai_calls": 1, "total_tokens": 3468,
+           "tokens_known": True, "list_cost_usd": 0.0448, "duration_ms": 28000}
+    monkeypatch.setattr(agent, "run", lambda *args, **kwargs: end)
+    monkeypatch.setattr(agent, "open_page", lambda **kwargs: contextlib.nullcontext())
+    args = argparse.Namespace(url="u", cache="c", profile="p", runs="r", no_ai=False, headed=False)
+    assert agent.command(args) == 0
+    shown = capsys.readouterr().out
+    assert "3468" in shown and "0.0448" in shown and "AI calls 1" in shown
