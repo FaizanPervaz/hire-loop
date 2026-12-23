@@ -232,7 +232,9 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 - On a failed `ai_call`, `error` is `{"kind": "rate_limited", "message": "rate limited or overloaded"}`: an `AIError.kind` and a fixed text. `route` is `cli`, `api`, or `unknown` when `HIRELOOP_AI_ROUTE` names neither.
 - `run_end` has `wrong_answers`: the count against the expected answers for that job, or null when not checked.
 - An `ai_call` line has `env_dropped`, the names (never the values) of variables removed from the CLI's environment, when any were.
-- Step `kind`: `open`, `recognise`, `read`, `understand`, `answer`, `fill`, `next_page`, `rescan`, `repair`, `stop`. A `fill` step always includes its readback.
+- Step `kind`: `open`, `recognise`, `read`, `understand`, `answer`, `fill`, `next_page`, `rescan`, `repair`, `stop`, `choose`. A `fill` step always includes its readback, and `detail.control`, the control type.
+- A `choose` step records one method decision of `scoring.py` with `detail.action` and `detail.reason`.
+- `scoring.py` counts `fill` steps of `learn` and `experiment` runs, per site type and `fill:<control>`, over the last 20 attempts of each method. A method is proven when the Wilson 95% lower bound is at least 0.75 (12 of 12). The cheapest proven method wins: tokens, then time, then name. A saved method that stops being proven after a failure is demoted, or marked for repair when no other is proven.
 - Step `method` for `understand`: `standard`, `cache`, `rule`, `ai`, `person`. For `answer`: `profile`, `answer_book`, `ai`, `person`, `skip`. For `fill`: a method from §5. Other kinds: `cache`, `rule`, `ai`, `person`.
 - `level`: the cache level that supplied it, or null.
 - `total_tokens` is the sum of all four token types. A call that dies before reporting usage has null tokens and `tokens_known: false`; totals containing one are shown as "at least".
