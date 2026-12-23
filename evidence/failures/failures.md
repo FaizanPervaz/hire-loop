@@ -49,3 +49,10 @@ Fix: not landed. Planned on the reader branch: reuse the control type and method
 Not counted among the screenshot failures: no screenshot. Source: QA fail at `93254ff`, run on a local page with a faked AI reply (script `qa1/evidence/ini-51r.6/adv9.py`). Three boxes were read as `privacy_ack`, ticked, and the run ended `ready`: "I agree to binding arbitration and waive my right to sue", "I consent to a credit and criminal background check", and "Send me promotional text messages and share my data with partners". The profile allows none of them. No screenshot was taken for this case.
 Cause: an AI reading of a box was accepted as `privacy_ack` without checking the box's own text.
 Fix: committed on the reader branch at `61e8a13`, not on main. An AI reading may tick a box only as `privacy_ack` or `truth_certification`, and only when the text has privacy words and none of the refused words. Tests are in `tests/test_consent.py`. No QA verdict on that commit is recorded yet.
+
+## 010 A saved "Yes" would have answered a legal question at another company
+
+Found by qa2 on two companies. Raw logs: `runs/20261223T225632Z-lever-nium-9cc1.jsonl` (nium: the saved meaning was read there) and `runs/20261223T225559Z-ashby-livekit-67db.jsonl` (livekit: the saved meaning answered the legal question). Screenshot: `010-saved-yes-legal-question.png` (livekit, run `67db`, final page: "Are you legally authorized to work in the US" ticked Yes).
+Cause: the reader named a radio group after its first option, "yes", when it missed the question text. The AI read the bare "yes" on nium as `willing_onsite`, and that meaning was saved under the key "yes" for every site. On livekit the cached meaning then ticked Yes to the legal question.
+Fix: committed on the agent branch at `f8e2f46`, not on main. A meaning is never taken from or saved under a label that is one of the field's own options or empty, and a choice group with no question text is left unread and goes to a person.
+This was right by luck: the profile is authorised to work in the US, so Yes was the true answer there. For a profile that is not, the same saved meaning would have given a wrong legal answer.
