@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<form>
+  <h2>About you</h2>
+  <label for="first">First Name*</label><input id="first">
+  <label for="about">About</label><textarea id="about" maxlength="200"></textarea>
+  <input name="email" type="email" aria-label="Email" required>
+  <label for="size">Size</label><select id="size"><option value="">Choose</option><option value="s">Small</option><option value="l">Large</option></select>
+  <span id="c-label">Country*</span><input id="country" role="combobox" aria-labelledby="c-label">
+  <input tabindex="-1" aria-hidden="true" required style="opacity:0">
+  <fieldset><legend>Authorized?*</legend>
+    <label for="y">Yes</label><input type="radio" name="auth" id="y"><label for="n">No</label><input type="radio" name="auth" id="n"></fieldset>
+  <fieldset aria-required="true"><legend>Which apply?</legend>
+    <input type="checkbox" name="apply[]" id="a1"><label for="a1">One</label><input type="checkbox" name="apply[]" id="a2"><label for="a2">Two</label></fieldset>
+  <label><input type="checkbox" id="agree"> I agree</label>
+  <div role="group" aria-labelledby="r-label"><div id="r-label">Resume/CV*</div>
+    <button type="button">Attach</button><label for="resume" class="vh">Attach</label>
+    <input type="file" id="resume" accept=".pdf" style="position:absolute;width:1px;height:1px;opacity:0"></div>
+  <label for="t1">Trap one</label><input id="t1" style="display:none">
+  <label for="t2">Trap two</label><input id="t2" style="position:absolute;left:-9999px">
+  <label for="t3">Trap three</label><input id="t3" style="opacity:0">
+  <div aria-hidden="true"><label for="t4">Trap four</label><input id="t4"></div>
+  <div style="visibility:hidden"><label for="t5">Trap five</label><input id="t5"></div>
+  <input type="hidden" name="token"><input type="search" id="s" style="display:none"><input type="submit" value="Send">
+</form>
+<iframe id="emb" srcdoc="<label for='city'>City at Acme</label><input id='city'>"></iframe>

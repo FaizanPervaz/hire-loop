@@ -1,0 +1,107 @@
+"""Page to list[Field]. Reads only: no clicks, no typing."""
+
+from playwright.sync_api import Frame, Page
+
+from hireloop.text import normalise
+from hireloop.types import Field, Locator, Option
+
+_SCAN = r"""() => {
+  const clean = t => (t || '').replace(/\s+/g, ' ').trim();
+  const textOf = ids => clean((ids || '').split(' ').map(i => (document.getElementById(i) || {}).textContent || '').join(' '));
+  const labelOf = e => clean(textOf(e.getAttribute('aria-labelledby'))
+      || (e.labels && e.labels[0] && e.labels[0].textContent)
+      || e.getAttribute('aria-label') || e.getAttribute('placeholder'));
+  const groupOf = e => e.closest('fieldset, [role=group], [role=radiogroup]');
+  const groupLabel = g => !g ? '' : clean((g.querySelector(':scope > legend') || {}).textContent
+      || textOf(g.getAttribute('aria-labelledby')) || g.getAttribute('aria-label'));
+  const shown = e => {
+    if (e.closest('[aria-hidden=true]') || e.disabled) return false;
+    if (!e.checkVisibility({visibilityProperty: true})) return false;
+    const r = e.getBoundingClientRect();
+    return r.right + window.scrollX > 0 && r.bottom + window.scrollY > 0;
+  };
+  const clear = e => e.checkVisibility({opacityProperty: true}) && e.getBoundingClientRect().width > 1;
+  // Styled file, radio and checkbox inputs are hidden on purpose; their label or wrapper is what shows.
+  const visible = e => {
+    if (e.type === 'file') return !e.closest('[aria-hidden=true]') && !!e.parentElement
+        && (groupOf(e) || e.parentElement).checkVisibility({visibilityProperty: true});
+    if (e.type === 'radio' || e.type === 'checkbox')
+      return shown(e) && (clear(e) || [...(e.labels || [])].some(clear));
+    return shown(e) && clear(e);
+  };
+  const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
+  const out = [], groups = new Set();
+  let section = '';
+  for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select')) {
+    if (/^H\d$/.test(e.tagName)) { section = clean(e.textContent); continue; }
+    if (skip.includes(e.type) || !visible(e)) continue;
+    const tag = e.tagName.toLowerCase(), group = groupOf(e);
+    let control = tag === 'textarea' ? 'textarea'
+        : tag === 'select' ? (e.multiple ? 'multiselect' : 'select')
+        : e.getAttribute('role') === 'combobox'
+          ? (e.closest('.select__value-container--is-multi') ? 'multiselect' : 'combobox')
+        : ['file', 'radio', 'checkbox', 'date'].includes(e.type) ? e.type : 'text';
+    let label = labelOf(e), members = [e];
+    if (control === 'radio' || control === 'checkbox') {
+      const same = e.name ? [...document.querySelectorAll('input[name="' + CSS.escape(e.name) + '"]')].filter(visible) : [e];
+      if (same.length > 1 || control === 'radio') {
+        if (groups.has(e.name)) continue;
+        groups.add(e.name);
+        members = same;
+        if (control === 'checkbox') control = 'checkbox_group';
+        label = groupLabel(group) || label;
+      }
+    }
+    if (control === 'file') label = groupLabel(group) || label;
+    const options = tag === 'select'
+        ? [...e.options].filter(o => o.value !== '').map(o => [clean(o.textContent), o.value])
+        : control === 'radio' || control === 'checkbox_group' ? members.map(m => [labelOf(m), m.id || m.value]) : [];
+    const required = e.required || e.getAttribute('aria-required') === 'true'
+        || (!!group && group.getAttribute('aria-required') === 'true') || /[*✱]\s*$/.test(label);
+    out.push({label, control, required, options, section, id: e.id, name: e.name || '',
+        accept: e.getAttribute('accept'), max: e.maxLength > 0 ? e.maxLength : null});
+  }
+  return out;
+}"""
+
+
+def _frame_path(frame: Frame) -> tuple[str, ...] | None:
+    """CSS path of iframes from the main page to frame; None when a frame is hidden."""
+    path: list[str] = []
+    while frame.parent_frame:
+        element = frame.frame_element()
+        if not element.is_visible():
+            return None
+        ident, name = element.get_attribute("id"), element.get_attribute("name")
+        if ident:
+            path.insert(0, f"iframe#{ident}")
+        elif name:
+            path.insert(0, f'iframe[name="{name}"]')
+        else:
+            src = element.get_attribute("src")
+            path.insert(0, f'iframe[src="{src}"]' if src else "iframe")
+        frame = frame.parent_frame
+    return tuple(path)
+
+
+def read_fields(page: Page, company: str) -> list[Field]:
+    """Every visible field, main page first, then frames. Options of custom dropdowns are not read."""
+    fields: list[Field] = []
+    seen: dict[str, int] = {}
+    for frame in page.frames:
+        path = _frame_path(frame)
+        if path is None:
+            continue
+        for raw in frame.evaluate(_SCAN):
+            key = normalise(raw["label"], company)
+            locators = [Locator(by, raw[by]) for by in ("id", "name") if raw[by]]
+            if raw["label"]:
+                locators.append(Locator("label", raw["label"]))
+            fields.append(Field(
+                key=key, label=raw["label"], control=raw["control"], section=raw["section"],
+                required=raw["required"], options=tuple(Option(*o) for o in raw["options"]),
+                options_complete=raw["control"] not in ("combobox", "multiselect"),
+                locators=tuple(locators), frame=path, accept=raw["accept"], max_length=raw["max"],
+                occurrence=seen.get(key, 0)))
+            seen[key] = seen.get(key, 0) + 1
+    return fields
