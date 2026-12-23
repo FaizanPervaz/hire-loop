@@ -5,7 +5,8 @@ import json
 import pytest
 
 from experiments import meaning_eval, reuse_count, similarity
-from experiments.common import rows
+from experiments.common import ROOT, rows
+from hireloop.meanings import propose
 
 
 def row(company, label, meaning, country=None, when=None, polarity=None, employer=None):
@@ -80,3 +81,10 @@ def test_similarity_threshold_excludes_wrong_legal_matches():
 def test_an_empty_file_is_refused(tmp_path):
     with pytest.raises(SystemExit):
         rows(write(tmp_path, "empty.jsonl", []))
+
+
+def test_rules_give_no_wrong_meaning_on_the_tuning_set():
+    data = rows(ROOT / "tests" / "data" / "questions_tuning.jsonl")
+    counts = meaning_eval.score(data, [propose(f, r["company"]) for f, r in zip(meaning_eval.fields(data), data)])["counts"]
+    assert counts["guard_on.all"]["wrong"] == counts["guard_off.all"]["wrong"] == 0
+    assert counts["guard_on.all"]["correct"] >= 100  # positive twin: rules that propose nothing must not pass
