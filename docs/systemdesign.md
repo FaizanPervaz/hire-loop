@@ -24,7 +24,7 @@ The central choice: it saves **what a question means**, not what was clicked and
         work status read only by the AI (visa, sponsorship, ...) = unknown
     |
     v
- answer from the profile            no fact for a legal question = stop, ask a person
+ answer from the profile            no fact = an open question for the person, never a guess
     |
     v
  fill --> read back from the page   different = repair that step only
@@ -35,7 +35,7 @@ The central choice: it saves **what a question means**, not what was clicked and
 
 Five rules hold everywhere:
 
-1. **Unknown is a valid result.** Nothing is guessed on a legal question; the run stops for a person. An AI reading alone is never enough for a question about work status (section 3).
+1. **Unknown is a valid result.** Nothing is guessed. What the agent may not answer becomes an open question for the person (section 12). An AI reading alone is never enough for a question about work status (section 3).
 2. **Same input, same path.** A run uses one fixed version of the saved knowledge. Trying alternatives happens only in training, on a local copy of a form (section 11).
 3. **Submit is never pressed**, and no setting turns that off (section 9).
 4. **The AI chooses from fixed lists.** It cannot supply an address, a script or a click (section 8).
@@ -49,7 +49,7 @@ Field names in the JSON examples are exact; the selectors and values in them are
 
 ```
 hireloop/
-  types.py      Field, Locator, Option, Meaning, Job, Answer (dataclasses, no logic)
+  types.py      Field, Locator, Option, Meaning, Job, Answer, Question, IN_BROWSER (no logic)
   text.py       decode and normalise() page wording
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
@@ -61,6 +61,8 @@ hireloop/
   runlog.py     RunLog writer, path hash, token totals
   cache.py      load, look up, save a new version, roll back
   agent.py      the learning agent (first run and repeat are the same code)
+  person.py     ask the person in the terminal; the private answers file
+  summary.py    the closing list, from the run's own steps
   repair.py     fix one broken step
   scoring.py    choose the method per step from raw logs
   baseline.py   the AI-on-every-step agent
@@ -78,6 +80,7 @@ Import rules:
 - `types` and `text` import nothing of ours. Any module may import `text`. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
 - Only `agent`, `baseline`, `repair` and `cli` combine modules.
 - `cache` never imports `profile` or `Answer`.
+- `person` may import `types`, `text` and `meanings`; `summary` may import `types`, `meanings` and `cache.AI_UNTRUSTED`. `agent` never imports `person`: `cli` hands it in. `baseline` uses neither.
 - `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
 - `cli` imports a subcommand's module only when that subcommand runs and calls its `command(args) -> int`, which returns the exit code: `run` in `agent`, the others in the module of the same name.
 
@@ -186,9 +189,9 @@ The guard checks that a question is on the right topic and that nothing contradi
 
 - It covers `work_authorized`, `needs_sponsorship`, `authorized_without_sponsorship`, `authorized_countries`, `visa_type`, `visa_expiry`, `sponsorship_type`, `citizenship`, `permanent_residency`, `export_control` and `sanctioned_country`.
 - A standard field or a written rule may give such a meaning. **A meaning that comes only from the AI is not used**, even when the guard accepts it. The same holds when a rule knows the question but only the AI can say what its options mean.
-- A required question then stops the run as `needs_person`, with the question named. An optional one is left blank.
+- A required question then becomes an open question (section 12). An optional one is left blank.
 - The AI's reading is never saved as a meaning. The question is saved as `unknown` (section 5), so the next run stops at once without paying for the AI again.
-- When the run stops, the command line shows the question, its options and the AI's reading. A person may confirm it or pick another meaning; that is saved with `learned_by: person` and is free from then on, at every company. No input means stop. A saved status meaning with `learned_by: ai` is ignored. Runs a person helped are counted apart and are not a success.
+- The person sees the question, its options and the profile's own status facts, and picks the option. The AI's reading is not shown: people tend to accept a suggestion, and that would let the misreading through. The answer is for this application only; no meaning and no answer is saved from it. A saved status meaning with `learned_by: ai` is ignored.
 - This is the default. It may be relaxed only if the AI makes no wrong reading on a separate set of at least 100 status questions that the builders have not seen.
 
 ## 4. Profile and answers
@@ -213,7 +216,7 @@ The guard checks that a question is on the right topic and that nothing contradi
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
 
-**Work-status options.** Where the options of a status question add words to "yes" or "no", `meanings.work_status_option` picks only the one option that is wholly true: its first word is the answer, and what follows claims something the profile's status for that country confirms (no restriction, a need for sponsorship now or later, no need, authorized). Wording it does not understand, a missing status fact, or two true options give no pick, and the run stops for a person.
+**Work-status options.** Where the options of a status question add words to "yes" or "no", `meanings.work_status_option` picks only the one option that is wholly true: its first word is the answer, and what follows claims something the profile's status for that country confirms (no restriction, a need for sponsorship now or later, no need, authorized). Wording it does not understand, a missing status fact, or two true options give no pick, and the question stays open for the person.
 
 ## 5. Cache
 
@@ -275,8 +278,8 @@ cache/versions/12.json   never edited after it is written
 - `standard` maps a control's `name` or `id` to a meaning. `locators` at company level maps a Field `key` to a replacement locator list.
 - A question entry matches when `context` is equal and `options_fingerprint` is null or equal. The fingerprint (sha256 of the sorted normalised option labels) is set when the label alone does not settle the meaning, for example "Work authorization".
 - `options` maps every offered option's normalised label to its canonical answer. All offered options are saved together, never only the one picked: saving only the pick would reveal the applicant's answer.
-- `learned_by`: `ai` or `person`.
-- A work authorization, sponsorship, visa, citizenship or export control meaning that only the AI gave is never answered and never saved as usable: the run stops as `needs_person` and names the question, and the entry is saved as `unknown`.
+- `learned_by`: `ai`. A person's answer or choice never enters the cache.
+- A work authorization, sponsorship, visa, citizenship or export control meaning that only the AI gave is never answered and never saved as usable: a required question becomes an open question, and the entry is saved as `unknown`.
 - `meanings_id`: null, except on an entry whose meaning is `unknown` (the AI found none, the guard refused it, or it is a status question only the AI could read). It then holds `meanings.VERSION`, a sha256 of `meanings.py` read as text with `\n` line ends. Such an entry stops the same question being paid for on every run; it is ignored once the list, rules or guard change.
 - `policy` and `next` name methods and locators that exist in `controls.py`. The cache holds no code.
 - Methods for filling, by control: `set_value`; `select_option`; `type_then_pick`, `open_then_pick`; `check`; `set_file`.
@@ -314,7 +317,8 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 - `total_tokens` is the sum of all four token types. A call that dies before reporting usage has null tokens and `tokens_known: false`; totals containing one are shown as "at least".
 - `list_cost_usd` is the list-price equivalent, not money billed.
 - A run without a `run_end` line crashed. It counts as a failure and stays in the report, and its token totals are shown as "at least".
-- Logs contain the fictional profile's answers. Credentials are never logged.
+- A person's reply is an `answer` step with method `person`, then a `fill` step like any other. Its `detail` has `why` and `in_browser`. The `detail` of every `answer` and `fill` step has `required` and `occurrence`, so that two fields with the same wording are never mixed up. Each time the person is asked, one `human_help` line has `reason: "questions"`, the number asked and answered, and `waited_ms`. `run_end` has `open_questions`, a list of `{label, why}` still open, and `human_wait_ms`; seconds per run are `duration_ms` less `human_wait_ms`.
+- Logs and screenshots contain the applicant's answers, those given by the person included. Credentials are never logged.
 
 ## 7. Path hash
 
@@ -393,7 +397,7 @@ Order of work for the fields of a page:
 1. `reader.read_fields`. For each custom dropdown, the agent asks `controls` to open it, list its options and close it, and puts them in the Field. Over 50 options, or options that come from typing, `options_complete` is false and they are not sent to the AI.
 2. For each field in page order: `standard`, then `question`, then the rules. **Every proposal goes through `meanings.guard`**; a refused one counts as no match and the next method is tried. A saved `unknown` ends the search without an AI call.
 3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`, and so does every status meaning from section 3 that only the AI gave.
-4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ stop the run.
+4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ make it an open question.
 5. `profile.answer`, then `meanings.pick(field, answer, saved_options) -> Option | None` for controls with options. It accepts exactly one offered option: the one whose saved canonical answer is equal, or whose normalised label is exactly the answer. None or several is no match, never the nearest.
 6. Fill and read back through `controls`, in page order.
 
@@ -425,3 +429,42 @@ Success and cost are kept apart, so cost never distorts the learned success rate
 **Limits.** The local copy behaves almost the same way every time, so training shows how fast a working method is found, and found again after a change, not how random failures are handled. Attempts on it are not independent, and the record is checked repeatedly, so the 0.75 gate is a cautious rule and not a statistical guarantee. A failure in training costs only time, so what the bandit can save is training attempts; it does not make real runs safer. With two arms, trying them in turn may do as well. It is therefore measured against always using the first arm and against taking turns, with the same attempts, and the result is reported either way.
 
 Training runs log `agent: "train"` and are never averaged into results.
+
+## 12. Open questions and the person
+
+**Collect, then ask once.** A required field the agent cannot settle does not end the run. It is put on a list and the agent goes on with the other fields. When nothing else on the page is left to fill, the whole list goes to the person. The replies are filled and the page is read again; follow-up questions that appear are asked in a further round. All rounds count towards the 5 passes per page.
+
+A field becomes an open question when there is no answer, no single fitting option, a status question only the AI could read, a consent the AI's reading may not give, or a fill whose readback failed. With a person present, questions the AI could not be asked about (`--no-ai`, or AI not available) are open questions too. Without a person, a fill whose readback failed still ends the run as `failed`. A CAPTCHA or account wall still stops the run.
+
+**The seam.** `cli` passes an object to `Run(..., person=None)`. None means nobody is there: the list is written to the log and the run ends as `needs_person`.
+
+```python
+Question(field: Field, why: str, may_save: bool, facts: tuple[str, ...] = ())
+Reply = Option | str | IN_BROWSER | None               # None = left open; Question and IN_BROWSER live in types.py
+
+person.ask(questions: list[Question]) -> list[Reply]   # one per question, in order
+person.may_save(field, meaning) -> bool                # the agent asks this to build a Question
+person.wait_in_browser(questions) -> None              # returns when the person says they are done
+person.saved(field, company) -> str | None             # from the private answers file
+person.save(field, company, text) -> None              # only after the readback was right
+person.review(lines: list[str]) -> None                # prints the closing list; returns on Enter
+summary.lines(steps: list[dict]) -> list[str]
+```
+
+- `ask` shows the question, its help text, numbered options, and `facts`: for a status question, what the profile says. An answer that is not a listed number, where options are listed, is asked again. Enter alone leaves the question open. `b` means "I do it in the browser".
+- The agent fills the terminal replies first and calls `wait_in_browser` after that, so the two never type at the same time. It then reads the page again. A field the person did themselves is not filled or judged by its earlier readback; `required_filled` still applies to it.
+- **A reply is final.** An `Option` is picked as that option. It does not pass through `meanings.pick`, `work_status_option` or the consent check: those protect against the agent's own mistakes, not against the person's choice. The Submit guard always applies.
+- A long list that was not read in full takes a text, which must equal one offered option exactly.
+
+**What may be saved.** Only when every line is true; otherwise the question is asked each time:
+- the meaning is `custom`, `unknown` or an essay;
+- the wording has no word about work status, law, consent, personal characteristics, relatives, health, criminal record, security clearance or the use of AI;
+- it does not refer to another question, to this role, its place or its pay.
+
+A saved answer is used only for the same wording at the same company, and only if it is still one of the offered options.
+
+**The private answers file** holds what the person allowed to be kept; the agent never writes to a profile. It is `<profile name>.answers.json` beside the profile, ignored by git: `{"schema": 1, "profile_id": "test", "answers": {"<field key>|<company>": "..."}}`. It is written to a temporary file and renamed. A damaged file, or one for another profile, is refused with a clear message and never overwritten. It is read only with a person present, so that a run without one depends on the profile alone.
+
+**The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field whose readback failed stands there as "not filled as intended". A field stands in one group only; "please check" wins over "filled". Under "left blank", required fields come first and are marked REQUIRED.
+
+**Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and nothing can be sent: the page cancels form submission and every click, Enter or Space on a submit-like control, and before the window is handed over the browser goes offline for good. Cancelling form submission alone is not enough, because a button can also send by script.
