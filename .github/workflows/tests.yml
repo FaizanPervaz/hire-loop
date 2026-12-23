@@ -23,4 +23,4 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t hireloop-test .
-      - run: docker run --rm -v "$PWD:/app" hireloop-test python -m pytest -q -rs
+      - run: docker run --rm -v "$PWD:/app" hireloop-test sh -c "git config --global --add safe.directory /app && python -m pytest -q -rs"
