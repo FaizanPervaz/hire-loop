@@ -18,3 +18,4 @@ include = ["hireloop*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

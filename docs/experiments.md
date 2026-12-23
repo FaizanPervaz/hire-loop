@@ -68,7 +68,7 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 - **Claim:** refusing to reuse an answer when country, time, polarity or sponsorship differ removes wrong legal answers at a small cost in unknowns.
 - **Runs:** the E4 held-out set, once with the guard and once without, for every source of a meaning: rules, saved wording, AI. The AI's replies are recorded once and scored both ways, so the guard is the only difference.
 - **Report:** wrong with and without; correct matches the guard refused; extra AI tokens those refusals would cost.
-- **Command:** `python -m experiments.meaning_eval FILE --guard both`. The switch exists only in this offline script, never in the agent.
+- **Command:** `python -m experiments.meaning_eval FILE --guard both`, with `--saved KNOWN` for saved wording and `--proposals REPLIES` for recorded AI replies. The switch exists only in this offline script, never in the agent.
 - **Disproved if:** wrong answers are equal with and without it. Then the guard is reported as not having earned its place on this data.
 - **Task:** Questions.
 

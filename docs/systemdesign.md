@@ -49,6 +49,7 @@ Field names in the JSON examples are exact; the selectors and values in them are
 ```
 hireloop/
   types.py      Field, Locator, Option, Meaning, Job, Answer (dataclasses, no logic)
+  text.py       decode and normalise() page wording
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
   reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
@@ -72,7 +73,7 @@ tests/
 ```
 
 Import rules:
-- `types` imports nothing of ours. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
+- `types` and `text` import nothing of ours. Any module may import `text`. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
 - Only `agent`, `baseline`, `repair` and `cli` combine modules.
 - `cache` never imports `profile` or `Answer`.
 - `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
@@ -115,7 +116,7 @@ A Field describes a question on the page. It never holds what is typed in it.
 - Radio buttons and grouped checkboxes are one Field with options, not one per button.
 - Hidden elements are never returned, so trap fields are never filled.
 
-`key` = `meanings.normalise(label, company)`: decode HTML entities, Unicode NFKC, lowercase, replace the company name with `{company}`, drop required markers and punctuation, collapse spaces.
+`key` = `text.normalise(label, company)`: decode HTML entities, Unicode NFKC, lowercase, replace the company name with `{company}`, drop required markers and punctuation, collapse spaces.
 
 ## 3. Meaning
 
@@ -156,11 +157,20 @@ The kind decides what happens when the profile has no fact (`spec.md` §3).
 ### Do-not-reuse guard
 
 The guard checks every proposed meaning, whether it came from the cache, a rule or the AI. It refuses, giving `unknown`, when:
-- the text mentions sponsorship or a visa and the meaning is `work_authorized`, or mentions neither and the meaning is `needs_sponsorship`;
-- the text names a country other than the one in the record;
-- the text contains a negation and the record's polarity is `positive`, or the reverse;
-- a legal meaning lacks `country`, `when` or `polarity` where its question needs one;
+- the meaning is not on the list, the label is empty, or `polarity` is something other than `positive`, `negative` or null;
+- the label lacks the words that a legal meaning requires (each legal meaning has its own list; help text does not count);
+- the text mentions sponsorship or a visa, or says "any employer", and the meaning is `work_authorized`;
+- the text mentions no sponsorship or visa and the meaning is `needs_sponsorship`, or neither that nor "any employer" and the meaning is `authorized_without_sponsorship`;
+- the text asks about authorization and sponsorship together and the meaning is `needs_sponsorship`;
+- the record's country code is not named in the text, or the text names another country, several countries, or a country the record lacks;
+- a country-bound question names a region or a country without a known code, or refers to a selection and the record is not `SELECTED` (or the reverse), or the record is `SELECTED` without a `context`;
+- a work-status record's `when` differs from the time the text asks about (no time words: sponsorship is `now_or_future`, authorization is `now`);
+- the text has one negation (not, no, unable, ineligible, lack and the like; "without sponsorship" for `needs_sponsorship`) and the polarity is `positive`, or none and it is `negative`;
+- the text has two negations, or a word that leaves the direction open (without, unless, except, denied, refused, revoked, barred, prohibited), and the record has a polarity;
+- a work-status record, or a legal record for a yes/no question, lacks `polarity`;
 - two meanings fit.
+
+Known bound: a city is not read as a country, so a `JOB` proposal for a question that names only a city passes the guard. The rules do not propose one.
 
 ## 4. Profile and answers
 

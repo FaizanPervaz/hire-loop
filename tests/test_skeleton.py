@@ -45,3 +45,15 @@ def _git_ignores(path: str) -> bool:
     code = subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=ROOT).returncode
     assert code in (0, 1), f"git check-ignore failed with {code}"
     return code == 0
+
+
+@pytest.mark.parametrize("path", ["profiles/me.json", "profiles/real-cv.pdf"])
+def test_a_real_applicant_profile_can_never_be_committed(path):
+    assert _git_ignores(path)
+
+
+def test_the_docker_image_gets_only_the_fictional_profile():
+    lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").split()
+    assert [line for line in lines if "profiles/" in line] == [
+        "profiles/*", "!profiles/test.json", "!profiles/resume.pdf"]
+    assert "COPY profiles ./profiles" in (ROOT / "Dockerfile").read_text(encoding="utf-8")
