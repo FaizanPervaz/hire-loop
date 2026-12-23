@@ -485,6 +485,7 @@ An address refused once stays refused when the agent's turn comes back, or a pag
 hireloop/app/server.py   routes and safety; standard library only
 hireloop/app/jobs.py     the queue; one run at a time, as a process of its own
 hireloop/app/view.py     run log -> plain words for the screen
+hireloop/store.py        the database: what was done where, readable by a person
 hireloop/app/static/     index.html, app.js, app.css; no framework, nothing loaded from the internet
 hireloop/cv.py           PDF text, the one AI call, the check of its reply
 hireloop/fields.py       the list of profile fields: the only place that names them
@@ -494,7 +495,7 @@ hireloop/fields.py       the list of profile fields: the only place that names t
 
 ### Where things live
 
-One private folder, `%LOCALAPPDATA%\hireloop` (elsewhere `~/.local/share/hireloop`, mode 700): `profile.json`, `cv.pdf`, `cache/`, `runs/`. `--home DIR` chooses another one, for tests. The folder is resolved first and refused when it lies in a git working tree, where `.git` is a folder or a file, or under OneDrive. The app never reads or writes a profile elsewhere.
+One private folder, `%LOCALAPPDATA%\hireloop` (elsewhere `~/.local/share/hireloop`, mode 700): `profile.json`, `cv.pdf`, `cache/`, `runs/`, `hireloop.db`. `--home DIR` chooses another one, for tests. The folder is resolved first and refused when it lies in a git working tree, where `.git` is a folder or a file, or under OneDrive. The app never reads or writes a profile elsewhere.
 
 ### Profile fields
 
@@ -518,12 +519,48 @@ Entry(path="facts.city", section="You", label="City", control="text", choices=()
 | Education | school, degree, subject, start and end month and year | yes |
 | What you want | kinds of jobs; remote, hybrid, on site and days per week; countries and cities; willing to move, and to where; salary range, currency and period; notice period or start date; preferred office; preferred coding language | no |
 | Right to work, for each country | authorized now; needs sponsorship now; later; citizenship | no |
-| Standing answers | 18 or over; bound by a non-compete or another agreement; worked, interviewed here before, unless a company is named; relatives at the company; government official now or in the last five years; relative of one; worked for a government; ties to a sanctioned country; security clearance; may the current employer be contacted; how to contact | no |
+| Standing answers | 18 or over; bound by a non-compete or another agreement; companies you worked for (list, from the CV); companies you interviewed with (list); companies where a relative or close contact works (list); government official now or in the last five years; relative of one; worked for a government; ties to a sanctioned country; security clearance; may the current employer be contacted; how to contact | no |
 | Agreements | privacy notice; statement that the application is true; marketing messages; talent pool; text messages | no |
 | Voluntary questions | one choice: decline all, or answer each | no |
 | Texts | how did you hear; why this company; about you | no |
 
 **Not answered is a state of its own.** A path that is missing is "not answered", is shown as such, and is never sent as "no". The profile also has `"origin": {"facts.city": {"from": "cv", "quote": "Berlin, Germany"}}`; `from` is `cv` or `you`. Changing a value makes it `you`.
+
+**Facts about one employer are lists, never one yes or no.** "Have you worked at Acme before?" is answered by looking Acme up in the person's list: found means yes; not found means no only when the person has confirmed that the list is complete. Otherwise the question stays open. One general "no" would become a false statement at the first former employer.
+
+### The database
+
+`store.py`, SQLite from the standard library, one file. It answers "what did we do on this portal, and how?" in words a person can read. **It is an index, not a second truth:** learned knowledge stays in the versioned files of section 5 and every number comes from the raw log. Except for `answers`, the tables can be deleted and built again from `runs/`.
+
+```sql
+PRAGMA user_version = 1;
+CREATE TABLE portals (
+  id INTEGER PRIMARY KEY, site_type TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+  recognised_by TEXT NOT NULL,      -- in words: "scripts from workable.com; fields named QA_#"
+  form_reached TEXT NOT NULL,       -- "press 'Apply for this job', then a form in the same page"
+  knowledge_version INTEGER NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL);
+CREATE TABLE applications (
+  run_id TEXT PRIMARY KEY, portal_id INTEGER REFERENCES portals, company TEXT, title TEXT, place TEXT, link TEXT NOT NULL,
+  started TEXT NOT NULL, visit TEXT NOT NULL CHECK (visit IN ('first', 'same company', 'same portal', 'same job')),
+  result TEXT NOT NULL, reason TEXT, tokens INTEGER, tokens_known INTEGER NOT NULL, cost_usd REAL, ai_calls INTEGER,
+  seconds REAL, compared_with TEXT REFERENCES applications, knowledge_before INTEGER, knowledge_after INTEGER);
+CREATE TABLE steps (
+  run_id TEXT NOT NULL REFERENCES applications ON DELETE CASCADE, n INTEGER NOT NULL, page INTEGER, question TEXT NOT NULL,
+  required TEXT CHECK (required IN ('yes', 'no', 'unknown')),
+  understood_by TEXT NOT NULL,      -- 'learned before', 'read by AI now', 'written rule', 'standard field', 'not understood'
+  means TEXT, filled_by TEXT,       -- 'picked from the list', 'typed', 'uploaded', NULL when left open
+  worked INTEGER, PRIMARY KEY (run_id, n));
+CREATE TABLE answers (              -- personal: the person's own answers for one company
+  company TEXT NOT NULL, wording TEXT NOT NULL, options TEXT NOT NULL, value TEXT NOT NULL, given TEXT NOT NULL,
+  PRIMARY KEY (company, wording, options));
+```
+
+- `store.record(log_path, snapshot)` writes one finished run in one transaction. A log without an end is recorded at the next start, with the result `stopped unexpectedly`.
+- **No personal value** stands in `portals`, `applications` or `steps`: they hold questions and methods, never answers. A test searches them for the test person's values. The application's page reads the values from the raw log when it is opened.
+- `compared_with` is the first run on the same portal. The saving is computed when shown, and only when both runs ended ready.
+- The command line writes to the same database when `--home` is given.
+
+"How we apply here" then reads, for example: *Workable, known since 5 January. We recognise it by its scripts and field names. We press "Apply for this job"; the form opens in the same page. 3 applications: the first used 5,210 tokens, the next two none.*
 
 ### Reading the CV
 
@@ -552,6 +589,8 @@ All under `/api`, JSON in and out, except the two marked. Errors are `{"error": 
 | `POST /jobs/<id>/answers` | `{answers: [{question, value}]}`; says for each where it was saved |
 | `POST /jobs/<id>/again` | a new run of the same link |
 | `GET /results` | the table and the four averages, for the agent and, where run, the baseline |
+| `GET /portals` | "How we apply here": one entry per portal, with its applications |
+| `GET /applications/<run_id>` | one application, step by step |
 | `DELETE /everything` | deletes the private folder's contents after `{"confirm": "delete"}` |
 
 ```json
@@ -595,4 +634,4 @@ An answer is never put into the running page: the job is run again and reuses wh
 7. **Nothing can be sent.** The rules of the person's turn (section 12) are not needed, because nobody works in the agent's window: it has none. When filling has ended the browser goes offline, then the last picture is taken, then it closes.
 8. **Quiet errors.** The server logs route and status, never a body. An error names a field, never its value.
 
-Tests use the fictional applicant and an invented CV; no test starts with a real profile.
+Tests use the fictional applicant and an invented CV; no test starts with a real profile. One test in a browser walks the whole way on a local portal that looks like no real one, with two roles: upload, questions, first link, live view, result, second link with 0 AI calls.
