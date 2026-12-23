@@ -2,7 +2,7 @@
 
 import pytest
 
-from hireloop.meanings import KINDS, UNKNOWN, guard, understand
+from hireloop.meanings import KINDS, REQUIRED, UNKNOWN, guard, understand
 from hireloop.text import normalise
 from hireloop.types import Field, Meaning, Option
 
@@ -220,3 +220,117 @@ def test_guard_refuses_needs_sponsorship_on_text_that_never_mentions_it():
 def test_guard_refuses_a_polarity_that_is_neither_value():
     odd = Meaning("at_least_18", polarity="maybe")
     assert guard(field("Are you at least 18?"), odd) == UNKNOWN
+
+
+def test_every_legal_meaning_has_required_words():
+    assert set(REQUIRED) == {name for name, kind in KINDS.items() if kind == "legal"}
+
+
+def yes_no(meaning, country=None, when=None, employer=None):
+    return Meaning(meaning, country, when, "positive", employer)
+
+
+@pytest.mark.parametrize("label,proposed", [
+    # arch review: nothing in the question supports the meaning
+    ("Are you willing to relocate?", auth()),
+    ("Have you been convicted of a felony?", auth()),
+    ("Are you unauthorized to work in the country of this job?", auth()),
+    ("Do you hold a valid work visa?", sponsor()),
+    ("Have you ever been refused a visa?", sponsor()),
+    ("Are you at least 21 years of age?", yes_no("at_least_18")),
+    ("Are you a government official?", yes_no("noncompete", employer="other")),
+    # QA: the question is reversed
+    ("Can you work in the US without sponsorship?", sponsor("US")),
+    ("Are you ineligible to work in the US?", auth("US")),
+    ("Do you lack authorization to work in the US?", auth("US")),
+    ("Do you lack the right to work in the US?", auth("US")),
+    ("Are you barred from the right to work in the US?", auth("US")),
+    ("Are you authorized to work in Türkiye?", auth()),
+    ("Are you authorized to work in America or Canada?", auth("CA")),
+    ("are you authorized to work in the us or canada?", auth("CA")),
+])
+def test_guard_needs_support_in_the_question(label, proposed):
+    assert guard(field(label), proposed) == UNKNOWN
+
+
+def test_required_words_come_from_the_label_not_the_help():
+    f = field("Are you willing to relocate?", help="You must be authorized to work.")
+    assert guard(f, auth()) == UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "are you authorized to work in the us?", "Are you authorized to work in America?",
+])
+def test_lower_case_us_and_america_are_the_us(label):
+    assert guard(field(label), auth("US")) == auth("US")
+    assert guard(field(label), auth("JOB")) == UNKNOWN
+
+
+def test_lower_case_us_is_read_by_the_rules():
+    assert read("Are you authorized to work in the us?") == auth("US")
+
+
+def test_a_reversed_sponsorship_question_passes_only_as_negative():
+    negative = Meaning("needs_sponsorship", "US", "now_or_future", "negative", "this")
+    assert guard(field("Can you work in the US without sponsorship?"), negative) == negative
+
+
+def test_a_third_option_does_not_hide_a_missing_polarity():
+    f = field("Are you at least 18?", options=(Option("Yes"), Option("No"), Option("Prefer not to say")))
+    assert guard(f, Meaning("at_least_18")) == UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "Are you unable to work in the US?",
+    "Is it true that you cannot legally work in the US?",
+    "Are you not yet permitted to work in the US?",
+    "Aren't you eligible to work in the US?",
+    "Are you a non-eligible person for work in the US, with no right to it?",
+    "Are you authorized to work in the US only with a permit, without which you may not?",
+    "Are you authorized to work in the US without restriction?",
+    "Are you eligible to work in the US unless a visa is granted?",
+    "Can you work in the US? Answer yes if you are able, except with a permit.",
+    "Have you ever been denied the right to work in the US?",
+    "Has your authorization to work in the US been revoked?",
+    "Are you barred from being able to work in the US?",
+])
+def test_a_reversed_or_doubtful_authorization_question_is_never_positive(label):
+    assert guard(field(label), auth("US")) == UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "Can you work in the US without any visa sponsorship?",
+    "Is sponsorship something you will not require?",
+    "Are you able to do this job with no sponsorship?",
+    "Will you require sponsorship? Answer no unless you do.",
+    "Do you lack a need for sponsorship?",
+])
+def test_a_reversed_sponsorship_question_is_never_positive(label):
+    assert guard(field(label), sponsor()) == UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "Are you authorized to work in the US without restriction?",
+    "Are you unable to work in the US without sponsorship?",
+    "Are you not unable to work in the US?",
+    "Are you eligible to work in the US unless stated?",
+])
+def test_a_double_or_doubtful_negative_is_not_negative_either(label):
+    for proposed in (auth("US"), sponsor("US")):
+        negative = Meaning(proposed.meaning, "US", proposed.when, "negative", proposed.employer)
+        assert guard(field(label), negative) == UNKNOWN
+
+
+def test_one_clear_negation_passes_as_negative_and_the_combined_question_stays_positive():
+    negative = Meaning("work_authorized", "US", "now", "negative", None)
+    assert guard(field("Are you not able to work in the US?"), negative) == negative
+    combined = field("Are you authorized to work in the US without sponsorship?")
+    assert guard(combined, without("US")) == without("US")
+
+
+def test_guard_refuses_work_authorized_on_an_authorization_question_about_a_visa():
+    assert guard(field("Are you authorized to work in the US on a visa?"), auth("US")) == UNKNOWN
+
+
+def test_guard_refuses_an_empty_label_for_a_meaning_that_needs_no_words():
+    assert guard(field("  "), Meaning("email")) == UNKNOWN

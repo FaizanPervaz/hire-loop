@@ -114,21 +114,20 @@ The kind decides what happens when the profile has no fact (`spec.md` §3).
 ### Do-not-reuse guard
 
 The guard checks every proposed meaning, whether it came from the cache, a rule or the AI. It refuses, giving `unknown`, when:
-- the text mentions sponsorship or a visa and the meaning is `work_authorized`, or mentions neither and the meaning is `needs_sponsorship`;
-- the text mentions neither (nor "any employer") and the meaning is `authorized_without_sponsorship`;
-- the text names a country other than the one in the record;
-- the text contains a negation and the record's polarity is `positive`, or the reverse;
-- a legal meaning lacks `country`, `when` or `polarity` where its question needs one;
-- the text names a country and the record has none, or names several countries;
-- the record has a country code that the text does not name;
-- a work-status record's `when` differs from the time the text asks about (no time words: sponsorship is `now_or_future`, authorization is `now`);
-- a country-bound question refers to a selection and the record is not `SELECTED`, or the reverse;
-- the text says "any employer" and the meaning is `work_authorized`;
-- a country-bound question names a region such as the EU or a country without a known code, or the record is `SELECTED` without a `context`;
+- the meaning is not on the list, the label is empty, or `polarity` is something other than `positive`, `negative` or null;
+- the label lacks the words that a legal meaning requires (each legal meaning has its own list; help text does not count);
+- the text mentions sponsorship or a visa, or says "any employer", and the meaning is `work_authorized`;
+- the text mentions no sponsorship or visa and the meaning is `needs_sponsorship`, or neither that nor "any employer" and the meaning is `authorized_without_sponsorship`;
 - the text asks about authorization and sponsorship together and the meaning is `needs_sponsorship`;
-- a legal yes/no question has no `polarity`;
-- the meaning is not on the list, or the label is empty;
+- the record's country code is not named in the text, or the text names another country, several countries, or a country the record lacks;
+- a country-bound question names a region or a country without a known code, or refers to a selection and the record is not `SELECTED` (or the reverse), or the record is `SELECTED` without a `context`;
+- a work-status record's `when` differs from the time the text asks about (no time words: sponsorship is `now_or_future`, authorization is `now`);
+- the text has one negation (not, no, unable, ineligible, lack and the like; "without sponsorship" for `needs_sponsorship`) and the polarity is `positive`, or none and it is `negative`;
+- the text has two negations, or a word that leaves the direction open (without, unless, except, denied, refused, revoked, barred, prohibited), and the record has a polarity;
+- a work-status record, or a legal record for a yes/no question, lacks `polarity`;
 - two meanings fit.
+
+Known bound: a city is not read as a country, so a `JOB` proposal for a question that names only a city passes the guard. The rules do not propose one.
 
 ## 4. Profile and answers
 

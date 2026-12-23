@@ -33,7 +33,8 @@ _COUNTRY_BOUND = WORK_STATUS | {"visa_type", "visa_expiry", "sponsorship_type"}
 
 # Case-insensitive unless the pattern says otherwise: "US" must not match "tell us".
 _COUNTRIES = {
-    "US": r"(?i:\bunited states(?: of america)?\b)|\bU\.S\.(?:A\.)?|\bUSA?\b",
+    "US": (r"(?i:\bunited states(?: of america)?\b)|\bU\.S\.(?:A\.)?|\bUSA?\b"
+           r"|(?i:(?<=\bin the )us\b|(?<=\bwithin the )us\b|(?<!north )(?<!south )(?<!latin )\bamerica\b)"),
     "GB": r"(?i:\bunited kingdom\b)|\bU\.K\.|\bUK\b",
     **{code: rf"(?i:\b{name}\b)" for code, name in {
         "CA": "canada", "IE": "ireland", "IN": "india", "DE": "germany", "FR": "france", "AU": "australia",
@@ -55,9 +56,42 @@ peru philippines puerto_rico qatar romania russia rwanda saudi_arabia senegal se
 slovakia slovenia south_africa sri_lanka sudan syria taiwan tanzania thailand tunisia
 turkey uganda ukraine uruguay uzbekistan venezuela vietnam yemen zambia zimbabwe
 britain england scotland wales uae korea north_america south_america latin_america europe
-european_union emea apac latam schengen""".split()
+european_union emea apac latam schengen türkiye turkiye""".split()
 _REGION = re.compile(r"(?i:\b(?:" + "|".join(n.replace("_", " ") for n in _ELSEWHERE) + r")\b)|\bEU\b|\bEEA\b")
-_NEGATION = re.compile(r"\b(?:not|no|never|unable|cannot|neither|nor)\b|n['’]t\b", re.I)
+# One of these turns "yes" round: only a `negative` record may pass.
+_NEGATION = re.compile(r"\b(?:not|no|non|never|unable|cannot|neither|nor|ineligible|incapable|unauthori[sz]ed|unwilling"
+                       r"|lack(?:s|ed|ing)?)\b|n['’]t\b", re.I)
+# One of these leaves the direction open: neither polarity passes.
+_DOUBT = re.compile(r"\b(?:without|unless|except|denied|refused|rejected|revoked|barred|prohibited|prevent(?:s|ed)?)\b", re.I)
+_NAMES = re.compile(r"\bnon[- ](?=compet|solicit|disclos)", re.I)
+_WITHOUT_SPONSOR = re.compile(r"\bwithout\b[^.?!]{0,60}?sponsor\w*", re.I)
+
+# What a label must say before a legal meaning may be accepted: every pattern of the entry.
+_ALLOWED = r"\b(?:authori[sz]ed|authori[sz]ation|eligible|entitled|permitted|right|able)\b"
+_WORK = r"\bwork"
+_GOVERNMENT = r"\bgovernment"
+REQUIRED = {
+    "work_authorized": (_ALLOWED, _WORK),
+    "needs_sponsorship": (r"sponsor|\b(?:require|need)\w*\b.*\bvisas?\b|\bvisas?\b.*\b(?:require|need)",),
+    "authorized_without_sponsorship": (_ALLOWED, _WORK, r"sponsor|\bany employer\b"),
+    "authorized_countries": (r"\bcountr(?:y|ies)\b", _ALLOWED),
+    "visa_type": (r"\bvisas?\b|right to work|work authori[sz]ation|immigration status",),
+    "visa_expiry": (r"\bvisas?\b|permit|authori[sz]", r"expir|valid|until|end date"),
+    "sponsorship_type": (r"sponsor|\bvisas?\b", r"\b(?:type|kind|what|which)\b"),
+    "legal_name": (r"\blegal\b.*\bname\b|\bname\b.*\blegal", r"different|other|previous|former"),
+    "at_least_18": (r"\b(?:18|eighteen)\b",),
+    "noncompete": (r"non.?compet|non.?solicit|restrictive covenant|restrict|agreement",),
+    "government_official": (_GOVERNMENT, r"\bofficial"),
+    "government_official_relative": (_GOVERNMENT, r"\brelative|family|related to"),
+    "government_employment": (_GOVERNMENT, r"\bwork|employ"),
+    "conflict_of_interest": (r"conflict of interest|financial interest|relationship|\brelative",),
+    "export_control": (r"export|sanction|\bitar\b",),
+    "sanctioned_country": (r"citizen|resident|residency|located|national",
+                           r"\b(?:cuba|iran|north korea|syria)\b|sanction|embargo"),
+    "citizenship": (r"citizen|nationality",),
+    "permanent_residency": (r"permanent residen|green card",),
+    "criminal_record": (r"convict|felony|crim(?:e|inal)|misdemean",),
+}
 
 
 def _named(text: str) -> set[str]:
@@ -192,20 +226,34 @@ def propose(field: Field, company: str) -> list[Meaning]:
 
 # --- guard -----------------------------------------------------------------
 
+def _direction_holds(proposed: Meaning, text: str) -> bool:
+    """Whether the text's negations agree with the proposed polarity."""
+    text = _NAMES.sub("", text)
+    negations = 0
+    if proposed.meaning == "authorized_without_sponsorship":
+        text = _WITHOUT_SPONSOR.sub(" ", text)  # part of the meaning, not a reversal
+    elif proposed.meaning == "needs_sponsorship":
+        text, negations = _WITHOUT_SPONSOR.subn(" sponsorship ", text)
+    negations += len(_NEGATION.findall(text))
+    if _DOUBT.search(text) or negations > 1:
+        return False
+    return proposed.polarity == ("negative" if negations else "positive")
+
+
 def guard(field: Field, proposed: Meaning) -> Meaning:
     """The proposal if it is safe to use for this field, else `UNKNOWN`. For cache, rule and AI alike."""
     kind = KINDS.get(proposed.meaning)
-    if kind is None or not field.label.strip() or proposed.polarity not in (None, "positive", "negative"):
+    if kind is None or not field.label.strip():
         return UNKNOWN
     text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
 
+    # The label alone must support a legal meaning: help text cannot lend it the words.
+    label = decode(field.label)
+    if not all(re.search(pattern, label, re.I | re.S) for pattern in REQUIRED.get(proposed.meaning, ())):
+        return UNKNOWN
     sponsorship = re.search(r"sponsor|\bvisas?\b", text, re.I)
     any_employer = re.search(r"\bany employer\b", text, re.I)
     if proposed.meaning == "work_authorized" and (sponsorship or any_employer):
-        return UNKNOWN
-    if proposed.meaning == "needs_sponsorship" and not sponsorship:
-        return UNKNOWN
-    if proposed.meaning == "authorized_without_sponsorship" and not (sponsorship or any_employer):
         return UNKNOWN
     if proposed.meaning == "needs_sponsorship" and re.search(
             r"(?:authori[sz]ed|eligible|entitled|permitted) to (?:\w+ )?work", text, re.I):
@@ -227,12 +275,11 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     if proposed.country == "SELECTED" and not field.context:
         return UNKNOWN
 
-    negated = bool(_NEGATION.search(re.sub(r"\bnon[- ]", "", text, flags=re.I)))
-    if proposed.polarity == ("positive" if negated else "negative"):
+    if proposed.polarity is not None and not _direction_holds(proposed, text):
         return UNKNOWN
     if proposed.meaning in WORK_STATUS and proposed.polarity is None:
         return UNKNOWN
-    yes_no = {o.label.strip().lower() for o in field.options} == {"yes", "no"}
+    yes_no = {o.label.strip().lower() for o in field.options} >= {"yes", "no"}
     if kind == "legal" and yes_no and proposed.polarity is None:
         return UNKNOWN
     return proposed
