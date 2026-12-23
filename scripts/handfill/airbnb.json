@@ -1,0 +1,150 @@
+{
+ "company": "airbnb",
+ "job_id": "8474208",
+ "fields": [
+  {
+   "label": "First Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "first_name"
+    }
+   ],
+   "value": "Jordan"
+  },
+  {
+   "label": "Last Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "last_name"
+    }
+   ],
+   "value": "Sample"
+  },
+  {
+   "label": "Email",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "email"
+    }
+   ],
+   "value": "jordan.sample@example.com"
+  },
+  {
+   "label": "Country",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "country"
+    }
+   ],
+   "value": "United States +1",
+   "shows": "+1"
+  },
+  {
+   "label": "Phone",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "phone"
+    }
+   ],
+   "value": "(415) 555-0132"
+  },
+  {
+   "label": "Location (City)",
+   "control": "typeahead",
+   "locators": [
+    {
+     "by": "id",
+     "value": "candidate-location"
+    }
+   ],
+   "query": "San Francisco",
+   "value": "San Francisco, California"
+  },
+  {
+   "label": "Resume",
+   "control": "file",
+   "locators": [
+    {
+     "by": "id",
+     "value": "resume"
+    }
+   ]
+  },
+  {
+   "label": "How did you hear about this job?",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_71584008"
+    }
+   ],
+   "value": "Social media (Facebook, LinkedIn, Twitter, Instagram)"
+  },
+  {
+   "label": "Legally authorized to work",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_71584013"
+    }
+   ],
+   "value": "Yes, I am currently legally authorized to work in the country where the job is located."
+  },
+  {
+   "label": "Require sponsorship",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_71584014"
+    }
+   ],
+   "value": "No, I do not and will not require immigration sponsorship to legally work in the country where the job is located."
+  },
+  {
+   "label": "Candidate Privacy Policy",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_71584015"
+    }
+   ],
+   "value": "I acknowledge that I have read and understood the Airbnb Candidate Privacy Policy."
+  },
+  {
+   "label": "Subject to non-compete",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_71584016"
+    }
+   ],
+   "value": "No"
+  },
+  {
+   "label": "Ever worked for Airbnb",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_71584017"
+    }
+   ],
+   "value": "No"
+  }
+ ]
+}
