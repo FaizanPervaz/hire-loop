@@ -1,0 +1,249 @@
+{
+  "schema": 1,
+  "url": "https://jobs.lever.co/matchgroup/eee3f501-72ed-4d28-a25b-8a18288a60d6/apply",
+  "site_type": "lever",
+  "company": "matchgroup",
+  "job_id": "eee3f501-72ed-4d28-a25b-8a18288a60d6",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa1",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "LinkedIn profile",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Full name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Pronouns",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Current location",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Current company",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Northwind Example Labs"
+      ]
+    },
+    {
+      "label": "LinkedIn URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "GitHub URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://github.example.com/jordan-sample"
+      ]
+    },
+    {
+      "label": "Portfolio URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "https://jordan-sample.example.com",
+        ""
+      ]
+    },
+    {
+      "label": "Other website",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "https://jordan-sample.example.com",
+        ""
+      ]
+    },
+    {
+      "label": "Where did you first hear about this job?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "LinkedIn - Job Posting",
+        "LinkedIn - Company Post",
+        "LinkedIn - Employee Post"
+      ]
+    },
+    {
+      "label": "Will you require a reasonable accommodation to complete the hiring process which may include technical testing, virtual and in-person style interviews?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Are you located in the NYC area?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "If you answered no to the above question, are you open to relocating?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Are you willing to come into the NYC office during the week (3 days) according to our hybrid policy?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Are you authorized to work in the United States?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Will you now or in the future require our company to file a petition or application for employment - based immigration status on your behalf to begin or continue employment with our company? If you currently have nonimmigrant status, for example F-1 or H-1, your answer to this question should be \"yes.\"",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "What are your pronouns?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "I identify my ethnicity as Select all that apply",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "I prefer not to disclose"
+      ]
+    },
+    {
+      "label": "What gender do you most closely identify as?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "I prefer not to disclose"
+      ]
+    },
+    {
+      "label": "Do you identify as part of the LGBTQIA+ community?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "I prefer not to disclose",
+        ""
+      ]
+    },
+    {
+      "label": "By applying for this position, you acknowledge that your personal data will be processed for the purpose of considering you for employment as per Match Group's Privacy Policy. I consent to the retention of my personal data for the purpose of considering me for employment for an additional 2 years (i.e. 4 years total). I understand I may withdraw my consent at any time.",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    }
+  ],
+  "appears_after": []
+}

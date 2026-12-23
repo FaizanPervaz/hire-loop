@@ -71,7 +71,7 @@ _NAMES = re.compile(r"\bnon[- ](?=compet|solicit|disclos)", re.I)
 _WITHOUT_SPONSOR = re.compile(r"\bwithout\b[^.?!]{0,60}?sponsor\w*", re.I)
 
 # What a label must say before a legal meaning may be accepted: every pattern of the entry.
-_ALLOWED = r"\b(?:authori[sz]ed|authori[sz]ation|eligible|entitled|permitted|right|able)\b"
+_ALLOWED = r"\b(?:authori[sz]ed|authori[sz]ation|eligible|entitled|permitted|right to|legally able)\b"
 _WORK = r"\bwork"
 _GOVERNMENT = r"\bgovernment"
 REQUIRED = {
