@@ -349,7 +349,7 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - A command line over 32,000 characters is refused as `other` before the CLI starts.
 - `api` cost is the token counts times a price table in `ai.py`, which holds the model, a price per token type, the source page and the date read. A model not in the table has cost null, shown as "unknown", never 0.
 
-**The baseline's steps.** Each `baseline_step` prompt is JSON with `task`, `profile`, `page` and `history`. The reply is a batch of actions, meant to cover the whole page: `fill` a listed field, `search` a list too long to send (over 50 options), `next` page, `done` or `stop`; there is no click. It ends on `done`, `stop`, 25 steps, or 2 steps in a row in which nothing worked. It uses the agent's code to open, read, list options and fill.
+**The baseline's steps.** Each `baseline_step` prompt is JSON with `task`, `profile`, `page` and `history`. The reply is a batch of actions, meant to cover the whole page: `fill` a listed field, `search` a list too long to send (over 50 options), `next` page, `done` or `stop`; there is no click. `profile` holds every part of the profile the agent answers from, skills included. `page` carries each field's help text, and the options of a field already filled and read back are not sent again (`search` still finds them). It ends on `done`, `stop`, 25 steps, or 2 steps in a row in which nothing worked. It uses the agent's code to open, read, list options and fill.
 
 ## 9. Submit guard
 

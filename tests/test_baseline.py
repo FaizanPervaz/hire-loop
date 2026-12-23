@@ -2,15 +2,18 @@
 
 import json
 import threading
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from experiments import token_split
 from experiments.local_form import PATH
 from experiments.local_form.__main__ import make_server
-from hireloop import ai, baseline
+from hireloop import ai, baseline, profile as profiles
 from hireloop.browser import open_page
 from hireloop.runlog import read_run
+from hireloop.types import Field, Locator, Option
 
 TOKENS = {"input_tokens": 100, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 20}
 
@@ -108,3 +111,57 @@ def test_nothing_that_learns_is_imported():
     source = Path(baseline.__file__).read_text(encoding="utf-8")
     imports = [line for line in source.splitlines() if line.startswith(("from ", "import "))]
     assert not [x for x in imports if any(n in x for n in ("cache", "repair", "scoring", "meanings", "bandit"))]
+
+
+def stub(page, **parts):
+    """A Baseline on a blank page, with the parts under test replaced."""
+    agent = baseline.Baseline(page, "https://example.com", profiles.load("profiles/test.json"),
+                              Path("profiles/test.json"), SimpleNamespace(write=lambda *a, **k: None))
+    agent.frame = None
+    for name, value in parts.items():
+        setattr(agent, name, value)
+    return agent
+
+
+def field(control="text", help=""):
+    return Field(key="k", label="Q", control=control, section="", required=True,
+                 options=(Option("A"), Option("B")) if control == "multiselect" else (), options_complete=True,
+                 locators=(Locator("id", "q"),), frame=(), help=help)
+
+
+def test_help_text_is_sent_when_there_is_some(page):
+    page.set_content("<p>form</p>")
+    for text in ("Select all that apply.", ""):
+        agent = stub(page, read=lambda job: [field(help=text)], list_options=lambda f: f, current=lambda f: "")
+        item = agent.observe(None)[1]["fields"][0]
+        assert item.get("help") == (text or None)
+
+
+def test_every_answer_section_of_the_profile_is_sent_and_done_fields_are_not_resent(page, tmp_path, monkeypatch):
+    seen = []
+
+    def reply(view):
+        seen.append(view)
+        return fill_required(view)
+
+    end, lines = apply(page, tmp_path, monkeypatch, reply)
+    prompts = [json.loads(x["prompt"]) for x in lines if x["event"] == "ai_call"]
+    sections = set(json.loads(Path("profiles/test.json").read_text(encoding="utf-8"))) - {"schema", "id", "fictional"}
+    assert {("answer_book" if name == "saved_answers" else name) for name in prompts[0]["profile"]} == sections
+    with_options = [f["field"] for f in seen[0]["fields"] if f["required"] and "options" in f]
+    assert with_options and not any("options" in seen[1]["fields"][n] for n in with_options)
+    assert all("value" not in h for h in prompts[1]["history"] if h["result"] == "ok")
+
+
+@pytest.mark.parametrize("shown, expected", [(["A", "B"], "ok"), (["A"], "readback differs")])
+def test_a_second_pick_in_a_multiselect_is_not_a_failure(page, shown, expected):
+    agent = stub(page, fill=lambda f, answer, option: (False, "open_then_pick", [option.label], shown))
+    assert agent.act({"do": "fill", "field": 0, "value": "B"}, [field("multiselect")]) == expected
+    assert list(agent.results.values()) == [expected == "ok"]
+
+
+@pytest.mark.parametrize("ticked, expected", [(True, "still ticked"), (False, "ok")])
+def test_a_box_set_to_no_reports_what_the_box_shows(page, ticked, expected):
+    agent = stub(page)
+    agent.controls.read = lambda control, spec, frame: ticked
+    assert agent.act({"do": "fill", "field": 0, "value": "no"}, [field("checkbox")]) == expected
