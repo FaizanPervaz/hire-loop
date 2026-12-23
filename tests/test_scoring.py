@@ -83,3 +83,17 @@ def test_the_command_writes_each_decision_and_its_reason_to_a_log(tmp_path, caps
     (step,) = [x for x in read_run(new)[0] if x["event"] == "step"]
     assert (step["kind"], step["method"], step["detail"]["action"]) == ("choose", "open_then_pick", "promote")
     assert "20/20" in step["detail"]["reason"] and "promote" in capsys.readouterr().out
+
+
+def test_the_locator_a_fill_used_is_scored_as_its_own_step(tmp_path):
+    log = RunLog(tmp_path)
+    log.write("run_start", agent="experiment", job={"site_type": "greenhouse"})
+    for _ in range(12):
+        log.write("step", kind="fill", method="open_then_pick", ok=True, ms=5,
+                  detail={"control": "combobox", "locator": "label"})
+    log.write("step", kind="fill", method="open_then_pick", ok=True, ms=5,
+              detail={"control": "combobox", "locator": "xpath"})
+    log.end(outcome="ready")
+    records = collect(tmp_path)
+    assert list(records[("greenhouse", "find:combobox")]) == ["label"]
+    assert [d.method for d in decide(records) if d.step == "find:combobox"] == ["label"]

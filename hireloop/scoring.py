@@ -16,6 +16,7 @@ Z = 1.96  # 95%
 FLOOR = 0.75  # 12 of 12 reaches it, 11 of 11 does not
 WINDOW = 20  # recent attempts counted, so that a drop in success shows
 AGENTS = frozenset({"learn", "experiment"})
+LOCATORS = ("id", "name", "test_id", "label", "role", "css")
 METHODS = {  # the methods controls.py has, by control
     "text": ("set_value",), "textarea": ("set_value",), "date": ("set_value",),
     "select": ("select_option",),
@@ -62,9 +63,11 @@ def collect(runs_dir) -> dict:
             control, method = detail.get("control"), line.get("method")
             if line.get("event") != "step" or line.get("kind") != "fill" or method not in METHODS.get(control, ()):
                 continue
-            step = records.setdefault((site, f"fill:{control}"), {})
-            step.setdefault(method, []).append(
-                (line.get("ok") is True, detail.get("tokens") or 0, line.get("ms") or 0))
+            attempt = (line.get("ok") is True, detail.get("tokens") or 0, line.get("ms") or 0)
+            records.setdefault((site, f"fill:{control}"), {}).setdefault(method, []).append(attempt)
+            if detail.get("locator") in LOCATORS:
+                step = records.setdefault((site, f"find:{control}"), {})
+                step.setdefault(detail["locator"], []).append(attempt)
     return records
 
 
