@@ -151,3 +151,18 @@ def test_nul_is_not_a_terminal():
 
     with open(os.devnull) as nothing:
         assert not at_terminal(nothing)
+
+
+def test_a_search_box_shows_matches_and_takes_a_number(tmp_path):
+    said, asked = [], []
+    p = person(tmp_path, "zzz", "uni", "2", said=said)
+
+    def matches(question, typed):
+        asked.append(typed)
+        return [] if typed == "zzz" else [f"University {n}" for n in range(14)]
+
+    p.matches = matches
+    f = field("School", control="combobox", complete=False)
+    assert p.ask([Question(f, "no answer", False)]) == [Option("University 1")]
+    assert asked == ["zzz", "uni"] and "  Nothing matches." in said and "  10. University 9" in said
+    assert not any("11." in line for line in said)
