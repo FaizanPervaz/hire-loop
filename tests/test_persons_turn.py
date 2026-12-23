@@ -34,6 +34,8 @@ def site():
 
         def do_GET(self):
             loaded.append(self.path)
+            if "email=" in self.path or self.headers.get("Upgrade") or self.path.startswith("/away"):
+                sent.append("GET")
             self.reply(FORM if "jobs" in self.path else b"ok")
 
         def do_POST(self):
@@ -67,7 +69,8 @@ def test_nothing_the_page_does_can_send_during_the_persons_turn(site, tmp_path):
 
         run(page, url, tmp_path, Person(lambda q: "Quux", during=press_everything))
         assert sent == []
-        page.evaluate("fetch('/sent', {method: 'POST'})")  # the agent's own turn is open again
+        page.evaluate("fetch('/other', {method: 'POST'})")  # the agent's own turn is open again
+        page.evaluate("fetch('/sent', {method: 'POST'}).catch(() => {})")  # but not for a refused address
         page.wait_for_timeout(500)
         assert sent == ["POST"]
     log = next((tmp_path / "runs").glob("*.jsonl")).read_text(encoding="utf-8")
@@ -91,3 +94,22 @@ def test_the_page_stays_alive_while_the_terminal_waits(site, tmp_path):
         person = Slow()
         run(page, url, tmp_path, person)
     assert "/later" in person.seen and sent == []
+
+
+@pytest.mark.parametrize("script", [
+    "fetch('/s?email=jordan.sample@example.com')",
+    "new Image().src = '/s?email=jordan.sample%40example.com'",
+    "location.href = '/away'",
+    "new WebSocket(location.origin.replace('http', 'ws') + '/ws')",
+    "setInterval(() => fetch('/sent', {method: 'POST'}).catch(() => {}), 200)",
+])
+def test_neither_a_get_with_the_applicants_data_nor_a_socket_nor_a_retry_gets_out(site, tmp_path, script):
+    url, sent, _ = site
+    with open_page() as page:
+        def act():
+            page.evaluate(f"() => {{ {script} }}")
+            page.wait_for_timeout(600)
+
+        run(page, url, tmp_path, Person(lambda q: None, during=act))
+        page.wait_for_timeout(700)
+        assert sent == [] and page.url == url
