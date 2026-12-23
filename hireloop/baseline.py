@@ -12,6 +12,7 @@ import sys
 import time
 from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 
 from hireloop import ai, profile as profiles, success
 from hireloop.agent import ANY_SUBMIT, SUBMIT, Run, Stop, _git_sha, job_of
@@ -57,7 +58,9 @@ class Baseline(Run):
     """One application with the AI deciding every step."""
 
     def __init__(self, page, url, profile, profile_path, log):
-        super().__init__(page, url, None, profile, profile_path, log, False)
+        # The agent's list_options asks its cache for a learned method: the baseline has learned none.
+        no_cache = SimpleNamespace(method=lambda job, step: None)
+        super().__init__(page, url, no_cache, profile, profile_path, log, False)
         self.results: dict = {}  # (page, key, occurrence) -> readback ok
         self.pages_filled = True
         self.page_number = 0
@@ -75,7 +78,7 @@ class Baseline(Run):
         for field in self.read(job):
             ident = (self.page_number, field.key, field.occurrence)
             if ident not in self._options:
-                self._options[ident] = self.list_options(field)
+                self._options[ident] = self.list_options(job, field)
             fields.append(self._options[ident])
         view = []
         for number, field in enumerate(fields):
@@ -140,7 +143,6 @@ class Baseline(Run):
             except Exception:
                 return "could not be read"
             if ticked:
-                self.results[ident] = False
                 return "still ticked"
             return "ok"
         if field.control == "file":
