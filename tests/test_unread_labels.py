@@ -68,3 +68,17 @@ def test_a_nameless_group_is_never_sent_to_the_ai_or_answered(page, monkeypatch,
         assert end["outcome"] == "needs_person", end["reason"]
         assert not page.locator("#g1").is_checked() and not page.locator("#g2").is_checked()
     assert not {"Yes", "No", ""} & set(asked)
+
+
+@pytest.mark.parametrize("label", ["Select", "Select...", "Choose...", "Please select", "Select one", "Type here...",
+                                   "Start typing...", "Search", "Enter ...", "Enter text…", "dd/mm/yyyy",
+                                   "MM/DD/YYYY", "Select an option"])
+def test_a_placeholder_is_not_a_question(label):
+    assert not meanings.is_question(field(label, ()))
+    assert meanings.guard(field(label, ()), Meaning("willing_onsite", polarity="positive")) == meanings.UNKNOWN
+
+
+@pytest.mark.parametrize("label", ["Select the office you prefer", "Search experience (years)",
+                                   "Enter your LinkedIn URL", "Which dates can you start?"])
+def test_a_question_that_begins_like_a_placeholder_still_is_one(label):
+    assert meanings.is_question(field(label, ()))
