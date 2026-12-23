@@ -1,10 +1,12 @@
 """The learning agent: a first run and a repeat are the same code (spec §2, systemdesign §10)."""
 
+import contextlib
 import hashlib
 import json
 import re
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -169,6 +171,26 @@ def option_map(field, proposed: dict) -> dict:
         ok = value in ("yes", "no", "decline") or re.fullmatch(r"[A-Z]{2}", value)
         mapped[key] = value if ok else canonical_of(option.label)
     return mapped
+
+
+def _while_pumping(page, ask, prompt: str):
+    """Read a line on a side thread while the browser is served: request blocking only runs inside a
+    Playwright call, and a plain ``input`` would freeze every load on the page."""
+    result: dict = {}
+
+    def read():
+        try:
+            result["line"] = ask(prompt)
+        except BaseException as stopped:  # end of input and Ctrl+C belong to the caller
+            result["error"] = stopped
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    while thread.is_alive():
+        page.wait_for_timeout(100)
+    if "error" in result:
+        raise result["error"]
+    return result["line"]
 
 
 class Run:
@@ -516,6 +538,37 @@ class Run:
         if still:
             raise Stop("needs_person", "; ".join(f"{q.why}: {q.field.label}" for q in still)[:600])
 
+    @contextlib.contextmanager
+    def persons_turn(self):
+        """While the person has the turn the page may load, never send: only GET and HEAD leave it."""
+        blocked: list[str] = []
+
+        def only_load(route):
+            request = route.request
+            if request.method in ("GET", "HEAD"):
+                route.fallback()
+                return
+            blocked.append(f"{request.method} {urlsplit(request.url).hostname}")  # never the content
+            route.abort()
+
+        context, ask_line = self.page.context, getattr(self.person, "ask_line", None)
+        context.route("**/*", only_load)
+        if ask_line:
+            self.person.ask_line = lambda prompt: _while_pumping(self.page, ask_line, prompt)
+        try:
+            with self.log.paused():
+                yield
+        finally:
+            if ask_line:
+                self.person.ask_line = ask_line
+            try:
+                self.page.wait_for_timeout(300)  # whatever is waiting is delivered while still blocked
+                context.unroute("**/*", only_load)
+            except Exception:  # the window was closed
+                pass
+            for what in blocked:
+                self.log.write("error", message=f"blocked while it was your turn: {what}")
+
     def ask_person(self, job: Job) -> None:
         """Put all waiting questions to the person at once and fill exactly what they chose."""
         batch, self.waiting = [], self.waiting
@@ -528,7 +581,7 @@ class Run:
             return
         self.check_wall()
         started = time.monotonic()
-        with self.log.paused():
+        with self.persons_turn():
             replies = list(self.person.ask(batch))
         self.helped = True
         self.check_wall()
@@ -539,7 +592,9 @@ class Run:
             elif reply is None or not self.apply_reply(job, question, reply):
                 self.leave_unanswered(question)
         if on_page:  # only after the terminal replies, so the two never type at the same time
-            with self.log.paused():
+            print("Nothing can be sent while you work in the browser: a search box that needs to send will "
+                  "not work.", file=sys.stderr)
+            with self.persons_turn():
                 self.person.wait_in_browser(on_page)
             self.check_wall()
             for question in on_page:

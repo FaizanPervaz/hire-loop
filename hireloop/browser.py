@@ -40,7 +40,7 @@ def open_page(headed: bool = False) -> Iterator[Page]:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=not headed)
         try:
-            context = browser.new_context(viewport={"width": 1280, "height": 900})
+            context = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
             context.add_init_script(SUBMIT_BARRIER)
             yield context.new_page()
         finally:
