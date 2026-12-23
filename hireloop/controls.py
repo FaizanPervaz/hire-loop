@@ -51,6 +51,17 @@ def _same(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def _extends(label: str, wanted: str) -> bool:
+    """True when label is wanted followed by an explanation, never a different word or answer.
+
+    A bare yes or no must be followed by punctuation: "No preference" is not "No".
+    """
+    if not label.startswith(wanted):
+        return False
+    after = r"\s*[,.;:(\u2013\u2014-]" if wanted in ("yes", "no") else r"\W"
+    return re.match(after, label[len(wanted):]) is not None
+
+
 class Controls:
     """The control layer for one page."""
 
@@ -148,7 +159,7 @@ class Controls:
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
 
     def _pick(self, box: Locator, option: str, frame: list[str] | None) -> str:
-        """Click the option of box's open list: the exact label, else the only one starting with it. Return its label."""
+        """Click the option of box's open list: the exact label, else the only one that extends it. Return its label."""
         scope = self._scope(frame or [])
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
@@ -156,7 +167,7 @@ class Controls:
         for _ in range(int(self.timeout_ms / 100)):
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
-            starts = [i for i, t in enumerate(labels) if t.startswith(wanted)]
+            starts = [i for i, t in enumerate(labels) if _extends(t, wanted)]
             hits = exact or starts
             if len(hits) == 1:
                 chosen = options.nth(hits[0])

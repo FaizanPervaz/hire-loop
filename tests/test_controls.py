@@ -144,3 +144,32 @@ def test_captcha_challenge_inside_an_embedded_form_is_detected(controls):
     controls.page.set_content(f'<iframe id="emb" srcdoc="{inner}"></iframe>')
     controls.page.wait_for_timeout(500)
     assert controls.captcha_shown() is True
+
+
+def offer(controls, *labels):
+    """A dropdown offering exactly these labels."""
+    items = "".join(f"<li role=option>{label}</li>" for label in labels)
+    controls.page.set_content(f'<input id="q" role="combobox" aria-expanded="true" aria-controls="l"><ul id="l">{items}</ul>')
+
+
+@pytest.mark.parametrize("wanted,offered", [
+    ("No", ["Yes", "Not applicable"]),
+    ("No", ["Yes", "No preference"]),
+    ("Yell", ["Yellow"]),
+    ("Male", ["Female"]),
+])
+def test_a_partial_word_or_another_answer_is_never_picked(controls, wanted, offered):
+    offer(controls, *offered)
+    with pytest.raises(ControlError):
+        controls.open_then_pick(at("q"), wanted)
+
+
+@pytest.mark.parametrize("wanted,label", [
+    ("No", "No, I do not require sponsorship"),
+    ("Yes", "Yes (authorized)"),
+    ("Social media", "Social media (Facebook, LinkedIn)"),
+    ("I acknowledge", "I acknowledge that I have read it."),
+])
+def test_an_answer_followed_by_its_explanation_is_picked(controls, wanted, label):
+    offer(controls, "Something else", label)
+    assert controls.open_then_pick(at("q"), wanted) == label
