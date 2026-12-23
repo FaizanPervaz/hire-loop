@@ -174,6 +174,12 @@ The guard checks every proposed meaning, whether it came from the cache, a rule 
 
 Known bound: a city is not read as a country, so a `JOB` proposal for a question that names only a city passes the guard. The rules do not propose one.
 
+### Rules
+
+The plain rules answer without an AI call. Each one matches a whole normalised label, so a label that carries a second question, another consent or a condition matches no rule and goes to the AI or stops. "But not limited to" reverses nothing and is not read as a negation. A link in brackets is not part of the question.
+
+A consent box is read as `privacy_ack` or `truth_certification` only when its label has the words for it (privacy, personal data, collecting or processing data; true, accurate or complete information) and neither label nor help text asks for anything else: arbitration, a waiver, a background or credit check, a non-compete, marketing or promotions, messages or texts, sharing with partners or third parties, a talent community or future opportunities, an AI tool, recording.
+
 ### Status questions: the AI alone is not enough
 
 The guard checks that a question is on the right topic and that nothing contradicts the meaning. It cannot tell that the AI misread a question whose words fit: "Is your work authorization expired?" contains every word of an authorization question. So for questions about a person's status there is a stricter rule.
@@ -206,6 +212,8 @@ The guard checks that a question is on the right topic and that nothing contradi
 - `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
+
+**Work-status options.** Where the options of a status question add words to "yes" or "no", `meanings.work_status_option` picks only the one option that is wholly true: its first word is the answer, and what follows claims something the profile's status for that country confirms (no restriction, a need for sponsorship now or later, no need, authorized). Wording it does not understand, a missing status fact, or two true options give no pick, and the run stops for a person.
 
 ## 5. Cache
 

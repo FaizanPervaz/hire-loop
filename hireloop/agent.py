@@ -12,9 +12,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from hireloop import ai, cache, meanings, profile as profiles, success
 from hireloop.browser import open_page
-from hireloop.controls import Controls
+from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
-from hireloop.runlog import RunLog
+from hireloop.runlog import RunLog, counter_text
 from hireloop.text import normalise, refers_back
 from hireloop.types import Job, Meaning, Option
 
@@ -139,6 +139,7 @@ class Run:
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
+        self.site_known = False
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
@@ -188,10 +189,16 @@ class Run:
             fields.append(field)
         return fields
 
-    def list_options(self, field):
+    def list_options(self, job: Job, field):
         if field.control not in ("combobox", "multiselect"):
             return field
+        # What filled this field on a good run decides its kind, so a slow page cannot change the path.
+        known = self.snap.method(job, f"fill:{field.key}")
+        if known and known[0] == "type_then_pick":
+            return replace(field, control="typeahead", options_complete=False)
         labels = self.controls.list_options(self.spec(field), self.frame)
+        if not labels and known:
+            raise Stop("failed", f"dropdown did not open: {field.label}"[:300])
         if not labels:
             return replace(field, control="typeahead", options_complete=False)
         return replace(field, options=tuple(Option(label) for label in labels),
@@ -271,8 +278,14 @@ class Run:
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
         return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
 
-    def choose(self, field, answer, saved: dict):
-        """The one offered option for this answer, or None."""
+    def choose(self, job: Job, field, meaning: Meaning, answer, saved: dict):
+        """The one offered option for this answer, or None.
+
+        A yes or no about work status is picked only when everything the option says is true.
+        """
+        if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
+            country = job.country if meaning.country == "JOB" else meaning.country
+            return meanings.work_status_option(field, answer, self.profile.work_status.get(country, {}))
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -301,6 +314,11 @@ class Run:
             controls.set_file(spec, path, frame)
             self.page.wait_for_timeout(3000)
             shown = controls.scope(frame).get_by_text(path.name, exact=True).filter(visible=True).count() > 0
+            if not shown:  # a page need not print the name: ask the input what it holds
+                try:
+                    shown = controls.read("file", spec, frame) == [path.name]
+                except ControlError:
+                    pass
             return shown, "set_file", path.name, path.name if shown else "file name not shown"
         if control in ("radio", "checkbox_group"):
             target = [{"by": "id", "value": option.dom_id}]
@@ -345,52 +363,70 @@ class Run:
             self.check_wall()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
-            fields = [self.list_options(f) for f in fields]
+            fields = [self.list_options(job, f) for f in fields]
             self.step("read", "page", "rule", detail={"fields": len(fields)})
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
                      (m, how, level, saved) for f, (m, how, level, saved) in zip(fields, found)]
             ask = []
             for index, (field, (meaning, _, _, saved)) in enumerate(zip(fields, found)):
+                if self.site_known and not field.required:
+                    continue  # on a known site an optional question is never worth a call
                 if meaning is None:
                     ask.append(index)
                     continue
                 answer, _ = self.answer(job, field, meaning)
+                # Options already bought are not bought again, even when none of them fits the answer.
                 if answer and self.needs_options(field) and field.options_complete \
-                        and not self.choose(field, answer, saved):
+                        and any(normalise(o.label, "") not in saved for o in field.options) \
+                        and not self.choose(job, field, meaning, answer, saved):
                     ask.append(index)
             if ask:
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
+                    field = fields[index]
                     known, method, level, _ = found[index]
                     if known is None:
                         found[index] = (meaning, "ai", None, options)
+                        self.remember(job, field, meaning, options)
                     elif known.meaning not in WORK_STATUS:
                         # The AI was asked for the options only: the meaning keeps its source.
                         found[index] = (known, method, level, options)
+                        self.remember(job, field, known, options)
+            found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
         raise Stop("failed", "fields kept appearing")
+
+    def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
+        """Queue a paid reading for saving at once: the run may stop before it reaches the field.
+
+        A required question left without an answer is not kept, so it is asked again next time.
+        """
+        if field.required and (meaning.meaning == "unknown" or meaning.meaning in WORK_STATUS) \
+                and not self.profile.book_answer(field.key, job.company):
+            return
+        if meaning.meaning in WORK_STATUS and field.options_complete:
+            options = self.work_status_options(field)
+        self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         if method == "ai" and meaning.meaning in WORK_STATUS:
             if field.required:
                 raise Stop("needs_person", f"work-status question read only by the AI: {field.label}"[:300])
-            # Left blank, which states nothing, and saved as unknown so it is not paid for again.
-            self.learned.append((field, meanings.UNKNOWN, {}, "ai"))
+            # Left blank, which states nothing; the cache keeps it as unknown so it is not paid for again.
             self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"})
             return
         options = saved or option_map(field, {})
-        # Rules are free to run again. A required question the AI could not place is asked again next time.
-        if method == "ai" and not (field.required and meaning.meaning == "unknown"):
-            self.learned.append((field, meaning, options, method))
         answer, how = self.answer(job, field, meaning)
         if answer and answer.canonical == "yes" \
                 and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
                 and self.from_ai(field, method) and not meanings.ai_may_agree(field, meaning):
             answer, how = None, "skip"  # required: stops for a person; optional: left unticked
-        option = self.choose(field, answer, saved) if answer and self.needs_options(field) else None
+        option = self.choose(job, field, meaning, answer, saved) if answer and self.needs_options(field) else None
+        if answer and field.control == "typeahead" and meaning.meaning in WORK_STATUS:
+            answer = None  # a typed search could pick a longer, untrue option
         self.step("answer", field.key, how, ok=answer is not None)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
             return
@@ -410,6 +446,7 @@ class Run:
         self.readbacks.append(ok)
         if ok:
             self.seen.append((field, meaning))
+            self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error})
@@ -422,7 +459,10 @@ class Run:
     def learn(self, job: Job, keys: list[str]) -> None:
         standard = {}
         for field, meaning, options, learned_by in self.learned:
-            self.snap.learn_question(field, meaning, options, learned_by)
+            try:  # one refused entry must not lose the others that were paid for
+                self.snap.learn_question(field, meaning, options, learned_by)
+            except cache.CacheError as refused:
+                self.log.write("error", message=f"not saved: {field.key}: {refused}"[:300])
         for field, meaning in self.seen:
             ident = next((at.value for at in field.locators if at.by == "id"), "")
             if ident and not ident.startswith("question_") and not ident.isdigit() \
@@ -435,7 +475,8 @@ class Run:
         if job.site_type == "greenhouse":
             recipe["form_url"] = GREENHOUSE_FORM
         self.snap.learn_site(job.site_type, recipe)
-        self.snap.learn_job(job, keys)
+        if keys:  # a stopped run does not know the whole form
+            self.snap.learn_job(job, keys)
 
 
 def _git_sha() -> str:
@@ -458,6 +499,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
+        agent.site_known = known
         log.write("run_start", agent="learn", url=url, job=asdict(job), cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
@@ -495,4 +537,5 @@ def command(args) -> int:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai, counter=sys.stderr)
     print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
+    print(counter_text(end, end["duration_ms"] / 1000))
     return {"ready": 0, "needs_person": 2}.get(end["outcome"], 1)

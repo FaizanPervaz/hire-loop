@@ -223,7 +223,7 @@ def test_guard_refuses_a_polarity_that_is_neither_value():
 
 
 def test_every_legal_meaning_has_required_words():
-    assert set(REQUIRED) == {name for name, kind in KINDS.items() if kind == "legal"}
+    assert set(REQUIRED) == {n for n, kind in KINDS.items() if kind == "legal"} | {"privacy_ack", "truth_certification"}
 
 
 def yes_no(meaning, country=None, when=None, employer=None):

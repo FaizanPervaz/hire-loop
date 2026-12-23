@@ -6,7 +6,7 @@
     "first_name": "Jordan", "last_name": "Sample", "full_name": "Jordan Sample", "preferred_name": "Jordan",
     "email": "jordan.sample@example.com", "phone": "+1 415 555 0132",
     "city": "San Francisco", "state": "California", "postal_code": "94105",
-    "current_location": "San Francisco, California, United States", "country_of_residence": "US",
+    "current_location": "San Francisco, California, United States", "country_of_residence": "US", "phone_country": "US",
     "linkedin": "https://www.linkedin.example.com/in/jordan-sample",
     "github": "https://github.example.com/jordan-sample",
     "website": "https://jordan-sample.example.com",
