@@ -77,11 +77,13 @@ _WITHOUT_SPONSOR = re.compile(r"\bwithout\b[^.?!]{0,60}?sponsor\w*", re.I)
 _ALLOWED = r"\b(?:authori[sz]ed|authori[sz]ation|eligible|entitled|permitted|right to|legally able)\b"
 _WORK = r"\bwork"
 _GOVERNMENT = r"\bgovernment"
-# The only boxes a reading may tick. The label needs the words for it, and none that ask for something else.
+# A second net under `consent_understood`: a box that speaks of any of these is never ticked.
 _CONSENT_REFUSED = re.compile(
-    r"arbitrat|waiv|background|credit check|non[- ]?compet|marketing|promotion|\bmessag|\btexts?\b|\bsms\b|whatsapp"
-    r"|\bshar(?:e|ed|ing)\b|partners?\b|third part|talent (?:community|pool|network)|future (?:job |career )?"
-    r"(?:opening|opportunit|role|position)|\bai\b|artificial intelligence|record", re.I)
+    r"arbitrat|\bwaiv|background|credit (?:check|report)|non[- ]?compet|non[- ]?disclos|\bnda\b|marketing|promotion"
+    r"|\bmessag|\btexts?\b|\bsms\b|whatsapp|\bshar(?:e|ed|ing)\b|partners?\b|third[- ]part|talent (?:community|pool|network)"
+    r"|future (?:job |career )?(?:opening|opportunit|role|position|job)|\bai\b|artificial intelligence|\brecord"
+    r"|\bdrug|criminal|reference check|in touch|\bcontacted\b", re.I)
+
 REQUIRED = {
     "privacy_ack": (r"privacy|personal (?:data|information)|(?:collect|process)\w*\b.*\bdata",),
     "truth_certification": (r"\btrue\b|truthful|accurate|complete",
@@ -216,28 +218,75 @@ _PLAIN = {
 }
 # Consents. A label that also speaks of another consent is bundled, and no single meaning.
 _POLICY = rf"(?:{_CO}(?: s)? )?(?:(?:global )?(?:candidate|applicant) )?privacy (?:policy|notice|statement)"
-_CONSENT = {
-    "privacy_ack": [
-        r"processing of personal data",
-        rf"by selecting i agree i understand that the information i have provided as part of this job application "
-        rf"will be processed in accordance with {_POLICY}",
-        rf"by clicking the acknowledge button you acknowledge that {_CO} processes data in accordance with the "
-        rf"{_POLICY}",
-        rf"do you consent to {_CO} processing your personal information for the purpose of assessing your candidacy "
-        rf"for this position in accordance with {_POLICY}",
-        rf"(?:please (?:review and )?acknowledge (?:the )?(?:specific )?)?{_POLICY}"
-        r"(?: applicable to the country where you are applying)?",
-        rf"please review the linked document {_POLICY} and acknowledge that you have read it",
-        rf"i understand (?:that )?my application will be processed in accordance with {_POLICY}",
-    ],
-    "truth_certification": [
-        r"i certify that the (?:facts set forth|information (?:i )?(?:have )?(?:provided )?(?:contained )?)"
-        r"(?: ?in (?:this|my) (?:job )?application(?: for employment)?)? (?:is|are) true and (?:complete|correct)"
-        r"(?: to the best of my knowledge)?"
-        r"(?: i understand that (?:any )?(?:false|misleading) (?:statements?|information)(?: or omissions)?"
-        r" (?:may|will|can) (?:result in|lead to) (?:disqualification(?: from employment consideration)?"
-        r"|rejection|dismissal|termination)(?: or if employed in termination| or termination| or dismissal)?)?"],
-}
+# What a box may say and still be ticked without a person. Every word of the text must belong to one of these.
+_POLICY = (rf"(?:(?:the|our|this|{_CO}(?: s)?) )*(?:(?:global|candidate|applicant|job|recruitment|recruiting) )*"
+           r"(?:data )?(?:privacy|data protection) (?:policy|notice|statement)")
+_APPLICATION = r"(?:this|my|the) (?:job )?(?:application|candidacy)(?: for (?:this|the) (?:position|role|job))?"
+_PURPOSE = (rf"(?: (?:for the purposes? of(?: assessing)?|for|in connection with|as part of|to process) {_APPLICATION})?")
+_VERB = r"(?:read|reviewed|acknowledge|agree|consent|understand|understood|accept|confirm)"
+_LEAD = (r"(?:by (?:checking this box|selecting i agree|submitting (?:this|my) application"
+         r"|clicking (?:the )?(?:acknowledge )?button) )?(?:please )?(?:(?:i|you) )?(?:(?:have|hereby) )?")
+_HOLD = r"(?:collecting|collection|storing|storage|processing|use|using)(?: of)?"
+_PRIVACY_CLAUSES = [
+    _POLICY,
+    rf"{_LEAD}(?:review and )?{_VERB}(?: (?:and )?{_VERB})*(?: that i (?:have )?(?:read|reviewed)(?: and understood)?)?"
+    rf"(?: (?:to|with))? (?:the specific )?{_POLICY}(?: applicable to the country where you are applying)?",
+    rf"{_LEAD}(?:consent|agree) to (?:{_CO}(?: s)? )?(?:the )?{_HOLD}(?: (?:and )?{_HOLD})* (?:of )?(?:my )?"
+    r"(?:responses to the demographic data surveys(?: above)?|responses as personal data"
+    rf"|(?:personal )?(?:data|information)){_PURPOSE}(?: (?:in accordance with|as described in) {_POLICY})?",
+    rf"{_LEAD}(?:review and )?(?:acknowledge|understand|agree) (?:that )?(?:my application|the information i (?:have )?"
+    rf"provided as part of this job application) will be processed in accordance with {_POLICY}",
+    rf"by clicking the acknowledge button you acknowledge that {_CO} processes data in accordance with {_POLICY}",
+    rf"do you consent to {_CO} processing your personal information for the purpose of assessing your candidacy "
+    rf"for this position in accordance with {_POLICY}",
+    rf"please review the linked document(?: {_POLICY})? and acknowledge that you have read it",
+    r"processing of personal data",
+]
+_TRUE = r"(?:true|accurate|complete|correct)"
+_TRUTH_CLAUSES = [
+    r"(?:by (?:checking this box|submitting (?:this|my) application) )?i (?:hereby )?(?:certify|confirm|declare|attest)"
+    r" that (?:the |all (?:the )?)?(?:facts set forth|(?:information|answers|statements)"
+    r"(?: (?:i )?(?:have )?(?:given|provided|contained|submitted))?)"
+    r"(?: in (?:this|my) (?:job )?application(?: for employment)?)? (?:is|are) "
+    rf"{_TRUE}(?: (?:and )?{_TRUE})*(?: to the best of my knowledge)?"
+    r"(?: i understand that (?:any )?(?:false|misleading) (?:statements?|information)(?: or omissions)?"
+    r" (?:may|will|can) (?:result in|lead to) (?:disqualification(?: from employment consideration)?"
+    r"|rejection|dismissal|termination)(?: or if employed in termination| or termination| or dismissal)?)?",
+]
+# Options that add nothing to what the question says.
+_PLAIN_OPTIONS = {"yes", "no", "i agree", "agree", "i acknowledge", "acknowledge", "i accept", "accept", "confirm",
+                  "i confirm", "i consent", "acknowledge confirm", "select", ""}
+_CONSENT_CLAUSES = {"privacy_ack": _PRIVACY_CLAUSES, "truth_certification": _TRUTH_CLAUSES}
+
+
+def _company_in(field: Field) -> str:
+    """The company name the field's key left out of the label, or "". The guard is not told it."""
+    if "{company}" not in field.key:
+        return ""
+    pattern = re.escape(field.key).replace(re.escape("{company}"), "(?P<name>.+?)", 1)
+    found = re.fullmatch(pattern.replace(re.escape("{company}"), "(?P=name)"), normalise(field.label, ""))
+    return found["name"] if found else ""
+
+
+def consent_understood(field: Field, name: str) -> bool:
+    """Whether the whole text of the box is one or more plain clauses, at least one of them of this kind.
+
+    The one check for rules, AI readings and saved meanings. Label, help and every option that says
+    more than yes or no are read; anything left over, or no text at all, is False.
+    """
+    wanted = _CONSENT_CLAUSES.get(name)
+    if wanted is None or _CONSENT_REFUSED.search(
+            decode("\n".join([field.label, field.help, *(o.label for o in field.options)]))):
+        return False
+    every = "|".join(f"(?:{clause})" for clauses in _CONSENT_CLAUSES.values() for clause in clauses)
+    company = _company_in(field)
+    options = [o.label for o in field.options if normalise(o.label, "") not in _PLAIN_OPTIONS]
+    texts = [_rule_text(text, company) for text in (field.label, field.help, *options) if text.strip()]
+    if not texts or not all(re.fullmatch(rf"(?:{every})(?: (?:and )?(?:{every}))*", text) for text in texts):
+        return False
+    return any(re.search(rf"(?:\A| )(?:{clause})(?= |\Z)", text) for clause in wanted for text in texts)
+
+
 # The place in a relocation question: words that do not add a second question or a condition.
 _PLACE_WORD = r"(?!(?:and|you|if|within|when|authori[sz]\w*|sponsor\w*|visa|expense|cost|without|unpaid)\b)\w+"
 _WHERE = rf"{_PLACE_WORD}(?: {_PLACE_WORD}){{0,11}}"
@@ -342,12 +391,7 @@ def propose(field: Field, company: str) -> list[Meaning]:
               for name, pattern in _PRIOR_MEANINGS.items() if re.fullmatch(pattern, text)]
     found += [Meaning(name, None, None, "positive", "this" if name == "product_user" else None)
               for name, patterns in _YES_NO.items() if any(re.fullmatch(p, text) for p in patterns)]
-    found += [Meaning(name, None, None, "positive", None)
-              for name, patterns in _CONSENT.items() if any(re.fullmatch(p, text) for p in patterns)]
-    lone = Meaning("privacy_ack", polarity="positive")
-    if field.control == "checkbox" and ai_may_agree(field, lone) \
-            and re.search(r"\bI (?:consent|agree|acknowledge)\b", field.label, re.I):
-        found.append(lone)
+    found += [Meaning(name, polarity="positive") for name in _CONSENT_CLAUSES if consent_understood(field, name)]
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
     return found + _legal_candidates(text)
@@ -382,8 +426,10 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
         return UNKNOWN
     text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
 
-    if proposed.meaning in ("privacy_ack", "truth_certification") and _CONSENT_REFUSED.search(
-            decode(f"{field.label}\n{field.help}")):
+    if proposed.meaning in _CONSENT_CLAUSES and not consent_understood(field, proposed.meaning):
+        return UNKNOWN
+    # A single box is a tick: only consent readings may reach it.
+    if field.control == "checkbox" and kind != "consent" and proposed.meaning != "unknown":
         return UNKNOWN
 
     # Moving by a deadline, or moving and something else, is more than being willing to move.
@@ -433,22 +479,9 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     return proposed
 
 
-# The only boxes an AI reading may tick, each with words the box's own text must have.
-_AI_MAY_TICK = {
-    "privacy_ack": re.compile(r"privacy|personal (?:data|information)|(?:collect|process)\w*\b.{0,80}\bdata\b", re.I | re.S),
-    "truth_certification": re.compile(r"\btrue\b|\btruthful\b|\baccurate\b|complete information", re.I),
-}
-_NEVER_ON_AI_WORD = re.compile(
-    r"arbitrat|\bwaiv|background|credit (?:check|report)|non[- ]?compet|marketing|promotion|\bmessag|\btexts?\b|\bSMS\b"
-    r"|\bpartners?\b|third[- ]part|talent (?:community|pool|network)|future (?:opportunit|role|position|job)"
-    r"|\bAI\b|artificial intelligence|\brecord", re.I)
-
-
 def ai_may_agree(field: Field, meaning: Meaning) -> bool:
     """Whether a reading that came from the AI may tick a box or agree to something."""
-    words = _AI_MAY_TICK.get(meaning.meaning)
-    text = decode(f"{field.label}\n{field.help}")
-    return bool(words and words.search(text) and not _NEVER_ON_AI_WORD.search(text))
+    return consent_understood(field, meaning.meaning)
 
 
 def understand(field: Field, company: str, *, guarded: bool = True) -> Meaning:
