@@ -121,34 +121,10 @@
       ]
     },
     {
-      "label": "she/her/hers",
+      "label": "We care about addressing everyone correctly, add your pronouns below to share with the hiring team",
       "context": null,
       "required": false,
-      "legal": false,
-      "check": "blank",
-      "expected": []
-    },
-    {
-      "label": "he/him/his",
-      "context": null,
-      "required": false,
-      "legal": false,
-      "check": "blank",
-      "expected": []
-    },
-    {
-      "label": "they/them/theirs",
-      "context": null,
-      "required": false,
-      "legal": false,
-      "check": "blank",
-      "expected": []
-    },
-    {
-      "label": "Use Name Only",
-      "context": null,
-      "required": false,
-      "legal": false,
+      "legal": true,
       "check": "blank",
       "expected": []
     },

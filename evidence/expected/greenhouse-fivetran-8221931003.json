@@ -162,34 +162,10 @@
       ]
     },
     {
-      "label": "He, Him",
+      "label": "What is your Preferred Pronoun?",
       "context": null,
       "required": false,
-      "legal": false,
-      "check": "blank",
-      "expected": []
-    },
-    {
-      "label": "She, Her",
-      "context": null,
-      "required": false,
-      "legal": false,
-      "check": "blank",
-      "expected": []
-    },
-    {
-      "label": "They, Them",
-      "context": null,
-      "required": false,
-      "legal": false,
-      "check": "blank",
-      "expected": []
-    },
-    {
-      "label": "No Preference",
-      "context": null,
-      "required": false,
-      "legal": false,
+      "legal": true,
       "check": "blank",
       "expected": []
     },
