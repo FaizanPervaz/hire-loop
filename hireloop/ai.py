@@ -117,6 +117,7 @@ def ask(
     key = os.environ.get("ANTHROPIC_API_KEY", "") if route == "api" else ""
     if not lean and (route != "cli" or system):
         raise ValueError("the default setup needs the cli route and an empty system")
+    log.doing(f"asking the AI ({purpose})")
     started = time.monotonic()
     interrupted = None
     try:

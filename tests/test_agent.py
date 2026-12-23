@@ -285,8 +285,8 @@ def test_options_bought_for_a_rule_question_keep_the_rule_meaning_on_repeats(pag
 
 
 def test_a_question_no_option_can_answer_is_bought_only_once(page, monkeypatch, tmp_path):
-    asked = counting(monkeypatch, "how_heard", {})
-    serve(page, with_extra(select("q6", "How did you hear about us?", ["A friend", "Elsewhere"], "")))
+    asked = counting(monkeypatch, "current_company", {})
+    serve(page, with_extra(select("q6", "Current company", ["A friend", "Elsewhere"], "")))
     assert apply(page, "acme", tmp_path)["outcome"] == "ready"
     end = apply(page, "globex", tmp_path, no_ai=True)
     assert (end["outcome"], end["reason"]) == ("ready", None) and len(asked) == 1

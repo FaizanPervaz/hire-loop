@@ -54,6 +54,7 @@ hireloop/
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
   reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
+  skills.py     skill questions: exact names from the profile's list
   meanings.py   fixed meaning list, normalise(), rules, do-not-reuse guard
   profile.py    load a profile; answer(meaning, job) -> Answer or MissingFact
   ai.py         ask(): the only place that calls a model
@@ -209,6 +210,8 @@ The guard checks that a question is on the right topic and that nothing contradi
 }
 ```
 
+- `skills` is a list of `{"name", "aliases", "years"}`. "Experience with X" and "years of X" are answered only when the whole question matches and X is a listed name or alias exactly; an unlisted X has no answer, never "no". `meanings.py` imports `skills.py` for these two meanings.
+- `how_heard` is an ordered list of true answers: the first one offered word for word is used, else an exact "Other". `school` likewise falls back only to an exact "Other" or "Not listed".
 - `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
@@ -358,6 +361,8 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - A command line over 32,000 characters is refused as `other` before the CLI starts.
 - `api` cost is the token counts times a price table in `ai.py`, which holds the model, a price per token type, the source page and the date read. A model not in the table has cost null, shown as "unknown", never 0.
 
+**The baseline's steps.** Each `baseline_step` prompt is JSON with `task`, `profile`, `page` and `history`. The reply is a batch of actions, meant to cover the whole page: `fill` a listed field, `search` a list too long to send (over 50 options), `next` page, `done` or `stop`; there is no click. `profile` holds every part of the profile the agent answers from, skills included. `page` carries each field's help text, and the options of a field already filled and read back are not sent again (`search` still finds them). It ends on `done`, `stop`, 25 steps, or 2 steps in a row in which nothing worked. It uses the agent's code to open, read, list options and fill.
+
 ## 9. Submit guard
 
 `controls.py` owns every click and key press. It refuses, by raising `SubmitRefused`:
@@ -462,6 +467,7 @@ A saved answer is used only for the same wording at the same company, and only i
 
 **The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field whose readback failed stands there as "not filled as intended". A field stands in one group only; "please check" wins over "filled". Under "left blank", required fields come first and are marked REQUIRED.
 
+<<<<<<< HEAD
 **Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and nothing can be sent: the page cancels form submission and every click, Enter or Space on a submit-like control, and before the window is handed over the browser goes offline for good. Cancelling form submission alone is not enough, because a button can also send by script.
 
 ## 13. Real mode: your own details, only you press Submit
@@ -494,8 +500,19 @@ It is a second road beside the fictional one. `profile.load` refuses every profi
 
 - `unlock` is offered only after `ready` or `needs_person`, never after `failed`, an error or a CAPTCHA stop.
 - The page block opens only with a random value made for the run, in every frame. A script on the page cannot open it.
+- The browser cannot go offline here, because the person has to send. Instead the rules of the person's turn (section 12) stay on from the first question, through the closing list, until `unlock`; then they are all lifted together.
 - The Submit guard in `controls.py` knows no real mode and has no switch.
 
 **Staying private.** Nothing is copied from the private folder into the project. An error in real mode names the field and never its value. Logs and screenshots there hold everything that was filled in; deleting the folder removes them.
 
 **Testing.** An invented person has a profile with `"fictional": false` and `"test_data": true`. Only with that mark may a script stand in for the terminal, and then only a local address is accepted: test data never reaches a company.
+=======
+**Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and before the window is handed over the browser goes offline for good.
+
+**The person's turn.** While questions are open, or the person works in the browser, nothing may leave the page. The page script that cancels submission is not enough, because any control can send by script. The browser itself therefore refuses, for all frames, workers and popups:
+- every request that is not GET or HEAD, and every web socket; service workers are switched off for the whole run;
+- every navigation, also by GET: there is no reason to leave the form;
+- every GET or HEAD whose address contains the applicant's name, e-mail, phone number or street address.
+
+An address refused once stays refused when the agent's turn comes back, or a page that tries again would send then. A refused request is logged by host and method only. A search box that needs POST does not work during the person's turn, and the terminal says so.
+>>>>>>> ini-51r.41-docs

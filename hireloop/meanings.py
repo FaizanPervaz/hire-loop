@@ -7,19 +7,24 @@ import hashlib
 import re
 from pathlib import Path
 
+from hireloop import skills
 from hireloop.text import decode, normalise
+from hireloop.text import is_question as text_is_question
 from hireloop.types import Answer, Field, Meaning, Option
 
 _LIST = {
     "contact": "first_name last_name full_name preferred_name email phone phone_country address city state "
                "postal_code current_location country_of_residence linkedin github website other_links contact_preference",
     "document": "resume cover_letter",
-    "work": "current_company current_title years_experience languages skills education",
+    "work": "current_company current_title years_experience languages skills education school degree field_of_study "
+            "graduation_year skill_experience skill_years current_start_month current_start_year current_role "
+            "education_start_month education_start_year "
+            "education_end_month education_end_year",
     "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location "
                  "preferred_office how_heard referral prior_employment prior_interview product_user additional_info",
     "legal": "work_authorized needs_sponsorship authorized_without_sponsorship authorized_countries visa_type "
              "visa_expiry sponsorship_type legal_name at_least_18 noncompete government_official "
-             "government_official_relative government_employment conflict_of_interest export_control "
+             "government_official_relative government_employment security_clearance conflict_of_interest export_control "
              "sanctioned_country citizenship permanent_residency criminal_record",
     "consent": "privacy_ack truth_certification arbitration_agreement ai_policy_ack role_terms_ack marketing_opt_in "
                "talent_pool_opt_in message_opt_in",
@@ -106,6 +111,8 @@ REQUIRED = {
     "citizenship": (r"citizen|nationality",),
     "permanent_residency": (r"permanent residen|green card",),
     "criminal_record": (r"convict|felony|crim(?:e|inal)|misdemean",),
+    # Whether one is held, never whether one could be got.
+    "security_clearance": (r"^(?!.*\b(?:eligib\w*|obtain\w*|able to get)\b).*clearance",),
 }
 
 
@@ -328,6 +335,41 @@ def _legal_candidates(text: str) -> list[Meaning]:
     return found
 
 
+# Exact labels of an education entry's fields.
+_SCHOOL_LABELS = {"school": "school", "degree": "degree", "discipline": "field_of_study",
+                  "field of study": "field_of_study", "major": "field_of_study",
+                  "graduation year": "graduation_year", "year of graduation": "graduation_year"}
+_EDUCATION_DATE = re.compile(r"(start|end) date (month|year)")
+# Greenhouse ids of the education section; a job entry's dates are named differently.
+_EDUCATION_ID = re.compile(r"(?:start|end)-(?:month|year)--\d+")
+_LIVE_OR_MOVE = re.compile(
+    r"(?:are you|do you) (?:currently )?(?:live|living|reside|residing|based|located) (?:in )?"
+    r"(?:(?!not\b)\w+ ){1,8}?or (?:are you |would you be |do you plan to be )?(?:willing|open|able) (?:and able )?"
+    r"to relocat\w+(?: (?:to |for )?(?:(?!expense|assistance|cost|without|not\b)\w+ ){0,6}(?!expense|assistance|cost)\w+)?")
+
+
+# Greenhouse ids of the first job-history entry, which is the current job. Labels like "Title" say too little.
+_CURRENT_JOB_IDS = {"company-name-0": "current_company", "title-0": "current_title",
+                    "start-date-month-0": "current_start_month", "start-date-year-0": "current_start_year",
+                    "current-role-0_1": "current_role"}
+
+
+def _current_job(field: Field) -> list[Meaning]:
+    name = next((_CURRENT_JOB_IDS[at.value] for at in field.locators
+                 if at.by == "id" and at.value in _CURRENT_JOB_IDS), None)
+    return [Meaning(name, polarity="positive" if name == "current_role" else None)] if name else []
+
+
+def _education(field: Field, text: str) -> list[Meaning]:
+    """School fields by exact label; dates only inside an education entry."""
+    if name := _SCHOOL_LABELS.get(text):
+        return [Meaning(name)]
+    dated = _EDUCATION_DATE.fullmatch(text)
+    in_education = "education" in field.section.lower() or any(
+        _EDUCATION_ID.fullmatch(at.value) for at in field.locators)
+    return [Meaning(f"education_{dated[1]}_{dated[2]}")] if dated and in_education else []
+
+
 def propose(field: Field, company: str) -> list[Meaning]:
     """Every meaning a rule reads in the label. Unchecked: see `guard`."""
     text = _rule_text(field.label, company)
@@ -350,6 +392,14 @@ def propose(field: Field, company: str) -> list[Meaning]:
         found.append(lone)
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
+    found += _education(field, text)
+    found += [m for m in _current_job(field) if m.meaning not in {f.meaning for f in found}]
+    if _LIVE_OR_MOVE.fullmatch(text):
+        places = {code[2:].upper() for code in re.findall(r"\bxx[a-z]{2}\b", text)}
+        if len(places) <= 1:
+            found.append(Meaning("willing_to_relocate", places.pop() if places else None, None, "positive", None))
+    if asked := skills.question(field.label):
+        found.append(Meaning(asked[0], polarity="positive" if asked[0] == "skill_experience" else None))
     return found + _legal_candidates(text)
 
 
@@ -375,8 +425,15 @@ def _direction_holds(proposed: Meaning, text: str) -> bool:
     return proposed.polarity == ("negative" if negations else "positive")
 
 
+def is_question(field: Field) -> bool:
+    """Whether the field's label asks something (see `text.is_question`)."""
+    return text_is_question(field.label, [o.label for o in field.options])
+
+
 def guard(field: Field, proposed: Meaning) -> Meaning:
     """The proposal if it is safe to use for this field, else `UNKNOWN`. For cache, rule and AI alike."""
+    if not is_question(field):
+        return UNKNOWN
     kind = KINDS.get(proposed.meaning)
     if kind is None or not field.label.strip():
         return UNKNOWN

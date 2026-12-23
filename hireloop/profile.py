@@ -4,12 +4,16 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from hireloop import skills as skill_list
+from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
 
 _WORK_STATUS = ("work_authorized", "needs_sponsorship", "authorized_without_sponsorship")
 _CONSENTS = ("privacy_ack", "truth_certification", "arbitration_agreement", "ai_policy_ack", "role_terms_ack",
              "marketing_opt_in", "talent_pool_opt_in", "message_opt_in")
 # Facts about one employer, and which employer the profile's fact is about.
+# Exact option labels that say "my school is not on the list".
+_NOT_LISTED = ("other", "other not listed", "not listed", "other school not listed")
 _EMPLOYER = {"prior_employment": "this", "prior_interview": "this", "product_user": "this", "noncompete": "other"}
 
 
@@ -40,10 +44,41 @@ class Profile:
     work_status: dict
     consents: dict
     answer_book: dict
+    skills: tuple = ()
 
-    def answer(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
-        """The answer to a meaning, only from a fact that is present."""
+    def answer(self, meaning: Meaning, job: Job, label: str = "", options: tuple = ()) -> Answer | MissingFact:
+        """The answer to a meaning, only from a fact that is present.
+
+        ``label`` names the skill of a skill question; ``options`` are the labels offered.
+        """
         name = meaning.meaning
+        if name in ("skill_experience", "skill_years"):
+            return self._skill(meaning, label, options)
+        if name == "how_heard":
+            return self._first_offered(self.facts.get(name), options, ("other",))
+        if name == "pronouns":
+            return self._first_offered(self.facts.get(name), options, ())
+        if name == "willing_to_relocate" and meaning.country is not None and meaning.country not in self.work_status:
+            return MissingFact(f"relocation to {meaning.country}")  # no right to work there is on file
+        if name == "willing_to_relocate" and meaning.country is not None:
+            value = self.facts.get(name)
+            if not isinstance(value, bool) or meaning.polarity not in ("positive", "negative"):
+                return MissingFact(name)
+            return _yes_no(value, meaning.polarity)
+        if name == "work_location" and meaning.country is None:
+            return self._first_offered(self.facts.get(name), options, ())
+        if name == "country_of_residence" and meaning.country is not None:
+            held = self.facts.get(name)
+            if not held or meaning.country in ("JOB", "SELECTED") or meaning.polarity not in ("positive", "negative"):
+                return MissingFact(f"residence in {meaning.country}")
+            return _yes_no(held == meaning.country, meaning.polarity)
+        if name == "school":
+            return self._first_offered(self.facts.get(name), options, _NOT_LISTED)
+        if name == "citizenship" and meaning.country is not None:
+            held = self.facts.get(name)
+            if not held or meaning.country in ("JOB", "SELECTED") or meaning.polarity not in ("positive", "negative"):
+                return MissingFact(f"citizenship of {meaning.country}")
+            return _yes_no(held == meaning.country, meaning.polarity)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
         if meaning.country is not None:
@@ -82,6 +117,33 @@ class Profile:
             return MissingFact(f"{meaning.meaning} for {country}")
         return _yes_no(value, meaning.polarity)
 
+    def _first_offered(self, wanted, options: tuple, otherwise: tuple) -> Answer | MissingFact:
+        """The first true answer offered word for word, else an exact "other" option, else nothing."""
+        wanted = [wanted] if isinstance(wanted, str) else list(wanted or [])
+        if not wanted:
+            return MissingFact("no fact")
+        if not options:
+            return _text(wanted[0])
+        offered = {normalise(label, ""): label for label in options}
+        for value in [*wanted, *otherwise]:
+            if label := offered.get(normalise(value, "")):
+                return _text(label)
+        return MissingFact(f"{wanted[0]} is not offered")
+
+    def _skill(self, meaning: Meaning, label: str, options: tuple) -> Answer | MissingFact:
+        asked = skill_list.question(label)
+        if asked is None or asked[0] != meaning.meaning:
+            return MissingFact("not a question about one skill")
+        skill = skill_list.find(self.skills, asked[1])
+        if skill is None:
+            return MissingFact(f"skill not listed: {asked[1]}")  # never a No
+        if meaning.meaning == "skill_experience":
+            return MissingFact("polarity") if meaning.polarity is None else _yes_no(True, meaning.polarity)
+        if not options:
+            return _text(str(skill["years"]))
+        option = skill_list.years_option(list(options), skill["years"])
+        return _text(option) if option else MissingFact(f"no option for {skill['years']} years")
+
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
         value = self.answer_book.get(f"{field_key}|{company}")
@@ -95,4 +157,5 @@ def load(path: Path | str) -> Profile:
         raise ValueError("unknown profile schema")
     if data.get("fictional") is not True:
         raise ValueError("profile is not marked fictional")
-    return Profile(data["id"], data["facts"], data["work_status"], data["consents"], data["answer_book"])
+    return Profile(data["id"], data["facts"], data["work_status"], data["consents"], data["answer_book"],
+                   tuple(data.get("skills", ())))
