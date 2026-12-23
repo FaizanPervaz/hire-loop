@@ -30,6 +30,9 @@ def lines(steps) -> list[str]:
             record["source"] = step.get("method")
         elif kind == "answer":
             record["how"], record["answered"] = step.get("method"), step.get("ok")
+            if step.get("method") == "person":  # what the agent filled before no longer stands
+                record.pop("ok", None)
+                record.pop("value", None)
         else:
             record["ok"], record["value"] = step.get("ok"), step.get("detail", {}).get("expected")
 
@@ -37,10 +40,11 @@ def lines(steps) -> list[str]:
     for record in records:
         group, text = _place(record)
         found[group].append(text)
-    out = ["TEST PROFILE: do not submit this application."]
+    out = []
     for group in _GROUPS:
         out.append(f"{group} ({len(found[group])})")
         out += [f"  {text}" for text in found[group]]
+    out.append("Test profile: do not submit")  # every profile is fictional; submission stays blocked
     return out
 
 
