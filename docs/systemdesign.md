@@ -80,7 +80,7 @@ Import rules:
 - `types` and `text` import nothing of ours. Any module may import `text`. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
 - Only `agent`, `baseline`, `repair` and `cli` combine modules.
 - `cache` never imports `profile` or `Answer`.
-- `person` may import `types`, `text` and `meanings`; `summary` may import `types` and `meanings`. `agent` never imports `person`: `cli` hands it in. `baseline` uses neither.
+- `person` may import `types`, `text` and `meanings`; `summary` may import `types`, `meanings` and `cache.AI_UNTRUSTED`. `agent` never imports `person`: `cli` hands it in. `baseline` uses neither.
 - `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
 - `cli` imports a subcommand's module only when that subcommand runs and calls its `command(args) -> int`, which returns the exit code: `run` in `agent`, the others in the module of the same name.
 
@@ -317,7 +317,7 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 - `total_tokens` is the sum of all four token types. A call that dies before reporting usage has null tokens and `tokens_known: false`; totals containing one are shown as "at least".
 - `list_cost_usd` is the list-price equivalent, not money billed.
 - A run without a `run_end` line crashed. It counts as a failure and stays in the report, and its token totals are shown as "at least".
-- A person's reply is an `answer` step with method `person`, then a `fill` step like any other. Its `detail` has `why` and `in_browser`. Each time the person is asked, one `human_help` line has `reason: "questions"`, the number asked and answered, and `waited_ms`. `run_end` has `open_questions`, a list of `{label, why}` still open, and `human_wait_ms`; seconds per run are `duration_ms` less `human_wait_ms`.
+- A person's reply is an `answer` step with method `person`, then a `fill` step like any other. Its `detail` has `why` and `in_browser`. The `detail` of every `answer` and `fill` step has `required` and `occurrence`, so that two fields with the same wording are never mixed up. Each time the person is asked, one `human_help` line has `reason: "questions"`, the number asked and answered, and `waited_ms`. `run_end` has `open_questions`, a list of `{label, why}` still open, and `human_wait_ms`; seconds per run are `duration_ms` less `human_wait_ms`.
 - Logs and screenshots contain the applicant's answers, those given by the person included. Credentials are never logged.
 
 ## 7. Path hash
@@ -465,6 +465,6 @@ A saved answer is used only for the same wording at the same company, and only i
 
 **The private answers file** holds what the person allowed to be kept; the agent never writes to a profile. It is `<profile name>.answers.json` beside the profile, ignored by git: `{"schema": 1, "profile_id": "test", "answers": {"<field key>|<company>": "..."}}`. It is written to a temporary file and renamed. A damaged file, or one for another profile, is refused with a clear message and never overwritten. It is read only with a person present, so that a run without one depends on the profile alone.
 
-**The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field stands in one group only; "please check" wins over "filled".
+**The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field whose readback failed stands there as "not filled as intended". A field stands in one group only; "please check" wins over "filled". Under "left blank", required fields come first and are marked REQUIRED.
 
 **Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and the browser keeps cancelling every submission, also while the person is looking.

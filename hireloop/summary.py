@@ -16,17 +16,28 @@ _AI_SOURCES = ("ai", "cache")
 def lines(steps) -> list[str]:
     """The summary, one string per line. `steps` are the run log's lines, in order."""
     records: list[dict] = []
-    latest: dict[str, dict] = {}
+    fields: dict[tuple, dict] = {}  # by wording and occurrence
+    pending: dict[str, dict] = {}  # understood, and not yet tied to an occurrence
     for step in steps:
-        kind, target = step.get("kind"), step.get("target")
+        kind, target, detail = step.get("kind"), step.get("target"), step.get("detail") or {}
         if kind not in ("understand", "answer", "fill"):
             continue
-        if kind == "understand" or target not in latest:
-            latest[target] = {"name": target}
-            records.append(latest[target])
-        record = latest[target]
+        if kind == "understand":  # it does not say which occurrence: the field's next step does
+            pending[target] = {"name": target}
+            records.append(pending[target])
+            record = pending[target]
+        else:
+            key = (target, detail.get("occurrence", 0))
+            # A person's answer goes back to its own field, not to one understood since.
+            if target in pending and not (step.get("method") == "person" and key in fields):
+                fields[key] = pending.pop(target)
+            if key not in fields:
+                fields[key] = {"name": target}
+                records.append(fields[key])
+            record = fields[key]
+            record["required"] = record.get("required") or detail.get("required")
         if kind == "understand":
-            record["meaning"] = step.get("detail", {}).get("meaning")
+            record["meaning"] = detail.get("meaning")
             record["source"] = step.get("method")
         elif kind == "answer":
             record["how"], record["answered"] = step.get("method"), step.get("ok")
@@ -34,12 +45,15 @@ def lines(steps) -> list[str]:
                 record.pop("ok", None)
                 record.pop("value", None)
         else:
-            record["ok"], record["value"] = step.get("ok"), step.get("detail", {}).get("expected")
+            record["ok"], record["value"] = step.get("ok"), detail.get("expected")
 
     found: dict[str, list[str]] = {group: [] for group in _GROUPS}
     for record in records:
         group, text = _place(record)
+        if group == "LEFT BLANK" and record.get("required"):
+            text = f"REQUIRED: {text}"
         found[group].append(text)
+    found["LEFT BLANK"].sort(key=lambda text: not text.startswith("REQUIRED: "))  # order otherwise kept
     out = []
     for group in _GROUPS:
         out.append(f"{group} ({len(found[group])})")
