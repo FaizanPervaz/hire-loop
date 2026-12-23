@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from hireloop import ai, cache, meanings, profile as profiles, success
 from hireloop.browser import open_page
-from hireloop.controls import Controls
+from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text
 from hireloop.text import normalise, refers_back
@@ -139,6 +139,7 @@ class Run:
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
+        self.site_known = False
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
@@ -313,6 +314,11 @@ class Run:
             controls.set_file(spec, path, frame)
             self.page.wait_for_timeout(3000)
             shown = controls.scope(frame).get_by_text(path.name, exact=True).filter(visible=True).count() > 0
+            if not shown:  # a page need not print the name: ask the input what it holds
+                try:
+                    shown = controls.read("file", spec, frame) == [path.name]
+                except ControlError:
+                    pass
             return shown, "set_file", path.name, path.name if shown else "file name not shown"
         if control in ("radio", "checkbox_group"):
             target = [{"by": "id", "value": option.dom_id}]
@@ -364,6 +370,8 @@ class Run:
                      (m, how, level, saved) for f, (m, how, level, saved) in zip(fields, found)]
             ask = []
             for index, (field, (meaning, _, _, saved)) in enumerate(zip(fields, found)):
+                if self.site_known and not field.required:
+                    continue  # on a known site an optional question is never worth a call
                 if meaning is None:
                     ask.append(index)
                     continue
@@ -384,6 +392,7 @@ class Run:
                         # The AI was asked for the options only: the meaning keeps its source.
                         found[index] = (known, method, level, options)
                         self.remember(job, field, known, options)
+            found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
@@ -490,6 +499,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
+        agent.site_known = known
         log.write("run_start", agent="learn", url=url, job=asdict(job), cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),

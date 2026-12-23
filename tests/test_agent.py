@@ -340,3 +340,26 @@ def test_the_command_ends_by_showing_tokens_cost_and_ai_calls(monkeypatch, capsy
     assert agent.command(args) == 0
     shown = capsys.readouterr().out
     assert "3468" in shown and "0.0448" in shown and "AI calls 1" in shown
+
+
+def test_the_test_profile_answers_the_phone_country():
+    profile = agent.profiles.load(ROOT / "profiles" / "test.json")
+    found = profile.answer(agent.Meaning("phone_country"), agent.job_of(url("acme")))
+    assert getattr(found, "canonical", None) == "US"
+
+
+def test_on_a_known_site_the_ai_is_asked_about_required_questions_only(page, monkeypatch, tmp_path):
+    asked = counting(monkeypatch, "unknown", {})
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
+    serve(page, with_extra('<label for="q9">Blorp nickname</label><input id="q9">'
+                           '<label for="q10">Which blorp shift?*</label><input id="q10" required>'))
+    end = apply(page, "globex", tmp_path)
+    assert end["outcome"] == "needs_person" and asked[1] == ["Which blorp shift?*"]
+    serve(page, with_extra('<label for="q9">Blorp hobby</label><input id="q9">'))
+    assert apply(page, "initrode", tmp_path, no_ai=True)["outcome"] == "ready"
+
+
+def test_a_file_the_page_holds_but_does_not_name_is_read_back_from_the_input(page, calls, tmp_path):
+    serve(page, with_extra('<label for="resume">Resume/CV*</label><input type="file" id="resume" required>'))
+    end = apply(page, "acme", tmp_path)
+    assert (end["outcome"], end["reason"]) == ("ready", None)
