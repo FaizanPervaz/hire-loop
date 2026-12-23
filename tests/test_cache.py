@@ -6,6 +6,7 @@ import os
 import pytest
 
 from hireloop import cache
+from hireloop.meanings import KINDS
 from hireloop.types import Field, Job, Locator, Meaning, Option
 
 AUTH = Meaning("work_authorized", "US", "now", "positive", None)
@@ -32,7 +33,7 @@ def field(key="are you authorized", **kw):
 
 def learned(tmp_path, meaning=AUTH, f=None):
     snap = load(tmp_path)
-    snap.learn_question(f or field(), meaning, MAP, "ai")
+    snap.learn_question(f or field(), meaning, MAP, "person")
     return snap.save("run-1", Log())
 
 
@@ -46,13 +47,13 @@ def test_a_missing_cache_is_empty_and_saves_nothing_when_nothing_was_learned(tmp
 def test_what_one_run_learns_the_next_finds(tmp_path):
     assert learned(tmp_path) == 1
     entry = load(tmp_path).question(field())
-    assert (entry.meaning, entry.options, entry.learned_by) == (AUTH, MAP, "ai")
+    assert (entry.meaning, entry.options, entry.learned_by) == (AUTH, MAP, "person")
     assert learned(tmp_path) is None  # the same again is not a new version
 
 
 def test_a_question_matches_only_with_the_same_context_and_options(tmp_path):
     snap = load(tmp_path)
-    snap.learn_question(field(), AUTH, MAP, "ai", options_settle=True)
+    snap.learn_question(field(), AUTH, MAP, "person", options_settle=True)
     snap.save("r", Log())
     snap = load(tmp_path)
     assert snap.question(field()).meaning == AUTH
@@ -106,8 +107,8 @@ def test_a_saved_unknown_is_kept_until_the_rules_change(tmp_path):
     lambda s: s.learn_site("g", {"form_url": "https://x.example/?email=a@example.com"}),
     lambda s: s.learn_company("g", "a", {"hosts": ["x.example?q=1"]}),
     lambda s: s.learn_company("g", "a", {"value": "Jordan"}),
-    lambda s: s.learn_question(field(), AUTH, {"yes": "yes"}, "ai"),
-    lambda s: s.learn_question(field(), AUTH, {"yes": "Jordan", "no": "no"}, "ai"),
+    lambda s: s.learn_question(field(), AUTH, {"yes": "yes"}, "person"),
+    lambda s: s.learn_question(field(), AUTH, {"yes": "Jordan", "no": "no"}, "person"),
     lambda s: s.learn_question(field(), AUTH, MAP, "guess"),
     lambda s: s.learn_question(field(), AUTH, MAP, "rule"),
 ], ids=["extra site key", "extra locator key", "query in url", "query in host", "extra company key",
@@ -138,8 +139,8 @@ def test_a_bad_file_is_refused_left_in_place_and_relearned(tmp_path, damage):
 
 def test_two_runs_at_once_both_keep_their_learning(tmp_path):
     a, b = load(tmp_path), load(tmp_path)
-    a.learn_question(field("first"), AUTH, MAP, "ai")
-    b.learn_question(field("second"), SPONSOR, MAP, "ai")
+    a.learn_question(field("first"), AUTH, MAP, "person")
+    b.learn_question(field("second"), SPONSOR, MAP, "person")
     a.save("a", Log()), b.save("b", Log())
     snap = load(tmp_path)
     assert snap.question(field("first")) and snap.question(field("second"))
@@ -147,8 +148,8 @@ def test_two_runs_at_once_both_keep_their_learning(tmp_path):
 
 def test_two_runs_that_disagree_keep_neither(tmp_path):
     a, b = load(tmp_path), load(tmp_path)
-    a.learn_question(field(), AUTH, MAP, "ai")
-    b.learn_question(field(), SPONSOR, MAP, "ai")
+    a.learn_question(field(), AUTH, MAP, "person")
+    b.learn_question(field(), SPONSOR, MAP, "person")
     a.save("a", Log())
     log = Log()
     b.save("b", log)
@@ -168,7 +169,7 @@ def test_a_held_lock_means_no_save(tmp_path, monkeypatch):
     (tmp_path / ".lock").write_text("held")
     log = Log()
     snap = load(tmp_path)
-    snap.learn_question(field(), AUTH, MAP, "ai")
+    snap.learn_question(field(), AUTH, MAP, "person")
     assert snap.save("r", log) is None
     assert log.events[0][0] == "error" and not (tmp_path / "CURRENT").exists()
 
@@ -194,3 +195,60 @@ def test_the_cache_command_shows_and_rolls_back(tmp_path, capsys):
     assert main(["cache", "rollback", "7", "--cache", str(tmp_path)]) == 1
     (tmp_path / "CURRENT").write_text("x")
     assert main(["cache", "show", "--cache", str(tmp_path)]) == 1
+
+
+def test_a_work_status_meaning_known_only_from_the_ai_is_not_saved_as_usable(tmp_path):
+    snap = load(tmp_path)
+    snap.learn_question(field(), AUTH, MAP, "ai")
+    snap.save("r", Log())
+    entry = load(tmp_path).question(field())
+    assert entry.meaning == Meaning("unknown") and entry.options == {}
+    assert load(tmp_path, version="v2").question(field()) is None
+
+
+def test_the_same_meaning_from_a_person_is_saved(tmp_path):
+    assert learned(tmp_path) == 1
+    assert load(tmp_path).question(field()).meaning == AUTH
+
+
+def test_an_ai_work_status_entry_already_on_disk_is_not_used(tmp_path):
+    learned(tmp_path)
+    path = tmp_path / "versions" / "1.json"
+    path.write_text(path.read_text("utf-8").replace('"person"', '"ai"'), encoding="utf-8")
+    assert load(tmp_path).question(field()) is None
+
+
+def test_every_untrusted_name_is_a_real_meaning():
+    assert cache.AI_UNTRUSTED <= set(KINDS) and "work_authorized" in cache.AI_UNTRUSTED
+
+
+@pytest.mark.parametrize("learn", [
+    lambda s: s.learn_site("g", {"pages": [{"id": 5}]}),
+    lambda s: s.learn_company("g", "a", {"hosts": ["x.example#jordan"]}),
+    lambda s: s.learn_company("g", "a", {"hosts": ["jordan@x.example"]}),
+    lambda s: s.learn_method(JOB, "fill:text", "set_value", "ok", level="job"),
+], ids=["wrong type", "fragment in host", "user in host", "unknown level"])
+def test_refused_shapes(tmp_path, learn):
+    with pytest.raises(cache.CacheError):
+        learn(load(tmp_path))
+
+
+@pytest.mark.parametrize("spoil", [
+    lambda e: {k: v for k, v in e.items() if k != "meanings_id"},
+    lambda e: e | {"meaning": {"meaning": "work_authorized"}},
+    lambda e: e | {"options": {"yes": "Jordan Sample", "no": "no"}},
+], ids=["missing field", "half a meaning", "free text in options"])
+def test_a_spoilt_entry_on_disk_refuses_the_file(tmp_path, spoil):
+    learned(tmp_path)
+    path = tmp_path / "versions" / "1.json"
+    data = json.loads(path.read_text("utf-8"))
+    data["questions"]["are you authorized"] = [spoil(data["questions"]["are you authorized"][0])]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    log = Log()
+    assert load(tmp_path, log).version == 0 and log.events[0][0] == "cache_refused"
+
+
+def test_a_current_file_that_is_not_plain_digits_is_refused(tmp_path):
+    learned(tmp_path)
+    (tmp_path / "CURRENT").write_text("+1")
+    assert load(tmp_path).version == 0
