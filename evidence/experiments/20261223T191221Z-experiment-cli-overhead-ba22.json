@@ -1,0 +1,93 @@
+{
+  "experiment": "cli_overhead",
+  "run_id": "20261223T191221Z-experiment-cli-overhead-ba22",
+  "git_sha": "7b821b829ad855100f6b2608996510a341910468840486e45dc2863621c559c6",
+  "model": "claude-opus-5-6",
+  "input_sha256": "sha256:78e554bec40910c5299c48c114f7597de02d202f4af5308148d0fd56d81c3dde",
+  "items": [
+    {
+      "setup": "default",
+      "call": 1,
+      "call_id": "c1",
+      "ok": true,
+      "error": null,
+      "input_tokens": 2,
+      "cache_read_tokens": 15415,
+      "cache_write_tokens": 18001,
+      "output_tokens": 12,
+      "total_tokens": 33430,
+      "tokens_known": true,
+      "list_cost_usd": 0.147339
+    },
+    {
+      "setup": "lean",
+      "call": 1,
+      "call_id": "c2",
+      "ok": true,
+      "error": null,
+      "input_tokens": 2,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 687,
+      "output_tokens": 12,
+      "total_tokens": 701,
+      "tokens_known": true,
+      "list_cost_usd": 0.005744
+    },
+    {
+      "setup": "default",
+      "call": 2,
+      "call_id": "c3",
+      "ok": true,
+      "error": null,
+      "input_tokens": 2,
+      "cache_read_tokens": 15690,
+      "cache_write_tokens": 18003,
+      "output_tokens": 12,
+      "total_tokens": 33707,
+      "tokens_known": true,
+      "list_cost_usd": 0.14741
+    },
+    {
+      "setup": "lean",
+      "call": 2,
+      "call_id": "c4",
+      "ok": true,
+      "error": null,
+      "input_tokens": 2,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 689,
+      "output_tokens": 12,
+      "total_tokens": 703,
+      "tokens_known": true,
+      "list_cost_usd": 0.00576
+    },
+    {
+      "setup": "default",
+      "call": 3,
+      "call_id": "c5",
+      "ok": true,
+      "error": null,
+      "input_tokens": 2,
+      "cache_read_tokens": 15415,
+      "cache_write_tokens": 17999,
+      "output_tokens": 12,
+      "total_tokens": 33428,
+      "tokens_known": true,
+      "list_cost_usd": 0.147323
+    },
+    {
+      "setup": "lean",
+      "call": 3,
+      "call_id": "c6",
+      "ok": true,
+      "error": null,
+      "input_tokens": 2,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 689,
+      "output_tokens": 12,
+      "total_tokens": 703,
+      "tokens_known": true,
+      "list_cost_usd": 0.00576
+    }
+  ]
+}
