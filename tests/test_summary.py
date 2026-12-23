@@ -83,3 +83,20 @@ def test_a_field_the_person_did_in_the_browser_is_not_judged_by_the_earlier_read
     steps = [*field("start date", "start_date", "ai", filled=False), step("answer", "start date", "person")]
     found = groups(steps)
     assert found["ANSWERED BY YOU"] == ["start date"] and found["PLEASE CHECK"] == []
+
+
+def test_required_blanks_come_first_and_are_marked():
+    steps = [step("answer", "nickname", "skip", ok=False, required=False, occurrence=0),
+             step("answer", "start date", "skip", ok=False, required=True, occurrence=0)]
+    assert groups(steps)["LEFT BLANK"] == ["REQUIRED: start date", "nickname"]
+
+
+def test_a_persons_answer_lands_on_the_same_wording_and_occurrence():
+    def blank(n):
+        return [step("understand", "school", "rule", meaning="school"),
+                step("answer", "school", "skip", ok=False, occurrence=n, required=True)]
+
+    steps = [*blank(0), *blank(1), step("answer", "school", "person", occurrence=0),
+             step("fill", "school", "set_value", occurrence=0, expected="One", actual="One")]
+    found = groups(steps)
+    assert found["ANSWERED BY YOU"] == ["school: One"] and found["LEFT BLANK"] == ["REQUIRED: school"]
