@@ -74,9 +74,18 @@ It reads less, but it is wrong far less often, and what it cannot read goes to a
 
 The rules are careful and they know little: on new wording they understand one question in nine. We then widened them, on the first 25 companies only. On a second unseen set the final version gives [PENDING: second hidden set, if run].
 
-**Our own idea: a do-not-reuse guard.** A similarity cache asks "is this close enough to reuse?". Ours also asks "is there a reason not to?": a different country, a different time, a reversed question, or sponsorship mixed with authorization. **It did not prove its worth.** On the 370 unseen questions the rules had made no mistakes, so it had none to remove, and it refused 1 good match. When a tester forced 35 wrong readings on it, 29 got through. We did not test it on real AI replies.
+**An idea of ours that did not work: a do-not-reuse guard.** A similarity cache asks "is this close enough to reuse?". Ours also asks "is there a reason not to?": a different country, a different time, a reversed question, or sponsorship mixed with authorization. We replayed 111 recorded AI readings with and without it:
 
-So we added a harder rule: **a reading of a work-status question that comes only from the AI is never used.** The agent stops and a person answers. The same goes for statements about using AI, since an agent is filling in the form.
+| 111 questions | Right answers | Wrong answers | No answer |
+|---|---|---|---|
+| AI alone | 53 | 3 | 55 |
+| With the guard | 48 | 3 | 60 |
+
+It prevented no wrong answer and refused 5 right ones. On 370 unseen questions it also changed nothing for the better. *(`evidence/experiments/guard_replay-20261223T230824330437Z.json`)* It even let a real mistake through: at one company the page reader missed a question and kept only its answer, "Yes". What the AI said about it was saved, and at the next company it ticked "Yes" on a legal question. A label that is only an answer is now never understood, saved or used.
+
+**Our own idea that we keep: ask once.** The agent fills everything it can, collects what only the person can answer, asks it all together, and goes on in the same browser. Measured in the runs: [PENDING: A, jobs completed alone and with help, answers per job, seconds of the person's time, extra tokens].
+
+For work permits we have a harder rule: **a reading of a work-status question that comes only from the AI is never used.** The agent stops and a person answers. The same goes for statements about using AI, since an agent is filling in the form.
 
 ## 4. Self-healing
 
