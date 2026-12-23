@@ -25,3 +25,9 @@ Fix: picking returns the option's full label, and the readback is compared with 
 Run `20261223T185752Z-greenhouse-pinterest-6129` (raw log: `runs/20261223T185752Z-greenhouse-pinterest-6129.jsonl`). Screenshot: `004-multiselect-declared-single.png`.
 Cause: the hand-written values declared "Race/Ethnicity" as a single dropdown. It is a multi-select, so the readback was a list and did not match.
 Fix: declare it `multiselect`.
+
+## 005 Wrong legal answer on a run that reported `ready`
+
+Run `20261223T185821Z-greenhouse-databricks-5bba` (raw log: `runs/20261223T185821Z-greenhouse-databricks-5bba.jsonl`). Screenshot: `005-wrong-legal-answer.png`.
+Cause: the second export-control question applies only if the first answer is not "None of the above". The hand-written values ticked "U.S. citizen" anyway. Every readback matched, so the run could not see it.
+Fix: tick "Not applicable". No automatic check catches this yet; it needs expected answers written down per job (spec §5).
