@@ -210,6 +210,13 @@ _PLAIN = {
 _POLICY = rf"(?:{_CO}(?: s)? )?(?:(?:global )?(?:candidate|applicant) )?privacy (?:policy|notice|statement)"
 _CONSENT = {
     "privacy_ack": [
+        r"processing of personal data",
+        rf"by selecting i agree i understand that the information i have provided as part of this job application "
+        rf"will be processed in accordance with {_POLICY}",
+        rf"by clicking the acknowledge button you acknowledge that {_CO} processes data in accordance with the "
+        rf"{_POLICY}",
+        rf"do you consent to {_CO} processing your personal information for the purpose of assessing your candidacy "
+        rf"for this position in accordance with {_POLICY}",
         rf"(?:please (?:review and )?acknowledge (?:the )?(?:specific )?)?{_POLICY}"
         r"(?: applicable to the country where you are applying)?",
         rf"please review the linked document {_POLICY} and acknowledge that you have read it",

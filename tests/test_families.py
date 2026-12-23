@@ -211,3 +211,16 @@ def test_help_text_can_refuse_a_box_but_never_support_it():
 ])
 def test_more_work_status_wordings(name, label):
     assert read(label).meaning == name
+
+
+@pytest.mark.parametrize("label", [
+    "Processing of personal data",
+    "By selecting I agree, I understand that the information I have provided as part of this job application will "
+    "be processed in accordance with Acme's Candidate Privacy Policy.",
+    "By clicking the acknowledge button you acknowledge that Acme processes data in accordance with the Acme "
+    "Applicant Privacy Policy.",
+    "Do you consent to Acme processing your personal information for the purpose of assessing your candidacy for "
+    "this position in accordance with Acme's Applicant Privacy Policy?",
+])
+def test_more_privacy_wordings(label):
+    assert read(label).meaning == "privacy_ack"
