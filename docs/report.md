@@ -69,7 +69,7 @@ New question on a known form: the AI was sent [PENDING: E8] of its questions and
 
 ## 5. The best path every time
 
-Real runs never experiment. For each step the agent takes the cheapest method whose success record is good enough, with ties settled in a fixed order. "Good enough" uses a cautious estimate (the Wilson lower bound), because small samples mislead: 5 successes out of 5 only supports "at least 57%", and 20 out of 20 about 84%. Other methods are tried in separate training runs, and a change of method takes effect only between runs. This borrows from bandit methods; it is not reinforcement learning.
+Real runs never experiment. For each step the agent takes the cheapest method whose success record is good enough, with ties settled in a fixed order. "Good enough" uses a cautious estimate (the Wilson lower bound), because small samples mislead: 5 successes out of 5 only supports "at least 57%", and 20 out of 20 about 84%. Other methods are tried only in training, on a local copy of a form, by a multi-armed bandit (the simplest form of reinforcement learning); a change of method takes effect only between runs. Against taking turns and always using the first method, the bandit needed [PENDING: E10] attempts to find the best one.
 
 Each run records a fingerprint of the path it took. Ten exact repeats over five jobs gave [PENDING: E3] different paths per job; AI every time gave [PENDING: E3]. The record changed the chosen method in [PENDING: E10] cases.
 
