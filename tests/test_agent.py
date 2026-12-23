@@ -143,7 +143,7 @@ def test_job_country_is_stated_only_when_every_place_says_it(location, country):
     assert agent.country_of(location) == country
 
 
-CONSENT = """<label><input type="checkbox" id="consent" required>Tick here for the processing of my data by Acme (consent).*</label>
+CONSENT = """<label><input type="checkbox" id="consent" required>I consent to the processing of my data for this application.*</label>
   <button>Submit application</button>"""
 
 
@@ -165,17 +165,19 @@ def test_a_consent_box_is_ticked_however_the_ai_words_its_polarity(page, monkeyp
 
 
 def test_a_refused_reading_of_a_required_question_is_asked_again(page, monkeypatch, tmp_path):
-    serve(page, FORM.replace("<button>Submit application</button>", CONSENT))
+    # Not a consent box: the rules tick every box the AI may, so the AI is never asked about one.
+    question = '<label for="q9">Blorp consent role*</label><input id="q9" required><button>Submit application</button>'
+    serve(page, FORM.replace("<button>Submit application</button>", question))
     monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "unknown"}))
     assert apply(page, "acme", tmp_path)["outcome"] == "needs_person"
-    monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "privacy_ack", "polarity": "positive"}))
+    monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "current_title"}))
     assert apply(page, "globex", tmp_path)["outcome"] == "ready"
 
 
 @pytest.mark.parametrize("required,outcome", [(" required", "needs_person"), ("", "ready")])
 def test_an_arbitration_box_read_as_privacy_is_never_ticked(page, monkeypatch, tmp_path, required, outcome):
     monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "privacy_ack", "polarity": "positive"}))
-    body = CONSENT.replace(" required", required).replace("processing of my data by Acme (consent).*", "arbitration of claims" + ("*" if required else ""))
+    body = CONSENT.replace(" required", required).replace("processing of my data for this application.*", "arbitration of claims" + ("*" if required else ""))
     serve(page, FORM.replace("<button>Submit application</button>", body))
     for company in ("acme", "globex"):  # the second time the reading comes from the cache
         assert apply(page, company, tmp_path)["outcome"] == outcome

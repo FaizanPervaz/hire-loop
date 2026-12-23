@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from hireloop.text import normalise
+from hireloop.text import normalise, is_question
 from hireloop.types import Field, Job, Locator, Meaning
 
 SCHEMA = 1
@@ -212,6 +212,8 @@ class Snapshot:
 
     def question(self, field: Field) -> Entry | None:
         """What this wording meant before: same context, and same options where they mattered."""
+        if not is_question(field.label, [o.label for o in field.options]):
+            return None  # an entry saved under an answer's wording is ignored, not repaired
         fingerprint = _options_fingerprint(field)
         matches = [e for e in self._data["questions"].get(field.key, [])
                    if e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)]
@@ -264,6 +266,7 @@ class Snapshot:
         """
         if learned_by == "ai" and meaning.meaning in AI_UNTRUSTED:
             meaning, options = Meaning("unknown"), {}  # kept only so the question is not paid for again
+        _expect(is_question(field.label, [o.label for o in field.options]), "label")
         unknown = meaning.meaning == "unknown"
         offered = {normalise(o.label, "") for o in field.options}
         _expect(set(options) == offered or (not options and (unknown or not field.options_complete)), "options")

@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "version": 1,
+ "parent": 0,
+ "created": "2026-12-23T22:53:06.496Z",
+ "created_by_run": "20261223T225301Z-ashby-attio-d3bb",
+ "site_types": {
+  "ashby": {
+   "recognise": {
+    "hosts": [
+     "jobs.ashbyhq.com"
+    ],
+    "markers": []
+   },
+   "submit": [
+    {
+     "by": "css",
+     "value": "button[type=submit], input[type=submit]"
+    }
+   ]
+  }
+ },
+ "companies": {},
+ "jobs": {},
+ "questions": {}
+}

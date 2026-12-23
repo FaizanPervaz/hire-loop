@@ -25,3 +25,13 @@ _REFERS_BACK = re.compile(r"\bif (?:yes|so)\b|\babove\b|\bprevious response\b|\b
 def refers_back(label: str) -> bool:
     """Whether a label points at an earlier question."""
     return bool(_REFERS_BACK.search(decode(label)))
+
+
+def is_question(label: str, options: list[str]) -> bool:
+    """False for a label that only answers: empty, yes, no, other, or one of the field's own options.
+
+    Such a label means the question text was not read. It gets no meaning, from anyone, and is never
+    saved: every company's "Yes" would share it.
+    """
+    key = normalise(label, "")
+    return key not in {"", "yes", "no", "other", "yes no"} and key not in {normalise(o, "") for o in options}

@@ -11,10 +11,14 @@ from hireloop.cache import AI_UNTRUSTED
 _GROUPS = ("FILLED", "ANSWERED BY YOU", "LEFT BLANK", "PLEASE CHECK")
 # Saved readings were bought from the AI, so they count as its reading too.
 _AI_SOURCES = ("ai", "cache")
+_WIDTH = 90  # of a question's wording
 
 
-def lines(steps) -> list[str]:
-    """The summary, one string per line. `steps` are the run log's lines, in order."""
+def lines(steps, values: dict | None = None) -> list[str]:
+    """The summary, one string per line. `steps` are the run log's lines, in order.
+
+    `values` holds what was typed or chosen and is in no file, by (wording, occurrence).
+    """
     records: list[dict] = []
     fields: dict[tuple, dict] = {}  # by wording and occurrence
     pending: dict[str, dict] = {}  # understood, and not yet tied to an occurrence
@@ -36,6 +40,8 @@ def lines(steps) -> list[str]:
                 records.append(fields[key])
             record = fields[key]
             record["required"] = record.get("required") or detail.get("required")
+            record["label"] = detail.get("label") or record.get("label")
+            record["given"] = (values or {}).get(key, record.get("given"))
         if kind == "understand":
             record["meaning"] = detail.get("meaning")
             record["source"] = step.get("method")
@@ -64,12 +70,17 @@ def lines(steps) -> list[str]:
 
 def _place(record: dict) -> tuple[str, str]:
     """The one group of a field, and its line."""
-    name, value = str(record["name"]).replace("{company}", "the company"), record.get("value")
+    name = " ".join(str(record.get("label") or record["name"]).replace("{company}", "the company").split())
+    if len(name) > _WIDTH:
+        name = name[:_WIDTH].rstrip() + "…"
+    value = record.get("given") or record.get("value")
     if "ok" in record and not record["ok"]:
         return "PLEASE CHECK", f"{name}: not filled as intended"
     person = record.get("how") == "person"
     if "ok" not in record:  # nothing was filled by the agent
-        return ("ANSWERED BY YOU" if person and record.get("answered") else "LEFT BLANK"), name
+        if person and record.get("answered"):
+            return "ANSWERED BY YOU", f"{name}: {value}" if value else name
+        return "LEFT BLANK", name
     if isinstance(value, list):
         value = ", ".join(map(str, value))
     text = f"{name}: {'ticked' if value is True else value}"

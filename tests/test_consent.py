@@ -3,6 +3,7 @@
 import pytest
 
 from hireloop import meanings
+from hireloop.text import normalise
 from hireloop.types import Field, Meaning
 
 PINTEREST = ("By checking this box, I consent to Pinterest collecting, storing, and processing my responses "
@@ -10,7 +11,7 @@ PINTEREST = ("By checking this box, I consent to Pinterest collecting, storing, 
 
 
 def box(label, control="checkbox"):
-    return Field(key=label.lower(), label=label, control=control)
+    return Field(key=normalise(label, "Pinterest"), label=label, control=control)
 
 
 def agree(meaning):
