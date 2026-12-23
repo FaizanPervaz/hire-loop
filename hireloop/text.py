@@ -27,6 +27,11 @@ def refers_back(label: str) -> bool:
     return bool(_REFERS_BACK.search(decode(label)))
 
 
+# What an empty box shows, when that is the whole label.
+_PLACEHOLDER = re.compile(r"(?:please )?(?:select|choose)(?: one| an option)?|type(?: your answer)? here|start typing"
+                          r"|search|enter|(?:dd|mm|yyyy)(?: (?:dd|mm|yyyy))+")
+
+
 def is_question(label: str, options: list[str]) -> bool:
     """False for a label that only answers: empty, yes, no, other, or one of the field's own options.
 
@@ -34,4 +39,6 @@ def is_question(label: str, options: list[str]) -> bool:
     saved: every company's "Yes" would share it.
     """
     key = normalise(label, "")
+    if _PLACEHOLDER.fullmatch(key) or (key.startswith("enter") and label.rstrip().endswith(("...", "…"))):
+        return False
     return key not in {"", "yes", "no", "other", "yes no"} and key not in {normalise(o, "") for o in options}
