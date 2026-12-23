@@ -29,6 +29,11 @@ _SCAN = r"""() => {
       return shown(e) && (clear(e) || [...(e.labels || [])].some(clear));
     return shown(e) && clear(e);
   };
+  // Lever puts each question in a card of its own, outside any label or legend of the controls.
+  const question = e => clean((((e.closest('.application-question') || document.createElement('div'))
+      .querySelector('.application-label')) || {}).textContent);
+  // An option is ticked by id. One without an id would otherwise be named by its value ("Yes"), which names nothing.
+  const identify = (m, n) => m.id || (m.name && (m.id = 'hireloop-' + m.name + '-' + n)) || m.value;
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
@@ -49,17 +54,21 @@ _SCAN = r"""() => {
         groups.add(e.name);
         members = same;
         if (control === 'checkbox') control = 'checkbox_group';
-        label = groupLabel(group) || label;
+        label = question(e) || groupLabel(group) || label;
       }
     }
     if (control === 'file') label = groupLabel(group) || label;
+    // A lone box keeps its own words: they are what is agreed to. The card's label is read as help.
+    const card = question(e), lone = control === 'checkbox';
+    if (card && !lone && !['radio', 'checkbox_group'].includes(control)) label = card;
     const options = tag === 'select'
         ? [...e.options].filter(o => o.value !== '').map(o => [clean(o.textContent), o.value])
-        : control === 'radio' || control === 'checkbox_group' ? members.map(m => [labelOf(m), m.id || m.value]) : [];
+        : control === 'radio' || control === 'checkbox_group' ? members.map((m, n) => [labelOf(m), identify(m, n)]) : [];
     const required = e.required || e.getAttribute('aria-required') === 'true'
         || (!!group && group.getAttribute('aria-required') === 'true') || /[*✱]\s*$/.test(label);
     const help = clean((e.getAttribute('aria-describedby') || '').split(' ')
-        .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' '));
+        .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' ')
+        + (lone && card && card !== label ? ' ' + card : ''));
     out.push({label, control, required, options, section, help, id: e.id, name: e.name || '',
         accept: e.getAttribute('accept'), max: e.maxLength > 0 ? e.maxLength : null});
   }
