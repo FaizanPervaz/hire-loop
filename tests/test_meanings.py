@@ -181,3 +181,7 @@ def test_a_rule_that_reads_two_countries_proposes_nothing():
 ])
 def test_wordings_seen_in_the_tuning_set(label, expected):
     assert read(label) == expected
+
+
+def test_now_and_future_said_apart_is_not_read_as_future_only():
+    assert read("Do you currently require visa sponsorship in the future?").when == "now_or_future"

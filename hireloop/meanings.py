@@ -134,11 +134,11 @@ def _legal_candidates(text: str) -> list[Meaning]:
     both = r"\b(?:now|currently) or (?:will you )?(?:at any time )?in the future\b"
     later = r"\bin the future\b"
     today = r"\b(?:now|currently)\b"
-    when = None
-    for value, pattern in (("now_or_future", both), ("future", later), ("now", today)):
-        if re.search(pattern, text):
-            when = value
-            break
+    now, future = re.search(today, text), re.search(later, text)
+    if re.search(both, text) or (now and future):
+        when = "now_or_future"
+    else:
+        when = "future" if future else "now" if now else None
     bare = " ".join(re.sub(f"{both}|{later}|{today}", " ", text).split())
     found = []
     for name, patterns in _LEGAL.items():
