@@ -20,7 +20,7 @@ from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import normalise, refers_back
+from hireloop.text import SENSITIVE, decode, normalise, refers_back
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -252,7 +252,7 @@ class Run:
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
-        self.site_known = False
+        self.site_known, self.bought, self.read_through = False, False, False
         self.opener: str | None = None  # the control that led to the form, worth remembering
         self.person = _OnTheirTurn(person, self.persons_turn) if person else None
         self.helped = False
@@ -613,8 +613,11 @@ class Run:
             for index, (field, (meaning, _, _, saved)) in enumerate(zip(fields, found)):
                 if not meanings.is_question(field):
                     continue  # unread: nothing is asked, saved or answered
-                if self.site_known and not field.required:
-                    continue  # on a known site an optional question is never worth a call
+                if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
+                    if meaning is None and field.required and not self.no_ai and not self.bought \
+                            and self.harmless(field):
+                        ask.append(index)
+                    continue
                 if meaning is None:
                     ask.append(index)
                     continue
@@ -625,6 +628,7 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             if ask:
+                self.bought = self.bought or self.site_known
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
                     field = fields[index]
                     known, method, level, _ = found[index]
@@ -639,6 +643,7 @@ class Run:
             if self.person and not self.country_asked and job.country is None and any(
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
+            self.read_through = True  # the questions were read: the site may count as known
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
@@ -926,14 +931,17 @@ class Run:
         """The wording of each field that did not hold, for the run's reason."""
         return ", ".join(self.filled[key][0].label.strip(" *✱") for key, ok in readings.items() if not ok)
 
+    @staticmethod
+    def harmless(field) -> bool:
+        """Whether a wording nobody has read yet may go into a known site's one call."""
+        words = " ".join([field.label, field.help, *(o.label for o in field.options)])
+        return field.control != "checkbox" and not SENSITIVE.search(decode(words))
+
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
 
-        A required question left without an answer is not kept, so it is asked again next time.
+        Every reading is kept, "unknown" too, so the same wording is never bought twice.
         """
-        if field.required and (meaning.meaning == "unknown" or meaning.meaning in WORK_STATUS) \
-                and not self.profile.book_answer(field.key, job.company):
-            return
         if meaning.meaning in WORK_STATUS and field.options_complete:
             options = self.work_status_options(field)
         self.learned.append((field, meaning, options, "ai"))
@@ -1033,7 +1041,8 @@ class Run:
             recipe["standard"] = standard
         if job.site_type == "greenhouse":
             recipe["form_url"] = GREENHOUSE_FORM
-        self.snap.learn_site(job.site_type, recipe)
+        if self.read_through:  # a site is known only once its questions were read
+            self.snap.learn_site(job.site_type, recipe)
         if self.opener:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
         if keys:  # a stopped run does not know the whole form
