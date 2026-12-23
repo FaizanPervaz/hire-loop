@@ -464,7 +464,8 @@ class Run:
             return
         self.check_wall()
         started = time.monotonic()
-        replies = list(self.person.ask(batch))
+        with self.log.paused():
+            replies = list(self.person.ask(batch))
         self.helped = True
         self.check_wall()
         on_page = []
@@ -474,7 +475,8 @@ class Run:
             elif reply is None or not self.apply_reply(job, question, reply):
                 self.leave_unanswered(question)
         if on_page:  # only after the terminal replies, so the two never type at the same time
-            self.person.wait_in_browser(on_page)
+            with self.log.paused():
+                self.person.wait_in_browser(on_page)
             self.check_wall()
             for question in on_page:
                 if self.holds_something(question.field):
@@ -640,6 +642,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
+        log.doing("opening the page")
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None

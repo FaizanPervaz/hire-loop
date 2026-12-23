@@ -235,6 +235,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
     outcome, reason, judged, agent, job = "failed", None, None, None, None
     try:
         agent = Baseline(page, url, profile, profile_path, log)
+        log.doing("opening the page")
         job, _ = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         log.write("run_start", agent="baseline", url=url, job=asdict(job), cache_version=0, site_known=False,
