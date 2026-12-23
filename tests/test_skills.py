@@ -127,7 +127,7 @@ def test_education_fields_are_answered(label, ident, section, expected):
 
 def test_a_job_entrys_dates_are_not_taken_for_education():
     f = education("Start date month", "start-date-month-0", "Employment")
-    assert meanings.understand(f, "Acme") == meanings.UNKNOWN
+    assert meanings.understand(f, "Acme").meaning == "current_start_month"
 
 
 @pytest.mark.parametrize("options, expected", [
@@ -151,3 +151,19 @@ def test_live_in_or_relocate(label, expected):
     found = meanings.understand(field(label, "Yes", "No"), "Acme")
     answered = None if found == meanings.UNKNOWN else PROFILE.answer(found, JOB, label, ("Yes", "No"))
     assert getattr(answered, "canonical", None) == expected
+
+
+@pytest.mark.parametrize("label, ident, expected", [
+    ("Company name*", "company-name-0", "Northwind Example Labs"), ("Title*", "title-0", "Software Engineer"),
+    ("Start date month*", "start-date-month-0", "March"), ("Start date year*", "start-date-year-0", "2022"),
+    ("Current role", "current-role-0_1", "Yes"),
+])
+def test_the_current_job_block_is_answered_by_its_ids(label, ident, expected):
+    f = education(label, ident, "Apply for this job")
+    assert PROFILE.answer(meanings.understand(f, "Acme"), JOB, label).text == expected
+
+
+@pytest.mark.parametrize("label, ident", [("Company name*", "company-name-1"), ("Title*", "question_5"),
+                                          ("End date month*", "end-date-month-0")])
+def test_an_older_job_or_an_end_date_is_not_answered(label, ident):
+    assert meanings.understand(education(label, ident), "Acme") == meanings.UNKNOWN

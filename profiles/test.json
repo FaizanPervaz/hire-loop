@@ -12,6 +12,7 @@
     "website": "https://jordan-sample.example.com",
     "resume": "profiles/resume.pdf",
     "current_company": "Northwind Example Labs", "current_title": "Software Engineer",
+    "current_start_month": "March", "current_start_year": "2022", "current_role": true,
     "years_experience": "5", "notice_period": "Two weeks",
     "how_heard": ["LinkedIn", "LinkedIn Jobs", "LinkedIn job posting", "Social media", "Job board"],
     "languages": "English", "education": "Bachelor's degree in Computer Science",

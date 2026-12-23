@@ -16,7 +16,8 @@ _LIST = {
                "postal_code current_location country_of_residence linkedin github website other_links contact_preference",
     "document": "resume cover_letter",
     "work": "current_company current_title years_experience languages skills education school degree field_of_study "
-            "graduation_year skill_experience skill_years education_start_month education_start_year "
+            "graduation_year skill_experience skill_years current_start_month current_start_year current_role "
+            "education_start_month education_start_year "
             "education_end_month education_end_year",
     "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location "
                  "preferred_office how_heard referral prior_employment prior_interview product_user additional_info",
@@ -235,6 +236,18 @@ _LIVE_OR_MOVE = re.compile(
     r"to relocat\w+(?: (?:to |for )?(?:(?!expense|assistance|cost|without|not\b)\w+ ){0,6}(?!expense|assistance|cost)\w+)?")
 
 
+# Greenhouse ids of the first job-history entry, which is the current job. Labels like "Title" say too little.
+_CURRENT_JOB_IDS = {"company-name-0": "current_company", "title-0": "current_title",
+                    "start-date-month-0": "current_start_month", "start-date-year-0": "current_start_year",
+                    "current-role-0_1": "current_role"}
+
+
+def _current_job(field: Field) -> list[Meaning]:
+    name = next((_CURRENT_JOB_IDS[at.value] for at in field.locators
+                 if at.by == "id" and at.value in _CURRENT_JOB_IDS), None)
+    return [Meaning(name, polarity="positive" if name == "current_role" else None)] if name else []
+
+
 def _education(field: Field, text: str) -> list[Meaning]:
     """School fields by exact label; dates only inside an education entry."""
     if name := _SCHOOL_LABELS.get(text):
@@ -254,6 +267,7 @@ def propose(field: Field, company: str) -> list[Meaning]:
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
     found += _education(field, text)
+    found += [m for m in _current_job(field) if m.meaning not in {f.meaning for f in found}]
     if _LIVE_OR_MOVE.fullmatch(text):
         places = {code[2:].upper() for code in re.findall(r"\bxx[a-z]{2}\b", text)}
         if len(places) <= 1:
