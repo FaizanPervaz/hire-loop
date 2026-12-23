@@ -1,0 +1,232 @@
+{
+ "experiment": "apprentice",
+ "at": "20261223T195233661499Z",
+ "git_sha": "197775686a91849377f0f21f44879431022a2b6f4b3da930962883a5c36ef138",
+ "uncommitted_changes": true,
+ "inputs": {
+  "round2.jsonl": "0617f573f3c8fb3d31f9c2b8f7276fdfaf83b76265de93ef9513ff2573db36b2",
+  "labels2.json": "6fd2088f7e5cc8c9e31256b6889d6f597af2d167fc583a6a9341487245ffcb63",
+  "questions_tuning.jsonl": "7e9167ac46afca1e48cb5efe78f61438e8b20f7a6eda65825445f5e48e8b710b",
+  "tuning-ai3.json": "54a547ea087d923f54efd59248a186e4958c28bfd36e6d4f78d435482db6d4ca"
+ },
+ "learning_cost": [
+  {
+   "ai_calls": 5,
+   "tokens_known": true,
+   "total_tokens": 29992
+  },
+  {
+   "ai_calls": 3,
+   "tokens_known": true,
+   "total_tokens": 18552
+  }
+ ],
+ "ai_against_hand": {
+  "compared": 267,
+  "same_meaning": 253,
+  "differ": [
+   {
+    "hand": "address",
+    "ai": "work_location",
+    "label": "What is the address from which you plan on working? If you would need to relocate, please type \"relocating\"."
+   },
+   {
+    "hand": "export_control",
+    "ai": "unknown",
+    "label": "If you selected a response to the prior question other than “none of the above,” please confirm whether any of the following also applies to you.  Select all that apply.\n\n"
+   },
+   {
+    "hand": "unknown",
+    "ai": "conflict_of_interest",
+    "label": "Do you have:\na) any Personal/Familial Relationships (current Robinhood employees or employees of Robinhood’s vendors); \nb) any Outside Business Activities that you wish to continue; \nc) any investment that is greater than 5% of the outstanding shares of a publicly-traded company;\nd) any investment in a private company that has a business relationship or that is a current competitor of Robinhood; or \ne) any Intellectual Property Ownership (patents, trademarks, copyrights) that you wish to retain and/or create/develop while at Robinhood?"
+   },
+   {
+    "hand": "custom",
+    "ai": "years_experience",
+    "label": "Do you have at least 5 years of full time relevant working experience?"
+   },
+   {
+    "hand": "custom",
+    "ai": "government_employment",
+    "label": "If you answered “Yes,” please list the U.S. government entity you worked for. If not applicable, type 'N/A.'\n"
+   },
+   {
+    "hand": "work_location",
+    "ai": "preferred_office",
+    "label": "We tend to open our vacancies across multiple locations, please select the location(s) you are open to working in.\n"
+   },
+   {
+    "hand": "visa_type",
+    "ai": "custom",
+    "label": "What is the source of your right to work where this role is listed?"
+   },
+   {
+    "hand": "other_links",
+    "ai": "custom",
+    "label": "StackExchange"
+   },
+   {
+    "hand": "custom",
+    "ai": "unknown",
+    "label": "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:"
+   },
+   {
+    "hand": "experience_story",
+    "ai": "custom",
+    "label": "What is your experience with search and vector search systems? Please focus on your experience building or extending search internals (indexing, retrieval, ranking, or similarity algorithms like HNSW or IVF), rather than making use of off-the-shelf services. Please also highlight any experience contributing to or working close to open source query engines, database, or search projects."
+   },
+   {
+    "hand": "education",
+    "ai": "custom",
+    "label": "If you're less than 3 years out of school, what is your undergraduate GPA?"
+   },
+   {
+    "hand": "other_links",
+    "ai": "custom",
+    "label": " Twitter"
+   },
+   {
+    "hand": "preferred_name",
+    "ai": "custom",
+    "label": "Preferred Last Name"
+   },
+   {
+    "hand": "custom",
+    "ai": "how_heard",
+    "label": "If you selected 'Other' for where you learned about Samsara, please share additional details."
+   }
+  ]
+ },
+ "companies": 100,
+ "calibration_companies": 20,
+ "results": [
+  {
+   "candidate": "words",
+   "train_companies": 40,
+   "train_wordings": 308,
+   "calibration_wordings": 160,
+   "threshold": 0.9618237742133607,
+   "calibration_answered": 5,
+   "calibration_wrong": 0,
+   "tuning": {
+    "left_by_rules": 156,
+    "correct": 0,
+    "wrong": 0,
+    "unknown": 156,
+    "forms_all_required_right": 0,
+    "forms": 25,
+    "wrong_items": []
+   }
+  },
+  {
+   "candidate": "vectors",
+   "train_companies": 40,
+   "train_wordings": 308,
+   "calibration_wordings": 160,
+   "threshold": 0.6508366924397807,
+   "calibration_answered": 11,
+   "calibration_wrong": 0,
+   "tuning": {
+    "left_by_rules": 156,
+    "correct": 4,
+    "wrong": 1,
+    "unknown": 151,
+    "forms_all_required_right": 1,
+    "forms": 25,
+    "wrong_items": [
+     {
+      "label": "[Compensation] Do you accept the listed salary range for this position?",
+      "read_as": {
+       "meaning": "salary_expectation",
+       "country": null,
+       "when": null,
+       "polarity": null,
+       "employer": null
+      },
+      "is": {
+       "meaning": "custom",
+       "country": null,
+       "when": null,
+       "polarity": null,
+       "employer": null
+      },
+      "sure": 0.73
+     }
+    ]
+   }
+  },
+  {
+   "candidate": "words",
+   "train_companies": 80,
+   "train_wordings": 604,
+   "calibration_wordings": 156,
+   "threshold": 0.9678866293649784,
+   "calibration_answered": 4,
+   "calibration_wrong": 0,
+   "tuning": {
+    "left_by_rules": 156,
+    "correct": 1,
+    "wrong": 0,
+    "unknown": 155,
+    "forms_all_required_right": 0,
+    "forms": 25,
+    "wrong_items": []
+   }
+  },
+  {
+   "candidate": "vectors",
+   "train_companies": 80,
+   "train_wordings": 604,
+   "calibration_wordings": 156,
+   "threshold": 0.6598367674200634,
+   "calibration_answered": 15,
+   "calibration_wrong": 0,
+   "tuning": {
+    "left_by_rules": 156,
+    "correct": 11,
+    "wrong": 2,
+    "unknown": 143,
+    "forms_all_required_right": 1,
+    "forms": 25,
+    "wrong_items": [
+     {
+      "label": "[Compensation] Do you accept the listed salary range for this position?",
+      "read_as": {
+       "meaning": "salary_expectation",
+       "country": null,
+       "when": null,
+       "polarity": null,
+       "employer": null
+      },
+      "is": {
+       "meaning": "custom",
+       "country": null,
+       "when": null,
+       "polarity": null,
+       "employer": null
+      },
+      "sure": 0.796
+     },
+     {
+      "label": "If you selected 'Other' for where you learned about Samsara, please share additional details.",
+      "read_as": {
+       "meaning": "how_heard",
+       "country": null,
+       "when": null,
+       "polarity": null,
+       "employer": null
+      },
+      "is": {
+       "meaning": "custom",
+       "country": null,
+       "when": null,
+       "polarity": null,
+       "employer": null
+      },
+      "sure": 0.724
+     }
+    ]
+   }
+  }
+ ]
+}
