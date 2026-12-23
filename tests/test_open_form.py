@@ -1,5 +1,7 @@
 """A job page whose form appears only after Apply or an Application tab (failure 006)."""
 
+import json
+
 import pytest
 
 from hireloop import agent
@@ -56,11 +58,11 @@ def test_nothing_else_is_clicked(browser_page, html):
     assert browser_page.evaluate("window.sent || window.opened || 0") == 0
 
 
-def run_on(page, body, tmp_path):
+def run_on(page, body, tmp_path, no_ai=True):
     page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
     try:
         return agent.run(page, "https://careers.acme.test/jobs/1", cache_dir=tmp_path / "cache",
-                         runs_dir=tmp_path / "runs", profile_path="profiles/test.json", no_ai=True)
+                         runs_dir=tmp_path / "runs", profile_path="profiles/test.json", no_ai=no_ai)
     finally:
         page.unroute("**/*")
 
@@ -73,3 +75,38 @@ def test_a_run_opens_the_form_and_fills_it(browser_page, tmp_path):
 def test_a_page_with_no_way_in_says_so(browser_page, tmp_path):
     end = run_on(browser_page, "<h1>Engineer</h1>", tmp_path)
     assert end["outcome"] == "failed" and "no plain Apply" in end["reason"]
+
+
+INTERESTED = job('<button type="button" onclick="open_()">I am interested</button>'
+                 '<button type="button" onclick="window.sent=1">Send to a friend</button>')
+
+
+def picks(monkeypatch, name):
+    offered = []
+
+    def ask(**kwargs):
+        controls_offered = json.loads(kwargs["prompt"])["controls"]
+        offered.append([c["name"] for c in controls_offered])
+        return {"n": next(c["n"] for c in controls_offered if c["name"] == name)}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    return offered
+
+
+def test_an_unfamiliar_opener_is_picked_by_one_call_and_remembered(browser_page, monkeypatch, tmp_path):
+    offered = picks(monkeypatch, "I am interested")
+    first = run_on(browser_page, INTERESTED, tmp_path, no_ai=False)
+    assert (first["outcome"], first["reason"]) == ("ready", None)
+    assert offered == [["I am interested"]]  # nothing the Submit guard refuses is even offered
+    second = run_on(browser_page, INTERESTED, tmp_path)
+    assert (second["outcome"], second["reason"]) == ("ready", None) and len(offered) == 1
+
+
+def test_a_form_that_comes_late_is_waited_for(browser_page, tmp_path):
+    late = job("").replace("</script>", "setTimeout(open_, 4000);</script>")
+    assert run_on(browser_page, late, tmp_path)["outcome"] == "ready"
+
+
+def test_no_form_at_all_is_a_success_block_of_false(browser_page, tmp_path):
+    end = run_on(browser_page, "<h1>Engineer</h1>", tmp_path)
+    assert end["outcome"] == "failed" and not any(end["success"].values())

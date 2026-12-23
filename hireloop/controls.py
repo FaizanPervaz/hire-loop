@@ -164,27 +164,44 @@ class Controls:
                 continue
         return False
 
-    def open_form(self) -> str | None:
-        """Click one plain Apply or Application control, when no form shows yet. Returns its name.
+    def _openers(self) -> list[tuple[str, ElementHandle]]:
+        """Visible controls that may be clicked to reach a form: in no form, submitting nothing."""
+        found = []
+        candidates = self.page.locator("[role=tab], button, a, [role=button]").filter(visible=True)
+        for element in candidates.all()[:200]:
+            try:
+                handle = element.element_handle(timeout=self.timeout_ms)
+                name = " ".join((element.get_attribute("aria-label") or element.inner_text()).split())
+                if not name or len(name) > 60 or handle.evaluate("e => !!(e.form || e.closest('form'))") \
+                        or self._is_listed_submit(handle):
+                    continue
+                if not OPENS_FORM.fullmatch(name):  # anything else must pass the Submit guard
+                    self._guard(handle)
+            except Exception:  # refused, or gone
+                continue
+            found.append((name, handle))
+        return found
 
-        It is the one click the Submit guard's naming rule does not cover, so it is narrow: the whole
-        name must match, the control is in no form and submits nothing, and no application field shows.
+    def open_form(self, known: str | None = None, choose=None) -> str | None:
+        """Click one control that leads to the application, when no form shows yet. Returns its name.
+
+        Tried in order: the name that worked before on this kind of site, a plain Apply or Application
+        (the one naming the Submit guard's rule does not cover, hence the narrow conditions), then the
+        one ``choose(names)`` picks.
         """
         if self.has_form():
             return None
-        candidates = self.page.locator("[role=tab], button, a, [role=button]").filter(visible=True)
-        found = []
-        for element in candidates.all()[:200]:
-            name = (element.get_attribute("aria-label") or element.inner_text()).strip()
-            if OPENS_FORM.fullmatch(name):
-                found.append((name.casefold() != "application", element, name))
-        for _, element, name in sorted(found, key=lambda item: item[0]):  # a tab before a button
-            handle = element.element_handle(timeout=self.timeout_ms)
-            if handle.evaluate("e => !!(e.form || e.closest('form'))") or self._is_listed_submit(handle):
-                continue
-            handle.click(timeout=self.timeout_ms)
-            return name
-        return None
+        openers = self._openers()
+        names = [name for name, _ in openers]
+        plain = sorted((i for i, name in enumerate(names) if OPENS_FORM.fullmatch(name)),
+                       key=lambda i: names[i].casefold() != "application")  # a tab before a button
+        pick = names.index(known) if known in names else plain[0] if plain else None
+        if pick is None and choose and names:
+            pick = choose(names[:40])
+        if pick is None or not 0 <= pick < len(openers):
+            return None
+        openers[pick][1].click(timeout=self.timeout_ms)
+        return names[pick]
 
     # filling
 
