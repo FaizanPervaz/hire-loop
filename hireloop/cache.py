@@ -19,6 +19,12 @@ LOCK_WAIT_S = 10.0
 _LEVELS = ("site_types", "companies", "jobs", "questions")
 _LEARNERS = ("ai", "person")
 _MEANING = ("meaning", "country", "when", "polarity", "employer")
+# Work status, visa, citizenship and export control: a meaning only the AI gave is neither answered nor kept.
+# The agent must stop for a person on these too, in the run that asked the AI.
+AI_UNTRUSTED = frozenset({
+    "work_authorized", "needs_sponsorship", "authorized_without_sponsorship", "authorized_countries", "visa_type",
+    "visa_expiry", "sponsorship_type", "citizenship", "permanent_residency", "export_control", "sanctioned_country",
+})
 
 
 class CacheError(ValueError):
@@ -200,7 +206,8 @@ class Snapshot:
         matches = [e for e in self._data["questions"].get(field.key, [])
                    if e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)]
         # A saved `unknown` stands only until the list, rules or guard change.
-        matches = [e for e in matches if e["meanings_id"] in (None, self._meanings_version)]
+        matches = [e for e in matches if e["meanings_id"] in (None, self._meanings_version)
+                   and not (e["learned_by"] == "ai" and e["meaning"]["meaning"] in AI_UNTRUSTED)]
         if not matches:
             return None
         best = max(matches, key=lambda e: e["options_fingerprint"] is not None)
@@ -245,6 +252,8 @@ class Snapshot:
 
         An `unknown` meaning is saved too, so the same question is not paid for on every run.
         """
+        if learned_by == "ai" and meaning.meaning in AI_UNTRUSTED:
+            meaning, options = Meaning("unknown"), {}  # kept only so the question is not paid for again
         unknown = meaning.meaning == "unknown"
         offered = {normalise(o.label, "") for o in field.options}
         _expect(set(options) == offered or (not options and (unknown or not field.options_complete)), "options")
