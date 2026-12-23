@@ -1,0 +1,12 @@
+run  0 delay 1500 ms: ready calls=1 tokens=2503 sha256:919fdf92c030 
+run  1 delay  100 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  2 delay 1500 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  3 delay  100 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  4 delay 1500 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  5 delay  100 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  6 delay 1500 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  7 delay  100 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  8 delay 1500 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run  9 delay  100 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+run 10 delay 1500 ms: ready calls=0 tokens=0 sha256:41ce2fcdf189 
+repeats: 10, ready: 10, AI calls: 0, distinct path hashes: 1
