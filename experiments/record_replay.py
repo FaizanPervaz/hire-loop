@@ -29,6 +29,7 @@ from hireloop.types import Answer, Field, Locator, Meaning, Option
 FORMS = ROOT / "experiments" / "data" / "forms"
 PROFILE = ROOT / "profiles" / "test.json"
 OTHERS = 4
+_DECLINE = re.compile(r"(?:don.t|do not) (?:wish|want) to|decline to|prefer not to", re.I)
 # "Right" is what the agent filled, read through by a person. These it filled wrongly: {question key: right answer}.
 WRONG_BY_HAND = {"preferred last name": "Sample"}
 
@@ -41,6 +42,13 @@ class Nobody:
 
     def __getattr__(self, name):
         return lambda *args, **kwargs: None
+
+
+class Declines(Nobody):
+    """The person at the recording: declines voluntary questions about themselves, answers nothing else."""
+
+    def ask(self, questions, *args, **kwargs):
+        return [next((o for o in q.field.options if _DECLINE.search(o.label)), None) for q in questions]
 
 
 def fresh_cache(site_type: str, host: str) -> str:
@@ -77,12 +85,13 @@ class Recorder(agent.Run):
         return done
 
 
-def by_agent(page, url: str, cache_dir, runs) -> tuple[dict, list]:
-    """One run of the real agent without AI and with nobody answering, and what it filled."""
+def by_agent(page, url: str, cache_dir, runs, person=None) -> tuple[dict, list]:
+    """One run of the real agent without AI, by default with nobody answering, and what it filled."""
     Recorder.steps, original = [], agent.Run
     agent.Run = Recorder
     try:
-        end = agent.run(page, url, cache_dir=cache_dir, profile_path=PROFILE, runs_dir=runs, no_ai=True, person=Nobody())
+        end = agent.run(page, url, cache_dir=cache_dir, profile_path=PROFILE, runs_dir=runs, no_ai=True,
+                        person=person or Nobody())
     finally:
         agent.Run = original
     return end, list(Recorder.steps)
@@ -190,10 +199,10 @@ def on_copy(name: str, work) -> object:
         server.server_close()
 
 
-def agent_on(name: str, cache_dir, runs) -> dict:
+def agent_on(name: str, cache_dir, runs, person=None) -> dict:
     """The agent on one copy: outcome, what each required field holds, and its steps."""
     def work(page, url):
-        end, steps = by_agent(page, url, cache_dir, runs)
+        end, steps = by_agent(page, url, cache_dir, runs, person)
         return end, steps, held(Recorder.last, Recorder.last.opened)
     end, steps, holds = on_copy(name, work)
     return {"completed": end["outcome"] == "ready", "outcome": end["outcome"], "tokens": end["total_tokens"],
@@ -216,15 +225,15 @@ def compare(name: str, steps: list, cache_dir, runs) -> dict:
 
 
 def local(args) -> dict:
-    """Record at the first form the agent finishes, then the next four, then all others."""
+    """Record at the first form that needs no more than declining, then the next four, then all others."""
     names = sorted(p.stem for p in FORMS.glob("*.json"))
     for first in names:
         cache_dir = fresh_cache("127.0.0.1", "127.0.0.1")
-        recorded = agent_on(first, cache_dir, args.runs)
+        recorded = agent_on(first, cache_dir, args.runs, Declines())
         if recorded["completed"]:
             break
     else:
-        raise SystemExit("the agent finishes no form without AI: nothing to record")
+        raise SystemExit("no form can be completed without AI: nothing to record")
     at = names.index(first)
     rest = names[at + 1:] + names[:at]
     steps, result = recorded["steps"], {"recorded_at": first, "recording": recorded["steps"]}

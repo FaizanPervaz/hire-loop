@@ -3,7 +3,7 @@
  "company": "Robinhood",
  "title": "Staff Software Engineer, Tokenization",
  "location": "Menlo Park, CA; New York, NY",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -198,6 +198,71 @@
    "required": false,
    "options": [],
    "help": ""
+  },
+  {
+   "id": "1258",
+   "label": "What is your race or ethnicity?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "American Indian or Alaskan Native",
+    "Black or African American",
+    "East Asian",
+    "Hispanic or Latino",
+    "Middle Eastern or North African",
+    "Native Hawaiian or Other Pacific Islander",
+    "South Asian",
+    "Southeast Asian",
+    "White",
+    "Two or More Races",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1259",
+   "label": "What is your military status?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am on active duty",
+    "I am part of the national guard or on reserve",
+    "I have never served in the military",
+    "I identify as a protected veteran",
+    "I identify as a non-protected veteran",
+    "I identify in multiple military status categories",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1261",
+   "label": "What is your disability status?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability",
+    "No, I don't have a disability",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1465",
+   "label": "Do you identify as part of the LGBTQ+ community?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No",
+    "Questioning",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

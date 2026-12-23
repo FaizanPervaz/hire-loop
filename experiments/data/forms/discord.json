@@ -3,7 +3,7 @@
  "company": "Discord",
  "title": "Staff Software Engineer, Machine Learning (Consumer Revenue)",
  "location": "San Francisco Bay Area",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -138,6 +138,111 @@
     "No"
    ],
    "help": ""
+  },
+  {
+   "id": "4033064002",
+   "label": "Gender",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Male",
+    "Female",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4033065002",
+   "label": "Race and Ethnicity",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "American Indian or Alaska Native",
+    "I don't wish to answer",
+    "Asian",
+    "Black or African American",
+    "Hispanic or Latino",
+    "Native Hawaiian or Other Pacific Islander",
+    "Two or More Races",
+    "White"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4033066002",
+   "label": "Veteran Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am not a protected veteran",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4033067002",
+   "label": "Disability Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability, or have had one in the past",
+    "No, I do not have a disability and have not had one in the past",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4033068002",
+   "label": "Gender Identity (optional)",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Man",
+    "Woman",
+    "Non-binary or third gender",
+    "Genderqueer",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4033069002",
+   "label": "Race or Ethnicity (optional)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Black or of African descent",
+    "East Asian",
+    "Hispanic, Latine or of Spanish Origin",
+    "Indigenous, American Indian or Alaska Native",
+    "Middle Eastern or North African Native",
+    "Hawaiian or Pacific Islander",
+    "South Asian",
+    "Southeast Asian",
+    "White or European",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4033070002",
+   "label": "I consider myself a member of the LGBTQ+ community. (optional)",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

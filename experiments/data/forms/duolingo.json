@@ -3,7 +3,7 @@
  "company": "Duolingo",
  "title": "Senior Software Engineer, Backend",
  "location": "New York, NY; Pittsburgh, PA",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -229,6 +229,102 @@
     "Kotlin"
    ],
    "help": ""
+  },
+  {
+   "id": "4028533002",
+   "label": "How would you describe your gender identity? (mark all that apply)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Man ",
+    "Non-binary ",
+    "Woman",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028534002",
+   "label": "How would you describe your racial/ethnic background? (mark all that apply)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Black or of African descent",
+    "East Asian",
+    "Hispanic, Latinx or of Spanish Origin",
+    "Indigenous, American Indian or Alaska Native",
+    "Middle Eastern or North African Native",
+    "Hawaiian or Pacific Islander",
+    "South Asian",
+    "Southeast Asian",
+    "White or European",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028535002",
+   "label": "How would you describe your sexual orientation? (mark all that apply)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Asexual",
+    "Bisexual and/or pansexual",
+    "Gay",
+    "Heterosexual",
+    "Lesbian",
+    "Queer",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028536002",
+   "label": "Do you identify as transgender?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028537002",
+   "label": "Do you have a disability or chronic condition (physical, visual, auditory, cognitive, mental, emotional, other) that substantially limits one or more of your major life activities, including mobility, communication (seeing, hearing, speaking), & learning",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028538002",
+   "label": "Are you a veteran or active member of the United States Armed Forces?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I am a veteran or active member",
+    "No, I am not a veteran or active member",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

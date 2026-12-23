@@ -3,7 +3,7 @@
  "company": "Samsara",
  "title": "Staff Software Engineer, DevEx",
  "location": "Remote - US",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -251,6 +251,78 @@
     "No"
    ],
    "help": ""
+  },
+  {
+   "id": "498",
+   "label": "How do you identify? (gender identity)",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Agender",
+    "Cis-man",
+    "Cis-woman",
+    "Gender Fluid",
+    "Genderqueer",
+    "Man",
+    "Non-Binary",
+    "Transgender",
+    "Trans non-binary",
+    "Woman",
+    "I prefer to self describe",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "500",
+   "label": "How do you identify? (race/ethnicity)",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Black / of African descent ",
+    "East Asian (inclusive of Chinese, Japanese, Korean, Mongolian, Tibetan, and Taiwanese)",
+    "Latinx / Hispanic",
+    "Middle Eastern",
+    "Native American or Alaska Native",
+    "Pacific Islander or Native Hawaiian",
+    "South Asian (inclusive of Bangladeshi, Bhutanese, Indian, Nepali, Pakistani, and Sri Lankan)",
+    "Southeast Asian  (inclusive of Burmese, Cambodian, Filipino, Hmong, Indonesian, Laotian, Malaysian, Mien, Singaporean, Thai, and Vietnamese)",
+    "Two or more races",
+    "White ",
+    "I prefer to self describe",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "501",
+   "label": "If you are based in the US, what is your veteran status?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am a protected veteran",
+    "I am not a protected veteran ",
+    "I prefer to self describe",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "502",
+   "label": "Do you have a physical or mental disability, impairment, or condition that substantially limits major life activity?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability (or previously had a disability) ",
+    "No, I don’t have a disability",
+    "I prefer to self describe",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

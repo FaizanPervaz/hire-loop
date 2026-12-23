@@ -3,7 +3,7 @@
  "company": "Asana",
  "title": "Software Engineer, Real-Time Sync Infrastructure",
  "location": "San Francisco",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -197,6 +197,64 @@
     "No"
    ],
    "help": "Please review the Applicant Arbitration Agreement here."
+  },
+  {
+   "id": "1478",
+   "label": "Please identify your sex.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Female",
+    "Male",
+    "Other",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1479",
+   "label": "Please identify your race.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Native American or Alaska Native",
+    "Asian",
+    "Black or African American",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Two or More Races",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "57037",
+   "label": "Please identify your ethnicity.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Hispanic or Latino",
+    "Not Hispanic or Latino",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "57038",
+   "label": "Please identify your veteran status.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am not a veteran (I did not serve in the military)",
+    "I am a veteran and I belong to a classification of protected veterans",
+    "I am a veteran and I do NOT belong to a classification of protected veterans",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

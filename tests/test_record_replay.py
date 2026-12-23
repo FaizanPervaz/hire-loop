@@ -6,6 +6,7 @@ import pytest
 
 from experiments import record_replay as r
 from hireloop.browser import open_page
+from hireloop.types import Field, Option, Question
 
 FORM = {"title": "Engineer", "company": "Acme", "location": "San Francisco, California, United States", "fields": [
     {"id": "first_name", "label": "First Name", "control": "text", "required": True, "options": [], "help": ""},
@@ -60,3 +61,10 @@ def test_right_wrong_empty_and_unjudged_are_told_apart():
 def test_help_lines_are_on_the_copy():
     assert 'aria-describedby="question_2-description"' in r.with_help(FORM["fields"][1])
     assert "Be honest." in r.with_help(FORM["fields"][1])
+
+
+def test_the_person_at_the_recording_only_declines():
+    ask = lambda *labels: r.Declines().ask([Question(Field(key="q", label="Q", control="combobox",  # noqa: E731
+                                                          options=tuple(map(Option, labels))), "why", False)])[0]
+    assert ask("Woman", "Man", "I don't wish to answer") == Option("I don't wish to answer")
+    assert ask("Yes", "No") is None and ask() is None

@@ -3,7 +3,7 @@
  "company": "Reddit",
  "title": "Software Engineer, Ads",
  "location": "Remote - United States",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -129,6 +129,108 @@
    "required": true,
    "options": [],
    "help": "Note: if you're currently employed at Reddit, please submit your application via our Internal Job Board"
+  },
+  {
+   "id": "430",
+   "label": "What gender identity do you most closely identify with?",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Agender",
+    "Genderfluid",
+    "Gender non-conforming",
+    "Genderqueer",
+    "Female",
+    "Male",
+    "Non-binary",
+    "Not listed",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "431",
+   "label": "Are you a person of transgender experience?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "432",
+   "label": "What sexual orientation do you most closely identify with?",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Asexual",
+    "Bisexual",
+    "Gay",
+    "Heterosexual",
+    "Lesbian",
+    "Pansexual",
+    "Queer",
+    "Not listed",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "433",
+   "label": "Do you live with a disability (as outlined by the ADA)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability, or have a history/record of having a disability",
+    "No, I do not have a disability, or have a history/record of having a disability",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "434",
+   "label": "Are you a veteran/have you served in the military?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Active Reserve",
+    "Inactive Reserve",
+    "Other Protected Veteran",
+    "Retired",
+    "Unspecified Veteran",
+    "Vietnam Era Veteran",
+    "Vietnam Veteran and Other Protected Veteran",
+    "No military service",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "436",
+   "label": "Please select up to 2 ethnicities that you most closely identify with.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "American Indian or Alaska Native",
+    "Black or African American",
+    "East Asian",
+    "South Asian",
+    "Hispanic or Latinx",
+    "Middle Eastern or North African",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

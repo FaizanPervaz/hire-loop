@@ -3,7 +3,7 @@
  "company": "Coinbase",
  "title": "Staff Software Engineer",
  "location": "Remote - USA",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",

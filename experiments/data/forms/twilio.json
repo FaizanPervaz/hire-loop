@@ -3,7 +3,7 @@
  "company": "Twilio",
  "title": "Staff Software Engineer (L4) Data Platform",
  "location": "Remote - US",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -152,6 +152,80 @@
     "Acknowledge"
    ],
    "help": "Candidate AI Responsible Use Policy"
+  },
+  {
+   "id": "1712",
+   "label": "Disability Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability, or have had one in the past",
+    "No, I do not have a disability and have not had one in the past",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1713",
+   "label": "Voluntary Self-Identification of Gender",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Male",
+    "Female",
+    "Transgender",
+    "Gender Nonconforming",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1714",
+   "label": "Voluntary Self-Identification of Race/Ethnicity",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Native American or Alaska Native ",
+    "Asian",
+    "Black or African American",
+    "Hispanic or Latino",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Two or More Races",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1715",
+   "label": "Protected Veteran Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am not a protected veteran",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I identify as a veteran but not a protected veteran",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1716",
+   "label": "Voluntary Self-Identification of Sexual Orientation",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Bisexual",
+    "Heterosexual",
+    "Homosexual",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }

@@ -3,7 +3,7 @@
  "company": "MongoDB",
  "title": "Senior Software Engineer, Deployments",
  "location": "Boston; Miami; New Jersey; New York City; Princeton; Raleigh; Washington DC",
- "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
  "fields": [
   {
    "id": "first_name",
@@ -206,6 +206,91 @@
     "No"
    ],
    "help": "If Yes, please proceed with the internal job board."
+  },
+  {
+   "id": "1653",
+   "label": "Gender",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Male",
+    "Female",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1654",
+   "label": "Gender Identity",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Woman",
+    "Man",
+    "Non Binary",
+    "I want to self describe",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1655",
+   "label": "Race",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Asian",
+    "Black or African American",
+    "Latinx or Hispanic",
+    "Native American or Alaska Native",
+    "Native Hawaiian or Pacific Islander",
+    "Two or more races",
+    "White",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1656",
+   "label": "Are you Hispanic/Latino?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1657",
+   "label": "Veteran Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am not a protected veteran",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1658",
+   "label": "Disability Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability, or have had one in the past",
+    "No, I do not have a disability and have not had one in the past",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
   }
  ]
 }
