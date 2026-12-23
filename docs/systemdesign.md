@@ -226,6 +226,8 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 ```
 
 - `agent`: `learn` or `baseline`.
+- On a failed `ai_call`, `error` is `{"kind": "rate_limited", "message": "rate limited or overloaded"}`: an `AIError.kind` and a fixed text. `route` is `cli`, `api`, or `unknown` when `HIRELOOP_AI_ROUTE` names neither.
+- `run_end` has `wrong_answers`: the count against the expected answers for that job, or null when not checked.
 - An `ai_call` line has `env_dropped`, the names (never the values) of variables removed from the CLI's environment, when any were.
 - Step `kind`: `open`, `recognise`, `read`, `understand`, `answer`, `fill`, `next_page`, `rescan`, `repair`, `stop`. A `fill` step always includes its readback.
 - Step `method` for `understand`: `standard`, `cache`, `rule`, `ai`, `person`. For `answer`: `profile`, `answer_book`, `ai`, `person`, `skip`. For `fill`: a method from §5. Other kinds: `cache`, `rule`, `ai`, `person`.

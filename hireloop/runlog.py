@@ -105,13 +105,25 @@ class RunLog:
             self._counter.flush()
         return line
 
-    def end(self, *, outcome: str, reason: str | None = None, success: dict | None = None) -> dict:
-        """Write run_end with the totals, duration, help count and path hash, then close."""
+    def end(
+        self,
+        *,
+        outcome: str,
+        reason: str | None = None,
+        success: dict | None = None,
+        wrong_answers: int | None = None,
+    ) -> dict:
+        """Write run_end with the totals, duration, help count and path hash, then close.
+
+        ``wrong_answers`` is the count against a person's expected answers, or None
+        when the job was not checked.
+        """
         line = self.write(
             "run_end",
             outcome=outcome,
             reason=reason,
             success=success,
+            wrong_answers=wrong_answers,
             **totals(self.lines),
             duration_ms=round((time.monotonic() - self._started) * 1000),
             human_help=sum(entry["event"] == "human_help" for entry in self.lines),

@@ -1,19 +1,21 @@
 """Tests for the report command."""
 
+import pytest
+
 from hireloop import cli
 from hireloop.report import summarise_run
 from hireloop.runlog import RunLog
 
 
-def make_run(directory, agent, site_known, tokens, outcome="ready", job_id="1", end=True):
+def make_run(directory, agent, site_known, tokens, outcome="ready", job_id="1", end=True, purpose="understand", wrong=None):
     log = RunLog(directory)
     log.write("run_start", agent=agent, site_known=site_known,
               job={"site_type": "g", "company": "acme", "job_id": job_id})
-    log.write("ai_call", input_tokens=tokens, cache_read_tokens=0, cache_write_tokens=0,
+    log.write("ai_call", purpose=purpose, input_tokens=tokens, cache_read_tokens=0, cache_write_tokens=0,
               output_tokens=0, tokens_known=tokens is not None,
               list_cost_usd=None if tokens is None else tokens / 1000)
     if end:
-        log.end(outcome=outcome)
+        log.end(outcome=outcome, wrong_answers=wrong)
     log.close()
     return log.path
 
@@ -50,10 +52,34 @@ def test_a_run_killed_mid_way_never_claims_a_complete_token_count(tmp_path):
     assert (run["outcome"], run["total_tokens"], run["tokens_known"]) == ("crashed", 70, False)
 
 
-def test_unknown_tokens_give_no_saving(tmp_path, capsys):
-    make_run(tmp_path, "learn", False, 1000)
-    make_run(tmp_path, "learn", True, None)
-    assert "against the first run: unknown" in report(tmp_path, capsys)
+@pytest.mark.parametrize(
+    "first, repeat, expected",
+    [
+        ((1000, None), (100,), "at least 90.0% of tokens"),
+        ((1000,), (100, None), "at most 95.0% of tokens"),
+        ((1000, None), (100, None), "unknown (token counts are missing on both sides)"),
+    ],
+)
+def test_missing_token_counts_bound_the_saving(tmp_path, capsys, first, repeat, expected):
+    for tokens in first:
+        make_run(tmp_path, "learn", False, tokens)
+    for tokens in repeat:
+        make_run(tmp_path, "learn", True, tokens)
+    assert f"against the first run: {expected}" in report(tmp_path, capsys)
+
+
+def test_essay_tokens_are_shown_separately_and_counted_in_the_total(tmp_path, capsys):
+    make_run(tmp_path, "learn", False, 300, purpose="essay")
+    make_run(tmp_path, "learn", False, 100)
+    header, row = report(tmp_path, capsys).splitlines()[:2]
+    assert "essay tokens/run (in the total)" in header
+    assert row.split()[:4] == ["learn", "2", "200", "150"]
+
+
+def test_wrong_answers_travel_from_run_end_to_the_report(tmp_path, capsys):
+    make_run(tmp_path, "learn", False, 10, wrong=2)
+    make_run(tmp_path, "learn", False, 10)
+    assert "2 (1 runs not checked)" in report(tmp_path, capsys)
 
 
 def test_an_empty_file_is_still_a_run(tmp_path, capsys):

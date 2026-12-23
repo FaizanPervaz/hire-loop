@@ -31,6 +31,7 @@ def summarise_run(path) -> dict:
         "wrong_answers": None if end is None else end.get("wrong_answers"),
         "path_hash": None if end is None else end.get("path_hash"),
         **totals(lines),
+        "essay_tokens": totals([x for x in lines if x.get("purpose") == "essay"])["total_tokens"],
         # A call in flight when a run died has no line, so its sums are "at least".
         **({"tokens_known": False} if crashed else {}),
     }
@@ -65,6 +66,7 @@ def _row(name: str, runs: list[dict]) -> list[str]:
         name,
         str(len(runs)),
         f"{least}{tokens:.0f}",
+        f"{least}{mean(r['essay_tokens'] for r in runs):.0f}",
         "unknown" if cost is None else f"{least}${cost:.4f}",
         f"{ready}/{len(runs)} ({ready / len(runs):.0%})",
         f"{mean(r['seconds'] for r in runs):.1f}",
@@ -78,16 +80,18 @@ def _saving(label: str, now: list[dict], before: list[dict]) -> str:
         return f"{label}: not available (needs both kinds of run)"
     now_tokens, _, now_known = _average(now)
     before_tokens, _, before_known = _average(before)
-    if not (now_known and before_known):
-        return f"{label}: unknown (some token counts are missing)"
+    if not (now_known or before_known):
+        return f"{label}: unknown (token counts are missing on both sides)"
     if not before_tokens:
         return f"{label}: not available (the compared runs used no tokens)"
-    return f"{label}: {1 - now_tokens / before_tokens:.1%} of tokens ({len(now)} runs against {len(before)})"
+    # A side with missing counts is a lower bound, which bounds the saving one way.
+    bound = "at least " if not before_known else "at most " if not now_known else ""
+    return f"{label}: {bound}{1 - now_tokens / before_tokens:.1%} of tokens ({len(now)} runs against {len(before)})"
 
 
 def render(runs: list[dict]) -> str:
     """The report text for summarised runs."""
-    header = ["runs of", "runs", "tokens/run", "list-price equivalent/run", "success",
+    header = ["runs of", "runs", "tokens/run", "essay tokens/run (in the total)", "list-price equivalent/run", "success",
               "seconds/run", "wrong answers", "runs a person helped"]
     agents = sorted({r["agent"] for r in runs}, key=lambda a: (a != "baseline", a != "learn", a))
     table = [header] + [_row(a, [r for r in runs if r["agent"] == a]) for a in agents]
