@@ -1,0 +1,162 @@
+{
+ "company": "pinterest",
+ "job_id": "8399210",
+ "fields": [
+  {
+   "label": "First Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "first_name"
+    }
+   ],
+   "value": "Jordan"
+  },
+  {
+   "label": "Last Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "last_name"
+    }
+   ],
+   "value": "Sample"
+  },
+  {
+   "label": "Email",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "email"
+    }
+   ],
+   "value": "jordan.sample@example.com"
+  },
+  {
+   "label": "Country",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "country"
+    }
+   ],
+   "value": "United States",
+   "shows": "+1"
+  },
+  {
+   "label": "Phone",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "phone"
+    }
+   ],
+   "value": "(415) 555-0132"
+  },
+  {
+   "label": "Location (City)",
+   "control": "typeahead",
+   "locators": [
+    {
+     "by": "id",
+     "value": "candidate-location"
+    }
+   ],
+   "query": "San Francisco",
+   "value": "San Francisco, California"
+  },
+  {
+   "label": "Resume",
+   "control": "file",
+   "locators": [
+    {
+     "by": "id",
+     "value": "resume"
+    }
+   ]
+  },
+  {
+   "label": "State of residence",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_70935194"
+    }
+   ],
+   "value": "California"
+  },
+  {
+   "label": "Legally authorized to work",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_70935195"
+    }
+   ],
+   "value": "Yes"
+  },
+  {
+   "label": "Require sponsorship",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_70935196"
+    }
+   ],
+   "value": "No"
+  },
+  {
+   "label": "Gender",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "29783"
+    }
+   ],
+   "value": "I don't wish to answer"
+  },
+  {
+   "label": "Race/Ethnicity",
+   "control": "multiselect",
+   "locators": [
+    {
+     "by": "id",
+     "value": "29784"
+    }
+   ],
+   "value": [
+    "I don't wish to answer"
+   ]
+  },
+  {
+   "label": "Veteran Status",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "29785"
+    }
+   ],
+   "value": "I don't wish to answer"
+  },
+  {
+   "label": "Demographic data consent",
+   "control": "checkbox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "gdpr_demographic_data_consent_given_1"
+    }
+   ]
+  }
+ ]
+}

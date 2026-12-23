@@ -40,7 +40,7 @@ def test_native_select(controls):
 
 
 def test_open_then_pick_prefers_the_exact_label(controls):
-    controls.open_then_pick(at("combo"), "Yes")
+    assert controls.open_then_pick(at("combo"), "Yes") == "Yes"
     assert controls.read("combobox", at("combo")) == "Yes"
 
 
@@ -53,6 +53,10 @@ def test_ambiguous_option_is_refused_and_nothing_is_picked(controls):
     with pytest.raises(ControlError):
         controls.type_then_pick(at("combo"), "San F")
     assert controls.read("combobox", at("combo")) == ""
+
+
+def test_picking_returns_the_full_label_the_page_will_show(controls):
+    assert controls.open_then_pick(at("combo"), "Yell") == "Yellow"
 
 
 def test_multiselect(controls):
@@ -123,3 +127,13 @@ def test_page_barrier_cancels_a_submit_the_guard_never_saw(controls, script):
     controls.page.wait_for_timeout(200)
     assert controls.page.url == URL
     assert controls.blocked_submits() == 1
+
+
+@pytest.mark.parametrize("html,shown", [
+    ('<iframe src="https://www.recaptcha.net/recaptcha/enterprise/bframe?k=x"></iframe>', True),
+    ('<iframe src="https://www.recaptcha.net/recaptcha/enterprise/bframe?k=x" style="visibility:hidden"></iframe>', False),
+    ('<iframe src="https://www.recaptcha.net/recaptcha/enterprise/anchor?k=x"></iframe>', False),
+])
+def test_captcha_challenge_is_detected_but_not_the_badge(controls, html, shown):
+    controls.page.set_content(html)
+    assert controls.captcha_shown() is shown

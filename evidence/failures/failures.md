@@ -1,0 +1,27 @@
+# Failure log
+
+001 to 003 are from run `20261223T185626Z-greenhouse-airbnb-d537` (raw log: `runs/20261223T185626Z-greenhouse-airbnb-d537.jsonl`).
+
+## 001 Phone country
+
+Screenshot: `001-phone-country.png`.
+Cause: Greenhouse's "Country" dropdown is the phone country picker and shows only "+1" once chosen. The separate picker button in the markup is not visible, so clicking it timed out.
+Fix: use the "Country" dropdown only, and expect it to show "+1".
+
+## 002 Answer not among the options
+
+Screenshot: `002-option-wording.png`.
+Cause: the hand-written answers "LinkedIn" and "Yes" are not options of "How did you hear about this job?" and "Candidate Privacy Policy".
+Fix: the hand-written answers now use the site's option wording. The control layer refused to guess, which is intended.
+
+## 003 Correct pick reported as failed
+
+Screenshot: `003-readback-long-label.png`.
+Cause: the readback was compared with the short answer "Yes" or "No", but the page shows the full option sentence.
+Fix: picking returns the option's full label, and the readback is compared with that.
+
+## 004 Multi-select filled as a single choice
+
+Run `20261223T185752Z-greenhouse-pinterest-6129` (raw log: `runs/20261223T185752Z-greenhouse-pinterest-6129.jsonl`). Screenshot: `004-multiselect-declared-single.png`.
+Cause: the hand-written values declared "Race/Ethnicity" as a single dropdown. It is a multi-select, so the readback was a list and did not match.
+Fix: declare it `multiselect`.
