@@ -35,16 +35,20 @@ This release measures a reduced plan of 23 runs, plus the help rounds of part A2
 | Part | Runs | Where | Command |
 |---|---|---|---|
 | A. Learn, then similar | 5: 1 first run, then 4 similar runs on the same cache | 5 Greenhouse jobs at 5 companies, live | `python -m hireloop run <url> --cache cache-a` |
-| A2. Completed with help | up to 3 more for each job of A or C that stopped at a question | the same job, live, right after its stopped run and before the next job | as A or C, with `--profile profiles/<copy>.json` |
+| A2. Completed with help | 1 more for each job of A or C that stopped at a question; a second only for a stop nobody expected | the same job, live; for A right after its stopped run and before the next job | as A or C, with `--profile profiles/<copy>.json` |
 | B. Exact repeats | 10: 2 for each job of A | the same jobs, live, with the cache as A and A2 left it; a job that needed help uses its profile copy | `python -m hireloop run <url> --cache cache-a --no-ai` |
 | C. Baseline | 5: 1 for each job of A | the same jobs, live | `python -m hireloop baseline <url>` |
 | D. A reworded question | 3: before, changed, after | the local form, with an empty cache of its own | `python -m experiments.local_form`, then `--change reword` for runs 2 and 3; `python -m hireloop run <local url> --cache cache-d` |
 
 **Fixed before run 1**
-- **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. Before run 1 QA records the sha256 of the job list in the log of the work, and publishes the list with the results, so that anyone can check that it did not change.
+- **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. Before run 1 QA records the sha256 of the job list in the log of the work, and publishes the list with the results, so that anyone can check that it did not change. Sha256 of the job list: `476fe60f52dd43fa11867cea7afe185a43f4379b19e26dbf8d2e504d75a283d5`. The answer sheets are hashed and published in the same way.
 - **Order:** alphabetical by company. The first company in that order is the first run, whatever its form looks like.
 - **Code:** one frozen git tag for all runs, the same profile and model. If the code has to change after run 1, the earlier runs are reported and the whole plan starts again.
 - **No second tries for a better result.** Only when the AI service or the network is not available is a run repeated, once, and both are reported.
+- **Run order:** each job of A, followed at once by its help round. Then B. Then C, with the baseline's help rounds first for the jobs our agent completed, then for the others. D is local and runs beside them. At least 60 seconds pass between two loads at one company, and companies are interleaved in B and C.
+- **If the AI usage limit comes near,** only the last item is dropped: the baseline's help rounds for jobs our agent did not complete. No paired saving changes, but it hides that the baseline might finish a job our agent does not, so the report says that it was dropped. A, A2, B and C are never dropped.
+- **Who:** one tester does the live runs; another scores every run and does part D, so nobody scores their own run.
+- **Expected before the runs:** 1 of the 5 jobs completed alone and 4 stopped for a person; 30 to 54% fewer tokens on similar jobs than in the first run; no AI tokens on exact repeats. These stay in the report whatever happens.
 - **Trial runs** made before the tag are kept, labelled, and never enter a table.
 
 **How results are counted**
@@ -53,15 +57,18 @@ This release measures a reduced plan of 23 runs, plus the help rounds of part A2
   - Against the first run: the mean of the completed similar runs against the first run, and only if the first run was completed.
   - Against the baseline: only over jobs that both agents completed, as pairs.
   - Jobs completed with help get the same two comparisons in a table of their own, with summed tokens and the number of questions a person answered.
+  - The first run, on a site type the agent does not know, asks the AI about optional questions too, because it is learning. Similar runs ask only about required ones and leave unknown optional ones blank. This makes the first run larger and the saving look better, so the number of optional questions sent in the first run, and of those left blank in similar runs, stands beside every saving.
   - If no such run or pair exists, the report says "no saving shown". Tokens of runs that were not completed are listed one by one, without a percentage.
 - Wrong answers come from the sheets, for every run, completed or not. A completed run with a wrong answer is shown as such beside its tokens.
 - In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as it did in A, and whether both repeats have the same path hash.
 - In part D, run 2 must send the AI the reworded question and nothing already known, and run 3 must use no tokens. It shows learning a new wording. It does not show repair of a broken field.
 
 **Help rounds (A2)**
-- A run cannot wait for a person and go on. So QA, acting as the fictional applicant, adds the answer to the `answer_book` of a copy of the profile, and the job runs again from the start. At most 3 rounds for each job and agent.
-- Only the question named in the stop is answered, from the answer sheet, before the next round. Code and cache are never touched by hand. This is not a second try: the only thing that changes is what the person said.
+- A run cannot wait for a person and go on. So QA, acting as the fictional applicant, adds the answer to the `answer_book` of a copy of the profile, and the job runs again from the start.
+- The person's answers are written before run 1, for every required question the profile cannot answer (sha256 of the file: `e0793fc061e7f2b1f021838e751c22786061293cdd3ec9bea875edf3d0441a95`). All answers for a job are given at once, so there is one round for each job and agent. A second round is allowed only for a stop nobody expected; there is never a third.
+- An answer is a fixed fact of the fictional applicant and is never changed after seeing a run. Code and cache are never touched by hand. This is not a second try: the only thing that changes is what the person said.
 - **Tokens are the sum of all runs of that job**, the stopped ones included, never the last run alone. The same holds for time and cost.
+- The report counts the answers a run **used**, not the answers that were written.
 - The baseline gets the same answers and the same number of rounds at most.
 - The key is `<question key>|<company>` as they stand in the log of the stopped run. The value is the exact text of the offered option. The copy stays in `profiles/`, because the resume is found from there. Its hash in the log shows which copy a run used.
 
@@ -78,7 +85,7 @@ Which stops an answer can clear, for the learning agent:
 | Work-status question read by a rule, about a country the profile does not cover | Not relied on |
 | CAPTCHA, account wall, unsupported control, a field that did not fill | No |
 
-A job with a stop that cannot be cleared, or with more than 3 of them, stays not completed. The baseline is not bound by these limits, since its model reads the saved answers itself; this difference is stated beside the results.
+A job with a stop that cannot be cleared, or one that still stops after its last round, stays not completed. The baseline is not bound by these limits, since its model reads the saved answers itself; this difference is stated beside the results.
 
 **What so few runs cannot show**
 - **One first run.** The saving against it depends on which company came first, and there is no average over rounds.
