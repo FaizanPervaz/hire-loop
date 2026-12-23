@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, meanings, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
@@ -114,7 +114,6 @@ _STATE_SUFFIX = re.compile(rf"^[^,]+, (?:{'|'.join(_US_STATES)})$")
 
 def _country_of_place(place: str) -> str | None:
     """The one country a listed place is in, or None when it is not recognised."""
-    place = re.sub(r"\s*\((?:hybrid|remote|on-?site)\)", "", place, flags=re.I)
     named = meanings._named(place)
     if named:
         return named.pop() if len(named) == 1 else None
@@ -161,19 +160,14 @@ def listed_job(page, job: Job) -> tuple[str, str]:
     return str((data.get("location") or {}).get("name") or ""), description
 
 
-# Lever and Ashby: where the page states the place, and how its title names the company.
-_PLACE = {"lever": ".posting-category.location", "ashby": 'div:has(> h2:text-is("Location")) > p'}
-_COMPANY_IN_TITLE = {"lever": r"^(.+?) - ", "ashby": r" @ (.+?)\s*$"}
+_US_NAMES = ("us", "usa", "united states", "united states of america")
 
 
-def stated_on_page(frame, site_type: str) -> tuple[str | None, str]:
-    """The company name and the listed places of a Lever or Ashby page; None and "" when not stated."""
-    if site_type not in _PLACE:
-        return None, ""
-    name = re.search(_COMPANY_IN_TITLE[site_type], frame.title() or "")
-    places = frame.locator(_PLACE[site_type])
-    text = "; ".join(t.strip() for t in places.all_text_contents() if t.strip())
-    return (name[1].strip() if name else None), text
+def posted_country(places: list[dict]) -> str | None:
+    """US when every place a posting names is in the US; else not stated."""
+    found = {("US" if normalise(p["country"], "") in _US_NAMES else None) if p["country"]
+             else country_of(p["text"]) for p in places}
+    return "US" if found == {"US"} else None
 
 
 def canonical_of(label: str) -> str:
@@ -273,6 +267,7 @@ class Run:
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
+        self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
              field=None):
@@ -325,6 +320,11 @@ class Run:
         except PlaywrightTimeout:  # a job page with no form on it yet
             pass
         self.page.wait_for_timeout(2000)
+        banner = cookies.dismiss(self.page, self.controls)
+        if banner:
+            self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
+                           detail={"result": banner}, ok=banner != "left", ms=0)
+        posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
         self.reach_form()
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
@@ -337,18 +337,19 @@ class Run:
         name = re.search(r" at (.+?)\s*$", frame.title() or "")
         location = frame.locator(".job__location")
         listed, description = listed_job(self.page, job)
-        country = country_of(location.first.inner_text() if location.count() else listed)
+        place = location.first.inner_text() if location.count() else listed
+        country = country_of(place)
+        posted = posted or posting.read(frame)
+        if posted and posted["places"]:  # the posting's own data comes first
+            country = posted_country(posted["places"])
+            place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
-        place = location.first.inner_text() if location.count() else listed
-        stated_name, stated_place = stated_on_page(frame, job.site_type)
-        if stated_place:
-            place, country = stated_place, country_of(stated_place)
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         return replace(job, url=self.url, country=country,
-                       company_name=name[1] if name else stated_name or job.company), frame
+                       company_name=(posted or {}).get("company") or (name[1] if name else job.company)), frame
 
     def check_wall(self) -> None:
         if self.controls.captcha_shown():
@@ -370,6 +371,7 @@ class Run:
             fields.append(field)
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
+        self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
         return fields
 
     def options_or_skip(self, job: Job, field):
@@ -474,8 +476,17 @@ class Run:
             return booked, "answer_book"
         if meaning.meaning == "unknown":
             return None, "skip"
+        if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
+            return None, "skip"  # no right to work there is on file: the person says
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
         return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
+
+    def may_relocate(self, job: Job, label: str, meaning: Meaning) -> bool:
+        """Only where the profile has a work status; a place we cannot put in a country is not one."""
+        if (meaning.country or job.country) not in self.profile.work_status and meaning.country != "JOB":
+            return False
+        named = re.search(r"(?i:relocat\w*)[^?.]*?\bto (?:the )?([A-Z][\w'-]*(?:[ ,]+[A-Z][\w'-]*)*)", label)
+        return not named or meaning.country is not None or country_of(named[1]) in self.profile.work_status
 
     def choose(self, job: Job, field, meaning: Meaning, answer, saved: dict, method: str | None = None):
         """The one offered option for this answer, or None.
@@ -577,9 +588,10 @@ class Run:
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
             return str(expected).replace(" ", "").endswith(actual), actual
-        if field.locators and field.locators[0].value == "phone":
-            digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
-            return len(digits) >= 10 and wanted.endswith(digits), actual
+        digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
+        if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str):
+            short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
+            return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
         if isinstance(actual, list) and not isinstance(expected, list):
             return expected in actual, actual
         return actual == expected, actual
@@ -627,6 +639,7 @@ class Run:
                         and any(normalise(o.label, "") not in saved for o in field.options) \
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
+            ask = [i for i in ask if not self.names_applicant(f"{fields[i].label} {fields[i].help}")]
             if ask:
                 self.bought = self.bought or self.site_known
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
@@ -647,6 +660,7 @@ class Run:
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
+            self.picture()
 
     # the person
 
@@ -658,6 +672,8 @@ class Run:
         if refers_back(field.label):
             facts += self.said_above(field)
         self.waiting.append(Question(field, why, may_save, facts))
+        self.step("answer", field.key, "skip", ok=False, field=field,
+                  detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]})
 
     def ask_country(self, job: Job) -> Job:
         """Ask once which country the job is in. Used for this run only, never saved."""
@@ -683,6 +699,15 @@ class Run:
             if not place.search(field.label) or place.search(label):
                 return (f"Above, on “{label.strip()[:90]}”, the form has: {text}",)
         return ()
+
+    def picture(self) -> None:
+        """What the page shows now, for the app's live view. Never after a person has typed."""
+        if self.helped:
+            return
+        try:
+            self.page.screenshot(path=self.log.path.with_suffix("") / "live.png")
+        except Exception:  # a picture is never worth a run
+            pass
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -882,6 +907,12 @@ class Run:
             self.person.save(field, job.company, text)
         return True
 
+    def empty_required(self) -> list:
+        """The fields that must hold something and do not. The page's own attributes are not the only signs."""
+        held = {(entry[0].key, entry[0].occurrence) for entry in self.filled.values()}
+        return [field for place, field in self.must_hold.items()
+                if place not in held and not self.holds_something(field)]
+
     def check_kept(self) -> dict:
         """Read every filled field again, now: key -> whether it still holds what was filled.
 
@@ -1060,13 +1091,16 @@ CLOSED = "you closed the window"
 
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
-        person=None) -> dict:
+        person=None, private: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
-    profile = profiles.load(profile_path)
+    # A real person's profile is read only from a private folder, by the app's own runs.
+    profile = getattr(profiles, "load_real", profiles.load)(profile_path) if private else profiles.load(profile_path)
     guess = job_of(url)
     log = RunLog(runs_dir, site=guess.site_type, company=guess.company, counter=counter)
     (log.path.with_suffix("")).mkdir(parents=True, exist_ok=True)
+    if private:
+        print(log.run_id, flush=True)  # the app's first line: which log to follow
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
@@ -1084,6 +1118,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent.step("recognise", job.site_type, "cache" if known else "rule",
                    level="site_type" if known else None)
         agent.check_wall()
+        agent.picture()
         keys = agent.fill_page(job)
         if not keys:
             raise Stop("failed", "no form fields found" if agent.controls.has_form()
@@ -1111,13 +1146,23 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame)
         if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
             judged = {name: False for name in judged}
+        empty = agent.empty_required()
+        judged["required_filled"] = judged["required_filled"] and not empty
+        judged["ok"] = all(value for name, value in judged.items() if name != "ok")
+        unknown = sum(field.unsure for field in empty)
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
             if lost:
                 reason = f"lost after filling: {lost}"[:300]
+        judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
+        if unknown and reason:
+            reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
+            if private:  # filling is over: nothing may leave from here on
+                page.context.set_offline(True)
+                agent.picture()
             if not agent.helped:  # a picture would hold what the person typed
                 page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)
             agent.learn(job, keys)
@@ -1135,7 +1180,8 @@ def command(args) -> int:
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
     with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
-                  no_ai=args.no_ai, counter=sys.stderr, person=person)
+                  no_ai=args.no_ai, counter=sys.stderr, person=person,
+                  private=bool(getattr(args, "home", None)))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

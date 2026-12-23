@@ -409,3 +409,14 @@ def test_a_run_that_could_not_read_the_form_does_not_make_the_site_known(page, m
     assert apply(page, "acme", tmp_path)["outcome"] == "failed"
     asked = counting(monkeypatch, "unknown", {})
     assert apply(page, "acme", tmp_path)["outcome"] == "ready" and len(asked) == 1
+
+
+@pytest.mark.parametrize("box,unknown", [
+    ('<label for="s">Zorp skills*Required</label><input id="s">', 0),
+    ('<input id="s" placeholder="Zorp skills">', 1),
+])
+def test_success_is_not_claimed_while_a_marked_or_unplaced_field_is_empty(page, calls, tmp_path, box, unknown):
+    serve(page, FORM.replace("<button>Submit application</button>", box + "<button>Submit application</button>"))
+    end = apply(page, "acme", tmp_path)
+    assert end["outcome"] != "ready"
+    assert not end["success"]["required_filled"] and end["success"]["required_unknown"] == unknown

@@ -1,0 +1,55 @@
+"""Every ordinary sign of a required field is read; a field that cannot be placed is never called optional."""
+
+import pytest
+
+from hireloop.browser import open_page
+from hireloop.reader import read_fields
+
+
+@pytest.fixture(scope="module")
+def page():
+    with open_page() as opened:
+        yield opened
+
+
+def read(page, html):
+    page.set_content(f"<form>{html}</form>")
+    return {f.label or f.locators[0].value: f for f in read_fields(page, "acme")}
+
+
+MARKED = '<label for="m">Marked one</label><input id="m" required>'
+
+
+@pytest.mark.parametrize("html", [
+    '<label for="a">First name*Required</label><input id="a">',
+    '<label for="a">First name (required)</label><input id="a">',
+    '<label for="a">* First name</label><input id="a">',
+    '<div><label for="a">First name</label><span>*</span><input id="a"></div>',
+    '<div><label for="a">First name</label><input id="a"><small>Required</small></div>',
+    '<div><label for="a" class="is-required">First name</label><input id="a"></div>',
+    '<style>label.x::after { content: " *" }</style><label class="x" for="a">First name</label><input id="a">',
+    '<fieldset><legend>Skills *</legend><label><input type="checkbox" name="s">One</label>'
+    '<label><input type="checkbox" name="s">Two</label></fieldset>',
+    '<div role="group" aria-required="true"><label><input type="checkbox" name="s">One</label>'
+    '<label><input type="checkbox" name="s">Two</label></div>',
+])
+def test_an_ordinary_sign_makes_the_field_required(page, html):
+    field = next(iter(read(page, html).values()))
+    assert field.required and not field.unsure
+
+
+def test_an_unmarked_labelled_field_on_a_page_that_marks_is_optional(page):
+    fields = read(page, MARKED + '<div><label for="o">Website</label><input id="o"></div>')
+    assert not fields["Website"].required and not fields["Website"].unsure
+
+
+@pytest.mark.parametrize("note", ["", "<p>* indicates a required field</p>"])
+def test_a_field_with_no_label_of_its_own_is_unknown_where_the_page_marks(page, note):
+    marked = '<div><label for="m">Marked *</label><input id="m"></div>'
+    fields = read(page, note + marked + '<div><input id="p" placeholder="Your city"></div>')
+    assert fields["Your city"].required and fields["Your city"].unsure
+
+
+def test_on_a_form_with_no_sign_at_all_nothing_is_called_optional(page):
+    fields = read(page, '<label for="a">Name</label><input id="a"><label for="b">City</label><input id="b">')
+    assert [(f.required, f.unsure) for f in fields.values()] == [(True, True), (True, True)]
