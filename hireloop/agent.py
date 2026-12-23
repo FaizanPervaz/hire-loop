@@ -194,6 +194,7 @@ class Run:
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
+        self.typed: list = []  # fields a value was typed into and read back
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
              field=None):
@@ -612,6 +613,18 @@ class Run:
             self.person.save(field, job.company, text)
         return True
 
+    def check_kept(self) -> None:
+        """A page can drop a value after it read back (a location box does when focus moves on)."""
+        for field in self.typed:
+            try:
+                kept = str(self.controls.read(field.control, self.spec(field), self.frame)).strip()
+            except ControlError:
+                continue  # the field is gone: a later page, judged by what is on it now
+            if not kept:
+                self.readbacks.append(False)
+                self.step("fill", field.key, "recheck", ok=False, detail={"error": "empty at the end of the run"},
+                          field=field)
+
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
 
@@ -676,6 +689,8 @@ class Run:
         if ok:
             self.given[place] = option.label if option else answer.text
             self.seen.append((field, meaning))
+            if field.control in ("text", "textarea", "typeahead", "date"):
+                self.typed.append(field)
             self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
@@ -749,6 +764,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         reason = f"{type(failure).__name__}: {str(failure)[:300]}"
         log.write("error", message=reason)
     if agent and job:
+        try:
+            agent.check_kept()
+        except Exception as failure:  # an unreadable page must not look like a kept one
+            agent.readbacks.append(False)
+            log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame)
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"

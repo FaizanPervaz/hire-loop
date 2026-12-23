@@ -365,3 +365,13 @@ def test_a_file_the_page_holds_but_does_not_name_is_read_back_from_the_input(pag
     serve(page, with_extra('<label for="resume">Resume/CV*</label><input type="file" id="resume" required>'))
     end = apply(page, "acme", tmp_path)
     assert (end["outcome"], end["reason"]) == ("ready", None)
+
+
+def test_a_value_the_page_drops_after_the_readback_is_not_counted_as_filled(page, calls, tmp_path):
+    forgetful = ('<label for="location_x">Current location</label><input id="location_x">'
+                 '<script>let box = document.getElementById("location_x"); document.addEventListener("focusin", e => '
+                 '{ if (e.target !== box && box.value) box.dataset.seen = 1; if (e.target !== box) '
+                 'setTimeout(() => box.value = "", 50); });</script><button>Submit application</button>')
+    serve(page, FORM.replace("<button>Submit application</button>", forgetful))
+    end = apply(page, "acme", tmp_path)
+    assert end["outcome"] == "failed" and not end["success"]["readback_equal"]
