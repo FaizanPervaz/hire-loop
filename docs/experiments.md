@@ -28,6 +28,56 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 
 ## 3. Experiments
 
+### The counted runs
+
+Runs are counted per part. A part starts only when its code is on main, has passed QA, and is frozen under one git tag with one profile. A part that is not ready is not run and is reported as not done.
+
+| Part | What | Runs | Entry |
+|---|---|---|---|
+| A | Greenhouse, 5 companies, 3 rounds, each from an empty cache | 15: 3 first runs, 12 similar runs | E2 |
+| B | exact repeats after the last round, `--no-ai` | 10 live, 10 on a local copy | E3 |
+| C | baseline on the same jobs | 15: 3 per job | E1, E2, E3 |
+| D | something new on a known form, local copy | 9 | E8 |
+| E | a broken form repairs itself, local copy | 14 | E9 |
+| F | Lever, then Ashby | 15 each, baseline 5 each | E11 |
+| G | links nobody prepared for | at least 10 | E12 |
+| H | record and replay | 1 recording, 5 replays | E6 |
+| I | training attempts for the best method, local copy | see entry | E10 |
+
+If time or the AI usage limit runs short, parts are given up from the bottom, except that G is never given up. Within a part nothing is left out. A, B and C with one round instead of three are the smallest plan that still says something; if it comes to that, the report says so before any number.
+
+**Fixed before the first run of a part**
+- **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. The sha256 of the job list, of the sheets and of the person's answers are published here before the first run, and the files themselves after the last. A change of the profile changes right answers, so the sheets are gone over again and get new hashes. If anything from a sealed job became known to a builder and led to a fix, the job is replaced and the report says why.
+- **Order:** alphabetical by company in round 1; round 2 starts at the second company and round 3 at the third.
+- **Code:** if it has to change after the first run of a part, the earlier runs are reported and that part starts again.
+- **No second tries for a better result.** Only when the AI service or the network is not available is a run repeated, once, and both are reported.
+- **Who:** one tester does the live runs, another scores them. At least 60 seconds pass between two loads at one company.
+- **Expected results** are written down here before the first run and stay in the report whatever happens.
+- **Trial runs** made before the tag are kept, labelled, and never enter a table.
+
+**With the person: `--assist`**
+- The agent's live runs of parts A, F and G use `--assist`. The agent fills what it can, asks all open questions together, and goes on in the same browser. One run therefore shows both what it does alone and what it does with help; nothing is run twice.
+- A tester plays the fictional applicant, with answers written before the first run. An answer that was not foreseen is a made-up but fixed fact, noted at once and used unchanged from then on. A statement that cannot be true when an agent fills the form is not made, and the job stays not completed.
+- The private answers file starts empty in every round, so an answer from one round never makes the next one look better. In part B it is the one from the last round, because a real person would have it too.
+- The baseline has no such mode. It gets the person's answers in its profile from the start. That favours the baseline, and the report says so.
+
+**How results are counted**
+- Every job ends as one of three: **completed alone** (`ready`, no question asked), **completed with help** (`ready`, with the number of answers), or **not completed**. They are never averaged together. Every single run is listed.
+- **Two different zeros.** "0 AI tokens" is counted over all similar runs. "0 AI tokens and completed alone" is the goal. A question handed to the person costs no tokens and is never presented as something the agent learned.
+- **A saving is claimed only for completed runs**, and shown separately for those completed alone and with help: against the first runs, and against the baseline over jobs that both completed. If there is no such run, the report says "no saving shown".
+- The first run asks the AI about optional questions too, because it is learning; similar runs leave unknown optional ones blank. The number of both stands beside every saving.
+- Learning outside an application, such as reading public forms beforehand, is a cost of its own line. It is never added to a first run and never called transfer.
+- Wrong answers come from the sheets, for every run. Answers the person gave are checked too, and counted apart from the agent's.
+- Seconds per run leave out the time spent waiting for the person, which is shown beside them.
+- In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as before and whether the path hash is the same.
+
+**Coverage without any run.** `forms finishing alone with 0 AI calls` is computed from public question lists through the agent's own rules, profile and option matching. It is a planning number for the 25 tuning companies, on two fixed sets: the jobs the rules were written on, and one US software engineering job per company. It is always given for both, called an estimate, and never mixed with runs.
+
+**What these runs cannot show**
+- 12 of 12 only supports "about 76% or more", and the 12 are 5 jobs, not 12 independent cases.
+- The person is a tester with the answers at hand. How long a real applicant needs is not measured.
+- Repair, new questions and training are shown on a local copy, because a company's site cannot be changed.
+
 ### E1. Where tokens go in a browser agent that uses AI on every step
 - **Claim:** most tokens are the page and the history sent again at each step; little is output.
 - **Runs:** the baseline runs of E2; nothing extra.
@@ -64,12 +114,15 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 - **Disproved if:** any wrong legal answer.
 - **Task:** Honest test set (labels); Questions (rules).
 
-### E5. Do-not-reuse guard, on and off (our own idea)
+### E5. Do-not-reuse guard, on and off
 - **Claim:** refusing to reuse an answer when country, time, polarity or sponsorship differ removes wrong legal answers at a small cost in unknowns.
 - **Runs:** the E4 held-out set, once with the guard and once without, for every source of a meaning: rules, saved wording, AI. The AI's replies are recorded once and scored both ways, so the guard is the only difference.
 - **Report:** wrong with and without; correct matches the guard refused; extra AI tokens those refusals would cost.
 - **Command:** `python -m experiments.meaning_eval FILE --guard both`, with `--saved KNOWN` for saved wording and `--proposals REPLIES` for recorded AI replies. The switch exists only in this offline script, never in the agent.
+- **On recorded AI replies:** `python -m experiments.guard_replay` replays the logged full-call replies on tuning questions, without a new call. It judges the reading (all five parts) and the answer the test profile would give from it.
 - **Disproved if:** wrong answers are equal with and without it. Then the guard is reported as not having earned its place on this data.
+- **Result so far:** disproved on the 111 recorded replies. The guard stays in the code as a second net for legal questions, because a refused right answer costs one question and a wrong one is a false statement. The report says both.
+- **One sealed test, once, at the freeze:** the AI reads QA's 100 tricky work-status wordings, which no builder has seen, with the agent's own prompt. The same replies are scored without protection, with the guard, and with the rule that an AI reading of a work-status question is never used. Its tokens stand on their own line. Fixed beforehand: that rule may be relaxed only with 0 wrong answers of 100, which supports "about 4% or less", not zero. Prompt, guard and rule are not changed afterwards.
 - **Task:** Questions.
 
 ### E6. Tried: record and replay
@@ -136,11 +189,20 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Command:** `python -m hireloop report runs/`
 - **Task:** Submission.
 
+### E14. Ask once (our own idea)
+- **Idea:** the agent first fills everything it can, collects every question only the person can answer, asks them all together, and goes on in the same run. Asking a person is not new. What is measured is how much of a form it rescues, and at what price.
+- **Claim:** more similar jobs are completed with the one round of questions than without it, with no extra AI tokens and no more wrong answers.
+- **Runs:** none extra: the similar runs of parts A and F, which use `--assist`. Each run is compared with itself: its state just before the first question round against its end. No second run is needed, so nothing else can differ.
+- **Report, for each job:** required questions open before the round; answers the person gave; rounds (a second one only for questions that appeared because of an answer); AI tokens before and after the round; seconds the person needed; outcome before and after; wrong answers, the agent's and the person's apart.
+- **Disproved if:** fewer than half of the jobs that were not complete before the round are complete after it; or the round costs AI tokens; or it leads to a wrong answer by the agent.
+- **Cannot show:** how long a real applicant needs, or whether they would answer truthfully. The person is a tester with prepared answers.
+- **Task:** Assist.
+
 ## 4. Metrics table
 
-Filled by `report` from E2 only. Other site types get their own copy.
+Filled by `report` from parts A, B and C only: one table for runs completed alone, one for runs completed with help. Every run counts in the success rate; runs that were not completed stand in a list below. Other site types get their own copy.
 
-| Metric | AI every time (15 runs, 5 jobs) | First run (3) | Similar run (12) | Exact repeat (10) |
+| Metric, completed runs | AI every time (15 runs, 5 jobs) | First run (3) | Similar run (12) | Exact repeat (10) |
 |---|---|---|---|---|
 | Tokens per run | | | | |
 | Cost per run (USD, list price) | | | | |
@@ -223,7 +285,7 @@ One file per job: `evidence/expected/<site>-<company>-<job_id>.json`. qa1 or qa2
 | Proof: three real failures, screenshot, cause, fix | `evidence/failures/` | everyone who hits one |
 | Proof: real git history | `git log` over the working days | all |
 | Proof: live change | the operator makes 3 practice changes alone, each timed, tests green | Submission |
-| Proof: one idea of our own | E5 | Questions |
+| Proof: one idea of our own | E14; E5 is the idea that did not work | Assist; Questions |
 | Metrics table | §4 | Submission |
 | Submission: document, repo link, 5 to 10 minute video, uncut recording, logs, failure log | file checklist | Submission |
 | Submission: deadline and message to the organiser | done by the operator | operator |
