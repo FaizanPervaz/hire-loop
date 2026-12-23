@@ -26,9 +26,7 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
 MAX_PASSES = 5
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
-WORK_STATUS = meanings.WORK_STATUS | {"visa_type", "visa_expiry", "sponsorship_type", "citizenship",
-                                      "permanent_residency", "export_control", "sanctioned_country",
-                                      "authorized_countries"}
+WORK_STATUS = cache.AI_UNTRUSTED
 MAX_OPTIONS = 50
 MUST_HAVE_FACT = {"legal", "consent", "demographic", "contact", "document", "work", "logistics"}
 # Long lists are never sent to the AI, so a country code is matched to these exact labels only.
@@ -247,6 +245,10 @@ class Run:
             parts = answer["meaning"]
             proposed = Meaning(parts["meaning"], parts.get("country"), parts.get("when"),
                                parts.get("polarity"), parts.get("employer"))
+            # A lone consent box has one meaning of "yes": ticking it. The guard still refuses negated text.
+            if field.control == "checkbox" and proposed.polarity is None \
+                    and meanings.KINDS.get(proposed.meaning) == "consent":
+                proposed = replace(proposed, polarity="positive")
             result.append((meanings.guard(field, proposed), option_map(field, answer["options"])))
         return result
 
@@ -373,7 +375,8 @@ class Run:
             self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"})
             return
         options = saved or option_map(field, {})
-        if method == "ai":  # rules are free to run again
+        # Rules are free to run again. A required question the AI could not place is asked again next time.
+        if method == "ai" and not (field.required and meaning.meaning == "unknown"):
             self.learned.append((field, meaning, options, method))
         answer, how = self.answer(job, field, meaning)
         option = self.choose(field, answer, saved) if answer and self.needs_options(field) else None
