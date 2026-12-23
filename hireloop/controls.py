@@ -207,26 +207,6 @@ class Controls:
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
         return self._pick(box, option, frame, place)
 
-    def search_options(self, locators: list[dict], typed: str, frame: list[str] | None = None) -> list[str]:
-        """Type into a search box, read the offered matches once they hold still, and clear the box."""
-        box = self.find(locators, frame)
-        self.click(box)
-        box.fill("", timeout=self.timeout_ms)
-        box.press_sequentially(typed.replace("\r", " ").replace("\n", " "), delay=20, timeout=self.timeout_ms)
-        self.page.wait_for_timeout(1500)  # a slow list still shows the last search before this
-        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        scope = self.scope(frame or [])
-        options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
-        labels: list[str] = []
-        for _ in range(int(self.timeout_ms / 500)):
-            seen, labels = labels, [label.strip() for label in options.all_inner_texts()]
-            if labels and labels == seen:
-                break
-            self.page.wait_for_timeout(500)
-        self.press(box, "Escape")
-        box.fill("", timeout=self.timeout_ms)
-        return labels
-
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
         box = self.find(locators, frame)
