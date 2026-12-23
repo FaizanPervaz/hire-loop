@@ -28,7 +28,7 @@ BATCH = 80
 MAX_WRONG = 0.01
 ANSWERS = {"contact", "document", "work", "logistics", "essay"}
 SHAPES = ("plain", "yesno", "other_employer", "named_country")
-NAMES = [*KINDS, "custom", "unknown"] if "custom" not in KINDS else list(KINDS)
+NAMES = sorted({*KINDS, "custom", "unknown"})
 
 SYSTEM = (
     "You label questions from job application forms. For each numbered question reply with i (its number), m (one "
@@ -43,7 +43,7 @@ SYSTEM = (
 )
 SCHEMA = {"type": "object", "required": ["labels"], "properties": {"labels": {"type": "array", "items": {
     "type": "object", "required": ["i", "m", "s"],
-    "properties": {"i": {"type": "integer"}, "m": {"enum": NAMES}, "s": {"enum": list(SHAPES)}}}}}}
+    "properties": {"i": {"type": "integer"}, "m": {"type": "string"}, "s": {"type": "string"}}}}}}
 
 
 def key_of(row: dict) -> str:
@@ -57,16 +57,32 @@ def batches(keys: list[str]) -> list[list[str]]:
 
 
 def read_labels(batch: list[str], reply: dict) -> dict[str, tuple[str, str]]:
-    """Labels by wording. A number that is missing, repeated or out of range gives no label."""
+    """Labels by wording. A number that is missing, repeated or out of range,
+    or a name outside the lists, gives no label and spoils no other."""
     seen = defaultdict(list)
     for item in reply["labels"]:
         seen[item["i"]].append((item["m"], item["s"]))
-    return {key: seen[n][0] for n, key in enumerate(batch, 1) if len(seen[n]) == 1}
+    return {key: seen[n][0] for n, key in enumerate(batch, 1) if len(seen[n]) == 1
+            and seen[n][0][0] in NAMES and seen[n][0][1] in SHAPES}
 
 
-def label(questions: list[dict], out: Path, budget: int, runs_dir="runs", workers=5) -> dict:
-    """Label every distinct wording once; stop before the token budget is passed."""
-    keys = sorted({key_of(row) for row in questions} - {""})
+def recover(questions: list[dict], logs: list[Path]) -> tuple[dict, list[dict]]:
+    """Labels from logged replies that were paid for but refused, and what they cost."""
+    keys, labels, costs = sorted({key_of(row) for row in questions} - {""}), {}, []
+    sent = {"\n".join(f"{n}. {key}" for n, key in enumerate(batch, 1)): batch for batch in batches(keys)}
+    for path in logs:
+        lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        costs.append(totals(lines))
+        for line in lines:
+            if line["event"] == "ai_call" and line.get("prompt") in sent:
+                labels.update(read_labels(sent[line["prompt"]], json.loads(line["reply"])))
+    return labels, costs
+
+
+def label(questions: list[dict], out: Path, budget: int, runs_dir="runs", workers=5, earlier=None) -> dict:
+    """Label every distinct wording once, skipping earlier labels; stop before the token budget is passed."""
+    earlier = earlier or {}
+    keys = sorted({key_of(row) for row in questions} - {""} - earlier.keys())
     work, costs, labels = batches(keys), [], {}
 
     def one(batch):
@@ -91,7 +107,7 @@ def label(questions: list[dict], out: Path, budget: int, runs_dir="runs", worker
             "batches_not_sent": done.count(False),
             "learning_cost": {"ai_calls": sum(c["ai_calls"] for c in costs), "tokens_known": all(c["tokens_known"] for c in costs),
                               "total_tokens": sum(c["total_tokens"] or 0 for c in costs)},
-            "labels": {key: labels[key] for key in sorted(labels)}}
+            "labels": {key: list(value) for key, value in sorted((earlier | labels).items())}}
     with out.open("x", encoding="utf-8", newline="\n") as file:
         json.dump(body, file, indent=0, ensure_ascii=False)
     return body
@@ -249,6 +265,7 @@ def main(argv: list[str] | None = None) -> None:
     one.add_argument("questions", type=Path)
     one.add_argument("--out", type=Path, required=True)
     one.add_argument("--budget", type=int, required=True)
+    one.add_argument("--earlier", type=Path)
     two = steps.add_parser("test")
     for name in ("questions", "labels", "tuning", "tuning_labels"):
         two.add_argument(name, type=Path)
@@ -256,7 +273,8 @@ def main(argv: list[str] | None = None) -> None:
     two.add_argument("--out", type=Path, default=ROOT / "evidence" / "experiments")
     args = parser.parse_args(argv)
     if args.step == "label":
-        body = label(rows(args.questions), args.out, args.budget)
+        earlier = json.loads(args.earlier.read_text(encoding="utf-8"))["labels"] if args.earlier else None
+        body = label(rows(args.questions), args.out, args.budget, earlier=earlier)
         print({k: v for k, v in body.items() if k != "labels"})
         return
     labels = json.loads(args.labels.read_text(encoding="utf-8"))

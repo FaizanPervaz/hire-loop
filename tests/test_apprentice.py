@@ -33,3 +33,10 @@ def test_threshold_stops_before_the_first_mistake_that_costs_too_much():
     found = [("github one", "github", 0.9), ("github two", "github", 0.8), ("my page", "github", 0.7)]
     assert a.fix_threshold(found, truth) == (0.8, 2, 0)
     assert a.fix_threshold([], truth) == (None, 0, 0)
+
+
+def test_a_name_outside_the_lists_spoils_only_itself():
+    items = [{"i": 1, "m": "nonsense", "s": "plain"}, {"i": 2, "m": "unknown", "s": "plain"}, {"i": 3, "m": "github", "s": "odd"}]
+    reply = {"labels": items}
+    assert a.ai._matches(reply, a.SCHEMA)
+    assert a.read_labels(["x", "y", "z"], reply) == {"y": ("unknown", "plain")}
