@@ -41,9 +41,10 @@ Reply with JSON only: {"answers": [{"n": 0, "meaning": {"meaning": "...", "count
 meaning: one of MEANINGS, or unknown when none fits exactly.
 country: only for legal meanings (and country_of_residence when the question names a country): an ISO \
 code; JOB for the job's country (also when a legal question names none); SELECTED when chosen in an earlier \
-question. Every other meaning, such as state, city or gender, has country null and polarity null.
+question. Every other meaning, such as state, city or gender, has country null.
 when: now, future, now_or_future, past or null. employer: this, other, any or null.
-polarity: positive when "yes" affirms the meaning, negative when "yes" denies it, null when not yes/no.
+polarity: for every yes/no question or single checkbox of any kind (ticking it is "yes"): positive when \
+"yes" affirms the meaning, negative when "yes" denies it. null otherwise.
 options: every offered label, each mapped to yes, no, decline, an ISO country code, or the label itself.
 MEANINGS: """ + " ".join(sorted(meanings.KINDS))
 
