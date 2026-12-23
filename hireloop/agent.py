@@ -198,6 +198,29 @@ def _while_pumping(page, ask, prompt: str):
     return result["line"]
 
 
+class _OnTheirTurn:
+    """The person, with every call that waits for them made inside their turn, whoever makes it."""
+
+    WAITS = ("ask", "wait_in_browser", "confirm_saved")
+
+    def __init__(self, person, turn):
+        self.__dict__.update(person=person, turn=turn)
+
+    def __getattr__(self, name):
+        value = getattr(self.person, name)
+        if name not in self.WAITS:
+            return value
+
+        def inside(*args, **kwargs):
+            with self.turn():
+                return value(*args, **kwargs)
+
+        return inside
+
+    def __setattr__(self, name, value):
+        setattr(self.person, name, value)
+
+
 class Run:
     """One application: read, understand, answer, fill, read back, judge."""
 
@@ -206,7 +229,8 @@ class Run:
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
         self.site_known = False
-        self.person, self.helped = person, False
+        self.person = _OnTheirTurn(person, self.persons_turn) if person else None
+        self.helped = False
         self.theirs, self.refused = False, set()
         if person:  # before the page loads: a socket opened earlier cannot be caught later
             page.context.route_web_socket("**/*", self.web_socket)
@@ -644,8 +668,7 @@ class Run:
             return
         self.check_wall()
         started = time.monotonic()
-        with self.persons_turn():
-            replies = list(self.person.ask(batch))
+        replies = list(self.person.ask(batch))
         self.helped = True
         self.check_wall()
         on_page = []
@@ -657,8 +680,7 @@ class Run:
         if on_page:  # only after the terminal replies, so the two never type at the same time
             print("Nothing can be sent while you work in the browser: a search box that needs to send will "
                   "not work.", file=sys.stderr)
-            with self.persons_turn():
-                self.person.wait_in_browser(on_page)
+            self.person.wait_in_browser(on_page)
             self.check_wall()
             for question in on_page:
                 if self.holds_something(question.field):
@@ -695,8 +717,7 @@ class Run:
     def use_saved(self, job: Job, reused: list) -> list:
         """Show what was saved last time, fill what the person keeps; the rest is asked again."""
         confirm = getattr(self.person, "confirm_saved", None)
-        with self.log.paused():
-            change = confirm([(q.field.label, value) for q, value in reused]) if confirm else set()
+        change = confirm([(q.field.label, value) for q, value in reused]) if confirm else set()
         self.check_wall()
         self.helped = True
         return [question for n, (question, value) in enumerate(reused)
