@@ -1,0 +1,15 @@
+{
+  "file": "cv-b-two-columns-no-location.pdf",
+  "invented": true,
+  "has_text_layer": true,
+  "layout": "two columns",
+  "name": "Casey Morgan",
+  "email": "casey.morgan@example.com",
+  "phone": null,
+  "location": null,
+  "links": {},
+  "experience": [{"title": "Data Analyst", "employer": "Sample Labs Inc", "start": "2020", "end": "2025"}],
+  "education": [{"degree": "BA Economics", "school": "Example College", "start": "2016", "end": "2020"}],
+  "skills": ["R", "Excel", "Tableau", "data storytelling"],
+  "languages": ["English", "French"]
+}
