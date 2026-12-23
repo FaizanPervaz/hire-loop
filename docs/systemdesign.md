@@ -138,7 +138,7 @@ The guard checks every proposed meaning, whether it came from the cache, a rule 
 
 - `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
-- `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
+- `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
 
 ## 5. Cache
 
@@ -180,7 +180,8 @@ cache/versions/12.json   never edited after it is written
         "options_fingerprint": null,
         "meaning": {"meaning": "work_authorized", "country": "US", "when": "now", "polarity": "positive", "employer": null},
         "options": {"yes": "yes", "no": "no"},
-        "learned_by": "ai"
+        "learned_by": "ai",
+        "meanings_id": null
       }
     ]
   }
@@ -199,7 +200,8 @@ cache/versions/12.json   never edited after it is written
 - `standard` maps a control's `name` or `id` to a meaning. `locators` at company level maps a Field `key` to a replacement locator list.
 - A question entry matches when `context` is equal and `options_fingerprint` is null or equal. The fingerprint (sha256 of the sorted normalised option labels) is set when the label alone does not settle the meaning, for example "Work authorization".
 - `options` maps every offered option's normalised label to its canonical answer. All offered options are saved together, never only the one picked: saving only the pick would reveal the applicant's answer.
-- `learned_by`: `rule`, `ai` or `person`.
+- `learned_by`: `ai` or `person`.
+- `meanings_id`: null, except on an entry whose meaning is `unknown` (the AI found none, or the guard refused it). It then holds `meanings.VERSION`, a sha256 of `meanings.py` read as text with `\n` line ends. Such an entry stops the same question being paid for on every run; it is ignored once the list, rules or guard change.
 - `policy` and `next` name methods and locators that exist in `controls.py`. The cache holds no code.
 - Methods for filling, by control: `set_value`; `select_option`; `type_then_pick`, `open_then_pick`; `check`; `set_file`.
 
@@ -207,7 +209,7 @@ cache/versions/12.json   never edited after it is written
 
 **Reading.** A run loads one version at the start and uses only that version to the end. A missing cache is an empty cache. Bad JSON, an unknown `schema` or an extra field is refused: the run logs `cache_refused`, starts empty, and leaves the bad file in place.
 
-**Saving.** Once, at the end of a run: only entries whose step passed readback, and nothing from a failed repair. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
+**Saving.** Once, at the end of a run that reached `run_end`, whatever its outcome. A question entry is saved when the AI's meaning passed the guard, even if the field was left blank or its fill failed: readback proves the filling, not the meaning. Locators, methods and recipes are saved only when their step passed readback, and nothing is saved from a failed repair. Meanings found by a standard field or a rule are not saved, because they are free to find again. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
 
 **Rollback** points `CURRENT` at an older version. No version file is deleted.
 
@@ -218,7 +220,7 @@ cache/versions/12.json   never edited after it is written
 Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `event`: `run_start`, `step`, `ai_call`, `human_help`, `error`, `cache_refused`, `cache_saved`, `run_end`.
 
 ```json
-{"ts": "2026-01-05T09:58:00.120Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 0, "event": "run_start", "agent": "learn", "url": "https://job-boards.greenhouse.io/acme/jobs/123", "job": {"url": "https://job-boards.greenhouse.io/acme/jobs/123", "site_type": "greenhouse", "company": "acme", "job_id": "123", "country": "US"}, "cache_version": 12, "site_known": true, "profile_id": "test", "profile_sha256": "sha256:77aa", "git_sha": "13ea205", "model": "claude-opus-5-6", "host": "container"}
+{"ts": "2026-01-05T09:58:00.120Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 0, "event": "run_start", "agent": "learn", "url": "https://job-boards.greenhouse.io/acme/jobs/123", "job": {"url": "https://job-boards.greenhouse.io/acme/jobs/123", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}, "cache_version": 12, "site_known": true, "profile_id": "test", "profile_sha256": "sha256:77aa", "git_sha": "13ea205", "model": "claude-opus-5-6", "host": "container"}
 {"ts": "2026-01-05T09:58:04.310Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 9, "event": "step", "kind": "understand", "page": 0, "target": "are you legally authorized to work in the united states", "method": "cache", "level": "question", "detail": {"meaning": "work_authorized", "country": "US", "when": "now", "polarity": "positive", "employer": null}, "ok": true, "ms": 1}
 {"ts": "2026-01-05T09:58:04.900Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 10, "event": "step", "kind": "fill", "page": 0, "target": "are you legally authorized to work in the united states", "method": "type_then_pick", "level": "site_type", "detail": {"locator": "label", "expected": "Yes", "actual": "Yes"}, "ok": true, "ms": 410}
 {"ts": "2026-01-05T09:58:09.050Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 31, "event": "ai_call", "call_id": "c1", "purpose": "understand", "attempt": 1, "route": "cli", "model": "claude-opus-5-6", "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "tokens_known": true, "list_cost_usd": 0.01662, "latency_ms": 3846, "ok": true, "error": null, "system": "You map form questions to meanings.", "prompt": "full text sent", "reply": "full text received"}
@@ -287,3 +289,36 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - Enter, except inside an open dropdown list, because Enter in a text box can submit a form.
 
 An unclear button is refused. On the page that holds Submit, a page script also cancels any submit event, as a second barrier. There is no flag that turns the guard off.
+
+## 10. Agent, reader and cache together
+
+The agent always talks to a snapshot. A first run has an empty one, so there is one code path and no "cache on" switch.
+
+```python
+snap = cache.load(directory, log, meanings.VERSION)    # missing or refused = empty snapshot
+snap.version                                           # int, 0 when empty
+snap.site(hosts, present) -> (site_type, recipe) | None   # present(Locator) -> bool, supplied by the agent
+snap.company(site_type, company) -> dict | None
+snap.form_changed(job, field_keys) -> bool | None      # None = job never seen
+snap.standard(site_type, field) -> Meaning | None
+snap.question(field) -> Entry | None                   # Entry(meaning, options, learned_by)
+snap.locators(job, field) -> tuple[Locator, ...]       # saved first, then the field's own
+snap.method(job, step) -> (method, level) | None
+snap.learn_site / learn_company / learn_job / learn_question / learn_locators / learn_method (...)
+snap.save(run_id, log) -> int | None                   # new version, or None when nothing was learned
+```
+
+Lookups read the version loaded at the start; what a run learns is not visible to its own lookups. `cache` knows nothing of the browser, the profile or `meanings`.
+
+Order of work for the fields of a page:
+
+1. `reader.read_fields`. For each custom dropdown, the agent asks `controls` to open it, list its options and close it, and puts them in the Field. Over 50 options, or options that come from typing, `options_complete` is false and they are not sent to the AI.
+2. For each field in page order: `standard`, then `question`, then the rules. **Every proposal goes through `meanings.guard`**; a refused one counts as no match and the next method is tried. A saved `unknown` ends the search without an AI call.
+3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`.
+4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ stop the run.
+5. `profile.answer`, then `meanings.pick(field, answer, saved_options) -> Option | None` for controls with options. It accepts exactly one offered option: the one whose saved canonical answer is equal, or whose normalised label is exactly the answer. None or several is no match, never the nearest.
+6. Fill and read back through `controls`, in page order.
+
+- `context` is set by the reader when `text.refers_back(label)` is true ("if yes", "if so", "above", "previous response", "you selected"): the key of the field before it.
+- One company name is used everywhere a key is made: `Job.company_name`, as displayed on the page, or `company` when none is shown. `Job.company` is the short name in addresses and cache keys.
+- `site_type` comes from the host of the frame that holds the form: `greenhouse`, `lever`, `ashby` or `workday` for their hosts, otherwise the host itself.
