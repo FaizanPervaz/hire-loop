@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "url": "https://job-boards.greenhouse.io/embed/job_app?for=braze&token=8207903",
+  "site_type": "greenhouse",
+  "company": "braze",
+  "job_id": "8207903",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa2",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "First Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Last Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Sample"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Country",
+      "context": "Phone",
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "United States +1",
+        "United States"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": "Phone",
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Location (City)",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "School",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Degree",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "How did you initially hear about this job?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "LinkedIn"
+      ]
+    },
+    {
+      "label": "If you chose Braze Employee, Conference / Event / Career Fair, or Other, please specify here:",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Are you legally authorized to work in the country where this job is located?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Will you now or in the future require visa sponsorship?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "LinkedIn Profile",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Select ‘Yes’ to join Braze’s Talent Community and receive newsletters to help you stay up to date on career-related news, events and opportunities at Braze.",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "Will you be able to regularly commute and work in an office in job posting location?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Voluntary Self-Identification of Race/Ethnicity (Check all that apply)",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I don't wish to answer"
+      ]
+    },
+    {
+      "label": "Voluntary Self-Identification of Gender and Gender Identity (Select one)",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I don't wish to answer"
+      ]
+    },
+    {
+      "label": "Voluntary Self-Identification of Veteran Status (Select one)",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I don't wish to answer"
+      ]
+    },
+    {
+      "label": "By checking this box, I agree to allow Braze to retain my data for future opportunities for employment for up to 1460 days after the conclusion of consideration of my current application for employment.",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "By checking this box, I consent to Braze collecting, storing, and processing my responses to the demographic data surveys above.",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    }
+  ],
+  "appears_after": []
+}
