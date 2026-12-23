@@ -40,3 +40,10 @@ def test_a_name_outside_the_lists_spoils_only_itself():
     reply = {"labels": items}
     assert a.ai._matches(reply, a.SCHEMA)
     assert a.read_labels(["x", "y", "z"], reply) == {"y": ("unknown", "plain")}
+
+
+def test_the_employer_is_written_in_braces_from_either_name():
+    row = {"label": "Have you worked at Acme Robotics before?", "company": "acmebots", "name": "Acme Robotics"}
+    assert a.key_of(row) == "have you worked at {company} before"
+    assert a.key_of(row | {"label": "Have you worked at acmebots before?"}) == "have you worked at {company} before"
+    assert a.key_of({"label": "Have you worked at Figma before?", "company": "figma"}) == "have you worked at {company} before"

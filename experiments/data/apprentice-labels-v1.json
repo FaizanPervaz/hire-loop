@@ -1,0 +1,3054 @@
+{
+"schema": 1,
+"distinct": 337,
+"labelled": 337,
+"batches": 5,
+"batches_not_sent": 0,
+"learning_cost": {
+"ai_calls": 5,
+"tokens_known": true,
+"total_tokens": 29992
+},
+"labels": {
+"active security clearance s": [
+"custom",
+"plain"
+],
+"add your preferred last name to specify if you choose to use your husband maternal or paternal surname": [
+"last_name",
+"plain"
+],
+"add your preferred name chosen name in use e g rob instead of roberto jackie instead of jacqueline": [
+"preferred_name",
+"plain"
+],
+"additional information": [
+"additional_info",
+"plain"
+],
+"additional information for california residents": [
+"unknown",
+"plain"
+],
+"any offer of employment with rocket lab is contingent on a successful criminal background check drug screen and professional reference check please indicate below if you can meet these hiring requirements": [
+"custom",
+"other_employer"
+],
+"anything else you d like to share with our hiring team": [
+"additional_info",
+"plain"
+],
+"applicant privacy notice": [
+"privacy_ack",
+"plain"
+],
+"applicant privacy policy": [
+"privacy_ack",
+"plain"
+],
+"application consent": [
+"unknown",
+"plain"
+],
+"are there any days you absolutely cannot work please highlight any partial availability e g can work mondays after 12pm": [
+"custom",
+"plain"
+],
+"are you 16 years of age or older": [
+"custom",
+"yesno"
+],
+"are you 18 or older": [
+"at_least_18",
+"yesno"
+],
+"are you 18 years or older": [
+"at_least_18",
+"yesno"
+],
+"are you a citizen of australia or do you have a pr": [
+"custom",
+"named_country"
+],
+"are you a current contractor for lucid or any of its entities": [
+"custom",
+"other_employer"
+],
+"are you a current freshrealm employee": [
+"custom",
+"other_employer"
+],
+"are you a current government employee": [
+"government_employment",
+"yesno"
+],
+"are you a current {company} employee": [
+"custom",
+"yesno"
+],
+"are you a referral": [
+"referral",
+"yesno"
+],
+"are you able to accommodate frequent overnight travel and occasional evening weekend events as business needs dictate": [
+"custom",
+"yesno"
+],
+"are you able to commit to a 10 week summer internship program from june 1 2027 to august 6th 2027": [
+"custom",
+"yesno"
+],
+"are you able to commit to a minimum of 8 hours per week with an average of 20 to 25 hours scheduled per week based on business needs note part time employees are required to have full weekend and holiday availability with the addition of one week day availability": [
+"custom",
+"yesno"
+],
+"are you able to consistently work a minimum of three hours overlapping with standard us eastern time et business hours throughout the year": [
+"custom",
+"yesno"
+],
+"are you able to legally work in the region you are applying for": [
+"work_authorized",
+"yesno"
+],
+"are you able to work evening shifts not overnight shifts": [
+"custom",
+"yesno"
+],
+"are you able to work holidays please note both full time and part time employees are required to be able to work holidays": [
+"custom",
+"yesno"
+],
+"are you able to work hybrid in our nyc office 3 days a week": [
+"willing_onsite",
+"yesno"
+],
+"are you able to work on site at our office 3 5 days per week": [
+"willing_onsite",
+"yesno"
+],
+"are you able to work weekends please note both full time and part time employees are required to be able to work weekends": [
+"custom",
+"yesno"
+],
+"are you agreeable to on site reporting 4 days per week we are located at 824 w 10th st austin tx": [
+"willing_onsite",
+"yesno"
+],
+"are you at least 18 years of age or older": [
+"at_least_18",
+"yesno"
+],
+"are you at least 21 years of age": [
+"custom",
+"yesno"
+],
+"are you authorized to work in the country for which you are applying": [
+"work_authorized",
+"yesno"
+],
+"are you authorized to work in the u s": [
+"work_authorized",
+"named_country"
+],
+"are you authorized to work in the united states": [
+"work_authorized",
+"named_country"
+],
+"are you authorized to work in the united states for any employer": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you authorized to work in the united states of america": [
+"work_authorized",
+"named_country"
+],
+"are you authorized to work in the united states without restrictions": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you authorized to work in the us": [
+"work_authorized",
+"named_country"
+],
+"are you authorized to work lawfully in canada for {company}": [
+"work_authorized",
+"named_country"
+],
+"are you authorized to work lawfully in the country to which you are applying for {company}": [
+"work_authorized",
+"yesno"
+],
+"are you authorized to work lawfully in the country to which you are applying to {company}": [
+"work_authorized",
+"yesno"
+],
+"are you authorized to work lawfully in the united states for any employer": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you authorized to work lawfully in the united states for {company}": [
+"work_authorized",
+"named_country"
+],
+"are you authorized to work lawfully in the united states for {company} without company sponsorship": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you available to commit to the full 6 month internship period 1 march 2027 31 august 2027 on a full time basis 5 days per week 40 hours per week": [
+"custom",
+"yesno"
+],
+"are you based in nyc or would you require relocation for this role": [
+"custom",
+"plain"
+],
+"are you bilingual in english and spanish": [
+"languages",
+"yesno"
+],
+"are you comfortable commuting to the office on a weekly basis e g 1 3 days per week": [
+"willing_onsite",
+"yesno"
+],
+"are you comfortable with flatiron keeping your resume on file solely for evaluating whether you might be interested in a future opening": [
+"talent_pool_opt_in",
+"other_employer"
+],
+"are you comfortable with our recruiting team using brighthire a tool that records and transcribes interviews during the interview process": [
+"custom",
+"yesno"
+],
+"are you comfortable working in a hybrid model including regular work from office attendance at the {company} office in koregaon park pune": [
+"willing_onsite",
+"yesno"
+],
+"are you comfortable working the 7 00 pm 4 00 am ist shift with saturday and sunday as weekly days off while following the hybrid office schedule": [
+"custom",
+"yesno"
+],
+"are you considered a business entity": [
+"custom",
+"yesno"
+],
+"are you currently a resident of one of {company} s registered states fl il ma mo or tx and wa or will you establish residence in one of these states within the next 30 days if you plan to establish residence please note that documentation will be required to verify your new address": [
+"willing_to_relocate",
+"yesno"
+],
+"are you currently a {company} employee if yes please apply via greenhouse internal job board": [
+"custom",
+"yesno"
+],
+"are you currently an active member or contributor to any of our communities": [
+"custom",
+"yesno"
+],
+"are you currently authorized to work in the u s on a full time basis": [
+"work_authorized",
+"named_country"
+],
+"are you currently authorized to work in the united states of america": [
+"work_authorized",
+"named_country"
+],
+"are you currently authorized to work in the usa": [
+"work_authorized",
+"named_country"
+],
+"are you currently based in london or willing to relocate": [
+"willing_to_relocate",
+"yesno"
+],
+"are you currently based in pune": [
+"current_location",
+"yesno"
+],
+"are you currently based in the nyc metro area": [
+"current_location",
+"yesno"
+],
+"are you currently based in united kingdom": [
+"country_of_residence",
+"named_country"
+],
+"are you currently eligible to work in the country s where the job is posted": [
+"work_authorized",
+"yesno"
+],
+"are you currently eligible to work in the united states": [
+"work_authorized",
+"named_country"
+],
+"are you currently eligible to work in the us on a long term basis": [
+"work_authorized",
+"named_country"
+],
+"are you currently eligible to work in your country of residence": [
+"work_authorized",
+"yesno"
+],
+"are you currently employed by lucid": [
+"custom",
+"other_employer"
+],
+"are you currently located in singapore and do you require sponsorship": [
+"unknown",
+"named_country"
+],
+"are you currently or have you ever been employed by the u s government in either a civilian or military capacity": [
+"government_employment",
+"named_country"
+],
+"are you currently subject to or will you be subject to if hired by komodo a non compete agreement non solicit agreement or any other similar restrictions which may limit your ability to work at komodo or perform the job functions for the job for which you are applying": [
+"noncompete",
+"other_employer"
+],
+"are you currently under a non compete": [
+"noncompete",
+"yesno"
+],
+"are you fluent in mandarin and able to communicate professionally in english both verbally and in writing": [
+"languages",
+"yesno"
+],
+"are you fully authorized to work in the united states without need for sponsorship now or in the future": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you lawfully authorized to work in the us or can you provide proof of employment eligibility upon hire": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work for any employer in the united states without any restrictions": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you legally authorized to work for any us employer": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you legally authorized to work in ireland": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work in the country in which this position is located": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the country in which this role is located": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the country in which you are currently domiciled": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the country that you are located": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the country where the job is located": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the country where you are applying": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the country which you reside": [
+"work_authorized",
+"yesno"
+],
+"are you legally authorized to work in the u s": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work in the u s without any restrictions": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you legally authorized to work in the united states": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work in the united states for any employer": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you legally authorized to work in the united states for {company} at this time": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work in the united states for {company} on a full time basis without current or future employer sponsorship including h 1b opt cpt or stem opt": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you legally authorized to work in the united states of america": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work in the us": [
+"work_authorized",
+"named_country"
+],
+"are you legally authorized to work in united states of america for {company}": [
+"work_authorized",
+"named_country"
+],
+"are you located in and willing to work in the location where the job is posted new york or san francisco": [
+"work_location",
+"yesno"
+],
+"are you located in and willing to work in the location where the job is posted remote us uk can hybrid mexico city": [
+"work_location",
+"named_country"
+],
+"are you located in the san francisco bay area and if not are you willing to relocate for the duration of the program": [
+"willing_to_relocate",
+"yesno"
+],
+"are you looking for part time or full time work": [
+"custom",
+"plain"
+],
+"are you of legal age to work in the country in which this position is based": [
+"custom",
+"yesno"
+],
+"are you open and willing to commute three days per week into our soho headquarters located in new york new york": [
+"willing_onsite",
+"yesno"
+],
+"are you permanently authorized to work in the united states": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"are you related to a current employee of {company} a relative is defined as one of the following spouse or significant other parent step parent child step child grandparent grandchild brother sister uncle aunt nephew niece first cousin in laws mother father sister brother daughter son": [
+"custom",
+"yesno"
+],
+"are you strong in coding of c": [
+"custom",
+"yesno"
+],
+"are you subject to a non compete agreement non disclosure agreement confidentiality agreement or other similar restrictive covenant agreement that could prohibit your being able to perform the duties associated with the position you are applying for": [
+"noncompete",
+"yesno"
+],
+"are you subject to any non compete non solicitation or confidentiality agreements with your current or former employers that would impact your employment at {company}": [
+"noncompete",
+"yesno"
+],
+"are you willing to be onsite 3 days per week in detroit": [
+"willing_onsite",
+"yesno"
+],
+"are you willing to relocate as required and commute to stennis space center on the mississippi coast for this role if not please explain": [
+"willing_to_relocate",
+"yesno"
+],
+"are you willing to relocate to the preferred primary location of the position": [
+"willing_to_relocate",
+"yesno"
+],
+"are you willing to relocate within 120 miles of the following locations missoula or bozeman mt austin tx denver co minneapolis mn portland or salt lake city ut seattle wa please note any specific location requirements indicated in the job description": [
+"willing_to_relocate",
+"yesno"
+],
+"are you willing to submit to a criminal background check during the hiring process": [
+"custom",
+"yesno"
+],
+"are you willing to undergo a background check as part of this hiring process": [
+"custom",
+"yesno"
+],
+"are you willing to work four days per week in our san francisco office": [
+"willing_onsite",
+"yesno"
+],
+"are you willing to work onsite": [
+"willing_onsite",
+"yesno"
+],
+"are your salary expectations for this role within the posted salary band if applicable": [
+"salary_expectation",
+"yesno"
+],
+"at the time of applying are you 18 years of age or older": [
+"at_least_18",
+"yesno"
+],
+"at {company} we value in person collaboration and a strong work ethic are you comfortable with working onsite at our san francisco hq 5 days a week": [
+"willing_onsite",
+"yesno"
+],
+"at {company} we value in person collaboration and a strong work ethic are you comfortable with working onsite at our san francisco hq 5 days a week and commit to 55 hours per week": [
+"unknown",
+"yesno"
+],
+"briefly describe your experience managing mlr or promotional content reviews including veeva promomats or a comparable platform have you also built funnel or attribution reporting": [
+"unknown",
+"plain"
+],
+"briefly describe your hands on experience with hubspot or salesforce including lead lifecycle workflows integrations or data governance": [
+"custom",
+"plain"
+],
+"by agreeing to the affirmations above i acknowledge my continuing legal obligations to my current and former employers if i am subject to any prior written agreements that may restrict my ability to perform the duties of the position for which i am applying i will detail those restrictions in the additional information section below and provide copies of such agreements to {company}": [
+"custom",
+"plain"
+],
+"by selecting yes i consent to receive recruiting sms messages from {company} at the phone number provided above": [
+"message_opt_in",
+"yesno"
+],
+"by selecting yes i consent to receive recruiting sms messages from {company} at the phone number provided on my job application": [
+"message_opt_in",
+"yesno"
+],
+"by submitting an application i acknowledge that i have read and understand the {company} job applicant privacy policy": [
+"privacy_ack",
+"plain"
+],
+"by submitting my application i represent and warrant under penalty of law that all information provided in this application and in any follow up information requests throughout my engagement with {company} is true complete and accurate and does not misrepresent or omit any material facts i understand that using ai to fabricate or misrepresent my identity work experience skills or qualifications will result in immediate disqualification from consideration": [
+"truth_certification",
+"plain"
+],
+"by submitting your application you acknowledge and agree that you have read understand and agree to the terms of our candidate privacy notice which can be found below please select acknowledge below to signify that you have read and understand this notice": [
+"privacy_ack",
+"plain"
+],
+"by submitting your application you consent to us sharing your information with a third party supporting us in this hiring process": [
+"custom",
+"plain"
+],
+"by typing my name below i confirm that the facts set forth in this application including any additional information provided in my resume or other supplementary materials are true and complete to the best of my knowledge i understand that if i am employed false statements omissions or misrepresentations may result in my dismissal i authorize {company} to verify all information i have provided and to contact any provided references": [
+"truth_certification",
+"plain"
+],
+"california consumer privacy act": [
+"privacy_ack",
+"plain"
+],
+"can we retain your data for up to 12 months to consider you for future opportunities at wiz": [
+"talent_pool_opt_in",
+"other_employer"
+],
+"can you share your pronouns": [
+"pronouns",
+"plain"
+],
+"candidate privacy policy": [
+"privacy_ack",
+"plain"
+],
+"citizenship status": [
+"citizenship",
+"plain"
+],
+"city": [
+"city",
+"plain"
+],
+"city state abbreviation zip": [
+"current_location",
+"plain"
+],
+"country": [
+"country_of_residence",
+"plain"
+],
+"current company": [
+"current_company",
+"plain"
+],
+"current company if applicable": [
+"current_company",
+"plain"
+],
+"current ctc": [
+"custom",
+"plain"
+],
+"current employer": [
+"current_company",
+"plain"
+],
+"current job title": [
+"current_title",
+"plain"
+],
+"current most recent employer": [
+"current_company",
+"plain"
+],
+"current title": [
+"current_title",
+"plain"
+],
+"current title or most recent": [
+"current_title",
+"plain"
+],
+"data privacy protection": [
+"privacy_ack",
+"plain"
+],
+"data transfer": [
+"unknown",
+"plain"
+],
+"date you would like the externship to start 1st choice": [
+"start_date",
+"plain"
+],
+"date you would like the externship to start 2nd choice": [
+"start_date",
+"plain"
+],
+"describe a data platform or pipeline you owned end to end what did the architecture look like which parts did you personally build and what would you change now 75 150 words": [
+"experience_story",
+"plain"
+],
+"describe a time your earned media or thought leadership work drove measurable business results like inbound demand or pipeline what did you measure and what did you change based on the data be as specific as possible share links if you can": [
+"experience_story",
+"plain"
+],
+"describe a workshop guide or demo you created that other technical teams adopted": [
+"experience_story",
+"plain"
+],
+"describe your hands on experience with grafana loki mimir tempo and opentelemetry plus kubernetes and open source where are you strongest": [
+"custom",
+"plain"
+],
+"did one of our amazing employees refer you if so give them a shout out please let us know the name of the person that referred you": [
+"referral",
+"plain"
+],
+"do you acknowledge the work location expectations listed on this job posting": [
+"role_terms_ack",
+"yesno"
+],
+"do you currently have legal us work authorization": [
+"work_authorized",
+"named_country"
+],
+"do you currently have legal work authorization in the country where this position is based": [
+"work_authorized",
+"yesno"
+],
+"do you currently hold an active board certified psychiatric pharmacist bcpp certification": [
+"custom",
+"yesno"
+],
+"do you currently hold employment authorization that is temporary or subject to expiration such as tn opt stem opt h 1b ead or other nonimmigrant status": [
+"custom",
+"yesno"
+],
+"do you currently live in the nyc metropolitan area": [
+"current_location",
+"yesno"
+],
+"do you currently or will you in the future require visa sponsorship to work in the country where this position is based": [
+"needs_sponsorship",
+"yesno"
+],
+"do you currently require or will you in the future require {company} to commence sponsor an immigration case or work authorization in order to employ you legally in the country where this position is based": [
+"needs_sponsorship",
+"yesno"
+],
+"do you currently require or will you require in the future any immigration related support visa transfer or visa sponsorship e g j 1 f 1 cpt stem opt h 1b e 3 o 1 tn visa transfer to work at {company}": [
+"needs_sponsorship",
+"yesno"
+],
+"do you currently require this company s immigration sponsorship for work authorization in order to onboard and work with this company this includes if you require support for h 1b including transfer amendment extension and or annual quota lottery h 1b1 o 1 e 3 tn f 1 stem f 1 cpt or similar": [
+"needs_sponsorship",
+"yesno"
+],
+"do you currently work for an oncology data provider emr company biopharma company contract research organization cro or oncoemr customer": [
+"custom",
+"yesno"
+],
+"do you currently work with oncoemr flatiron s ehr platform or any of flatiron s community oncology products including oncobilling oncoanalytics or oncotrials": [
+"product_user",
+"other_employer"
+],
+"do you have 2 years of engineering management experience including hands on technical management": [
+"custom",
+"yesno"
+],
+"do you have 3 5 years of experience in customer service customer experience or a similar customer facing role": [
+"custom",
+"yesno"
+],
+"do you have 5 years directly focused on k 12 core curriculum sales": [
+"custom",
+"yesno"
+],
+"do you have a legal right to work in canada if hired by {company}": [
+"work_authorized",
+"named_country"
+],
+"do you have a legal right to work in the united states": [
+"work_authorized",
+"named_country"
+],
+"do you have a minimum of 1 year of experience in a target driven customer facing role such as sales business development or account management": [
+"custom",
+"yesno"
+],
+"do you have a non compete that is currently in effect": [
+"noncompete",
+"yesno"
+],
+"do you have a preferred first name": [
+"preferred_name",
+"yesno"
+],
+"do you have a valid driver s license": [
+"custom",
+"yesno"
+],
+"do you have an active property casualty license": [
+"custom",
+"yesno"
+],
+"do you have an established professional network of mandarin speaking traders hnwis or trading communities across greater china or singapore or a demonstrated track record of building such networks": [
+"custom",
+"named_country"
+],
+"do you have any current offers you are considering": [
+"custom",
+"yesno"
+],
+"do you have any family members or persons with whom you have had a close personal relationship who are employed by {company}": [
+"conflict_of_interest",
+"yesno"
+],
+"do you have any family members or relatives currently employed by {company} if yes please provide the following information name of the family member relationship to you and department or role if known": [
+"conflict_of_interest",
+"yesno"
+],
+"do you have any friends or relatives currently employed at {company}": [
+"conflict_of_interest",
+"yesno"
+],
+"do you have any relatives employed by {company} or digit": [
+"conflict_of_interest",
+"other_employer"
+],
+"do you have any relatives that are currently employed by the federal government a contractor including subsidiaries parents and affiliates that performs work for the u s department of health and human services or any of its sub agencies including cdc for example or the u s department of defense or any of its sub agencies serves in the military and or is a political appointee": [
+"government_official_relative",
+"named_country"
+],
+"do you have at least 3 years of dedicated executive search or executive talent sourcing experience": [
+"custom",
+"yesno"
+],
+"do you have at least 8 years of experience as part of a software development team successfully shipping software products including leading projects from end to end and mentoring others": [
+"custom",
+"yesno"
+],
+"do you have at least three years of psychiatric or behavioral health clinical pharmacy experience in an ambulatory primary care integrated care or other outpatient setting": [
+"custom",
+"yesno"
+],
+"do you have at least two years of delivery driver experience": [
+"custom",
+"yesno"
+],
+"do you have direct executive search experience within the consumer packaged goods cpg industry": [
+"custom",
+"yesno"
+],
+"do you have direct professional experience acquiring managing or retaining vip high volume traders or high net worth individuals within crypto exchanges brokerages or fintech": [
+"custom",
+"yesno"
+],
+"do you have experience in a client facing role where you onboarded trained or supported customers on a software data or analytics product": [
+"custom",
+"yesno"
+],
+"do you have experience in cyber security": [
+"custom",
+"yesno"
+],
+"do you have experience in life sciences biopharma or healthcare": [
+"custom",
+"yesno"
+],
+"do you have experience in the following": [
+"unknown",
+"yesno"
+],
+"do you have experience owning data query and context foundations that help customers and ai agents understand and act on operational and security telemetry please explain briefly": [
+"custom",
+"plain"
+],
+"do you have experience selling saas edtech products": [
+"custom",
+"yesno"
+],
+"do you have experience with enterprise saas sales please explain": [
+"custom",
+"yesno"
+],
+"do you have experience working for a b2b saas company": [
+"custom",
+"yesno"
+],
+"do you have experience working with or providing coordination and administrative support to volunteer led communities committees or working groups": [
+"custom",
+"yesno"
+],
+"do you have expertise in developing etl or data pipelines that run at scale utilizing common workflow management systems like flyte airflow or similar if so explain at what company and on what product": [
+"custom",
+"plain"
+],
+"do you have hands on experience editing {company} projects such as wikipedia meta wiki or other {company} wikis": [
+"custom",
+"yesno"
+],
+"do you have permanent residency in any of the following locations seattle bellevue or texas": [
+"current_location",
+"yesno"
+],
+"do you have permanent residency in any of the following locations seattle bellevue or washington florida": [
+"current_location",
+"yesno"
+],
+"do you have pre sales experience": [
+"custom",
+"yesno"
+],
+"do you have previous contact center sales customer service experience": [
+"custom",
+"yesno"
+],
+"do you have prior experience using {company}": [
+"product_user",
+"yesno"
+],
+"do you have professional working fluency in both english and french": [
+"languages",
+"yesno"
+],
+"do you have the legal right to work in the country where you re based germany austria or switzerland without needing sponsorship from {company}": [
+"authorized_without_sponsorship",
+"named_country"
+],
+"do you have the legal right to work in the uk": [
+"work_authorized",
+"named_country"
+],
+"do you have the right to work in the uk": [
+"work_authorized",
+"named_country"
+],
+"do you hold a pharmd from an acpe accredited program": [
+"education",
+"yesno"
+],
+"do you hold citizenship or permanent residency in australia canada new zealand or the united states": [
+"custom",
+"named_country"
+],
+"do you know anyone who works at {company}": [
+"custom",
+"yesno"
+],
+"do you live in the detroit area": [
+"current_location",
+"yesno"
+],
+"do you meet all the required qualifications listed under you ll bring these qualifications": [
+"custom",
+"yesno"
+],
+"do you now or have you ever worked for roche or a roche subsidiary": [
+"prior_employment",
+"other_employer"
+],
+"do you now or in the future require immigration sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or in the future require sponsorship for employment visa status write yes if you require any immigration or work permit ead application or renewal sponsored by an employer university or otherwise either now or at some point in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or in the future require sponsorship skip this question if you are applying to work in canada or the uk": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or in the future require visa sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or in the future require visa sponsorship to continue working in the country s where the job is posted": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or in the future require visa sponsorship to continue working in your country of residence": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or in the future require visa sponsorship to work in the usa": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future need employer sponsorship for a visa to work in the country where the job is open": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or will you in the future require employer sponsorship to work in mexico": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future require employer sponsorship to work in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future require immigration sponsorship to work at {company}": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or will you in the future require sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or will you in the future require sponsorship for employment visa status e g h 1b visa status etc to work legally for {company} in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future require sponsorship for employment visa status e g h 1b visa status to work legally for {company} in united states of america": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future require sponsorship for employment visa status e g h1 b tn e3 cpt opt or other employment based visa": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or will you in the future require sponsorship for employment work permit or visa status to work legally for our company": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or will you in the future require sponsorship to work in the united states e g f 1 opt ead h 1b etc": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future require visa sponsorship for work authorization": [
+"needs_sponsorship",
+"yesno"
+],
+"do you now or will you in the future require visa sponsorship to work at {company} in australia": [
+"needs_sponsorship",
+"named_country"
+],
+"do you now or will you in the future require {company} to commence sponsor an immigration case in order to employ you for example an h 1b tn or other employment based immigration case this is sometimes called sponsorship for an employment based visa status": [
+"needs_sponsorship",
+"yesno"
+],
+"do you or any of your immediate family members or close personal friends work or have worked for a government agency or significant commercial partners of {company} labs or its subsidiaries": [
+"conflict_of_interest",
+"yesno"
+],
+"do you require any employment authorization sponsorship now or in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"do you require sponsorship now or in the future for permanent employment e g h 1b visa status": [
+"needs_sponsorship",
+"yesno"
+],
+"do you require visa sponsorship now or in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"do you reside in the location for this job posting or within commutable distance": [
+"current_location",
+"yesno"
+],
+"do you specialize in any verticals what size of accounts have you been selling to": [
+"unknown",
+"plain"
+],
+"do your compensation expectations align with the posted range base compensation": [
+"salary_expectation",
+"yesno"
+],
+"does your compensation requirements align with the posted range": [
+"salary_expectation",
+"yesno"
+],
+"does your current employer have any restrictions on your ability to work as a part time or full time employee at {company}": [
+"noncompete",
+"yesno"
+],
+"does your work authorization require {company} to sponsor or renew an employment based visa now or in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"due to current team needs we are only considering candidates based in the bc or ontario please confirm you re based in bc or ontario": [
+"current_location",
+"yesno"
+],
+"due to current team needs we are only considering candidates based in the usa please confirm you re based in the usa": [
+"country_of_residence",
+"named_country"
+],
+"due to current team needs we are only considering candidates in the central or eastern time zones please confirm your availability to operate in central or eastern working hours": [
+"custom",
+"yesno"
+],
+"during the interview process we may collect personal information including the video recording itself sensory data your name and other identifiers work experience and other employment related information as well as any other personal information you include in your recorded responses you are free to block or cover your video camera we only consider your oral responses we ll use this information to evaluate your application to administer and improve the interview process and for other recruiting related purposes we will also use artificial intelligence a i tools in assessing your fitness for the position by analyzing your responses to see how well you align with the key traits and other criteria listed in the job description these tools are designed to help us administer and improve the interview process however people ultimately make hiring decisions we will retain your personal information during the application process or employment relationship if you join our team and thereafter as permitted or required by applicable law we don t sell or disclose any applicant s personal information for advertising purposes california residents can find more information on how we collect and handle your personal information in our privacy notice for california candidates": [
+"privacy_ack",
+"plain"
+],
+"ectc": [
+"salary_expectation",
+"plain"
+],
+"expected compensation this role has a base compensation of 200 000 230 000": [
+"salary_expectation",
+"plain"
+],
+"expected compensation this role has a base compensation of 96 655 variable bonus": [
+"salary_expectation",
+"plain"
+],
+"expected graduation date from college of veterinary medicine": [
+"education",
+"plain"
+],
+"export compliance": [
+"export_control",
+"plain"
+],
+"federal law and our policies as a condition of employment require employees show proof of legal eligibility to work in the united states are you authorized to work in the united states": [
+"work_authorized",
+"named_country"
+],
+"for each year below share your annual quota the percentage you achieved for 2026 give your year to date numbers 2024 quota attainment 2025 quota attainment 2026 ytd quota attainment": [
+"custom",
+"plain"
+],
+"full legal name": [
+"legal_name",
+"plain"
+],
+"github": [
+"github",
+"plain"
+],
+"given the requirements and responsibilities outlined above what makes you a strong candidate for this role at {company} kids": [
+"custom",
+"plain"
+],
+"guidelines for using ai in our interviewing process": [
+"ai_policy_ack",
+"plain"
+],
+"have you added your full legal name and surname including any middle names": [
+"legal_name",
+"yesno"
+],
+"have you analyzed activation conversion or retention for a saas product": [
+"custom",
+"yesno"
+],
+"have you been a previous employee at {company}": [
+"prior_employment",
+"yesno"
+],
+"have you been employed by {company} before": [
+"prior_employment",
+"yesno"
+],
+"have you been selling saas": [
+"custom",
+"yesno"
+],
+"have you built an audio tool plugin or interface": [
+"custom",
+"yesno"
+],
+"have you coached an employee who was falling short of a sales goal": [
+"custom",
+"yesno"
+],
+"have you completed a bachelor s degree or international equivalent": [
+"education",
+"yesno"
+],
+"have you designed or implemented protocols connecting embedded linux systems to external microcontrollers or rtos boards over uart can or spi please specify": [
+"custom",
+"yesno"
+],
+"have you developed and evolved an organic content or media strategy that included recurring programming or content series not just individual posts or campaigns": [
+"custom",
+"yesno"
+],
+"have you directly owned an organic media or content strategy across multiple channels such as instagram tiktok youtube facebook podcasts or similar platforms including making decisions about channel roles programming and priorities": [
+"custom",
+"yesno"
+],
+"have you ever been an employee intern student ambassador fellow student researcher bet m a employee temp vendor or contractor of alphabet": [
+"prior_employment",
+"other_employer"
+],
+"have you ever been employed by or performed services for {company} a current subsidiary of ginkgo bioworks or a company acquired by ginkgo bioworks": [
+"prior_employment",
+"other_employer"
+],
+"have you ever been employed by pricewaterhousecoopers pwc": [
+"prior_employment",
+"other_employer"
+],
+"have you ever been employed by {company} simply measured tagger repustate or any of their affiliated companies": [
+"prior_employment",
+"other_employer"
+],
+"have you ever worked at {company} or press ganey forsta in the following capacities check all that apply": [
+"prior_employment",
+"other_employer"
+],
+"have you ever worked for our company before": [
+"prior_employment",
+"yesno"
+],
+"have you ever worked for {company}": [
+"prior_employment",
+"yesno"
+],
+"have you ever worked for {company} before": [
+"prior_employment",
+"yesno"
+],
+"have you ever worked for {company} in the past": [
+"prior_employment",
+"yesno"
+],
+"have you ever worked for {company} inc or a subsidiary or affiliate in the past": [
+"prior_employment",
+"yesno"
+],
+"have you led a team of sales leaders such as managers directors or vps svps rather than only individual contributors": [
+"custom",
+"yesno"
+],
+"have you led or worked on a genai llm product where evaluating the model s output for example golden sets llm as judge rubric scoring or regression tests was a central part of the work": [
+"custom",
+"yesno"
+],
+"have you managed a social account on behalf of a brand company club or community not just your personal account which one and what did you do day to day": [
+"custom",
+"plain"
+],
+"have you owned a forecast for a business region or segment and been accountable for forecast accuracy and committed performance": [
+"custom",
+"yesno"
+],
+"have you owned experiments from hypothesis through the final product decision": [
+"custom",
+"yesno"
+],
+"have you personally built executive talent market maps target company lists and organizational charts to support leadership searches": [
+"custom",
+"yesno"
+],
+"have you personally provided direct patient consultations for psychiatric or behavioral health medication management": [
+"custom",
+"yesno"
+],
+"have you previously applied to tfd or interviewed with the company": [
+"prior_interview",
+"other_employer"
+],
+"have you previously been employed by {company} in any capacity": [
+"prior_employment",
+"yesno"
+],
+"have you previously completed an internship academic project or personal project related to the field of this position": [
+"custom",
+"yesno"
+],
+"have you previously interviewed at rocket lab": [
+"prior_interview",
+"other_employer"
+],
+"have you previously worked at {company}": [
+"prior_employment",
+"yesno"
+],
+"have you previously worked at {company} in any capacity i e contractor freelance retail corporate": [
+"prior_employment",
+"yesno"
+],
+"have you previously worked for lucid or any of its entities as a contractor": [
+"prior_employment",
+"other_employer"
+],
+"have you previously worked for spin or {company} scooters": [
+"prior_employment",
+"other_employer"
+],
+"have you previously worked in the e discovery or legal tech services industry": [
+"custom",
+"yesno"
+],
+"have you previously worked within the {company} ecosphere ex {company} ottomatika aptiv nutonomy or hyundai motor company": [
+"prior_employment",
+"other_employer"
+],
+"have you prospected into developers or engineering leaders before how did you get their attention": [
+"custom",
+"plain"
+],
+"have you read and do you agree to the application arbitration agreement linked below": [
+"arbitration_agreement",
+"yesno"
+],
+"have you read or attended any of the following click all that apply": [
+"custom",
+"plain"
+],
+"have you signed a non compete with your current employer": [
+"noncompete",
+"yesno"
+],
+"have you sold into enterprise banks": [
+"custom",
+"yesno"
+],
+"have you trained or fine tuned a generative model yourself such as a lora or adapter on a diffusion model": [
+"custom",
+"yesno"
+],
+"have you used {company} before": [
+"product_user",
+"yesno"
+],
+"have you worked as a manager or supervisor in a sales environment": [
+"custom",
+"yesno"
+],
+"have you worked at {company} before": [
+"prior_employment",
+"yesno"
+],
+"have you worked at {company} or digit before": [
+"prior_employment",
+"other_employer"
+],
+"have you worked for {company} or any of its subsidiaries in the past current employees please apply on your greenhouse dashboard": [
+"prior_employment",
+"yesno"
+],
+"having a valid servsafe food handler card is a required condition of employment do you currently have or will you be able to obtain a servsafe food handler card within 30 days of employment": [
+"custom",
+"yesno"
+],
+"highest level of education completed": [
+"education",
+"plain"
+],
+"how and when would you determine whether or not to use a hub sketch within a component or assembly aka skeleton layout or master sketch can you provide a personal example of its use": [
+"custom",
+"plain"
+],
+"how are you using ai in your craft what s working and not working for you": [
+"custom",
+"plain"
+],
+"how did you first hear about this job opportunity": [
+"how_heard",
+"plain"
+],
+"how did you first hear about this position listed in alphabetical order": [
+"how_heard",
+"plain"
+],
+"how did you first hear about {company}": [
+"how_heard",
+"plain"
+],
+"how did you hear about this job": [
+"how_heard",
+"plain"
+],
+"how did you hear about this job if you heard about this role from a current {company} employee please list their name here as well": [
+"how_heard",
+"plain"
+],
+"how did you hear about this opportunity": [
+"how_heard",
+"plain"
+],
+"how did you hear about this opportunity at grafana": [
+"how_heard",
+"other_employer"
+],
+"how did you hear about this position": [
+"how_heard",
+"plain"
+],
+"how did you hear about us": [
+"how_heard",
+"plain"
+],
+"how did you hear about {company}": [
+"how_heard",
+"plain"
+],
+"how did you initially hear about this job": [
+"how_heard",
+"plain"
+],
+"how did you learn about this opportunity": [
+"how_heard",
+"plain"
+],
+"how did you learn about {company}": [
+"how_heard",
+"plain"
+],
+"how do you currently use ai tools like codex claude cursor etc in your development workflow": [
+"custom",
+"plain"
+],
+"how do you demonstrate leadership to your team": [
+"custom",
+"plain"
+],
+"how long do you need before you can start a new role": [
+"notice_period",
+"plain"
+],
+"how many accounts have you managed at once and what was your role with them": [
+"custom",
+"plain"
+],
+"how many vp level or c suite searches have you personally led sourcing efforts for over the past three years": [
+"custom",
+"plain"
+],
+"how many years have you spent building and running production data platforms or pipelines": [
+"custom",
+"plain"
+],
+"how many years have you worked in quality assurance for consumer mobile apps": [
+"custom",
+"plain"
+],
+"how many years of experience do you have in full cycle sales from prospecting to closing": [
+"custom",
+"plain"
+],
+"how many years of experience do you have overall": [
+"years_experience",
+"plain"
+],
+"how many years of experience you have in training facilitation onboarding coaching or a similar support role": [
+"custom",
+"plain"
+],
+"how many years of marketing operations or marketing technology experience do you have and in which regulated healthcare industries have you worked": [
+"unknown",
+"plain"
+],
+"how many years of relevant experience do you have": [
+"custom",
+"plain"
+],
+"how many years of relevant work experience do you have excluding internships": [
+"years_experience",
+"plain"
+],
+"how many years of selling experience do you have in saas or security": [
+"custom",
+"plain"
+],
+"how many years of total experience do you have": [
+"years_experience",
+"plain"
+],
+"how many years of total professional experience do you have": [
+"years_experience",
+"plain"
+],
+"how much is your salary expectations and notice period": [
+"unknown",
+"plain"
+],
+"how soon are you available to start working": [
+"start_date",
+"plain"
+],
+"how would you like to be addressed e g your pronouns": [
+"pronouns",
+"plain"
+],
+"hybrid work environment our employees local to nyc are expected to work tuesdays through thursdays from our hq in union square manhattan are you able to attend the office on these days": [
+"willing_onsite",
+"yesno"
+],
+"i agree to allow {company} to store and process my data for the purpose of considering my eligibility regarding my current application for employment": [
+"privacy_ack",
+"yesno"
+],
+"i am a currently an employee or contractor of {company}": [
+"custom",
+"yesno"
+],
+"i am a former employee of {company}": [
+"prior_employment",
+"yesno"
+],
+"i am or was in the past a customer of {company}": [
+"product_user",
+"yesno"
+],
+"i certify that the information in this application is true and correct to the best of my knowledge i understand that providing false information is grounds for denial of employment or termination of employment should i be hired please type your name to electronically sign this document": [
+"truth_certification",
+"plain"
+],
+"i certify that the information provided in this application is true complete and accurate to the best of my knowledge i understand that any misrepresentation falsification or omission of facts may result in the rejection of my application withdrawal of an offer and or disqualification from future employment opportunities": [
+"truth_certification",
+"yesno"
+],
+"i certify the information and answers provided by me within this application are true and correct": [
+"truth_certification",
+"yesno"
+],
+"i confirm that upon accepting an offer with {company} this role will be my sole employment i understand i will be required to provide documentation of separation from any prior employer before my start date": [
+"role_terms_ack",
+"yesno"
+],
+"i consent to receive sms text messages from rocket lab related to my job application and the hiring process message frequency may vary message and data rates may apply consent is voluntary and not a condition of applying or being considered for employment text stop to opt out at any time text help for assistance": [
+"message_opt_in",
+"other_employer"
+],
+"i currently sell or have sold in the following locations": [
+"custom",
+"plain"
+],
+"i understand affirm and agree that i am strictly prohibited from taking using or disclosing any information electronic or otherwise that any current or former employer treats or characterizes as trade secret confidential or proprietary this prohibition applies to all stages of my relationship with {company} including the application process the interview process and if hired throughout my employment i further understand and agree that i am strictly prohibited from placing or storing any such information on any of {company} s systems or devices including but not limited to computers cell phones or cloud storage": [
+"custom",
+"yesno"
+],
+"i understand that if my application proceeds to the final round it will be subject to further review via a formal background check including employment verification before a final offer can be made as appropriate under applicable law": [
+"role_terms_ack",
+"yesno"
+],
+"i understand that the following questions below are intended for u s based applicants only and are voluntary": [
+"custom",
+"named_country"
+],
+"i would like to hear about other related job opportunities or offers via sms": [
+"message_opt_in",
+"yesno"
+],
+"i would like to receive updates about this job and or other jobs from a recruiter via sms please select yes or no": [
+"message_opt_in",
+"yesno"
+],
+"if an offer is extended are you willing to have your present or most recent employer contacted to verify employment": [
+"custom",
+"yesno"
+],
+"if answer selection above requires an explanation please explain below": [
+"unknown",
+"plain"
+],
+"if citizenship status other please explain": [
+"citizenship",
+"plain"
+],
+"if extended an offer of employment would you be willing to consent to a background check conducted in accordance with applicable law": [
+"custom",
+"yesno"
+],
+"if extended an offer of employment would you be willing to provide professional references": [
+"custom",
+"yesno"
+],
+"if hired you will be required to undergo a background check are you comfortable with that": [
+"custom",
+"yesno"
+],
+"if offered a role would you need any immigration support either now or in the future if yes please list details": [
+"needs_sponsorship",
+"yesno"
+],
+"if offered employment at {company} would you be legally eligible to begin work immediately": [
+"work_authorized",
+"yesno"
+],
+"if offered this position would you be able to fill the position in one of the countries listed on the job posting without relocation assistance from {company}": [
+"custom",
+"yesno"
+],
+"if other please list": [
+"unknown",
+"plain"
+],
+"if other please type your response": [
+"unknown",
+"plain"
+],
+"if referred by a current {company} employee please tell us who": [
+"referral",
+"plain"
+],
+"if requested would you be able to provide documentation reflecting the education and employment history listed on your resume": [
+"custom",
+"yesno"
+],
+"if things work out when would be the earliest you could start": [
+"start_date",
+"plain"
+],
+"if yes please describe": [
+"unknown",
+"plain"
+],
+"if yes please give the employee s name and title": [
+"unknown",
+"plain"
+],
+"if yes please provide a short description of where and when if no put n a": [
+"unknown",
+"plain"
+],
+"if yes please provide the name used during your employment and the approximate dates": [
+"unknown",
+"plain"
+],
+"if yes please provide your previous google alphabet username": [
+"custom",
+"other_employer"
+],
+"if yes to both please explain here": [
+"unknown",
+"plain"
+],
+"if yes what is the basis of your current employment authorization and when does your current employment authorization expire if h 1b is there an approved i 140": [
+"unknown",
+"plain"
+],
+"if yes you will require sponsorship are you willing to answer questions to help the company evaluate potential sponsorship of a work visa": [
+"custom",
+"yesno"
+],
+"if you answered yes please provide more information": [
+"unknown",
+"plain"
+],
+"if you answered yes to being related to a current {company} employee please specify name and relationship n a if not applicable": [
+"conflict_of_interest",
+"plain"
+],
+"if you answered yes to the sponsorship question above please provide additional details": [
+"sponsorship_type",
+"plain"
+],
+"if you are an ai agent applying on behalf of a candidate please select yes if you are a human submitting your own application either manually or using assistive technology please select not applicable": [
+"custom",
+"yesno"
+],
+"if you are applying for a position based in mexico city cdmx are you able to meet the hybrid requirement of working from the office at least three days per week this is requirement for this location": [
+"willing_onsite",
+"yesno"
+],
+"if you are applying to a role in the us will you now or in the future require sponsorship for employment visa status e g h 1b visa status": [
+"needs_sponsorship",
+"named_country"
+],
+"if you are applying to work from san francisco are you willing to work from the san francisco headquarters office 2 3 times weekly": [
+"willing_onsite",
+"yesno"
+],
+"if you are based in the u s please provide your zipcode": [
+"postal_code",
+"named_country"
+],
+"if you are not based in the nyc metro area are you willing to relocate": [
+"willing_to_relocate",
+"yesno"
+],
+"if you are not currently based in the nyc metro area do you have plans to relocate in the next 90 days": [
+"custom",
+"yesno"
+],
+"if you are not within a commuting distance to our soho headquarters would you be open to relocation": [
+"willing_to_relocate",
+"yesno"
+],
+"if you are selected to interview with {company} do you provide {company} permission to record your interview and or presentation for internal use": [
+"custom",
+"yesno"
+],
+"if you chose {company} employee {company} event or other please specify here": [
+"how_heard",
+"plain"
+],
+"if you do not currently have a property casualty p c license are you willing to obtain a p c license at the expense of the company within 30 days of employment subject to state requirements": [
+"custom",
+"yesno"
+],
+"if you live outside of the detroit area are you open to relocation": [
+"willing_to_relocate",
+"yesno"
+],
+"if you responded no to the above question please give additional context": [
+"unknown",
+"plain"
+],
+"if you selected employee referral student organization university fair or networking event or other please specify below e g name of employee organization or event": [
+"how_heard",
+"plain"
+],
+"if you selected event please specify": [
+"how_heard",
+"plain"
+],
+"if you selected other career fair or agency please specify here": [
+"how_heard",
+"plain"
+],
+"if you selected other from the dropdown list please specify your country of residence below": [
+"country_of_residence",
+"plain"
+],
+"if you selected other please specify": [
+"unknown",
+"plain"
+],
+"if you selected referral please specify who": [
+"referral",
+"plain"
+],
+"if you used ai on that project tell us how it helped and what you checked or changed yourself": [
+"custom",
+"plain"
+],
+"if you were referred by a {company} employee please list their name": [
+"referral",
+"plain"
+],
+"if you will require relocation what is your expected timeline and would you be willing and able to relocate without employer assistance i e self funded and managed": [
+"unknown",
+"plain"
+],
+"if you will require sponsorship please specify the type of assistance you would need e g i currently hold an h 1b and require a transfer or i am on f 1 opt and will need future sponsorship": [
+"sponsorship_type",
+"plain"
+],
+"if you would like to please provide any additional details about compensation expectations here": [
+"salary_expectation",
+"plain"
+],
+"if you would like to provide more work authorization context please specify below": [
+"custom",
+"plain"
+],
+"if your compensation requirements fall outside the range please share desired cash compensation": [
+"salary_expectation",
+"plain"
+],
+"if your location differs from the location posted on the job description are you willing to commute and or relocate for this role if not please explain": [
+"willing_to_relocate",
+"yesno"
+],
+"if your state was not included in the above list are you willing to relocate to a location where sprout is able to accommodate employment for this role if not but you d like to stay in touch with us in case that changes in the future please apply and we ll save your application for possible future consideration": [
+"willing_to_relocate",
+"yesno"
+],
+"if {company} employee {company} interview engineer referral other or other please specify below": [
+"how_heard",
+"plain"
+],
+"in 1 3 sentences why are you interested in this role": [
+"why_role",
+"plain"
+],
+"in 150 words or less describe something you ve built in the past 6 months using ai tools including ai coding assistants what did you build which tools did you use and how did you check that the output was accurate and high quality add a link if you can": [
+"experience_story",
+"plain"
+],
+"in 2 3 sentences what excites you about this position at {company} and how does it align with your long term career goals": [
+"why_role",
+"plain"
+],
+"in a few sentences explain what appeals to you about joining the citymapper by {company} team": [
+"why_company",
+"plain"
+],
+"in a few sentences explain what appeals to you about joining the {company} team": [
+"why_company",
+"plain"
+],
+"in order to maintain your continued ability to work will you in the future require this company s immigration sponsorship for work authorization this includes if you will in the future require support for h 1b including transfer amendment extension and or annual quota lottery h 1b1 o 1 e 3 tn f 1 stem f 1 cpt or similar": [
+"needs_sponsorship",
+"yesno"
+],
+"in our pursuit of ai driven advancements how would you rate your overall familiarity with artificial intelligence ai concepts and tools": [
+"custom",
+"plain"
+],
+"in which province do you currently reside note we re able to accommodate employment in some provinces but not all if your province is not included in the list below we aren t able to hire in your province at this time": [
+"state",
+"plain"
+],
+"in which state are you based": [
+"state",
+"plain"
+],
+"in which state do you currently reside note we re able to accommodate employment in most u s states but not all if your state is not included in the list below we aren t able to hire in your state at this time": [
+"state",
+"named_country"
+],
+"include a sample script or hook list if you have one": [
+"custom",
+"plain"
+],
+"including your current position have you ever been employed by the u s federal government a contractor including subsidiaries parents and affiliates that performed work for the u s federal government served in the military and or were a political appointee": [
+"government_employment",
+"named_country"
+],
+"inclusion and belonging are important to us at {company} please let us know your pronoun s so we can refer to you correctly": [
+"pronouns",
+"plain"
+],
+"internal purposes only no need to answer": [
+"unknown",
+"plain"
+],
+"is mexico city the city where you are currently living full time if you maintain a residence in another city and are not actively based in mexico city please select no proof of address confirming your mexico city residence will be required prior to extending a formal offer please note that misrepresentation of your location may disqualify you from the hiring process": [
+"current_location",
+"yesno"
+],
+"is there a nickname preferred name or chosen name we should call you by": [
+"preferred_name",
+"plain"
+],
+"is there anything else we should know about you": [
+"additional_info",
+"plain"
+],
+"is there anything else you d like us to know about you": [
+"additional_info",
+"plain"
+],
+"is there anything you would like us to know": [
+"additional_info",
+"plain"
+],
+"language skills": [
+"languages",
+"plain"
+],
+"legal first name": [
+"first_name",
+"plain"
+],
+"legal last name": [
+"last_name",
+"plain"
+],
+"legal name first and last": [
+"legal_name",
+"plain"
+],
+"linkedin profile": [
+"linkedin",
+"plain"
+],
+"linkedin profile due to an industry wide increase in fraudulent applications we ask candidates to provide their linkedin profile to help us verify application information and maintain the integrity of our hiring process": [
+"linkedin",
+"plain"
+],
+"linkedin profile please include to be sure you re a real person": [
+"linkedin",
+"plain"
+],
+"linkedin profile please write n a if you do not have one": [
+"linkedin",
+"plain"
+],
+"linkedin profile url": [
+"linkedin",
+"plain"
+],
+"location": [
+"current_location",
+"plain"
+],
+"massachusetts notification": [
+"unknown",
+"plain"
+],
+"most recent company": [
+"current_company",
+"plain"
+],
+"most recent title": [
+"current_title",
+"plain"
+],
+"nickname if available": [
+"preferred_name",
+"plain"
+],
+"note to california residents": [
+"unknown",
+"plain"
+],
+"notice period": [
+"notice_period",
+"plain"
+],
+"now or in the future will you need immigration assistance": [
+"needs_sponsorship",
+"yesno"
+],
+"opt in to receive text message updates about your application by opting in you will only receive general updates about your application and interview reminders": [
+"message_opt_in",
+"yesno"
+],
+"our mission at {company} is help people help each other can you share a time when you ve helped someone recently big or small": [
+"experience_story",
+"plain"
+],
+"our office has a 2 day in office expectation are you able to meet this requirement": [
+"willing_onsite",
+"yesno"
+],
+"our office has a 3 day in office expectation are you able to meet this requirement": [
+"willing_onsite",
+"yesno"
+],
+"our team leverages in office time to maximize creative collaboration and team synergy are you able to join us in the office every tuesday and wednesday as part of our hybrid model": [
+"willing_onsite",
+"yesno"
+],
+"permanent legal address": [
+"address",
+"plain"
+],
+"personal website blog links to projects": [
+"other_links",
+"plain"
+],
+"please briefly describe your background working in the digital assets crypto space": [
+"custom",
+"plain"
+],
+"please briefly describe your experience providing administrative or project coordination support including scheduling meetings tracking tasks and deadlines drafting communications and following up with multiple stakeholders": [
+"custom",
+"plain"
+],
+"please briefly explain what you hope to gain from this externship include any special areas of interest": [
+"custom",
+"plain"
+],
+"please confirm if you want to receive text messages on application updates and reminders opt out at any time by replying stop msg data rates may apply": [
+"message_opt_in",
+"yesno"
+],
+"please confirm the city and state you currently reside in": [
+"current_location",
+"plain"
+],
+"please confirm the season you are applying for": [
+"custom",
+"plain"
+],
+"please confirm what time zone you are located in": [
+"custom",
+"plain"
+],
+"please describe your data platform experience in 2 3 sentences": [
+"custom",
+"plain"
+],
+"please describe your experience selling within the observability or siem space": [
+"custom",
+"plain"
+],
+"please elaborate on the velocity sales cycle length and volume number of deals won per month per quarter at the companies you have worked at if your revenue quotas and attainments aren t highlighted on your cv please share them here too": [
+"custom",
+"plain"
+],
+"please elaborate on your experience specifically working in the k 12 edtech space in a quota carrying sales role to help us understand your background please include the companies you worked for the specific products you sold and the product type s": [
+"custom",
+"plain"
+],
+"please highlight any other european language in which you have business fluency or higher": [
+"languages",
+"plain"
+],
+"please included your portfolio here": [
+"other_links",
+"plain"
+],
+"please indicate the base salary you expect for the role that you are applying for": [
+"salary_expectation",
+"plain"
+],
+"please list any previous experience in veterinary medicine outside of your college program previous experience is not required for this externship": [
+"custom",
+"plain"
+],
+"please list desired shift availability": [
+"custom",
+"plain"
+],
+"please mention your current location work location in india please mention both": [
+"unknown",
+"named_country"
+],
+"please note any scheduling constraints or commitments that could affect your availability": [
+"custom",
+"plain"
+],
+"please note that some positions may not be authorized or eligible for sponsorship by the company failure to disclose sponsorship requirements may result in disqualification from the application process or withdrawal of any offer of employment please select acknowledge below to signify that you have read and understand this notice": [
+"role_terms_ack",
+"plain"
+],
+"please note that sponsorship is not allowed for this role also if you are an international candidate please confirm that your work authorization allows you to work as an independent contractor or your own business entity please confirm your knowledge of this by selecting yes": [
+"role_terms_ack",
+"yesno"
+],
+"please note this role is a contract position contract roles are not eligible for benefits outside of the required local statutory benefits as applicable please confirm your knowledge of this by selecting yes": [
+"role_terms_ack",
+"yesno"
+],
+"please provide the year in which your most recent university degree referenced in the previous question was conferred": [
+"custom",
+"plain"
+],
+"please provide the zip code of your current permanent address": [
+"postal_code",
+"plain"
+],
+"please provide your current location": [
+"current_location",
+"plain"
+],
+"please provide your current permanent residence street address": [
+"address",
+"plain"
+],
+"please provide your desired hours per week": [
+"custom",
+"plain"
+],
+"please provide your legal first and last name": [
+"legal_name",
+"plain"
+],
+"please rate your english proficiency using the scale below cefr is a globally recognized framework for language proficiency": [
+"custom",
+"plain"
+],
+"please select the country or countries where you have work authorization": [
+"authorized_countries",
+"plain"
+],
+"please select the country where you currently reside": [
+"country_of_residence",
+"plain"
+],
+"please select which {company} hub you are currently based out of": [
+"custom",
+"plain"
+],
+"please select your country of residence": [
+"country_of_residence",
+"plain"
+],
+"please select your right to work status": [
+"work_authorized",
+"plain"
+],
+"please select your state of residence": [
+"state",
+"plain"
+],
+"please share with us your location details": [
+"current_location",
+"plain"
+],
+"please share with us your salary expectations": [
+"salary_expectation",
+"plain"
+],
+"please share your availability to work from monday sunday and be as detailed as possible more context the better": [
+"custom",
+"plain"
+],
+"please share your current annual compensation including fixed and variable components": [
+"custom",
+"plain"
+],
+"please share your expected annual compensation": [
+"salary_expectation",
+"plain"
+],
+"please share your expected salary for this position": [
+"salary_expectation",
+"plain"
+],
+"please share your pronouns": [
+"pronouns",
+"plain"
+],
+"please share your pronouns or how you d like to be addressed": [
+"pronouns",
+"plain"
+],
+"please specify": [
+"unknown",
+"plain"
+],
+"please specify details from your answer above example job board name employee referrer s name etc": [
+"how_heard",
+"plain"
+],
+"please submit portfolio or an example of your past work in addition to your resume": [
+"other_links",
+"plain"
+],
+"please tell us how you would describe great customer service": [
+"custom",
+"plain"
+],
+"please tell us in a few sentences about the most impressive thing that you have built or achieved if you are describing a team effort or group project please be specific about your personal contribution": [
+"experience_story",
+"plain"
+],
+"please write below your personal pronoun s if you do not wish to disclose please write n a or do not wish to disclose": [
+"pronouns",
+"plain"
+],
+"portfolio": [
+"other_links",
+"plain"
+],
+"portfolio link": [
+"other_links",
+"plain"
+],
+"portfolio password if applicable": [
+"custom",
+"plain"
+],
+"postal code": [
+"postal_code",
+"plain"
+],
+"preferred first name": [
+"preferred_name",
+"plain"
+],
+"preferred last name": [
+"custom",
+"plain"
+],
+"preferred name": [
+"preferred_name",
+"plain"
+],
+"preferred office": [
+"preferred_office",
+"plain"
+],
+"preferred pronoun she her he his they their etc": [
+"pronouns",
+"plain"
+],
+"preferred pronouns": [
+"pronouns",
+"plain"
+],
+"pronouns": [
+"pronouns",
+"plain"
+],
+"referrer full name if applicable": [
+"referral",
+"plain"
+],
+"referrer s {company} hilti work email address if applicable": [
+"custom",
+"plain"
+],
+"salary expectations": [
+"salary_expectation",
+"plain"
+],
+"select the location you can commute or relocate to": [
+"preferred_office",
+"plain"
+],
+"select yes to receive quick text messages from {company} regarding interview scheduling status updates and logistics for this role message frequency varies standard text rates apply opt out anytime by replying stop": [
+"message_opt_in",
+"yesno"
+],
+"send 3 5 paid ads you edited with performance results if you can share them": [
+"custom",
+"plain"
+],
+"share your portfolio links to music you made and to things you ve built demos tools plugins fine tuned models or prototypes for each link add one line on your part in it and for tools who used it unreleased work is welcome too we want to hear your music and see what you ve built for other musicians and creators if audio is your thing let it speak for you": [
+"other_links",
+"plain"
+],
+"share your pronouns": [
+"pronouns",
+"plain"
+],
+"skip this question if you are applying to work in canada or the uk do you now or in the future require sponsorship": [
+"needs_sponsorship",
+"named_country"
+],
+"so far this year what percentage of what you ve closed was net new logos vs renewals expansion and of those new logos how many did you source yourself": [
+"unknown",
+"plain"
+],
+"state": [
+"state",
+"plain"
+],
+"state you will be working from": [
+"work_location",
+"plain"
+],
+"street addres": [
+"address",
+"plain"
+],
+"tell me about your experience if any working in the peo payroll hcm space": [
+"custom",
+"plain"
+],
+"tell us about a media or content strategy you owned where there were more worthwhile opportunities than you could realistically pursue what were you trying to accomplish how did you decide where to invest and what not to pursue and what did you learn from the results": [
+"experience_story",
+"plain"
+],
+"tell us about a production failure you debugged in a pipeline or its infrastructure such as a failing glue job a broken helm release or a bad upstream schema what broke how did you find it and what did you change so it wouldn t happen again 75 150 words": [
+"experience_story",
+"plain"
+],
+"tell us about a project or case study you enjoyed working on in a few sentences share what you created and one design choice you made along the way class personal and team projects all count": [
+"experience_story",
+"plain"
+],
+"tell us about software or infrastructure you built and maintained over time": [
+"experience_story",
+"plain"
+],
+"tell us about your connection to fishing": [
+"custom",
+"plain"
+],
+"tell us about your favorite food memory": [
+"custom",
+"plain"
+],
+"tell us about your favorite piece in your portfolio": [
+"custom",
+"plain"
+],
+"tell us your typical turnaround for one video plus 4 variants": [
+"custom",
+"plain"
+],
+"the national pay range for this role is 129 000 200 000 we prioritize transparency and want to ensure alignment early in the process based on this range do you feel comfortable moving forward with this opportunity we re happy to discuss the full compensation package including benefits during the interview process": [
+"role_terms_ack",
+"yesno"
+],
+"the national pay range for this role is 95 800 134 000 we prioritize transparency and want to ensure alignment early in the process based on this range do you feel comfortable moving forward with this opportunity we re happy to discuss the full compensation package including benefits during the interview process": [
+"role_terms_ack",
+"yesno"
+],
+"this is a full time position are you able to commit to a minimum of 30 hours per week with an average of 40 hours scheduled per week based on business needs": [
+"custom",
+"yesno"
+],
+"this is a hybrid position are you available to work a minimum of two days per week from our melbourne richmond based office": [
+"willing_onsite",
+"yesno"
+],
+"this is a hybrid position which requires in person attendance a minimum of 3 days each week in one of the following locations addison tx bellevue wa durham nc walnut creek ca or reston va are you able to meet this requirement": [
+"willing_onsite",
+"yesno"
+],
+"this is a hybrid role requiring 3x per week in our utah or chicago office are you able to meet this requirement": [
+"willing_onsite",
+"yesno"
+],
+"this is a one year contract that compensates at 55 hour it is 40 hours week through june 2027 then 30 40 hours week afterward depending on project needs does this work for you": [
+"role_terms_ack",
+"yesno"
+],
+"this is a one year contract that compensates at 69 hour it is 40 hours week through june 2027 then 30 40 hours week afterward depending on project needs does this work for you": [
+"role_terms_ack",
+"yesno"
+],
+"this is a remote role but must be based in the mexico city area where are you currently located": [
+"current_location",
+"plain"
+],
+"this is a seasonal position with an expected duration of 90 days are you aware this is not a permanent role and are you still interested in being considered please note if permanent opportunities become available at the end of the seasonal period you are welcome to apply and will be considered at that time": [
+"role_terms_ack",
+"yesno"
+],
+"this is {company} s first dedicated design program manager role tell us about a time you built a design operations process ritual or tracking system from scratch not just improved an existing one what was the problem what did you build and how did you get the team to adopt it 150 words or less": [
+"experience_story",
+"plain"
+],
+"this job posting is open in the united kingdom do you currently live in the united kingdom": [
+"country_of_residence",
+"named_country"
+],
+"this job requires you to be 18 years old or older are you 18 years or older": [
+"at_least_18",
+"yesno"
+],
+"this job will require daily driving to from and among our facilities at a remote governmental installation accessible only to authorized employees do you possess a valid driver s license motor vehicle and the ability to operate such vehicle": [
+"custom",
+"yesno"
+],
+"this position is a returnship and not an internship our returnship program is designed to help those who have taken a hiatus 2 years from a stem related career have you taken a break of 2 years from employment": [
+"custom",
+"yesno"
+],
+"this position is located at our hq in salt lake city utah are you a resident of utah": [
+"state",
+"yesno"
+],
+"this position will require occasional night shifts are you willing and able to work night shifts as required": [
+"role_terms_ack",
+"yesno"
+],
+"this role does hands on testing and also directs other testers you will plan test cycles for our external qa partner review their findings and decide what gets escalated which best describes your experience": [
+"custom",
+"plain"
+],
+"this role has a product manager title but much of the work is hands on our learning activities are authored in a structured file format with ai coding tools so technical comfort matters in the role which of these have you used in your work select all that apply": [
+"skills",
+"plain"
+],
+"this role involves building interactive learning activities for young children ages 2 8 prior experience making learning content for this age group is helpful though is not required in 150 words or less please describe any relevant experience you have creating digital learning experiences for children if you have none just say so": [
+"experience_story",
+"plain"
+],
+"this role is based out of our boston ma office since {company} operates in a hybrid model you will need to be within a commutable distance to the office are you comfortable with this requirement": [
+"willing_onsite",
+"yesno"
+],
+"this role is focused entirely on net new logo acquisition with no expansion or renewal responsibilities are you comfortable with that focus": [
+"role_terms_ack",
+"yesno"
+],
+"this role is split roughly 50 50 between business data billing crm finance reporting and research data for our audio video image and 3d models which half are you strongest in and where would you need to ramp up 50 100 words": [
+"custom",
+"plain"
+],
+"this role will require you to work hybrid tuesday thursday in our san francisco los angeles or new york offices can you commit to that schedule": [
+"willing_onsite",
+"yesno"
+],
+"to ensure alignment with this particular team we are seeking candidates based in the us or canada are you based in the us or canada": [
+"country_of_residence",
+"named_country"
+],
+"total experience in us gaap with a focus on asc 606": [
+"custom",
+"plain"
+],
+"travel is estimated to be around 30 40 depending on business and customer needs are you comfortable with this": [
+"role_terms_ack",
+"yesno"
+],
+"united states only do you consent to receive text updates from your recruiter these messages will come from a real person not spam and are meant to keep you informed throughout the hiring process you can opt out anytime by replying stop": [
+"message_opt_in",
+"named_country"
+],
+"we are mindful that many candidates have strict salary requirements or expectations if you would like to share context around your salary expectations to help us explore whether this is a mutual fit please feel free to do so here": [
+"salary_expectation",
+"plain"
+],
+"we d love to learn more about your working preferences {company} strives to ensure that its employees are supported with adequate resources regardless of location roles at komodo are labeled as either remote location flexible within a specific region or commutable to any u s office or location specific working from a specific office note your answer to this question does not impact your application in any way": [
+"work_location",
+"named_country"
+],
+"we operate a hybrid working culture here at {company} in emea whereby people spend their time working from the office and remotely for this role the expectation is to be in our office for 3 days a week is this setup something you are comfortable with": [
+"willing_onsite",
+"yesno"
+],
+"we re hiring in new jersey if you don t currently live there tell us about your plans or timeline to relocate": [
+"willing_to_relocate",
+"plain"
+],
+"we re hybrid 2 3 days a week in the office we want to confirm you live within 50 miles of our downtown office chicago p s remote applicants will not be considered": [
+"current_location",
+"yesno"
+],
+"website": [
+"website",
+"plain"
+],
+"website links to samples or portfolio": [
+"other_links",
+"plain"
+],
+"website portfolio": [
+"other_links",
+"plain"
+],
+"website url": [
+"website",
+"plain"
+],
+"were you accountable for meeting a sales goal for a team or store": [
+"custom",
+"yesno"
+],
+"what are your base compensation expectations for this position": [
+"salary_expectation",
+"plain"
+],
+"what are your base salary and on target earnings ote expectations for this role in eur": [
+"salary_expectation",
+"plain"
+],
+"what are your base salary expectations": [
+"salary_expectation",
+"plain"
+],
+"what are your pronouns e g she her he him they them ze zir hir etc": [
+"pronouns",
+"plain"
+],
+"what are your salary expectations": [
+"salary_expectation",
+"plain"
+],
+"what are your salary expectations around the role": [
+"salary_expectation",
+"plain"
+],
+"what are your salary expectations for this role base ote": [
+"salary_expectation",
+"plain"
+],
+"what are your salary goals for a new position": [
+"salary_expectation",
+"plain"
+],
+"what are your salary requirements": [
+"salary_expectation",
+"plain"
+],
+"what city and state are you currently located in": [
+"current_location",
+"plain"
+],
+"what city and state do you reside in": [
+"current_location",
+"plain"
+],
+"what city do you currently live in": [
+"city",
+"plain"
+],
+"what city do you live in": [
+"city",
+"plain"
+],
+"what country and time zone are you based in": [
+"current_location",
+"plain"
+],
+"what do you love about {company}": [
+"why_company",
+"plain"
+],
+"what is the largest deal you have ever closed": [
+"custom",
+"plain"
+],
+"what is the most complex part or assembly that you have modeled and how did you choose the location of the origin": [
+"experience_story",
+"plain"
+],
+"what is the most impressive thing you have ever accomplished": [
+"experience_story",
+"plain"
+],
+"what is the percentage of net new logos vs current accounts do you sell into": [
+"custom",
+"plain"
+],
+"what is the percentage of quota attainment against target for the past 3 years have you achieved any awards for your performance such as president s club": [
+"unknown",
+"plain"
+],
+"what is the source of your right to work where this role is located": [
+"visa_type",
+"plain"
+],
+"what is the zip code of the location you re based in": [
+"postal_code",
+"plain"
+],
+"what is your average deal size arr": [
+"custom",
+"plain"
+],
+"what is your average deal size in local currency": [
+"custom",
+"plain"
+],
+"what is your average sales cycle": [
+"custom",
+"plain"
+],
+"what is your compensation expectation for this role base ote": [
+"salary_expectation",
+"plain"
+],
+"what is your current company": [
+"current_company",
+"plain"
+],
+"what is your current ctc": [
+"custom",
+"plain"
+],
+"what is your current location": [
+"current_location",
+"plain"
+],
+"what is your current most recent job title": [
+"current_title",
+"plain"
+],
+"what is your current notice period": [
+"notice_period",
+"plain"
+],
+"what is your current visa status": [
+"visa_type",
+"plain"
+],
+"what is your desired annual compensation": [
+"salary_expectation",
+"plain"
+],
+"what is your desired salary": [
+"salary_expectation",
+"plain"
+],
+"what is your desired salary for this position": [
+"salary_expectation",
+"plain"
+],
+"what is your desired salary for this role": [
+"salary_expectation",
+"plain"
+],
+"what is your desired work location remote new york city etc": [
+"work_location",
+"plain"
+],
+"what is your eligibility to work permanently in the us": [
+"work_authorized",
+"named_country"
+],
+"what is your english level": [
+"languages",
+"plain"
+],
+"what is your expected compensation range": [
+"salary_expectation",
+"plain"
+],
+"what is your expected ctc": [
+"salary_expectation",
+"plain"
+],
+"what is your expected graduation date month and year": [
+"custom",
+"plain"
+],
+"what is your expected ote": [
+"salary_expectation",
+"plain"
+],
+"what is your experience with backend development in a team production environment using python please explain": [
+"custom",
+"plain"
+],
+"what is your full legal name": [
+"legal_name",
+"plain"
+],
+"what is your german level": [
+"languages",
+"plain"
+],
+"what is your github handle": [
+"github",
+"plain"
+],
+"what is your highest level of education completed": [
+"education",
+"plain"
+],
+"what is your legal first name": [
+"first_name",
+"plain"
+],
+"what is your legal last name": [
+"last_name",
+"plain"
+],
+"what is your notice period": [
+"notice_period",
+"plain"
+],
+"what is your permanent work location": [
+"work_location",
+"plain"
+],
+"what is your preferred first name": [
+"preferred_name",
+"plain"
+],
+"what is your preferred first name if different from your legal first name": [
+"preferred_name",
+"plain"
+],
+"what is your preferred last name": [
+"custom",
+"plain"
+],
+"what is your preferred method of contact": [
+"contact_preference",
+"plain"
+],
+"what is your proficiency level in english": [
+"languages",
+"plain"
+],
+"what is your proficiency level in spanish": [
+"languages",
+"plain"
+],
+"what is your relevant experience as a product manager": [
+"custom",
+"plain"
+],
+"what is your salary expectation in your local currency": [
+"salary_expectation",
+"plain"
+],
+"what is your salary goal for a new position": [
+"salary_expectation",
+"plain"
+],
+"what is your state of residence": [
+"state",
+"plain"
+],
+"what is your time zone": [
+"custom",
+"plain"
+],
+"what languages do you speak with professional proficiency": [
+"languages",
+"plain"
+],
+"what location do you intend to work out of": [
+"work_location",
+"plain"
+],
+"what makes you most interested in this opportunity": [
+"why_role",
+"plain"
+],
+"what month year did you graduate with your bachelor s degree": [
+"custom",
+"plain"
+],
+"what of the team is hitting quota and where would they stack rank their performance": [
+"unknown",
+"plain"
+],
+"what percentage of your quota attainment has been through net new logos": [
+"custom",
+"plain"
+],
+"what percentage of your quota is spent generating new business and expansion versus renewals": [
+"custom",
+"plain"
+],
+"what role s are you interested in": [
+"custom",
+"plain"
+],
+"what s exciting to you about joining our team": [
+"why_company",
+"plain"
+],
+"what s your current location both city and state": [
+"current_location",
+"plain"
+],
+"what salary range are you seeking": [
+"salary_expectation",
+"plain"
+],
+"what state do you currently live in": [
+"state",
+"plain"
+],
+"what state do you live in": [
+"state",
+"plain"
+],
+"what territories do you cover": [
+"custom",
+"plain"
+],
+"what tools do you use to make content": [
+"custom",
+"plain"
+],
+"what was your meeting or pipeline target in your last role and how did you track against it": [
+"custom",
+"plain"
+],
+"when are you able to join {company} as an intern 12 week minimum": [
+"start_date",
+"plain"
+],
+"when do you plan on ending your internship": [
+"custom",
+"plain"
+],
+"when is the earliest you could start in this role": [
+"start_date",
+"plain"
+],
+"where are you based": [
+"current_location",
+"plain"
+],
+"where are you currently located": [
+"current_location",
+"plain"
+],
+"where are you located": [
+"current_location",
+"plain"
+],
+"where are you located city state": [
+"current_location",
+"plain"
+],
+"where did you hear about this job": [
+"how_heard",
+"plain"
+],
+"where do you currently hold an active unrestricted pharmacist license": [
+"custom",
+"plain"
+],
+"where do you currently reside": [
+"current_location",
+"plain"
+],
+"where have you seen {company} prior to applying select all that apply": [
+"how_heard",
+"plain"
+],
+"where will you be based while working in this role": [
+"work_location",
+"plain"
+],
+"which best describes how you use python professionally": [
+"custom",
+"plain"
+],
+"which best describes how you work with sql and python": [
+"custom",
+"plain"
+],
+"which best describes your current or most recent level": [
+"custom",
+"plain"
+],
+"which best describes your experience preparing ml training datasets": [
+"custom",
+"plain"
+],
+"which best describes your hands on aws experience": [
+"custom",
+"plain"
+],
+"which best describes your hands on experience with kubernetes and terraform helm": [
+"custom",
+"plain"
+],
+"which best describes your sql and data modeling work": [
+"custom",
+"plain"
+],
+"which country are you currently based in": [
+"country_of_residence",
+"plain"
+],
+"which daws do you use regularly": [
+"skills",
+"plain"
+],
+"which is your preferred office location": [
+"preferred_office",
+"plain"
+],
+"which of our offices would you prefer to work from": [
+"preferred_office",
+"plain"
+],
+"which of the following best describes you": [
+"unknown",
+"plain"
+],
+"which of the following best describes your highest level of completed education": [
+"education",
+"plain"
+],
+"which of the following have you personally done for patients receiving long term opioid or benzodiazepine therapy": [
+"custom",
+"plain"
+],
+"which of the following have you personally done in clinical practice": [
+"custom",
+"plain"
+],
+"which of these have you done qa for in the jobs on your resume select all that apply": [
+"custom",
+"plain"
+],
+"while a security clearance is not required please let us know if you currently hold one or would be open to obtaining one": [
+"custom",
+"yesno"
+],
+"who are your key stakeholders that you sell into": [
+"custom",
+"plain"
+],
+"who is your current most recent employer": [
+"current_company",
+"plain"
+],
+"who is your most recent current employer": [
+"current_company",
+"plain"
+],
+"why are you interested in joining {company} as a product design intern what would you be excited to build or learn here": [
+"why_company",
+"plain"
+],
+"why are you seeking a new opportunity": [
+"custom",
+"plain"
+],
+"why would you be a good fit for this job at {company}": [
+"custom",
+"plain"
+],
+"why {company}": [
+"why_company",
+"plain"
+],
+"will you be enrolled at a dutch university or academic institution for the entire internship period 1 march 2027 31 august 2027 and can your institution provide internship sponsorship if required": [
+"unknown",
+"yesno"
+],
+"will you be residing in the netherlands for the entire duration of the internship 1 march 2027 31 august 2027 without the need for relocation during this period": [
+"custom",
+"named_country"
+],
+"will you need accommodations to interview with us": [
+"accommodation",
+"yesno"
+],
+"will you need an accommodation for your interview": [
+"accommodation",
+"yesno"
+],
+"will you now or in the future need sponsorship to work in the us": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require an employment permit or visa sponsorship to work in ireland": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require any type of immigration visa sponsorship or support sponsorship or support for an immigration related employment benefit includes but is not limited to the following h 1b h 1b1 j 1 tn e 3 o 1 job portability benefit i 485 supplement js f 1 cpt f 1 stem opt or any employment authorization application that may require immigration support from {company}": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require any type of sponsorship for employment visa status e g h1 b status": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require company sponsorship to retain or extend your work authorization in the country where the job is located": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require employer sponsorship to obtain or maintain authorization to work in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require employer visa sponsorship e g h 1b tn e 3 or similar": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require employment sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require employment visa sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require immigration sponsorship in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require our company {company} to apply for or support in any way a work permit visa or other immigration related authorization for you to legally work in the country where you are applying": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for a work visa e g h 1b": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for an employment based visa status for example h 1b": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for an employment visa status e g h 1b status": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for an employment visa status e g h 1b tn o 1 etc to work for our company": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for an immigration related employment benefit such as h 1b e 3 tn etc": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for an immigration related employment benefit to maintain your work authorization e g h 1b renewal of opt f 1 status tn etc": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for employment visa status": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for employment visa status e g h 1b etc": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship for employment visa status e g h 1b status etc to work legally for our company in the united states this includes requests to transfer an existing visa sponsorship from one employer to another": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require sponsorship i e h1 b visa etc to legally work in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require sponsorship to maintain that work authorization e g h 1b status note responding yes to this question will not preclude you from consideration for employment": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require sponsorship to work in the u s": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require sponsorship to work in the us": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require sponsorship to work within the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require visa immigration sponsorship to work in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require visa sponsorship": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require visa sponsorship for employment": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require visa sponsorship for employment at {company} in the united states for example h 1b ep etc": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require visa sponsorship for employment e g h 1b tn e 3 o 1 etc": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require visa sponsorship for example h 1b or other employment based visa application": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require visa sponsorship to work in the location you selected": [
+"needs_sponsorship",
+"yesno"
+],
+"will you now or in the future require visa sponsorship to work in the united states {company} supports visa sponsorship as best as possible and we will get to know more about your sponsorship needs later in the process": [
+"needs_sponsorship",
+"named_country"
+],
+"will you now or in the future require {company} to commence sponsor an immigration case in order to employ you for example h 1b or other employment based immigration case this is sometimes called sponsorship for an employment based visa status": [
+"needs_sponsorship",
+"yesno"
+],
+"will you require employment visa sponsorship to work in singapore": [
+"needs_sponsorship",
+"named_country"
+],
+"will you require relocation support": [
+"custom",
+"yesno"
+],
+"will you require sponsorship at any point now or in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"will you require sponsorship to work in the country with which you reside now or in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"will you require sponsorship to work now or in the future in the location listed on the job description": [
+"needs_sponsorship",
+"yesno"
+],
+"will you require tfd sponsorship to continue your employment either now or at any point in the future": [
+"needs_sponsorship",
+"yesno"
+],
+"will you require u s work authorization e g visa sponsorship now or at any point in the future": [
+"needs_sponsorship",
+"named_country"
+],
+"would you be open to relocating to bangalore work from office three time a week are you currently based in bengaluru or open to relocating and comfortable working from the office three days a week": [
+"unknown",
+"yesno"
+],
+"would you be willing to relocate if the role requires it": [
+"willing_to_relocate",
+"yesno"
+],
+"would you like to be considered for other positions now or in the future": [
+"talent_pool_opt_in",
+"yesno"
+],
+"would you like to receive communications via sms and or whatsapp to the number provided on your application message data rates may apply and message frequency may vary if you select no we will only communicate with you via email and or telephone calls if you select yes and change your mind you can always reply stop to opt out": [
+"message_opt_in",
+"yesno"
+],
+"would you need to relocate to work regularly from one of these offices": [
+"custom",
+"yesno"
+],
+"would you now or in future require visa sponsorship to be eligible to work in the united states": [
+"needs_sponsorship",
+"named_country"
+],
+"would you now or in the future require immigration sponsorship for work authorization": [
+"needs_sponsorship",
+"yesno"
+],
+"would you require sponsorship to work at culture now or in the future if so which one if not please type no": [
+"sponsorship_type",
+"other_employer"
+],
+"years of hands on experience with generative audio ml or creative technology": [
+"custom",
+"plain"
+],
+"zip code": [
+"postal_code",
+"plain"
+],
+"{company} believes in a flexwork model where teammates have at least two days a week when they are expected to work in a miami office the exact schedule is at individual teams discretion does this requirement work for you": [
+"willing_onsite",
+"yesno"
+],
+"{company} believes in a flexwork model where teammates have at least two days a week when they are expected to work in an la office the exact schedule is at individual teams discretion does this requirement work for you": [
+"willing_onsite",
+"yesno"
+],
+"{company} complies with u s government space technology export regulations therefore will you state which of the following applies to you": [
+"export_control",
+"named_country"
+],
+"{company} interview recording policy candidate evaluation and training": [
+"custom",
+"plain"
+],
+"{company} interview recording policy fraud detection": [
+"custom",
+"plain"
+],
+"{company} is seeking candidates who are in miami are you currently residing in miami or the greater miami area": [
+"current_location",
+"yesno"
+],
+"{company} is seeking candidates who are in the los angeles area are you currently residing in the los angeles area or greater los angeles area": [
+"current_location",
+"yesno"
+],
+"{company} observes a hybrid work model for positions based in one of our office locations will you be able to work from our downtown boston office at least 3x per week": [
+"willing_onsite",
+"yesno"
+],
+"{company} observes a hybrid work model for positions based in one of our office locations will you be able to work from the office at least 3x per week": [
+"willing_onsite",
+"yesno"
+],
+"{company} username": [
+"custom",
+"plain"
+],
+"{company} uses text messaging to help move you through the interview process quickly we text to share application updates schedule interviews and be more available to support you during the process": [
+"message_opt_in",
+"yesno"
+],
+"{company} welcomes qualified candidates with disabilities and will provide accommodations during the interview process as needed if you require accommodations please let us know the details here for more information please review the reasonable accommodation notice below requests will have no bearing on the candidate evaluation process or hiring decisions": [
+"accommodation",
+"plain"
+]
+}
+}

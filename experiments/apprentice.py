@@ -48,7 +48,10 @@ SCHEMA = {"type": "object", "required": ["labels"], "properties": {"labels": {"t
 
 def key_of(row: dict) -> str:
     """The normalised wording, with the employer's shown name and board name taken out."""
-    return normalise(normalise(row["label"], row.get("name") or row["company"]), row["company"])
+    key = normalise(row["label"], row.get("name") or row["company"])
+    board = normalise(row["company"], "")
+    # Never normalise twice: that would strip the braces of {company}.
+    return re.sub(rf"(?<![\w{{]){re.escape(board)}(?![\w}}])", "{company}", key) if len(board) > 3 else key
 
 
 def batches(keys: list[str]) -> list[list[str]]:
