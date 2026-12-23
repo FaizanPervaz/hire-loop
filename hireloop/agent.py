@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import html
 import json
 import re
 import subprocess
@@ -12,7 +13,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import parse_qs, unquote_plus, urlsplit
 
-from hireloop import ai, cache, meanings, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, meanings, profile as profiles, success, summary
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
@@ -24,7 +25,9 @@ SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com":
               "myworkdayjobs.com": "workday"}
 GREENHOUSE_JOB = "https://boards-api.greenhouse.io/v1/boards/{company}/jobs/{job_id}"
 GREENHOUSE_FORM = "https://boards.greenhouse.io/embed/job_app?for={company}&token={job_id}"
-SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}]}
+SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}],
+          "lever": [{"by": "css", "value": "#btn-submit, [data-qa=btn-submit]"},
+                    {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
 MAX_PASSES = 5
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
@@ -136,15 +139,17 @@ def follow_up_applies(label: str, earlier: str | None, company: str) -> bool | N
     return bool(answer) and f" {answer} " in f" {named} "
 
 
-def listed_location(page, job: Job) -> str:
-    """The location the job board itself publishes, for a form that does not show one."""
+def listed_job(page, job: Job) -> tuple[str, str]:
+    """The location and description the job board itself publishes, for a form that does not show them."""
     if job.site_type != "greenhouse" or not (job.company and job.job_id):
-        return ""
+        return "", ""
     try:
         found = page.request.get(GREENHOUSE_JOB.format(company=job.company, job_id=job.job_id), timeout=10000)
-        return str(found.json()["location"]["name"]) if found.ok else ""
+        data = found.json() if found.ok else {}
     except Exception:  # no location means no country, which stops legal questions
-        return ""
+        return "", ""
+    description = re.sub(r"<[^>]+>", "\n", html.unescape(str(data.get("content") or "")))
+    return str((data.get("location") or {}).get("name") or ""), description
 
 
 def canonical_of(label: str) -> str:
@@ -210,6 +215,7 @@ class Run:
         self.before: dict = {}  # (key, occurrence) -> the field above it on the page
         self.given: dict = {}  # (key, occurrence) -> what was filled there
         self.country_asked = False
+        self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
@@ -238,7 +244,14 @@ class Run:
         job = job_of(frame.url)
         name = re.search(r" at (.+?)\s*$", frame.title() or "")
         location = frame.locator(".job__location")
-        country = country_of(location.first.inner_text() if location.count() else listed_location(self.page, job))
+        listed, description = listed_job(self.page, job)
+        country = country_of(location.first.inner_text() if location.count() else listed)
+        texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
+        asked = ai_ban.request("\n".join(texts))
+        if asked:
+            raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
+        place = location.first.inner_text() if location.count() else listed
+        self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         return replace(job, url=self.url, country=country,
                        company_name=name[1] if name else job.company), frame
 
@@ -600,12 +613,19 @@ class Run:
 
     def ask_person(self, job: Job) -> None:
         """Put all waiting questions to the person at once and fill exactly what they chose."""
-        batch, self.waiting = [], self.waiting
+        batch, reused, self.waiting = [], [], self.waiting
         for question in self.waiting:  # what this person already answered here is not asked again
             known = question.may_save and self.person.saved(question.field, job.company)
-            if not (known and self.apply_reply(job, replace(question, may_save=False), known)):
+            if known:
+                reused.append((question, known))
+            else:
                 batch.append(question)
         self.waiting = []
+        if (reused or batch) and hasattr(self.person, "about"):
+            self.person.about(self.about)
+            self.about = ""
+        if reused:
+            batch += self.use_saved(job, reused)
         if not batch:
             return
         self.check_wall()
@@ -635,6 +655,16 @@ class Run:
                        waited_ms=int((time.monotonic() - started) * 1000))
         self.page.wait_for_timeout(500)
 
+    def use_saved(self, job: Job, reused: list) -> list:
+        """Show what was saved last time, fill what the person keeps; the rest is asked again."""
+        confirm = getattr(self.person, "confirm_saved", None)
+        with self.log.paused():
+            change = confirm([(q.field.label, value) for q, value in reused]) if confirm else set()
+        self.check_wall()
+        self.helped = True
+        return [question for n, (question, value) in enumerate(reused)
+                if n in change or not self.apply_reply(job, replace(question, may_save=False), value, saved=True)]
+
     def leave_unanswered(self, question: Question) -> None:
         self.step("answer", question.field.key, "skip", ok=False, field=question.field)
         self.left.append(question)
@@ -651,7 +681,7 @@ class Run:
         except Exception:
             return False
 
-    def apply_reply(self, job: Job, question: Question, reply) -> bool:
+    def apply_reply(self, job: Job, question: Question, reply, saved: bool = False) -> bool:
         """Fill one reply as given. It passes no meaning or consent check, and its words are not logged."""
         field = question.field
         try:
@@ -681,7 +711,7 @@ class Run:
         self.given[(field.key, field.occurrence)] = text
         self.step("answer", field.key, "person", field=field)
         shown = text if question.may_save else "your answer"  # anything else is written to no file
-        self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "expected": shown}, field=field)
+        self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "saved": saved, "expected": shown}, field=field)
         if question.may_save:
             self.person.save(field, job.company, text)
         return True
@@ -789,6 +819,10 @@ def _git_sha() -> str:
     return found.stdout.strip() or "unknown"
 
 
+STOPPED = "stopped by the person (Ctrl+C)"
+CLOSED = "you closed the window"
+
+
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
@@ -819,10 +853,15 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             raise Stop("failed", "no form fields found")
     except Stop as stop:
         outcome, reason = stop.outcome, stop.reason
+    except KeyboardInterrupt:
+        outcome, reason = "needs_person", STOPPED
     except Exception as failure:  # the log must still get its end line
-        reason = f"{type(failure).__name__}: {str(failure)[:300]}"
-        log.write("error", message=reason)
-    if agent and job:
+        if type(failure).__name__ == "TargetClosedError":
+            outcome, reason = "needs_person", CLOSED
+        else:
+            reason = f"{type(failure).__name__}: {str(failure)[:300]}"
+            log.write("error", message=reason)
+    if agent and job and reason not in (STOPPED, CLOSED):
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame)
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
@@ -849,7 +888,7 @@ def command(args) -> int:
                   no_ai=args.no_ai, counter=sys.stderr, person=person)
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
-        if assist:  # the log is closed and the cache saved: the page is only looked at from here
+        if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
             page.context.set_offline(True)  # for good: the test profile's application can never leave
             steps = [line for line in read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
                      if line.get("event") == "step"]
