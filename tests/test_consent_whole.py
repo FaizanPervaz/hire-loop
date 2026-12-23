@@ -110,3 +110,30 @@ def test_applicant_and_candidate_names_one_policy():
     assert ticked(box("Read our Applicant and Candidate Privacy Policy."), "privacy_ack")
     for label in ("Read our Privacy Policy and Candidate Terms.", "Read our Applicant and Drug Privacy Policy."):
         assert not ticked(box(label), "privacy_ack")
+
+
+@pytest.mark.parametrize("label", [
+    "I have read the Acme Candidate Privacy Notice.",
+    "I have reviewed Northwind's Privacy Statement.",
+    "I acknowledge that my personal data will be processed for the purpose of this job application.",
+    "I understand that my personal information may be processed in connection with my application.",
+    "By checking this box, I agree to Acme processing my personal data in connection with my application, as "
+    "described in the Privacy Policy (link).",
+    "I consent to Northwind processing my data for this application in accordance with the Northwind Privacy Notice.",
+])
+def test_ordinary_privacy_notices_that_name_a_company_are_ticked(label):
+    assert ticked(box(label), "privacy_ack")
+
+
+@pytest.mark.parametrize("label", [
+    "I have read the Drug Privacy Policy.",
+    "I have read the Terms and Privacy Policy.",
+    "I agree to anyone processing my personal data in connection with my application.",
+    "I agree to Acme selling my personal data in connection with my application.",
+    "I agree to Acme processing my personal data.",
+    "I acknowledge that my personal data will be processed for the purpose of this job application and research.",
+    "I acknowledge that my personal data will be processed for any purpose.",
+    "I agree to Acme processing my personal data in connection with my application, as described in the Terms.",
+])
+def test_a_name_or_a_purpose_cannot_smuggle_in_more(label):
+    assert not ticked(box(label), "privacy_ack")

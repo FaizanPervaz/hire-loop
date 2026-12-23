@@ -229,6 +229,11 @@ _POLICY = rf"(?:{_CO}(?: s)? )?(?:(?:global )?(?:candidate|applicant) )?privacy 
 # What a box may say and still be ticked without a person. Every word of the text must belong to one of these.
 _POLICY = (rf"(?:(?:the|our|this|{_CO}(?: s)?) )*(?:(?:global|applicant and candidate|candidate and applicant|candidate|applicant|job|recruitment|recruiting) )*"
            r"(?:data )?(?:privacy|data protection) (?:policy|notice|statement)")
+# A company the field does not know by name: at most two words, none that could ask for something else.
+_NAME = (r"(?:(?!(?:and|or|to|i|you|my|the|a|an|terms|conditions|agreement|any|anyone|everyone|others|all|affiliates"
+         r"|vendors|sell\w*|also|not|no|policy|notice|statement)\b)\w+(?: s)? )")
+_NAMED_POLICY = (rf"(?:(?:the|our|this) )?{_NAME}{{0,2}}(?:(?:global|applicant and candidate|candidate|applicant|job"
+                 r"|recruitment|recruiting) )*(?:data )?(?:privacy|data protection) (?:policy|notice|statement)")
 _APPLICATION = r"(?:this|my|the) (?:job )?(?:application|candidacy)(?: for (?:this|the) (?:position|role|job))?"
 _PURPOSE = (rf"(?: (?:for the purposes? of(?: assessing)?|for|in connection with|as part of|to process) {_APPLICATION})?")
 _VERB = r"(?:read|reviewed|acknowledge|agree|consent|understand|understood|accept|confirm)"
@@ -249,6 +254,14 @@ _PRIVACY_CLAUSES = [
     rf"for this position in accordance with {_POLICY}",
     rf"please review the linked document(?: {_POLICY})? and acknowledge that you have read it",
     r"processing of personal data",
+    # General forms of an ordinary notice.
+    rf"{_LEAD}(?:read|reviewed) (?:and understood )?{_NAMED_POLICY}",
+    rf"{_LEAD}(?:acknowledge|understand|agree) that my (?:personal )?(?:data|information) (?:will|may) be processed "
+    rf"(?:for the purposes? of|for|in connection with) {_APPLICATION}(?: (?:in accordance with|as described in) "
+    rf"{_NAMED_POLICY})?",
+    rf"{_LEAD}(?:consent|agree) to (?:{_CO}(?: s)? |{_NAME}{{1,2}})processing (?:of )?my (?:personal )?"
+    rf"(?:data|information) (?:for the purposes? of|for|in connection with) {_APPLICATION}"
+    rf"(?: (?:in accordance with|as described in) {_NAMED_POLICY})?",
 ]
 _TRUE = r"(?:true|accurate|complete|correct)"
 _TRUTH_CLAUSES = [
@@ -340,6 +353,7 @@ _RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:curr
 
 def _rule_text(label: str, company: str) -> str:
     text = decode(label).replace("’", "'")
+    text = re.sub(r"\((?:hyper)?link\)|\(opens in (?:a )?new (?:tab|window)\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
     text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+(?:etc\.?)?\)", " ", text, flags=re.I)
