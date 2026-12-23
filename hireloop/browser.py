@@ -22,7 +22,12 @@ SUBMIT_BARRIER = """
     const submits = !!el.form && (el.type === 'submit' || el.type === 'image');
     return submits && !names.some(n => onward.test(n));
   };
-  window.addEventListener('click', e => { if (submitLike(e)) stop(e); }, true);
+  // One exception, for opening a form: a plain Apply in no form, while no application field is on the page.
+  const opens = e => e.composedPath().some(n => n.matches && n.matches('button, a, [role=button]')
+      && /^\\s*(apply|apply now|apply for this job)\\s*$/i.test(n.getAttribute('aria-label') || n.innerText || '')
+      && !n.form && !n.closest('form'))
+      && ![...document.querySelectorAll('input[type=email], textarea')].some(f => f.checkVisibility());
+  window.addEventListener('click', e => { if (submitLike(e) && !opens(e)) stop(e); }, true);
   for (const type of ['keydown', 'keyup', 'keypress'])
     window.addEventListener(type, e => { if ((e.key === 'Enter' || e.key === ' ') && submitLike(e)) stop(e); }, true);
   HTMLFormElement.prototype.submit = blocked;
