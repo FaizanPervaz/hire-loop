@@ -130,3 +130,11 @@ def test_a_work_status_question_shows_the_profile_facts_and_not_the_ai_reading(p
     question = person.batches[0][0]
     assert end["outcome"] == "ready" and "US: authorized: yes" in question.facts
     assert "sponsorship" not in question.why
+
+
+def test_every_answer_and_fill_step_says_required_and_occurrence(page, calls, tmp_path):
+    serve(page, BODY)
+    apply(page, "acme", tmp_path, person=Person(lambda q: None if q.field.label.startswith("Zorp") else answers(q)))
+    log = next((tmp_path / "runs").glob("*.jsonl")).read_text(encoding="utf-8").splitlines()
+    steps = [line for line in map(json.loads, log) if line.get("kind") in ("answer", "fill")]
+    assert len(steps) > 8 and all({"required", "occurrence"} <= line["detail"].keys() for line in steps)

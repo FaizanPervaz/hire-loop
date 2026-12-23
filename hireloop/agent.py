@@ -148,7 +148,10 @@ class Run:
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
 
-    def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0):
+    def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
+             field=None):
+        if field is not None:  # the closing list marks required blanks and tells equal wordings apart
+            detail = (detail or {}) | {"required": field.required, "occurrence": field.occurrence}
         self.log.write("step", kind=kind, page=0, target=target, method=method, level=level,
                        detail=detail or {}, ok=ok, ms=ms)
 
@@ -445,7 +448,7 @@ class Run:
             self.check_wall()
             for question in on_page:
                 if self.holds_something(question.field):
-                    self.step("answer", question.field.key, "person")
+                    self.step("answer", question.field.key, "person", field=question.field)
                 else:
                     self.leave_unanswered(question)
         self.log.write("human_help", reason=f"asked {len(batch)} questions",
@@ -453,7 +456,7 @@ class Run:
         self.page.wait_for_timeout(500)
 
     def leave_unanswered(self, question: Question) -> None:
-        self.step("answer", question.field.key, "skip", ok=False)
+        self.step("answer", question.field.key, "skip", ok=False, field=question.field)
         self.left.append(question)
 
     def holds_something(self, field) -> bool:
@@ -495,9 +498,9 @@ class Run:
         if not ok:
             return False
         self.readbacks.append(True)
-        self.step("answer", field.key, "person")
+        self.step("answer", field.key, "person", field=field)
         shown = text if question.may_save else "your answer"  # anything else is written to no file
-        self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "expected": shown})
+        self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "expected": shown}, field=field)
         if question.may_save:
             self.person.save(field, job.company, text)
         return True
@@ -518,11 +521,11 @@ class Run:
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         if method == "ai" and meaning.meaning in WORK_STATUS:
             if field.required:  # the AI's reading is not passed on: the person reads the question itself
-                self.step("answer", field.key, "skip", ok=False, detail={"why": "work status"})
+                self.step("answer", field.key, "skip", ok=False, detail={"why": "work status"}, field=field)
                 self.leave_open(field, meaning, "work-status question for you to answer")
                 return
             # Left blank, which states nothing; the cache keeps it as unknown so it is not paid for again.
-            self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"})
+            self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"}, field=field)
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
@@ -533,7 +536,7 @@ class Run:
         option = self.choose(job, field, meaning, answer, saved) if answer and self.needs_options(field) else None
         if answer and field.control == "typeahead" and meaning.meaning in WORK_STATUS:
             answer = None  # a typed search could pick a longer, untrue option
-        self.step("answer", field.key, how, ok=answer is not None)
+        self.step("answer", field.key, how, ok=answer is not None, field=field)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
             return
         if answer is None or (self.needs_options(field) and option is None):
@@ -558,7 +561,7 @@ class Run:
             self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
-                          "expected": expected, "actual": actual, "error": error})
+                          "expected": expected, "actual": actual, "error": error}, field=field)
         if not ok:
             self.page.screenshot(path=self.log.path.with_suffix("") / f"fail-{len(self.readbacks)}.png",
                                  full_page=True)
