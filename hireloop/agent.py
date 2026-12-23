@@ -106,6 +106,7 @@ _STATE_SUFFIX = re.compile(rf"^[^,]+, (?:{'|'.join(_US_STATES)})$")
 
 def _country_of_place(place: str) -> str | None:
     """The one country a listed place is in, or None when it is not recognised."""
+    place = re.sub(r"\s*\((?:hybrid|remote|on-?site)\)", "", place, flags=re.I)
     named = meanings._named(place)
     if named:
         return named.pop() if len(named) == 1 else None
@@ -150,6 +151,21 @@ def listed_job(page, job: Job) -> tuple[str, str]:
         return "", ""
     description = re.sub(r"<[^>]+>", "\n", html.unescape(str(data.get("content") or "")))
     return str((data.get("location") or {}).get("name") or ""), description
+
+
+# Lever and Ashby: where the page states the place, and how its title names the company.
+_PLACE = {"lever": ".posting-category.location", "ashby": 'div:has(> h2:text-is("Location")) > p'}
+_COMPANY_IN_TITLE = {"lever": r"^(.+?) - ", "ashby": r" @ (.+?)\s*$"}
+
+
+def stated_on_page(frame, site_type: str) -> tuple[str | None, str]:
+    """The company name and the listed places of a Lever or Ashby page; None and "" when not stated."""
+    if site_type not in _PLACE:
+        return None, ""
+    name = re.search(_COMPANY_IN_TITLE[site_type], frame.title() or "")
+    places = frame.locator(_PLACE[site_type])
+    text = "; ".join(t.strip() for t in places.all_text_contents() if t.strip())
+    return (name[1].strip() if name else None), text
 
 
 def canonical_of(label: str) -> str:
@@ -254,9 +270,12 @@ class Run:
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
         place = location.first.inner_text() if location.count() else listed
+        stated_name, stated_place = stated_on_page(frame, job.site_type)
+        if stated_place:
+            place, country = stated_place, country_of(stated_place)
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         return replace(job, url=self.url, country=country,
-                       company_name=name[1] if name else job.company), frame
+                       company_name=name[1] if name else stated_name or job.company), frame
 
     def check_wall(self) -> None:
         if self.controls.captcha_shown():
