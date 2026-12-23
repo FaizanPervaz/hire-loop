@@ -36,8 +36,6 @@ def test_a_lone_privacy_button_is_pressed_once_a_rule_read_the_question(label):
 
 
 @pytest.mark.parametrize("meaning,labels,method", [
-    ("privacy_ack", ["I agree to arbitration"], "rule"),
-    ("privacy_ack", ["I agree and want marketing emails"], "rule"),
     ("privacy_ack", ["Acknowledge"], "ai"),
     ("privacy_ack", ["Acknowledge", "Decline to say more"], "rule"),
     ("arbitration_agreement", ["Acknowledge"], "rule"),
@@ -54,3 +52,9 @@ def test_never_worked_here_is_the_no():
 @pytest.mark.parametrize("label", ["I have never worked at Globex", "I have never worked at Acme as a contractor"])
 def test_a_longer_or_other_never_is_not_the_no(label):
     assert chosen("prior_employment", "no", "I previously worked at Acme", label, polarity="positive") is None
+
+
+@pytest.mark.parametrize("label", ["I agree to arbitration", "I agree and want marketing emails"])
+def test_a_dropdown_offering_more_than_privacy_is_refused_by_the_guard(label):
+    field = Field(key="privacy policy", label="Privacy Policy", control="combobox", options=(Option(label),))
+    assert agent.meanings.guard(field, Meaning("privacy_ack", polarity="positive")) == agent.meanings.UNKNOWN

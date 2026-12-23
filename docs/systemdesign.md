@@ -468,4 +468,11 @@ A saved answer is used only for the same wording at the same company, and only i
 
 **The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field whose readback failed stands there as "not filled as intended". A field stands in one group only; "please check" wins over "filled". Under "left blank", required fields come first and are marked REQUIRED.
 
-**Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and nothing can be sent: the page cancels form submission and every click, Enter or Space on a submit-like control, and before the window is handed over the browser goes offline for good. Cancelling form submission alone is not enough, because a button can also send by script.
+**Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and before the window is handed over the browser goes offline for good.
+
+**The person's turn.** While questions are open, or the person works in the browser, nothing may leave the page. The page script that cancels submission is not enough, because any control can send by script. The browser itself therefore refuses, for all frames, workers and popups:
+- every request that is not GET or HEAD, and every web socket; service workers are switched off for the whole run;
+- every navigation, also by GET: there is no reason to leave the form;
+- every GET or HEAD whose address contains the applicant's name, e-mail, phone number or street address.
+
+An address refused once stays refused when the agent's turn comes back, or a page that tries again would send then. A refused request is logged by host and method only. A search box that needs POST does not work during the person's turn, and the terminal says so.
