@@ -262,3 +262,14 @@ def test_the_job_offer_phrase_is_ignored_only_for_a_non_compete():
     label = "Is there anything about your work authorization that would delay or prevent you from accepting a job offer?"
     field = Field(key="k", label=label, control="combobox")
     assert guard(field, Meaning("work_authorized", "JOB", "now", "positive")) == UNKNOWN
+
+
+@pytest.mark.parametrize("name,label", [
+    ("work_location", "Please select the country or countries you anticipate working in for the role in which you "
+                      "are applying."),
+    ("work_location", "We tend to open our vacancies across multiple locations. Please select the location you are "
+                      "open to working in."),
+    ("authorized_countries", "In what countries do you have the unrestricted right to work?"),
+])
+def test_work_location_wordings(name, label):
+    assert read(label).meaning == name

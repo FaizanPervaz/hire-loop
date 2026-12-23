@@ -201,7 +201,12 @@ _PLAIN = {
     "salary_expectation": r"(?:please mention your |what are your )?(?:salary|compensation) expectations?(?: gross year)?"
                           r"(?: private)?",
     "additional_info": r"additional information",
-    "work_location": r"from where do you intend to work|in what cities are you available to work",
+    "work_location": r"from where do you intend to work|in what cities are you available to work"
+                     r"|please select the country or countries you anticipate working in"
+                     r"(?: for the role in which you are applying)?"
+                     r"|(?:we tend to open our vacancies across multiple locations )?"
+                     r"please select the location you are open to working in",
+    "authorized_countries": r"in what countries do you have the (?:unrestricted )?right to work",
     "gender": r"gender(?: identity)?",
     "race_ethnicity": r"race(?: ethnicity)?|ethnicity",
     "veteran_status": r"veteran status",
