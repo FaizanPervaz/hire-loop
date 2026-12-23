@@ -1,0 +1,21 @@
+<!-- The location field as read from a public Lever form (nium), spinner removed. The script copies what the
+     page did: typing creates plain divs, only a click sets the hidden value, and leaving without one empties
+     the box. -->
+<li class="application-question"><label><div class="application-label">Current location <span class="required">✱</span></div>
+<div class="application-field"><input class="location-input" id="location-input" type="text" name="location"><input id="selected-location" type="hidden" name="selectedLocation"><div class="dropdown-container" style="display:none"><div class="dropdown-results"></div><div class="dropdown-no-results" style="display:none">No location found. Try entering a different location</div></div></div></label></li>
+<script>
+  const box = document.getElementById('location-input'), hidden = document.getElementById('selected-location');
+  const list = document.querySelector('.dropdown-results'), container = list.parentElement;
+  const PLACES = window.PLACES || ['San Francisco, CA, USA', 'San Francisco, Petén, GTM'];
+  box.addEventListener('input', () => {
+    hidden.value = ''; list.innerHTML = ''; container.style.display = 'block';
+    setTimeout(() => PLACES.filter(p => p.toLowerCase().startsWith(box.value.toLowerCase())).forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'dropdown-location'; item.textContent = p;
+      item.addEventListener('mousedown', e => e.preventDefault());
+      item.addEventListener('click', () => { box.value = p; hidden.value = p; container.style.display = 'none'; });
+      if (![...list.children].some(c => c.textContent === p)) list.append(item);
+    }), 200);
+  });
+  box.addEventListener('blur', () => { if (!hidden.value) box.value = ''; container.style.display = 'none'; });
+</script>

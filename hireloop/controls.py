@@ -45,6 +45,20 @@ _PRESSED = """e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('
   || /(^|[\\s_-])(active|selected|checked)/i.test(e.className)"""
 
 
+# What is on the page before a box is typed into, and which visible texts appeared since.
+_REMEMBER = "box => { window.__hireloopBefore = new WeakSet(box.ownerDocument.querySelectorAll('body *')); }"
+_MARK_NEW = """box => {
+  const before = window.__hireloopBefore;
+  const all = [...box.ownerDocument.querySelectorAll('body *')];
+  all.forEach(e => e.removeAttribute('data-hireloop-offered'));
+  if (!before) return 0;
+  const own = e => !before.has(e) && e.checkVisibility() && (e.innerText || '').trim();
+  const fresh = all.filter(e => own(e) && ![...e.children].some(own));
+  fresh.forEach(e => e.setAttribute('data-hireloop-offered', ''));
+  return fresh.length;
+}"""
+
+
 class SubmitRefused(Exception):
     """A click or key press that could submit the application."""
 
@@ -161,10 +175,9 @@ class Controls:
         ", region" parts to option also counts.
         """
         scope = self.scope(frame or [])
-        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
         wanted = _same(option)
         for _ in range(int(self.timeout_ms / 100)):
+            options = self._offered(box, scope)
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
             longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
@@ -176,6 +189,19 @@ class Controls:
                 return label
             self.page.wait_for_timeout(100)
         raise ControlError(f"no single option for {option!r}; offered: {options.all_inner_texts()[:15]}")
+
+    def _offered(self, box: Locator, scope: Page | Frame) -> Locator:
+        """The choices a box offers now: its own list; else what typing created; else any option.
+
+        Many pickers give their suggestions no role. What was not on the page before the typing
+        began is the one thing they share.
+        """
+        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
+        if listbox:
+            return scope.locator(f'[id="{listbox}"]').get_by_role("option")
+        if box.evaluate(_MARK_NEW):
+            return scope.locator("[data-hireloop-offered]")
+        return scope.get_by_role("option")
 
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
@@ -209,6 +235,7 @@ class Controls:
         """Type into a filtering dropdown or typeahead, then click the option."""
         box = self.find(locators, frame)
         self.click(box)
+        box.evaluate(_REMEMBER)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
         return self._pick(box, option, frame, place)
