@@ -7,6 +7,7 @@ How hire-loop works: modules, data formats, boundaries. Behaviour, success and t
 ```
 hireloop/
   types.py      Field, Locator, Option, Meaning, Job, Answer (dataclasses, no logic)
+  text.py       decode and normalise() page wording
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
   reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
@@ -30,7 +31,7 @@ tests/
 ```
 
 Import rules:
-- `types` imports nothing of ours. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
+- `types` and `text` import nothing of ours. Any module may import `text`. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
 - Only `agent`, `baseline`, `repair` and `cli` combine modules.
 - `cache` never imports `profile` or `Answer`.
 - `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
@@ -72,7 +73,7 @@ A Field describes a question on the page. It never holds what is typed in it.
 - Radio buttons and grouped checkboxes are one Field with options, not one per button.
 - Hidden elements are never returned, so trap fields are never filled.
 
-`key` = `meanings.normalise(label, company)`: decode HTML entities, Unicode NFKC, lowercase, replace the company name with `{company}`, drop required markers and punctuation, collapse spaces.
+`key` = `text.normalise(label, company)`: decode HTML entities, Unicode NFKC, lowercase, replace the company name with `{company}`, drop required markers and punctuation, collapse spaces.
 
 ## 3. Meaning
 
@@ -117,6 +118,11 @@ The guard checks every proposed meaning, whether it came from the cache, a rule 
 - the text names a country other than the one in the record;
 - the text contains a negation and the record's polarity is `positive`, or the reverse;
 - a legal meaning lacks `country`, `when` or `polarity` where its question needs one;
+- the text names a country and the record has none, or names several countries;
+- a country-bound question names a region such as the EU, or the record is `SELECTED` without a `context`;
+- the text asks about authorization and sponsorship together and the meaning is `needs_sponsorship`;
+- a legal yes/no question has no `polarity`;
+- the meaning is not on the list, or the label is empty;
 - two meanings fit.
 
 ## 4. Profile and answers

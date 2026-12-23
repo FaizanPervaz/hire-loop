@@ -1,12 +1,11 @@
-"""What a question asks: the fixed meaning list, key normalising, strict rules, do-not-reuse guard.
+"""What a question asks: the fixed meaning list, strict rules, do-not-reuse guard.
 
 A rule must match the whole question, so an unexpected word gives `unknown`, never a guess.
 """
 
-import html
 import re
-import unicodedata
 
+from hireloop.text import decode, normalise
 from hireloop.types import Field, Meaning
 
 _LIST = {
@@ -46,19 +45,6 @@ _COUNTRIES = {
 }
 _REGION = re.compile(r"(?i:\b(?:europe|european union|emea|apac|latam|schengen)\b)|\bEU\b|\bEEA\b")
 _NEGATION = re.compile(r"\b(?:not|no|never|unable|cannot|neither|nor)\b|n['’]t\b", re.I)
-
-
-def _decode(text: str) -> str:
-    return unicodedata.normalize("NFKC", html.unescape(text))
-
-
-def normalise(label: str, company: str) -> str:
-    """The key under which a question wording is saved."""
-    text = re.sub(r"[{}]", " ", _decode(label).lower())
-    text = re.sub(r"\(\s*(?:required|optional)\s*\)", " ", text)
-    if company:
-        text = re.sub(rf"(?<!\w){re.escape(company.lower())}(?!\w)", "{company}", text)
-    return " ".join(re.sub(r"[^\w{}]|_", " ", text).split())
 
 
 def _named(text: str) -> set[str]:
@@ -125,7 +111,7 @@ _PRIOR = {"prior_employment": Meaning("prior_employment", None, "past", "positiv
 
 
 def _rule_text(label: str, company: str) -> str:
-    text = _decode(label).replace("’", "'")
+    text = decode(label).replace("’", "'")
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
@@ -176,7 +162,7 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     kind = KINDS.get(proposed.meaning)
     if kind is None or not field.label.strip():
         return UNKNOWN
-    text = _decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
+    text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
 
     sponsorship = re.search(r"sponsor|\bvisas?\b", text, re.I)
     if proposed.meaning == "work_authorized" and sponsorship:

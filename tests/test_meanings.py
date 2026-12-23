@@ -2,7 +2,8 @@
 
 import pytest
 
-from hireloop.meanings import KINDS, UNKNOWN, guard, normalise, understand
+from hireloop.meanings import KINDS, UNKNOWN, guard, understand
+from hireloop.text import normalise
 from hireloop.types import Field, Meaning, Option
 
 
