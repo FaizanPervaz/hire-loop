@@ -242,3 +242,11 @@ def test_the_scoreboard_counts_runs_not_fields(tmp_path):
     board = scoreboard([free, paid, score_run(helped, [SHEET]), unscored, {**free, "agent": "hand"}])
     assert board == {"learn": {"runs": 4, "zero_call": 3, "completed_alone": 3, "mean_tokens": 30,
                                "tokens_known": True, "scored_runs": 3, "wrong": 1, "legal_wrong": 1}}
+
+
+def test_a_run_a_person_helped_did_not_complete_alone(tmp_path):
+    path = log(tmp_path, RIGHT)
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(lines[:1] + ['{"event": "human_help"}'] + lines[1:]) + "\n", encoding="utf-8")
+    board = scoreboard([score_run(path, [SHEET])])
+    assert board["learn"]["completed_alone"] == 0
