@@ -1,0 +1,143 @@
+{
+ "source": "https://job-boards.greenhouse.io/discord/jobs/8802354002",
+ "company": "Discord",
+ "title": "Staff Software Engineer, Machine Learning (Consumer Revenue)",
+ "location": "San Francisco Bay Area",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38295997002",
+   "label": "Why do you want to work at Discord?",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38449911002",
+   "label": "Tell us about your experience leading, building, and shipping large-scale ML-powered Ranking & Recommendation initiatives!",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38295998002",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38295999002",
+   "label": "Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38296000002",
+   "label": "How did you hear about this job?",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38296001002",
+   "label": "Are you legally authorized to work in the United States for our Company?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_38296002002",
+   "label": "Are you currently located in the US?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_39185171002",
+   "label": "Are you currently based in the SF Bay Area? If not, would you be open to relocate?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  }
+ ]
+}

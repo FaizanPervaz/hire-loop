@@ -1,0 +1,294 @@
+{
+ "source": "https://jobs.dropbox.com/listing/8415561?gh_jid=8415561",
+ "company": "Dropbox",
+ "title": "Backend Product Software Engineer, Product Trust",
+ "location": "Remote - US: Select locations",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_71093093",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_71093094",
+   "label": "Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_71093095",
+   "label": "What is your legal first name?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "Please confirm your legal first name."
+  },
+  {
+   "id": "question_71093096",
+   "label": "What are your personal pronouns?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "She / Her / Hers",
+    "He / Him / His",
+    "They / Them / Their",
+    "Zie / Ze / Zir / Hir / Zir",
+    "Please use my name",
+    "Multiple pronouns - Please ask me",
+    "Other - Please ask me"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093097",
+   "label": "Current Location",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Australia",
+    "Canada - Alberta",
+    "Canada - British Columbia",
+    "Canada - Ontario",
+    "Canada - Quebec",
+    "Canada - Saskatchewan",
+    "Canada - New Brunswick",
+    "Canada - Newfoundland and Labrador",
+    "Canada - Northwest Territories",
+    "Canada - Nova Scotia",
+    "Canada - Nunavut",
+    "Canada - Manitoba",
+    "Canada - Prince Edward Island",
+    "Canada - Yukon",
+    "United Kingdom",
+    "France",
+    "Germany",
+    "Ireland",
+    "Israel",
+    "Japan",
+    "Mexico",
+    "Netherlands",
+    "Poland",
+    "Singapore",
+    "Sweden",
+    "Switzerland",
+    "Taiwan",
+    "US - Alabama",
+    "US - Alaska",
+    "US - Arizona",
+    "US - Arkansas",
+    "US - California",
+    "US - Colorado",
+    "US - Connecticut",
+    "US - Delaware",
+    "US - Florida",
+    "US - Georgia",
+    "US - Hawaii",
+    "US - Idaho",
+    "US - Illinois",
+    "US - Indiana",
+    "US - Iowa",
+    "US - Kansas",
+    "US - Kentucky",
+    "US - Louisiana",
+    "US - Maine",
+    "US - Maryland",
+    "US - Massachusetts",
+    "US - Michigan",
+    "US - Minnesota",
+    "US - Mississippi",
+    "US - Missouri",
+    "US - Montana",
+    "US - Nebraska",
+    "US - Nevada",
+    "US - New Hampshire",
+    "US - New Jersey",
+    "US - New Mexico",
+    "US - New York",
+    "US - North Carolina",
+    "US - North Dakota",
+    "US - Ohio",
+    "US - Oklahoma",
+    "US - Oregon",
+    "US - Pennsylvania",
+    "US - Rhode Island",
+    "US - South Carolina",
+    "US - South Dakota",
+    "US - Tennessee",
+    "US - Texas",
+    "US - Utah",
+    "US - Vermont",
+    "US - Virginia",
+    "US - Washington",
+    "US - Washington, D.C",
+    "US - West Virginia",
+    "US - Wisconsin",
+    "Other Location"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093098",
+   "label": "Please provide the zip code of your primary residence.",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_71093099",
+   "label": "Will you now or in the future require sponsorship or a visa transfer for employment visa status (ie: H-1B visa)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "No, I can work for any US employer without sponsorship (eg: US citizen, permanent resident, EAD, etc.)",
+    "Yes, I require sponsorship or a visa transfer (eg: J-1, F-1 CPT/OPT, H-1B, TN, etc.)"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093100",
+   "label": "How did you hear about this role? (Please select all that apply)",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "BuiltIn",
+    "Contacted by Recruiter",
+    "Dropbox Career Site",
+    "Dropbox Talent Community",
+    "Facebook",
+    "Glassdoor",
+    "Google Search",
+    "In Person Event",
+    "Indeed",
+    "InHerSight",
+    "Instagram",
+    "LinkedIn",
+    "Referral from Dropboxer",
+    "The Muse"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093101",
+   "label": "Have you previously worked for Dropbox?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, former employee",
+    "Yes, former contingent worker or vendor",
+    "No, I have not previously worked for Dropbox"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093102",
+   "label": "Do you have at least 5 years of full time relevant working experience?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093103",
+   "label": "Please email me about future job openings",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093104",
+   "label": "Location Cost Tier",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "High Cost",
+    "Mid Cost",
+    "Low Cost",
+    "Unknown"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_71093105",
+   "label": "Fingerprint",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  }
+ ]
+}

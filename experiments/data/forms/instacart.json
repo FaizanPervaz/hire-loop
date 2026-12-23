@@ -1,0 +1,197 @@
+{
+ "source": "https://instacart.careers/job/?gh_jid=7778693",
+ "company": "Instacart",
+ "title": "Staff Software Engineer,  Data Governance & Foundations",
+ "location": "United States - Remote",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_65202324",
+   "label": "Are you authorized to work in the United States?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_65202325",
+   "label": "Do you, now or in the future, require sponsorship to work in the United States?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_65202326",
+   "label": "Are you currently, or have you previously, worked at Instacart?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_65202327",
+   "label": "How did you hear about this job?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_65202328",
+   "label": "LinkedIn Profile:",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "Provide link to your LinkedIn Profile. If none, specify N/A."
+  },
+  {
+   "id": "question_65202329",
+   "label": "Website(s)",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_65202330",
+   "label": "Which state or province do you currently live in?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "(US) Alabama",
+    "(US) Alaska",
+    "(US) Arizona",
+    "(US) Arkansas",
+    "(US) California",
+    "(US) Colorado",
+    "(US) Connecticut",
+    "(US) Delaware",
+    "(US) Florida",
+    "(US) Georgia",
+    "(US) Hawaii",
+    "(US) Idaho",
+    "(US) Illinois",
+    "(US) Indiana",
+    "(US) Iowa",
+    "(US) Kansas",
+    "(US) Kentucky",
+    "(US) Louisiana",
+    "(US) Maine",
+    "(US) Maryland",
+    "(US) Massachusetts",
+    "(US) Michigan",
+    "(US) Minnesota",
+    "(US) Mississippi",
+    "(US) Missouri",
+    "(US) Montana",
+    "(US) Nebraska",
+    "(US) Nevada",
+    "(US) New Hampshire",
+    "(US) New Jersey",
+    "(US) New Mexico",
+    "(US) New York",
+    "(US) North Carolina",
+    "(US) North Dakota",
+    "(US) Ohio",
+    "(US) Oklahoma",
+    "(US) Oregon",
+    "(US) Pennsylvania",
+    "(US) Rhode Island",
+    "(US) South Carolina",
+    "(US) South Dakota",
+    "(US) Tennessee",
+    "(US) Texas",
+    "(US) Utah",
+    "(US) Vermont",
+    "(US) Virginia",
+    "(US) Washington",
+    "(US) Washington, D.C.",
+    "(US) West Virginia",
+    "(US) Wisconsin",
+    "(US) Wyoming",
+    "(CAN) Alberta",
+    "(CAN) British Columbia",
+    "(CAN) Manitoba",
+    "(CAN) New Brunswick",
+    "(CAN) Newfoundland and Labrador",
+    "(CAN) Nova Scotia",
+    "(CAN) Ontario",
+    "(CAN) Prince Edward Island",
+    "(CAN) Quebec",
+    "(CAN) Saskatchewan"
+   ],
+   "help": ""
+  }
+ ]
+}

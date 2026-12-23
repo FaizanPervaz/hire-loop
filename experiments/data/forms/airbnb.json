@@ -1,0 +1,214 @@
+{
+ "source": "https://careers.airbnb.com/positions/8095365?gh_jid=8095365",
+ "company": "Airbnb",
+ "title": "Senior Staff Software Engineer, Marketing Technology",
+ "location": "Remote, USA",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_68321665",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_68321666",
+   "label": "How did you hear about this job?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Company Website (Airbnb Careers)",
+    "Third-party website or search engine",
+    "Social media (Facebook, LinkedIn, Twitter, Instagram)",
+    "Airbnb Tech blog post",
+    "Airbnb.io",
+    "Airbnb Open Source",
+    "Event (Tech Talk, Meetup, conference)",
+    "Airbnb Employee",
+    "Friend, family, colleague",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_68321667",
+   "label": "U.S. Equal Opportunity Employment Information (Completion is voluntary)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "I decline to answer the following questions."
+   ],
+   "help": "Airbnb values diversity, inclusion & belonging for all, and is proud to be an Equal Employment Opportunity employer. It's important to us that our workplace empowers people of all backgrounds, identities, and experiences to feel respected, valued and able to contribute at the highest level. Self-identification is an important tool that provides an avenue for candidates to share their demographic information so that Airbnb can evaluate and implement strategies to build a culture that supports our community. As part of these efforts, we invite candidates to self-identify as to the categories below. Submitting this information is entirely voluntary and any information provided will be maintained confidentially and will not be used in making hiring decisions."
+  },
+  {
+   "id": "question_68321668",
+   "label": "Gender:",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Male",
+    "Female",
+    "Other",
+    "Decline To Self Identify"
+   ],
+   "help": "Please identify your gender."
+  },
+  {
+   "id": "question_68321669",
+   "label": "Race:",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "American Indian or Alaskan Native",
+    "Asian",
+    "Black or African American",
+    "Hispanic or Latino",
+    "White",
+    "Native Hawaiian or Other Pacific Islander",
+    "Two or More Races",
+    "Decline to Self Identify"
+   ],
+   "help": "Please identify your race. Race & Ethnicity Definitions: Hispanic or Latino: A person of Cuban, Mexican, Puerto Rican, South or Central American, or other Spanish culture or origin regardless of race. White (Not Hispanic or Latino): A person having origins in any of the original peoples of Europe, the Middle East, or North Africa. Black or African American (Not Hispanic or Latino): A person having origins in any of the black racial groups of Africa. Asian (Not Hispanic or Latino): A person having origins in any of the original peoples of the Far East, Southeast Asia, or the Indian Subcontinent including, for example, Cambodia, China, India, Japan, Korea, Malaysia, Pakistan, the Philippine Islands, Thailand, and Vietnam. Native Hawaiian or Other Pacific Islander (Not Hispanic or Latino): A person having origins in any of the peoples of Hawaii, Guam, Samoa, or other Pacific Islands. American Indian or Alaska Native (Not Hispanic or Latino): A person having origins in any of the original peoples of North and South America (including Central America) and who maintain tribal affiliation or community attachment. Two or More Races (Not Hispanic or Latino): Persons who identify with two or more race categories named above."
+  },
+  {
+   "id": "question_68321670",
+   "label": "Veteran Status:",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I am a protected veteran",
+    "I am not a protected veteran",
+    "Decline to Self Identify"
+   ],
+   "help": "Please identify your veteran status."
+  },
+  {
+   "id": "question_68321671",
+   "label": "Are you legally authorized to work in the country where the job is located?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I am currently legally authorized to work in the country where the job is located.",
+    "No, I am not currently legally authorized to work in the country where the job is located."
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_68321672",
+   "label": "Will you now or in the future require company sponsorship to retain or extend your work authorization in the country where the job is located?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I will require immigration sponsorship now to legally work in the country where the job is located.",
+    "Yes, I will require immigration sponsorship in the future to legally work in the country where the job is located.",
+    "No, I do not and will not require immigration sponsorship to legally work in the country where the job is located."
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_68321673",
+   "label": "Airbnb Candidate Privacy Policy",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I acknowledge that I have read and understood the Airbnb Candidate Privacy Policy."
+   ],
+   "help": "I acknowledge that I have read and understood the Airbnb Candidate Privacy Policy."
+  },
+  {
+   "id": "question_68321674",
+   "label": "Are you currently subject to any non-compete or non-solicitation agreement that would impact your ability to work at Airbnb or prevent you from accepting a job offer from Airbnb?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_68321675",
+   "label": "Are you currently or have you ever worked for Airbnb in any capacity? This could include, but is not limited to, a full-time employee, intern, apprentice, or contingent worker.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_68321676",
+   "label": "Candidate AI Usage Attestation:",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I agree"
+   ],
+   "help": "By submitting this application, I agree and understand that the use of generative artificial intelligence (“AI”) tools, for example, ChatGPT, Gemini, and GitHub Copilot (“AI Tools”) is strictly prohibited during the interview process, unless Airbnb explicitly permits their use. I further attest that all materials I submit during the interview process including, but not limited to, responses to written or verbal interview questions, written prompts, take-home assignments, and assessments, represent my own original work and were completed without the use of AI Tools, external individuals, or other unauthorized assistance, unless expressly permitted by Airbnb. I also understand that I am prohibited from entering into AI Tools (including transcription tools) any confidential or non-public information of Airbnb that is obtained during the interview process. I understand that failure to comply with this Candidate AI Usage Attestation may result in disqualification from the hiring process or withdrawal of an offer."
+  }
+ ]
+}

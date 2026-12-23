@@ -1,0 +1,211 @@
+{
+ "source": "https://www.mongodb.com/careers/job/?gh_jid=7727910",
+ "company": "MongoDB",
+ "title": "Senior Software Engineer, Deployments",
+ "location": "Boston; Miami; New Jersey; New York City; Princeton; Raleigh; Washington DC",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606681",
+   "label": "Preferred Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606682",
+   "label": "Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606683",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606684",
+   "label": "Github",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606685",
+   "label": "StackExchange",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606686",
+   "label": "Would you like to stay up to date with MongoDB Culture and Careers content?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64606687",
+   "label": "How did you learn about this job?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "AfroTech / Blavity",
+    "Black is Tech",
+    "Built in Austin",
+    "College Careers Page / Event",
+    "ColorStack",
+    "The Diana Initiative",
+    "Glassdoor",
+    "Jumpstart",
+    "Lesbians Who Tech (LWT)",
+    "Life at MongoDB Blog",
+    "LinkedIn",
+    "Latinas in Tech (LiT)",
+    "Mogul",
+    "MongoDB Careers Page",
+    "MongoDB Employee (Current or Former)",
+    "MongoDB Event",
+    "MongoDB Podcast",
+    "MongoDB Social Media Channels",
+    "MongoDB Videos",
+    "MongoDB Talent Communities",
+    "MyGWork",
+    "National Sales Network (NSN)",
+    "Out 4 Undergrad (O4U)",
+    "PowertoFly",
+    "Rewriting the Code",
+    "Vault Profile",
+    "Women in Technology International (WITI)",
+    "Women in IT Summit",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64606688",
+   "label": "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64606689",
+   "label": "Receive alerts for similar jobs?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64606690",
+   "label": "Will you now or in the future require employment sponsorship?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64606691",
+   "label": "Have you ever worked at MongoDB before?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_68102048",
+   "label": "Are you a current MongoDB employee?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": "If Yes, please proceed with the internal job board."
+  }
+ ]
+}

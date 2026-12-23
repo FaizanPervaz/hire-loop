@@ -1,0 +1,195 @@
+{
+ "source": "https://app.careerpuck.com/job-board/lyft/job/8445493002?gh_jid=8445493002",
+ "company": "Lyft",
+ "title": "Senior Software Engineer, Lyft Business",
+ "location": "San Francisco, CA",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35548138002",
+   "label": "Please enter your relevant employment and military service above using the + Add Another Employment link.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Thank you"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35548139002",
+   "label": "May we contact your current employer?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35548140002",
+   "label": "Can you perform these essential functions of the job with reasonable accommodation?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35548141002",
+   "label": "Please describe any need for a reasonable accommodation for this hiring process (no documentation required).",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35548142002",
+   "label": "Work Authorization",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am authorized to work for any employer in the country in which this position is based.",
+    "I require/will require Lyft's sponsorship to obtain work authorization in the country in which this position is based (e.g. H-1B, TN, etc.)",
+    "My status to work in the country in which this position is based is unknown."
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35548143002",
+   "label": "Please review the linked document:",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I acknowledge that I have read and understood the terms of the Lyft Candidate Privacy Notice."
+   ],
+   "help": "Lyft Candidate Privacy Policy (United States)"
+  },
+  {
+   "id": "question_35548144002",
+   "label": "Please share your gender pronouns.",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "She / Her",
+    "He / Him",
+    "They / Them",
+    "Ae / Aer",
+    "Ey / Em",
+    "Fae / Faer",
+    "Ne / Nem",
+    "Per / Per",
+    "Ve / Vir",
+    "Xe / Xem",
+    "Xie / Hir",
+    "Yo / Yo",
+    "Ze / Hir",
+    "Ze / Zir",
+    "Other"
+   ],
+   "help": "Lyft is committed to maintaining the same safe and inclusive environment for candidates as for our team members. Addressing you by the correct pronoun is an important part of this commitment."
+  },
+  {
+   "id": "question_35548145002",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35548146002",
+   "label": "Have you been employed by Lyft, or any subsidiary, affiliate, or business unit of Lyft, in the past (whether on a full-time or part-time basis)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35548147002",
+   "label": "Zip / postal code",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35548148002",
+   "label": "This position is based in the United States. Do you currently reside in commutable proximity to a Lyft Office located in San Francisco or are you open to relocating?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am willing to relocate before starting employment.",
+    "I am not willing to relocate before starting employment.",
+    "I already reside near a Lyft office and I am able to work at a Lyft On-site Office."
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35548149002",
+   "label": "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the facts set forth in this application and release the Employer from any liability. The employer may contact any provided references.",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "Please enter your full name and today's date to signify your electronic signature for this statement."
+  }
+ ]
+}

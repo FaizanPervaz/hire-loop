@@ -1,0 +1,256 @@
+{
+ "source": "https://www.samsara.com/company/careers/roles/7752678?gh_jid=7752678",
+ "company": "Samsara",
+ "title": "Staff Software Engineer, DevEx",
+ "location": "Remote - US",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64852742",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "If you do not have a preferred name, please enter your legal name."
+  },
+  {
+   "id": "question_64852743",
+   "label": "Preferred Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "If you do not have a preferred name, please enter your legal name."
+  },
+  {
+   "id": "question_64852744",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64852745",
+   "label": "Will you now or in the future require Samsara to commence (“sponsor”) an immigration case in order to employ you?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64852746",
+   "label": "Are you currently legally authorized to work in the country in which this job is based (e.g. you are a citizen, you have a visa, etc.)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64852747",
+   "label": "At Samsara, we encourage employees to bring their whole selves to work (this includes applicants too!) Feel free to share your preferred name and pronouns (she/her, they/them, he/him, ze/zir etc.).",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64852748",
+   "label": "Processing of Personal Data",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Acknowledge/Confirm"
+   ],
+   "help": "When you apply to a job on this site, the personal data contained in your application will be collected by Samsara Inc. and/or one of its subsidiaries (“Samsara”) using Greenhouse Software, Inc., a cloud services provider located in the United States of America (\"Greenhouse\"). Greenhouse is engaged by Samsara to help manage its recruitment and hiring processes. For more information about how your personal data will be processed by Samsara and any rights you may have, please review Samsara’s Candidate Privacy Notice at https://www.samsara.com/ support/candidate-privacy- notice . If you have any questions about our privacy practices, please contact privacy@samsara.com ."
+  },
+  {
+   "id": "question_64852750",
+   "label": "[Relocation] Samsara will not provide relocation assistance for this role. Do you require relocation assistance?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64852751",
+   "label": "[Compensation] Do you accept the listed salary range for this position?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64852752",
+   "label": "What is the zip code of your primary residence?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64852753",
+   "label": "How did you hear about this opportunity?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Samsara Careers Site",
+    "LinkedIn Jobs",
+    "LinkedIn Post",
+    "LinkedIn InMail / Message from a Recruiter or Hiring Manager",
+    "Direct Email / Call/ Text from a Recruiter or Hiring Manager",
+    "Indeed / Glassdoor",
+    "Reddit Ad",
+    "BuiltIn",
+    "RepVue",
+    "Women in Sales Club",
+    "Wellfound",
+    "Just Join IT",
+    "Industry Conference or Event",
+    "Samsara Hosted Event",
+    "Instahyre",
+    "Naukri",
+    "University / Campus Recruiting",
+    "School Alumni Job Board or LinkedIn Group",
+    "Company Alumni Job Board or LinkedIn Group",
+    "Hardware FYI"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64852754",
+   "label": "AI Policy for Interviewers",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": "Our interview process is designed to assess a candidate’s fundamental, non-AI-assisted skills. Please do not use any AI tools during any part of the interview process. Please indicate “Yes” if you have read and agree. Candidates found to be in violation of this policy may be immediately disqualified."
+  },
+  {
+   "id": "question_64852755",
+   "label": "Most Recent Employer",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_66377052",
+   "label": "Where have you learned about Samsara? Select all that apply.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "LinkedIn",
+    "Samsara blog or website",
+    "News or press coverage",
+    "Podcast",
+    "Industry event or conference",
+    "Word of mouth (friend, family, or colleague)",
+    "A current Samsara employee",
+    "Glassdoor or Blind",
+    "X / Twitter",
+    "Instagram",
+    "Facebook",
+    "YouTube",
+    "Tiktok",
+    "Other",
+    "I wasn't familiar with Samsara before applying"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_66380987",
+   "label": "If you selected 'Other' for where you learned about Samsara, please share additional details.",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_67406788",
+   "label": "Have you previously worked at Samsara?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, as a full-time employee",
+    "Yes, as a contractor",
+    "No"
+   ],
+   "help": ""
+  }
+ ]
+}

@@ -1,0 +1,251 @@
+{
+ "source": "https://job-boards.greenhouse.io/anthropic/jobs/4572744008",
+ "company": "Anthropic",
+ "title": "Staff Software Engineer, iOS",
+ "location": "San Francisco, CA, New York City, NY, Seattle, WA",
+ "note": "Public question list. The phone country is added as on the live page; equal opportunity questions are left out.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "preferred_name",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627739008",
+   "label": "(Optional) Personal Preferences",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "How do you pronounce your name?"
+  },
+  {
+   "id": "question_9627740008",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": "Please ensure to provide either your LinkedIn profile or Resume, we require at least one of the two."
+  },
+  {
+   "id": "question_9627741008",
+   "label": "Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627742008",
+   "label": "Publications (e.g. Google Scholar) URL",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627743008",
+   "label": "GitHub URL",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627744008",
+   "label": "When is the earliest you would want to start working with us?",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627745008",
+   "label": "Do you have any deadlines or timeline considerations we should be aware of?",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627746008",
+   "label": "AI Policy for Application",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": "We believe that AI will have a transformative impact on the world, and we’re seeking exceptional candidates who collaborate thoughtfully with Claude to realize this vision. At the same time, we want to understand your unique skills, expertise, and perspective through our hiring process. We invite you to review our AI partnership guidelines for candidates and confirm your understanding by selecting “Yes.”"
+  },
+  {
+   "id": "question_9627747008",
+   "label": "Why Anthropic?",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": "Why do you want to work at Anthropic? (We value this response highly - great answers are often 200-400 words.)"
+  },
+  {
+   "id": "question_9627748008",
+   "label": "Will you now or will you in the future require employment visa sponsorship to work in the country in which the job you're applying for is located?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_9627749008",
+   "label": "Coding Language Preference",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "C++",
+    "Java",
+    "JavaScript",
+    "Python",
+    "Ruby",
+    "TypeScript",
+    "Kotlin",
+    "Go",
+    "Swift"
+   ],
+   "help": "What is your preferred programming language for interviews?"
+  },
+  {
+   "id": "question_9627750008",
+   "label": "Additional Information",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": "Add a cover letter or anything else you want to share."
+  },
+  {
+   "id": "question_9627751008",
+   "label": "Are you open to working in-person in one of our offices 25% of the time?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_9627752008",
+   "label": "Are you open to relocation for this role?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_9627753008",
+   "label": "What is the address from which you plan on working? If you would need to relocate, please type \"relocating\".",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_9627754008",
+   "label": "Have you ever interviewed at Anthropic before?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_18371123008",
+   "label": "Please read the arbitration agreement below",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I will read the arbitration agreement below."
+   ],
+   "help": "Agreement to Arbitrate I understand and agree that both Anthropic and I waive our respective rights to trial by jury in connection with any claims covered by this agreement to arbitrate. Instead, any disputes arising out of or related to my application for employment with Anthropic shall be settled by final and binding arbitration pursuant to the Federal Arbitration Act. I understand and agree that Anthropic’s employees/agents, Anthropic’s clients, and their employees/agents are third-party beneficiaries to this agreement. The arbitration shall be conducted in accordance with the Employment Arbitration Rules & Procedures of Judicial Arbitration and Mediation Services, Inc. (“JAMS Rules”), available via the internet at https://www.jamsadr.com/rules-employment-arbitration or by searching for “JAMS Employment Arbitration Rules” in an online search service such as www.google.com . To the extent the JAMS Rules are inconsistent with the terms of this Agreement, this Agreement shall govern to the extent permitted by law. The parties will select one neutral arbitrator, who will have the authority to award all relief in law or equity that is requested by the parties and supported by credible, relevant, and admissible evidence. The arbitrator shall allow adequate discovery and issue a written, signed, and reasoned award. Judgement may be entered on the arbitrator’s award in any court having jurisdiction, and the award shall be subject to correction, confirmation, or vacation as provided by the applicable law concerning judicial review of arbitration awards. Anthropic will bear the costs that are particular to the arbitration, such as the arbitrator fees. The arbitrator will apply the substantive law of the state in which I sought employment with Anthropic. The arbitrator will determine the arbitration venue, based on fairness and convenience to the parties and witnesses, unless otherwise mutually agreed upon by the parties. The Party initiating a claim under this Agreement must make a written demand for arbitration to the other Party. The demand for arbitration shall identify the claims asserted, the facts upon which such claims are based, and any relief or remedy sought. Written demand for arbitration to Anthropic must be sent to Anthropic PBC at arbdemands@anthropic.com . Anthropic’s demand for arbitration shall be sent to the most recent mailing address and/or email address that Anthropic has on file for you. This agreement to arbitrate does not apply to claims for workers’ compensation, unemployment compensation benefits, claims or charges before any administrative agency having jurisdiction over such claims, or any other claim that is not subject to arbitration under federal law. If any claims are deemed non-arbitrable, then those claims will be stayed until resolution of any arbitrable claims. I understand and agree that, except where prohibited by federal law, all claims subject to this agreement to arbitrate must be pursued on an individual basis, and that both I and Anthropic waive any right to bring or be a party to any class or collective action. I agree that any issues pertaining to the enforceability, application or validity of this agreement to arbitrate shall be decided only by a court of competent jurisdiction and not by an arbitrator. This agreement to arbitrate applies only in the United States."
+  },
+  {
+   "id": "question_18374295008",
+   "label": "Agreement to Arbitrate",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I understand and agree to the terms of the Agreement to Arbitrate set forth above."
+   ],
+   "help": ""
+  }
+ ]
+}
