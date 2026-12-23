@@ -8,9 +8,18 @@ from hireloop.types import Field, Locator, Option
 _SCAN = r"""() => {
   const clean = t => (t || '').replace(/\s+/g, ' ').trim();
   const textOf = ids => clean((ids || '').split(' ').map(i => (document.getElementById(i) || {}).textContent || '').join(' '));
+  // A label beside the box but not tied to it: the closest block that holds this control and no other.
+  const nearby = e => {
+    for (let n = e.parentElement, i = 0; n && i < 4; n = n.parentElement, i++) {
+      if (n.querySelectorAll('input:not([type=hidden]),textarea,select').length > 1) return null;
+      const found = n.querySelector('label, legend');
+      if (found && !found.control) return found;
+    }
+    return null;
+  };
   const labelOf = e => clean(textOf(e.getAttribute('aria-labelledby'))
       || (e.labels && e.labels[0] && e.labels[0].textContent)
-      || e.getAttribute('aria-label') || e.getAttribute('placeholder'));
+      || e.getAttribute('aria-label') || (nearby(e) || {}).textContent || e.getAttribute('placeholder'));
   const groupOf = e => e.closest('fieldset, [role=group], [role=radiogroup]');
   const groupLabel = g => !g ? '' : clean((g.querySelector(':scope > legend') || {}).textContent
       || textOf(g.getAttribute('aria-labelledby')) || g.getAttribute('aria-label'));
@@ -65,12 +74,27 @@ _SCAN = r"""() => {
         ? [...e.options].filter(o => o.value !== '').map(o => [clean(o.textContent), o.value])
         : control === 'radio' || control === 'checkbox_group' ? members.map((m, n) => [labelOf(m), identify(m, n)]) : [];
     const required = e.required || e.getAttribute('aria-required') === 'true'
+        || /required/i.test((nearby(e) || {}).className || '')
         || (!!group && group.getAttribute('aria-required') === 'true') || /[*✱]\s*$/.test(label);
     const help = clean((e.getAttribute('aria-describedby') || '').split(' ')
         .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' ')
         + (lone && card && card !== label ? ' ' + card : ''));
+    if (!e.id && !e.name) e.id = 'hireloop-field-' + out.length;  // the only way to find it again
     out.push({label, control, required, options, section, help, id: e.id, name: e.name || '',
         accept: e.getAttribute('accept'), max: e.maxLength > 0 ? e.maxLength : null});
+  }
+  // A question answered by two buttons, Yes and No, with no input behind them that shows.
+  for (const yes of document.querySelectorAll('button[type=button]')) {
+    const no = yes.nextElementSibling;
+    if (clean(yes.textContent) !== 'Yes' || !no || no.tagName !== 'BUTTON' || clean(no.textContent) !== 'No'
+        || !shown(yes)) continue;
+    let block = yes.parentElement, found = null;
+    for (let i = 0; block && i < 3 && !found; block = block.parentElement, i++) found = block.querySelector('label, legend');
+    const label = found ? clean(found.textContent) : '';
+    const n = out.length;
+    for (const [button, side] of [[yes, 'yes'], [no, 'no']]) if (!button.id) button.id = 'hireloop-' + side + '-' + n;
+    out.push({label, control: 'radio', required: !!found && (/required/i.test(found.className) || /[*✱]\s*$/.test(label)),
+        options: [['Yes', yes.id], ['No', no.id]], section: '', help: '', id: '', name: '', accept: null, max: null});
   }
   return out;
 }"""
