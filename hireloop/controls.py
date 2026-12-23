@@ -170,6 +170,20 @@ class Controls:
             self.page.wait_for_timeout(100)
         raise ControlError(f"no single option for {option!r}; offered: {options.all_inner_texts()[:15]}")
 
+    def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
+        """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
+        box = self.find(locators, frame)
+        self.click(box)
+        if box.get_attribute("aria-expanded") != "true":
+            self.press(box, "ArrowDown")
+        self.page.wait_for_timeout(300)
+        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
+        if not listbox:
+            return []
+        labels = self._scope(frame or []).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
+        self.press(box, "Escape")
+        return [label.strip() for label in labels]
+
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
         box = self.find(locators, frame)

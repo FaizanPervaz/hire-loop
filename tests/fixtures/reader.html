@@ -3,7 +3,7 @@
 <form>
   <h2>About you</h2>
   <label for="first">First Name*</label><input id="first">
-  <label for="about">About</label><textarea id="about" maxlength="200"></textarea>
+  <label for="about">About</label><p id="about-help">Keep it short.</p><p id="about-error">Required</p><textarea id="about" maxlength="200" aria-describedby="about-help about-error"></textarea>
   <input name="email" type="email" aria-label="Email" required>
   <label for="size">Size</label><select id="size"><option value="">Choose</option><option value="s">Small</option><option value="l">Large</option></select>
   <span id="c-label">Country*</span><input id="country" role="combobox" aria-labelledby="c-label">

@@ -58,7 +58,9 @@ _SCAN = r"""() => {
         : control === 'radio' || control === 'checkbox_group' ? members.map(m => [labelOf(m), m.id || m.value]) : [];
     const required = e.required || e.getAttribute('aria-required') === 'true'
         || (!!group && group.getAttribute('aria-required') === 'true') || /[*✱]\s*$/.test(label);
-    out.push({label, control, required, options, section, id: e.id, name: e.name || '',
+    const help = clean((e.getAttribute('aria-describedby') || '').split(' ')
+        .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' '));
+    out.push({label, control, required, options, section, help, id: e.id, name: e.name || '',
         accept: e.getAttribute('accept'), max: e.maxLength > 0 ? e.maxLength : null});
   }
   return out;
@@ -84,7 +86,7 @@ def _frame_path(frame: Frame) -> tuple[str, ...] | None:
     return tuple(path)
 
 
-def read_fields(page: Page, company: str) -> list[Field]:
+def read_fields(page: Page, company: str, page_index: int = 0) -> list[Field]:
     """Every visible field, main page first, then frames. Options of custom dropdowns are not read."""
     fields: list[Field] = []
     seen: dict[str, int] = {}
@@ -98,7 +100,8 @@ def read_fields(page: Page, company: str) -> list[Field]:
             if raw["label"]:
                 locators.append(Locator("label", raw["label"]))
             fields.append(Field(
-                key=key, label=raw["label"], control=raw["control"], section=raw["section"],
+                key=key, label=raw["label"], control=raw["control"], section=raw["section"], help=raw["help"],
+                page={"index": page_index, "id": None},
                 required=raw["required"], options=tuple(Option(*o) for o in raw["options"]),
                 options_complete=raw["control"] not in ("combobox", "multiselect"),
                 locators=tuple(locators), frame=path, accept=raw["accept"], max_length=raw["max"],

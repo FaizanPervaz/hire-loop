@@ -182,3 +182,14 @@ def test_guard_refuses_custom_buttons_that_read_as_finishing(controls, name):
     controls.page.set_content(f'<div role="button" id="b">{name}</div>')
     with pytest.raises(SubmitRefused):
         controls.click(controls.page.locator("#b"))
+
+
+def test_list_options_reads_them_all_picks_none_and_closes(controls):
+    assert controls.list_options(at("combo"))[:3] == ["Yellow", "Yes", "No"]
+    assert controls.page.locator("[role=option]").count() == 0
+    assert controls.read("combobox", at("combo")) == ""
+
+
+def test_list_options_of_a_box_that_only_fills_from_typing_is_empty(controls):
+    controls.page.set_content('<input id="q" role="combobox">')
+    assert controls.list_options(at("q")) == []

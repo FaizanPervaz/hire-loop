@@ -46,3 +46,9 @@ def test_key_locators_limits_and_frame(fields):
     assert fields["About"].max_length == 200
     assert fields["Resume/CV*"].accept == ".pdf"
     assert fields["Size"].section == "About you"
+
+
+def test_help_is_the_description_without_the_error_and_page_is_set(fields):
+    assert fields["About"].help == "Keep it short."
+    assert fields["First Name*"].help == ""
+    assert fields["About"].page == {"index": 0, "id": None}
