@@ -1,6 +1,48 @@
 # System design
 
-How hire-loop works: modules, data formats, boundaries. Behaviour, success and the command line are in `spec.md`. Field names in the JSON examples are exact; the selectors and values in them are illustrations, not measured from a site.
+## Overview
+
+hire-loop fills job applications on company websites. AI agents that do this today ask a model what to do on every page of every run, so the same work is paid for again and again. hire-loop asks the AI about something once, saves what it learned, and uses that at other companies without AI.
+
+The central choice: it saves **what a question means**, not what was clicked and not what was answered. "Are you authorized to work in the US?" and "Do you have the legal right to work in the United States?" share one saved meaning. The answer is worked out fresh from the applicant's own profile each time, so nothing personal is in the saved knowledge and it can serve any applicant.
+
+```
+ job link
+    |
+    v
+ open in our own browser --> read the visible fields
+    |
+    v
+ what does each question mean?      cheapest first, stop at the first safe match
+    1. standard field   (free)
+    2. saved wording    (free)      <-- knowledge from earlier runs
+    3. written rule     (free)
+    4. AI, one call for all the rest --> saved for next time
+    |
+    v
+ guard: is there a reason NOT to use this meaning?   refused = unknown
+    |
+    v
+ answer from the profile            no fact for a legal question = stop, ask a person
+    |
+    v
+ fill --> read back from the page   different = repair that step only
+    |
+    v
+ new fields or next page? repeat    otherwise stop at Submit, never press it
+```
+
+Five rules hold everywhere:
+
+1. **Unknown is a valid result.** Nothing is guessed on a legal question; the run stops for a person.
+2. **Same input, same path.** A run uses one fixed version of the saved knowledge. Trying alternatives happens only in training, on a local copy of a form (section 11).
+3. **Submit is never pressed**, and no setting turns that off (section 9).
+4. **The AI chooses from fixed lists.** It cannot supply an address, a script or a click (section 8).
+5. **Every step and every AI call is logged as it happens**, with its tokens and list price (section 6). An agent that uses AI on every step runs under the same conditions, for comparison.
+
+This document describes the design the code is built to. It is not a list of results: measurements and their limits are in `report.md`, and how each is obtained is in `experiments.md`. Behaviour, success and the command line are in `spec.md`.
+
+Field names in the JSON examples are exact; the selectors and values in them are illustrations, not measured from a site.
 
 ## 1. Package layout
 
@@ -227,7 +269,7 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 {"ts": "2026-01-05T09:58:21.700Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 58, "event": "run_end", "outcome": "ready", "reason": null, "success": {"ok": true, "required_filled": true, "readback_equal": true, "no_visible_errors": true, "submit_reached": true, "submit_not_pressed": true}, "ai_calls": 1, "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "total_tokens": 1426, "tokens_known": true, "list_cost_usd": 0.01662, "duration_ms": 21580, "human_help": 0, "path_hash": "sha256:51d0"}
 ```
 
-- `agent`: `learn` or `baseline`; `experiment` for an experiment's calls and `hand` for a hand trial. `report` averages only `learn` and `baseline`, counts the others on their own lines, and names a log it cannot read.
+- `agent`: `train` for a training run on a local form; `learn` or `baseline`; `experiment` for an experiment's calls and `hand` for a hand trial. `report` averages only `learn` and `baseline`, counts the others on their own lines, and names a log it cannot read.
 - An `ai_call` made with the CLI's default setup has `setup: "default"`.
 - On a failed `ai_call`, `error` is `{"kind": "rate_limited", "message": "rate limited or overloaded"}`: an `AIError.kind` and a fixed text. `route` is `cli`, `api`, or `unknown` when `HIRELOOP_AI_ROUTE` names neither.
 - `run_end` has `wrong_answers`: the count against the expected answers for that job, or null when not checked.
@@ -322,3 +364,28 @@ Order of work for the fields of a page:
 - `context` is set by the reader when `text.refers_back(label)` is true ("if yes", "if so", "above", "previous response", "you selected"): the key of the field before it.
 - One company name is used everywhere a key is made: `Job.company_name`, as displayed on the page, or `company` when none is shown. `Job.company` is the short name in addresses and cache keys.
 - `site_type` comes from the host of the frame that holds the form: `greenhouse`, `lever`, `ashby` or `workday` for their hosts, otherwise the host itself.
+
+## 11. Choosing a method: a bandit in training, a fixed choice in real runs
+
+Some steps can be done in more than one way: a dropdown can be opened and picked from, or typed into; a field can be found by id, name or label. Which way is best differs by kind of site and control. This is a multi-armed bandit, the simplest form of reinforcement learning, and it is used only in training.
+
+**Arms.** Two separate learners per site type and control type: `find:<control>`, whose arms are the kinds of locator the field has, and `fill:<control>`, whose arms are the methods in `controls.py`. A find arm is tried without its fallbacks, and a failed find is not charged to the fill arm. A step with one arm has nothing to learn and is skipped.
+
+**Reward.** Success is 1 when the intended field, and only that field, holds the intended value; otherwise 0. It is read from the state of the local form, not by readback: a locator that hits the wrong field reads back perfectly.
+
+**Learner.** Thompson sampling with a recorded seed. Each arm has a Beta(1, 1) prior updated by its last 20 attempts, so a site change is noticed. For each attempt a success rate is drawn per arm, and the highest score is tried:
+
+```
+score = drawn success rate - 0.0001 x mean tokens - 0.01 x mean seconds
+```
+
+Success and cost are kept apart, so cost never distorts the learned success rate. The constants are fixed before any measurement. Every fill method uses 0 tokens today, so in practice only time separates methods that work.
+
+**From training to real runs.**
+- *Promote* when the training record of the local copy's site type (`greenhouse-local` for `greenhouse`) passes: its Wilson lower bound must be at least 0.75. 12 of 12 passes, 12 of 13 does not, 19 of 20 does. A method that is already proven is replaced only by one at least 20% cheaper, so timing noise does not change the path.
+- *Demote* on real runs only: 2 failures in the last 10 real attempts of that step. One failure goes to repair.
+- The choice is written into a new cache version between runs. A real run never explores, and `agent.py` cannot reach the learner.
+
+**Limits.** The local copy behaves almost the same way every time, so training shows how fast a working method is found, and found again after a change, not how random failures are handled. Attempts on it are not independent, and the record is checked repeatedly, so the 0.75 gate is a cautious rule and not a statistical guarantee. A failure in training costs only time, so what the bandit can save is training attempts; it does not make real runs safer. With two arms, trying them in turn may do as well. It is therefore measured against always using the first arm and against taking turns, with the same attempts, and the result is reported either way.
+
+Training runs log `agent: "train"` and are never averaged into results.
