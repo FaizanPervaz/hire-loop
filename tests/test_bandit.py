@@ -62,9 +62,38 @@ def test_the_comparison_runs_on_the_local_copy_and_logs_every_attempt(tmp_path):
     from hireloop.runlog import read_run
     from hireloop.scoring import collect
 
-    path = bandit_compare.run(tmp_path / "runs", tmp_path / "out", phase=6, seeds=(1,))
-    results = {r["learner"]: r for r in json.loads(path.read_text(encoding="utf-8"))["results"]}
-    assert (results["always_first"]["unchanged"]["failed"], results["always_first"]["changed"]["failed"]) == (0, 6)
-    lines, _ = read_run(tmp_path / "runs" / f"{results['thompson']['run_id']}.jsonl")
-    assert sum(x["event"] == "step" for x in lines) == 12 and lines[0]["seed"] == 1
-    assert ("greenhouse-local", "find:combobox") in collect(tmp_path / "runs")
+    path = bandit_compare.run(tmp_path / "runs", tmp_path / "out", phase=6, seeds=(1,), kinds=("find",))
+    results = json.loads(path.read_text(encoding="utf-8"))["results"]
+    first_id = {r["policy"]: r for r in results if r["arms"][0] == "id"}
+    assert first_id["always_first"]["failed"] == 6 and len(results) == 6
+    lines, _ = read_run(tmp_path / "runs" / f"{first_id['thompson']['run_id']}.jsonl")
+    assert sum(x["event"] == "step" for x in lines) == 12 and lines[0]["agent"] == "train"
+    assert list(collect(tmp_path / "runs")) == [("greenhouse", "find:combobox")]
+    assert "find first=id always_first: failed 6.0" in bandit_compare.table(results)
+
+
+def test_an_arm_that_fills_the_neighbouring_field_scores_nothing():
+    """Readback through the same locator would call it correct."""
+    import threading
+
+    from experiments import bandit_compare
+    from experiments.local_form import AUTHORIZED, PATH, SPONSORSHIP
+    from experiments.local_form.__main__ import make_server
+    from hireloop.browser import open_page
+    from hireloop.controls import Controls
+
+    server = make_server((), port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with open_page() as page:
+            page.goto(f"http://127.0.0.1:{server.server_port}{PATH}")
+            controls = Controls(page, timeout_ms=1500)
+            wrong = [{"by": "id", "value": SPONSORSHIP}]
+            label = page.locator(f'[id="{SPONSORSHIP}"]').get_attribute("data-options")
+            picked = controls.open_then_pick(wrong, __import__("json").loads(label)[0])
+            assert controls.read("combobox", wrong) == picked
+            assert not bandit_compare.holds_only(page, AUTHORIZED, picked)
+            assert bandit_compare.holds_only(page, SPONSORSHIP, picked)
+    finally:
+        server.shutdown()
+        server.server_close()

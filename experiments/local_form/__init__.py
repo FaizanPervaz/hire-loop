@@ -97,6 +97,8 @@ def _control_html(field: dict) -> str:
     star = "*" if field["required"] else ""
     required = ' aria-required="true"' if field["required"] else ""
     control = field["control"]
+    # What the field truly is, whatever a change renamed. Experiments read it; the agent never does.
+    truth = f' data-field="{escape(field.get("was", field["id"]))}"'
     if control == "radio":
         buttons = "".join(
             f'<label><input type="radio" name="{ident}" id="{ident}_{n}">{escape(o)}</label>'
@@ -115,7 +117,7 @@ def _control_html(field: dict) -> str:
     options = escape(json.dumps(field["options"]))
     return (
         f'<div>{head}<div class="select__control"><div{wrap}><span class="chosen"></span>'
-        f'<input id="{ident}" role="combobox" aria-expanded="false" aria-controls="{ident}-list" '
+        f'<input id="{ident}" role="combobox"{truth} aria-expanded="false" aria-controls="{ident}-list" '
         f'aria-labelledby="{ident}-label" autocomplete="off" data-options="{options}"{required}></div></div>'
         f'<ul id="{ident}-list" role="listbox"></ul></div>'
     )

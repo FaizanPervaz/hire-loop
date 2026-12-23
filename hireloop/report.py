@@ -10,7 +10,7 @@ from hireloop.runlog import read_run, totals
 
 
 COUNTED = ("baseline", "learn")
-_OTHER_NAMES = {"hand": "hand trials", "experiment": "experiment runs"}
+_OTHER_NAMES = {"hand": "hand trials", "experiment": "experiment runs", "train": "training runs"}
 
 
 def summarise_run(path) -> dict:

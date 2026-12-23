@@ -1,8 +1,9 @@
-"""Choose the fill method per site type and control from raw logs (bandit-style).
+"""Choose the method per site type and control from raw logs (systemdesign 11).
 
-A method is proven when the Wilson lower bound of its recent success rate reaches
-FLOOR. The cheapest proven method wins: fewest tokens, then least time, then name.
-Nothing is explored here; alternatives are tried only in separate training runs.
+Training runs on the local form copy promote a method; only real runs demote one.
+The two records are never mixed. A method is proven when the Wilson lower bound of
+its recent training success reaches FLOOR. The cheapest proven method wins: fewest
+tokens, then least time, then name.
 """
 
 import math
@@ -14,8 +15,11 @@ from hireloop.runlog import read_run
 
 Z = 1.96  # 95%
 FLOOR = 0.75  # 12 of 12 reaches it, 11 of 11 does not
-WINDOW = 20  # recent attempts counted, so that a drop in success shows
-AGENTS = frozenset({"learn", "experiment"})
+WINDOW = 20  # recent training attempts counted
+REAL_WINDOW, REAL_FAILURES = 10, 2  # this many real failures in the last ten demote
+CHEAPER = 0.8  # a challenger must be at least 20% cheaper than a proven method
+SOURCES = {"train": "train", "learn": "real"}  # agent in the log -> record
+LOCAL = "-local"  # greenhouse-local trains for greenhouse
 LOCATORS = ("id", "name", "test_id", "label", "role", "css")
 METHODS = {  # the methods controls.py has, by control
     "text": ("set_value",), "textarea": ("set_value",), "date": ("set_value",),
@@ -50,31 +54,74 @@ def wilson(successes: int, attempts: int, z: float = Z) -> float:
 
 
 def collect(runs_dir) -> dict:
-    """``{(site_type, step): {method: [(ok, tokens, ms), ...]}}``, oldest first."""
+    """``{(site_type, step): {method: {"train": [...], "real": [...]}}}``, oldest first.
+
+    Each attempt is ``(ok, tokens, ms)``. In a training run ``detail.learner`` says
+    whether the find or the fill arm was on trial; the other is not charged.
+    """
     records: dict = {}
     for path in sorted(Path(runs_dir).glob("*.jsonl")):  # run ids start with the time
         lines, _ = read_run(path)
         start = next((x for x in lines if x.get("event") == "run_start"), {})
         site = (start.get("job") or {}).get("site_type")
-        if start.get("agent") not in AGENTS or not site:
+        source = SOURCES.get(start.get("agent"))
+        if not source or not site:
             continue
+        if source == "train":
+            site = site.removesuffix(LOCAL)
         for line in lines:
             detail = line.get("detail") or {}
             control, method = detail.get("control"), line.get("method")
             if line.get("event") != "step" or line.get("kind") != "fill" or method not in METHODS.get(control, ()):
                 continue
             attempt = (line.get("ok") is True, detail.get("tokens") or 0, line.get("ms") or 0)
-            records.setdefault((site, f"fill:{control}"), {}).setdefault(method, []).append(attempt)
-            if detail.get("locator") in LOCATORS:
-                step = records.setdefault((site, f"find:{control}"), {})
-                step.setdefault(detail["locator"], []).append(attempt)
+            trial = detail.get("learner") if source == "train" else None
+            arms = []
+            if trial != "find":
+                arms.append((f"fill:{control}", method))
+            if trial != "fill" and detail.get("locator") in LOCATORS:
+                arms.append((f"find:{control}", detail["locator"]))
+            for step, arm in arms:
+                record = records.setdefault((site, step), {}).setdefault(arm, {"train": [], "real": []})
+                record[source].append(attempt)
     return records
 
 
-def _describe(method: str, attempts: list) -> str:
+def _rate(attempts: list) -> str:
     successes = sum(a[0] for a in attempts)
-    return (f"{method}: {successes}/{len(attempts)}, lower bound {wilson(successes, len(attempts)):.2f}, "
-            f"{mean(a[1] for a in attempts):.0f} tokens, {mean(a[2] for a in attempts):.0f} ms")
+    return f"{successes}/{len(attempts)}"
+
+
+def _describe(method: str, record: dict) -> str:
+    train, real = record["train"][-WINDOW:], record["real"][-REAL_WINDOW:]
+    text = f"{method}: "
+    if train:
+        text += (f"training {_rate(train)}, lower bound {wilson(sum(a[0] for a in train), len(train)):.2f}, "
+                 f"{mean(a[1] for a in train):.0f} tokens, {mean(a[2] for a in train):.0f} ms")
+    else:
+        text += "no training record"
+    return text + (f", real {_rate(real)}" if real else "")
+
+
+def _demoted(record: dict) -> bool:
+    return sum(not a[0] for a in record["real"][-REAL_WINDOW:]) >= REAL_FAILURES
+
+
+def _proven(record: dict) -> bool:
+    train = record["train"][-WINDOW:]
+    return wilson(sum(a[0] for a in train), len(train)) >= FLOOR and not _demoted(record)
+
+
+def _cost(record: dict) -> tuple[float, float]:
+    train = record["train"][-WINDOW:]
+    return mean(a[1] for a in train), mean(a[2] for a in train)
+
+
+def _much_cheaper(new: tuple, old: tuple) -> bool:
+    """At least 20% cheaper: in tokens, or in time when the tokens are equal."""
+    if new[0] != old[0]:
+        return new[0] <= old[0] * CHEAPER
+    return new[1] <= old[1] * CHEAPER
 
 
 def decide(records: dict, current: dict | None = None) -> list[Decision]:
@@ -82,19 +129,22 @@ def decide(records: dict, current: dict | None = None) -> list[Decision]:
     current = current or {}
     decisions = []
     for key in sorted(records):
-        recent = {method: attempts[-WINDOW:] for method, attempts in records[key].items()}
-        proven = [m for m, a in recent.items() if wilson(sum(x[0] for x in a), len(a)) >= FLOOR]
-        best = min(proven, key=lambda m: (mean(x[1] for x in recent[m]), mean(x[2] for x in recent[m]), m),
-                   default=None)
+        arms = records[key]
+        best = min((m for m in arms if _proven(arms[m])), key=lambda m: (*_cost(arms[m]), m), default=None)
         held = current.get(key)
-        failing = held in recent and held not in proven and not all(x[0] for x in recent[held])
-        if best is None:
-            action = "repair" if failing else "keep" if held else "none"
-            method = None if failing else held
+        if held in arms and _demoted(arms[held]):
+            method, action = best, "demote" if best else "repair"
+        elif best is None:
+            method, action = held, "keep" if held else "none"
+        elif held is None:
+            method, action = best, "promote"
+        elif held == best or (held in arms and _proven(arms[held])
+                              and not _much_cheaper(_cost(arms[best]), _cost(arms[held]))):
+            method, action = held, "keep"
         else:
-            method = best
-            action = "keep" if best == held else "demote" if failing else "promote"
-        reason = "; ".join(_describe(m, recent[m]) for m in sorted(recent)) + f"; floor {FLOOR}"
+            method, action = best, "promote"
+        reason = "; ".join(_describe(m, arms[m]) for m in sorted(arms))
+        reason += f"; training on the local copy, floor {FLOOR}"
         decisions.append(Decision(*key, method, action, reason))
     return decisions
 
