@@ -371,7 +371,8 @@ def test_a_value_the_page_drops_after_the_readback_is_not_counted_as_filled(page
     forgetful = ('<label for="location_x">Current location</label><input id="location_x">'
                  '<script>let box = document.getElementById("location_x"); document.addEventListener("focusin", e => '
                  '{ if (e.target !== box && box.value) box.dataset.seen = 1; if (e.target !== box) '
-                 'setTimeout(() => box.value = "", 50); });</script><button>Submit application</button>')
+                 'setTimeout(() => box.value = "", 50); });</script>'
+                 '<label for="after_x">LinkedIn Profile</label><input id="after_x"><button>Submit application</button>')
     serve(page, FORM.replace("<button>Submit application</button>", forgetful))
     end = apply(page, "acme", tmp_path)
     assert end["outcome"] == "failed" and not end["success"]["readback_equal"]

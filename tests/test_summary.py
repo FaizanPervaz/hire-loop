@@ -121,3 +121,10 @@ def test_a_persons_value_comes_from_memory_not_from_the_log():
 def test_a_value_given_for_a_field_done_without_a_fill_step_is_shown_too():
     steps = [step("answer", "a", "person", occurrence=1)]
     assert "  a: typed" in lines(steps, {("a", 1): "typed"})
+
+
+def test_a_saved_answer_is_the_persons_and_says_so():
+    steps = [step("answer", "why us", "person", occurrence=0),
+             step("fill", "why us", "set_value", occurrence=0, expected="your answer", by="person", saved=True)]
+    assert groups(steps, )["ANSWERED BY YOU"] == ["why us: your answer (saved from last time)"]
+    assert "  why us: Because (saved from last time)" in lines(steps, {("why us", 0): "Because"})

@@ -332,3 +332,10 @@ def test_work_authorized_said_as_work_authorized(label):
 ])
 def test_work_authorized_wording_keeps_direction(label):
     assert read(label).meaning != "work_authorized"
+
+
+def test_where_you_live_if_in_a_country_is_still_where_you_live():
+    field = Field(key="k", label="If located in the US, in what city and state do you reside?", control="text")
+    assert guard(field, Meaning("current_location")) != UNKNOWN
+    for label in ("In what city in Canada do you reside?", "If you are not located in the US, where do you reside?"):
+        assert guard(Field(key="k", label=label, control="text"), Meaning("current_location")) == UNKNOWN

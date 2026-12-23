@@ -227,7 +227,7 @@ _PLAIN = {
 # Consents. A label that also speaks of another consent is bundled, and no single meaning.
 _POLICY = rf"(?:{_CO}(?: s)? )?(?:(?:global )?(?:candidate|applicant) )?privacy (?:policy|notice|statement)"
 # What a box may say and still be ticked without a person. Every word of the text must belong to one of these.
-_POLICY = (rf"(?:(?:the|our|this|{_CO}(?: s)?) )*(?:(?:global|candidate|applicant|job|recruitment|recruiting) )*"
+_POLICY = (rf"(?:(?:the|our|this|{_CO}(?: s)?) )*(?:(?:global|applicant and candidate|candidate and applicant|candidate|applicant|job|recruitment|recruiting) )*"
            r"(?:data )?(?:privacy|data protection) (?:policy|notice|statement)")
 _APPLICATION = r"(?:this|my|the) (?:job )?(?:application|candidacy)(?: for (?:this|the) (?:position|role|job))?"
 _PURPOSE = (rf"(?: (?:for the purposes? of(?: assessing)?|for|in connection with|as part of|to process) {_APPLICATION})?")
@@ -512,6 +512,10 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
         return UNKNOWN
 
     countries = _named(text)
+    # "If located in the US, where do you live?" asks for where the applicant lives, whichever country that is.
+    if proposed.meaning == "current_location" and proposed.country is None \
+            and re.match(r"\s*if (?:you are )?(?:currently )?(?:located|based|residing) in\b", text, re.I):
+        countries = set()
     if len(countries) > 1 or (countries and proposed.country not in countries):
         return UNKNOWN
     if proposed.meaning in _COUNTRY_BOUND:

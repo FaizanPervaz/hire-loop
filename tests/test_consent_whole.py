@@ -104,3 +104,9 @@ def test_for_this_application_is_a_plain_purpose_and_a_wider_one_is_not():
     assert ticked(box("I consent to the processing of my data for this application."), "privacy_ack")
     assert not ticked(box("I consent to the processing of my data for this application and others."), "privacy_ack")
     assert not ticked(box("I consent to the processing of my data for research."), "privacy_ack")
+
+
+def test_applicant_and_candidate_names_one_policy():
+    assert ticked(box("Read our Applicant and Candidate Privacy Policy."), "privacy_ack")
+    for label in ("Read our Privacy Policy and Candidate Terms.", "Read our Applicant and Drug Privacy Policy."):
+        assert not ticked(box(label), "privacy_ack")

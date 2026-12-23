@@ -52,6 +52,7 @@ def lines(steps, values: dict | None = None) -> list[str]:
                 record.pop("value", None)
         else:
             record["ok"], record["value"] = step.get("ok"), detail.get("expected")
+            record["saved"] = detail.get("saved")
 
     found: dict[str, list[str]] = {group: [] for group in _GROUPS}
     for record in records:
@@ -85,7 +86,7 @@ def _place(record: dict) -> tuple[str, str]:
         value = ", ".join(map(str, value))
     text = f"{name}: {'ticked' if value is True else value}"
     if person:
-        return "ANSWERED BY YOU", text
+        return "ANSWERED BY YOU", text + (" (saved from last time)" if record.get("saved") else "")
     meaning = record.get("meaning")
     if (record.get("source") in _AI_SOURCES or meaning in AI_UNTRUSTED
             or meanings.KINDS.get(meaning) == "consent"):
