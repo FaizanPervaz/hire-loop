@@ -1,0 +1,207 @@
+{
+ "run_id": "20261223T234435Z-experiment-other-wordings-6f97",
+ "learning_cost": {
+  "ai_calls": 1,
+  "input_tokens": 2,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 1185,
+  "output_tokens": 1375,
+  "total_tokens": 2562,
+  "tokens_known": true,
+  "list_cost_usd": 0.036988
+ },
+ "learned": [
+  {
+   "wording": "are you comfortable commuting to the office on a weekly basis e g 1 3 days per week",
+   "meaning": "willing_onsite",
+   "others": [
+    "weekly office commute ok",
+    "are you able to commute to the office 1 to 3 days per week",
+    "would you be comfortable coming into the office on a weekly basis for example 1 3 days a week",
+    "comfortable working onsite 1 3 days each week",
+    "are you happy to travel to our office weekly e g one to three days per week",
+    "is commuting to the office every week around 1 3 days something you are comfortable with"
+   ]
+  },
+  {
+   "wording": "do you have prior experience using {company}",
+   "meaning": "product_user",
+   "others": [
+    "used {company} before",
+    "have you used {company} before",
+    "do you have any previous experience with using {company}",
+    "prior {company} user experience",
+    "have you ever used {company} in the past",
+    "are you someone who has already used {company}"
+   ]
+  },
+  {
+   "wording": "due to current team needs we are only considering candidates based in the bc or ontario please confirm you re based in bc or ontario",
+   "meaning": "current_location",
+   "others": [
+    "based in bc or ontario",
+    "are you currently based in bc or ontario",
+    "please confirm that you are located in either british columbia or ontario",
+    "do you currently live in ontario or bc",
+    "we are only able to consider candidates in bc or ontario at this time are you based in one of these provinces",
+    "confirm your location is bc or ontario"
+   ]
+  },
+  {
+   "wording": "due to current team needs we are only considering candidates based in the usa please confirm you re based in the usa",
+   "meaning": "country_of_residence",
+   "others": [
+    "based in usa",
+    "are you currently based in the united states",
+    "please confirm that you are located in the usa",
+    "do you currently live in the us",
+    "we are only considering us based candidates at this time are you based in the united states",
+    "confirm you reside in the usa"
+   ]
+  },
+  {
+   "wording": "have you worked at {company} before",
+   "meaning": "prior_employment",
+   "others": [
+    "previously employed at {company}",
+    "have you ever worked for {company}",
+    "have you previously been employed by {company}",
+    "former {company} employee",
+    "did you work at {company} at any time in the past",
+    "are you a past employee of {company}"
+   ]
+  },
+  {
+   "wording": "how did you hear about us",
+   "meaning": "how_heard",
+   "others": [
+    "referral source",
+    "how did you find out about us",
+    "where did you hear about us",
+    "how did you first learn about our company",
+    "please tell us how you heard about us",
+    "how you heard about us"
+   ]
+  },
+  {
+   "wording": "how did you hear about {company}",
+   "meaning": "how_heard",
+   "others": [
+    "heard about {company} via",
+    "how did you find out about {company}",
+    "where did you hear about {company}",
+    "how did you come to know about {company}",
+    "please let us know how you learned about {company}",
+    "how you heard about {company}"
+   ]
+  },
+  {
+   "wording": "how did you initially hear about this job",
+   "meaning": "how_heard",
+   "others": [
+    "job source",
+    "how did you first hear about this job",
+    "where did you originally find out about this position",
+    "how did you first learn of this role",
+    "please tell us how you initially became aware of this opening",
+    "how did this job first come to your attention"
+   ]
+  },
+  {
+   "wording": "if you chose {company} employee {company} event or other please specify here",
+   "meaning": "how_heard",
+   "others": [
+    "source details",
+    "if you selected {company} employee {company} event or other please provide details",
+    "please specify if you answered {company} employee {company} event or other",
+    "if your answer was {company} employee {company} event or other tell us more here",
+    "for {company} employee {company} event or other please give specifics",
+    "details if {company} employee {company} event or other was selected"
+   ]
+  },
+  {
+   "wording": "if you were referred by a {company} employee please list their name",
+   "meaning": "referral",
+   "others": [
+    "referrer name",
+    "if a {company} employee referred you please provide their name",
+    "name of the {company} employee who referred you if applicable",
+    "who at {company} referred you if anyone",
+    "were you referred by someone who works at {company} if so please enter their name",
+    "employee referral name if applicable"
+   ]
+  },
+  {
+   "wording": "in 2 3 sentences what excites you about this position at {company} and how does it align with your long term career goals",
+   "meaning": "why_role",
+   "others": [
+    "in 2 3 sentences tell us why this role at {company} excites you and how it fits your long term career goals",
+    "what about this position at {company} excites you and how does it support your long term career goals please answer in 2 3 sentences",
+    "briefly describe in two to three sentences your excitement for this {company} role and how it aligns with your long term career plans",
+    "why are you excited about this role at {company} and how does it match your long term professional goals 2 3 sentences",
+    "role excitement and long term career goal alignment 2 3 sentences",
+    "using 2 to 3 sentences explain what draws you to this job at {company} and how it ties in with your long term career aspirations"
+   ]
+  },
+  {
+   "wording": "linkedin profile",
+   "meaning": "linkedin",
+   "others": [
+    "linkedin url",
+    "link to your linkedin profile",
+    "please provide your linkedin profile",
+    "linkedin profile link",
+    "what is your linkedin profile url",
+    "share your linkedin page"
+   ]
+  },
+  {
+   "wording": "website",
+   "meaning": "website",
+   "others": [
+    "website url",
+    "personal website",
+    "link to your website",
+    "please provide your website",
+    "what is your website address",
+    "your site url"
+   ]
+  },
+  {
+   "wording": "what city and state are you currently located in",
+   "meaning": "current_location",
+   "others": [
+    "current city and state",
+    "which city and state do you currently live in",
+    "please provide the city and state where you are currently based",
+    "in what city and state are you located at present",
+    "city state of current residence",
+    "where are you currently located city and state"
+   ]
+  },
+  {
+   "wording": "what is your notice period",
+   "meaning": "notice_period",
+   "others": [
+    "notice period",
+    "how long is your notice period",
+    "how much notice do you need to give your current employer",
+    "please state your current notice period",
+    "length of notice period",
+    "what notice are you required to give before leaving your current job"
+   ]
+  },
+  {
+   "wording": "what makes you most interested in this opportunity",
+   "meaning": "why_role",
+   "others": [
+    "why this opportunity",
+    "what interests you most about this opportunity",
+    "what is it about this role that interests you the most",
+    "please tell us what most attracts you to this position",
+    "main reason for your interest in this opportunity",
+    "which aspect of this opportunity appeals to you most"
+   ]
+  }
+ ]
+}
