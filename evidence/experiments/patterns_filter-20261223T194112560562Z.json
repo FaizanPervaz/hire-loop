@@ -1,0 +1,59 @@
+{
+ "experiment": "patterns_filter",
+ "at": "20261223T194112560562Z",
+ "git_sha": "3a21619140d32dffb2ad8d3202ac27217afd400e1433dcd3063ece6ad7c65e05",
+ "uncommitted_changes": true,
+ "inputs": {
+  "patterns-v1.json": "bf5e1d338ce1777f3ea2bfbbd52677748b57852afcaf578ea389b522c78ccbe4",
+  "questions_tuning.jsonl": "7e9167ac46afca1e48cb5efe78f61438e8b20f7a6eda65825445f5e48e8b710b"
+ },
+ "all_raw": {
+  "questions": 267,
+  "known_to_rules": 111,
+  "extra_correct": 17,
+  "extra_wrong": 2,
+  "extra_wrong_legal_or_consent": 0,
+  "wrong_items": [
+   {
+    "label": " Portfolio Link",
+    "read_as": "website",
+    "is": "other_links"
+   },
+   {
+    "label": "Portfolio",
+    "read_as": "website",
+    "is": "other_links"
+   }
+  ]
+ },
+ "kept": {
+  "questions": 267,
+  "known_to_rules": 111,
+  "extra_correct": 17,
+  "extra_wrong": 0,
+  "extra_wrong_legal_or_consent": 0,
+  "wrong_items": []
+ },
+ "halves": [
+  {
+   "questions": 121,
+   "known_to_rules": 54,
+   "extra_correct": 2,
+   "extra_wrong": 0,
+   "extra_wrong_legal_or_consent": 0,
+   "wrong_items": []
+  },
+  {
+   "questions": 146,
+   "known_to_rules": 57,
+   "extra_correct": 3,
+   "extra_wrong": 0,
+   "extra_wrong_legal_or_consent": 0,
+   "wrong_items": []
+  }
+ ],
+ "patterns": 98,
+ "kept_count": 29,
+ "untested": 68,
+ "refused": 1
+}

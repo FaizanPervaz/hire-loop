@@ -54,6 +54,7 @@ hireloop/
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
   reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
+  skills.py     skill questions: exact names from the profile's list
   meanings.py   fixed meaning list, normalise(), rules, do-not-reuse guard
   profile.py    load a profile; answer(meaning, job) -> Answer or MissingFact
   ai.py         ask(): the only place that calls a model
@@ -206,6 +207,8 @@ The guard checks that a question is on the right topic and that nothing contradi
 }
 ```
 
+- `skills` is a list of `{"name", "aliases", "years"}`. "Experience with X" and "years of X" are answered only when the whole question matches and X is a listed name or alias exactly; an unlisted X has no answer, never "no". `meanings.py` imports `skills.py` for these two meanings.
+- `how_heard` is an ordered list of true answers: the first one offered word for word is used, else an exact "Other". `school` likewise falls back only to an exact "Other" or "Not listed".
 - `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
@@ -353,6 +356,8 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - `lean=False` leaves the lean flags and the system prompt out. Only `experiments/cli_overhead.py` uses it.
 - A command line over 32,000 characters is refused as `other` before the CLI starts.
 - `api` cost is the token counts times a price table in `ai.py`, which holds the model, a price per token type, the source page and the date read. A model not in the table has cost null, shown as "unknown", never 0.
+
+**The baseline's steps.** Each `baseline_step` prompt is JSON with `task`, `profile`, `page` and `history`. The reply is a batch of actions, meant to cover the whole page: `fill` a listed field, `search` a list too long to send (over 50 options), `next` page, `done` or `stop`; there is no click. `profile` holds every part of the profile the agent answers from, skills included. `page` carries each field's help text, and the options of a field already filled and read back are not sent again (`search` still finds them). It ends on `done`, `stop`, 25 steps, or 2 steps in a row in which nothing worked. It uses the agent's code to open, read, list options and fill.
 
 ## 9. Submit guard
 
