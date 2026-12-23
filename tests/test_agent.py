@@ -9,6 +9,7 @@ import pytest
 
 from hireloop import agent
 from hireloop.browser import open_page
+from hireloop.runlog import read_run
 
 ROOT = Path(__file__).resolve().parents[1]
 FORM = (ROOT / "tests" / "fixtures" / "greenhouse.html").read_text(encoding="utf-8")
@@ -401,3 +402,18 @@ def test_success_is_not_claimed_while_a_marked_or_unplaced_field_is_empty(page, 
     end = apply(page, "acme", tmp_path)
     assert end["outcome"] != "ready"
     assert not end["success"]["required_filled"] and end["success"]["required_unknown"] == unknown
+
+
+def test_a_box_that_drops_typed_text_is_learned_as_one_to_pick_from(page, calls, tmp_path):
+    place = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))["facts"]["current_location"]
+    picker = (ROOT / "tests" / "fixtures" / "place_picker.html").read_text(encoding="utf-8")
+    body = f"<script>window.PLACES = {json.dumps([place])};</script><ul>{picker}</ul><button>Submit application</button>"
+    serve(page, FORM.replace("<button>Submit application</button>", body))
+    first = apply(page, "acme", tmp_path)
+    assert (first["outcome"], first["reason"]) == ("ready", None)
+    assert page.locator("#selected-location").input_value() == place
+    second = apply(page, "globex", tmp_path, no_ai=True)
+    assert (second["outcome"], second["reason"]) == ("ready", None)
+    methods = [line["method"] for line in read_run(tmp_path / "runs" / f"{second['run_id']}.jsonl")[0]
+               if line["event"] == "step" and line["kind"] in ("fill", "rescan") and "location" in line["target"]]
+    assert methods == ["type_then_pick"], "picked at once, nothing lost and filled again"

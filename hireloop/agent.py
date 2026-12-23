@@ -385,10 +385,12 @@ class Run:
             return replace(field, control="unsupported", options_complete=False)
 
     def list_options(self, job: Job, field):
-        if field.control not in ("combobox", "multiselect"):
+        if field.control not in ("combobox", "multiselect", "text"):
             return field
         # What filled this field on a good run decides its kind, so a slow page cannot change the path.
         known = self.snap.method(job, f"fill:{field.key}")
+        if field.control == "text" and not (known and known[0] == "type_then_pick"):
+            return field
         if known and known[0] == "type_then_pick":
             return replace(field, control="typeahead", options_complete=False)
         labels = self.controls.list_options(self.spec(field), self.frame)
@@ -599,6 +601,7 @@ class Run:
     # one page
 
     def fill_page(self, job: Job) -> list[str]:
+        self.job = job
         handled: set[tuple] = set()
         keys: list[str] = []
         passes = 0
@@ -917,12 +920,37 @@ class Run:
             except Exception as failure:  # the last reading below says what it holds
                 self.log.write("error", message=f"refill: {field.key}: {type(failure).__name__}")
         last = self._read_all() if emptied else first
+        # A text box that will not keep typed words may keep only what is picked from its suggestions.
+        picked = [key for key in emptied if not last[key][0] and self.filled[key][0].control == "text"
+                  and self._learn_to_pick(key)]
+        last = self._read_all() if picked else last
         for key, (ok, _) in last.items():
             if not ok:
                 field = self.filled[key][0]
                 self.step("fill", field.key, "recheck", ok=False,
                           detail={"error": "not held at the end of the run"}, field=field)
         return {key: ok for key, (ok, _) in last.items()}
+
+    def _learn_to_pick(self, key) -> bool:
+        """Fill a text box by picking a suggestion; if that works, remember it for this kind of site."""
+        field, answer, option, _, _ = self.filled[key]
+        typed = replace(field, control="typeahead")
+        try:
+            ok, method, expected, _ = self.fill(typed, answer, option)
+        except Exception as failure:
+            self.log.write("error", message=f"no suggestion picked: {field.key}: {type(failure).__name__}")
+            try:
+                self.controls.set_value(self.spec(field), "", self.frame)  # leave no half-typed words
+            except Exception:
+                pass
+            return False
+        self.filled[key] = (typed, answer, option, expected, None)
+        self.step("rescan", field.key, method, ok=ok, field=field)
+        if ok:
+            for level in ("company", "site_type"):
+                self.snap.learn_method(self.job, f"fill:{field.key}", method, "kept only what was picked",
+                                       level=level)
+        return ok
 
     def _read_all(self) -> dict:
         """key -> (ok, held) for every filled field, after leaving the last one and letting the page settle."""
