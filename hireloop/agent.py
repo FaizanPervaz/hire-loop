@@ -259,7 +259,7 @@ class Run:
             return booked, "answer_book"
         if meaning.meaning == "unknown":
             return None, "skip"
-        found = self.profile.answer(meaning, job)
+        found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
         return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
 
     def choose(self, field, answer, saved: dict):

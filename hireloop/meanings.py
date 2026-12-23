@@ -7,6 +7,7 @@ import hashlib
 import re
 from pathlib import Path
 
+from hireloop import skills
 from hireloop.text import decode, normalise
 from hireloop.types import Answer, Field, Meaning, Option
 
@@ -14,12 +15,13 @@ _LIST = {
     "contact": "first_name last_name full_name preferred_name email phone phone_country address city state "
                "postal_code current_location country_of_residence linkedin github website other_links contact_preference",
     "document": "resume cover_letter",
-    "work": "current_company current_title years_experience languages skills education",
+    "work": "current_company current_title years_experience languages skills education school degree field_of_study "
+            "graduation_year skill_experience skill_years",
     "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location "
                  "preferred_office how_heard referral prior_employment prior_interview product_user additional_info",
     "legal": "work_authorized needs_sponsorship authorized_without_sponsorship authorized_countries visa_type "
              "visa_expiry sponsorship_type legal_name at_least_18 noncompete government_official "
-             "government_official_relative government_employment conflict_of_interest export_control "
+             "government_official_relative government_employment security_clearance conflict_of_interest export_control "
              "sanctioned_country citizenship permanent_residency criminal_record",
     "consent": "privacy_ack truth_certification arbitration_agreement ai_policy_ack role_terms_ack marketing_opt_in "
                "talent_pool_opt_in message_opt_in",
@@ -95,6 +97,8 @@ REQUIRED = {
     "citizenship": (r"citizen|nationality",),
     "permanent_residency": (r"permanent residen|green card",),
     "criminal_record": (r"convict|felony|crim(?:e|inal)|misdemean",),
+    # Whether one is held, never whether one could be got.
+    "security_clearance": (r"^(?!.*\b(?:eligib\w*|obtain\w*|able to get)\b).*clearance",),
 }
 
 
@@ -225,6 +229,8 @@ def propose(field: Field, company: str) -> list[Meaning]:
         found.append(Meaning("prior_employment", None, "past", "positive", "this"))
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
+    if asked := skills.question(field.label):
+        found.append(Meaning(asked[0], polarity="positive" if asked[0] == "skill_experience" else None))
     return found + _legal_candidates(text)
 
 

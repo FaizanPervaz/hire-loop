@@ -54,6 +54,7 @@ hireloop/
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
   reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
+  skills.py     skill questions: exact names from the profile's list
   meanings.py   fixed meaning list, normalise(), rules, do-not-reuse guard
   profile.py    load a profile; answer(meaning, job) -> Answer or MissingFact
   ai.py         ask(): the only place that calls a model
@@ -200,6 +201,8 @@ The guard checks that a question is on the right topic and that nothing contradi
 }
 ```
 
+- `skills` is a list of `{"name", "aliases", "years"}`. "Experience with X" and "years of X" are answered only when the whole question matches and X is a listed name or alias exactly; an unlisted X has no answer, never "no". `meanings.py` imports `skills.py` for these two meanings.
+- `how_heard` is an ordered list of true answers: the first one offered word for word is used, else an exact "Other". `school` likewise falls back only to an exact "Other" or "Not listed".
 - `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
