@@ -141,7 +141,7 @@ def test_job_country_is_stated_only_when_every_place_says_it(location, country):
     assert agent.country_of(location) == country
 
 
-CONSENT = """<label><input type="checkbox" id="consent" required>By checking this box, I consent to Acme storing my data.*</label>
+CONSENT = """<label><input type="checkbox" id="consent" required>By checking this box, I consent to Acme processing my data.*</label>
   <button>Submit application</button>"""
 
 
@@ -168,3 +168,13 @@ def test_a_refused_reading_of_a_required_question_is_asked_again(page, monkeypat
     assert apply(page, "acme", tmp_path)["outcome"] == "needs_person"
     monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "privacy_ack", "polarity": "positive"}))
     assert apply(page, "globex", tmp_path)["outcome"] == "ready"
+
+
+@pytest.mark.parametrize("required,outcome", [(" required", "needs_person"), ("", "ready")])
+def test_an_arbitration_box_read_as_privacy_is_never_ticked(page, monkeypatch, tmp_path, required, outcome):
+    monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "privacy_ack", "polarity": "positive"}))
+    body = CONSENT.replace(" required", required).replace("processing my data.*", "arbitration of claims" + ("*" if required else ""))
+    serve(page, FORM.replace("<button>Submit application</button>", body))
+    for company in ("acme", "globex"):  # the second time the reading comes from the cache
+        assert apply(page, company, tmp_path)["outcome"] == outcome
+        assert not page.locator("#consent").is_checked()

@@ -252,6 +252,13 @@ class Run:
             result.append((meanings.guard(field, proposed), option_map(field, answer["options"])))
         return result
 
+    def from_ai(self, field, method: str) -> bool:
+        """Whether this meaning is the AI's reading, now or saved from an earlier run."""
+        if method == "cache":
+            entry = self.snap.question(field)
+            return bool(entry) and entry.learned_by == "ai"
+        return method == "ai"
+
     # answer
 
     def answer(self, job: Job, field, meaning: Meaning):
@@ -379,6 +386,10 @@ class Run:
         if method == "ai" and not (field.required and meaning.meaning == "unknown"):
             self.learned.append((field, meaning, options, method))
         answer, how = self.answer(job, field, meaning)
+        if answer and answer.canonical == "yes" \
+                and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
+                and self.from_ai(field, method) and not meanings.ai_may_agree(field, meaning):
+            answer, how = None, "skip"  # required: stops for a person; optional: left unticked
         option = self.choose(field, answer, saved) if answer and self.needs_options(field) else None
         self.step("answer", field.key, how, ok=answer is not None)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
