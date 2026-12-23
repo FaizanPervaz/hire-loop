@@ -223,6 +223,10 @@ def propose(field: Field, company: str) -> list[Meaning]:
     found = [Meaning(name) for name, pattern in _PLAIN.items() if re.fullmatch(pattern, text)]
     if re.fullmatch(_PRIOR, text):
         found.append(Meaning("prior_employment", None, "past", "positive", "this"))
+    lone = Meaning("privacy_ack", polarity="positive")
+    if field.control == "checkbox" and ai_may_agree(field, lone) \
+            and re.search(r"\bI (?:consent|agree|acknowledge)\b", field.label, re.I):
+        found.append(lone)
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
     return found + _legal_candidates(text)

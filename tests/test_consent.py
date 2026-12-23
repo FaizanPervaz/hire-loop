@@ -53,3 +53,8 @@ def test_under_eighteen_is_never_read_as_at_least_eighteen():
     field = box("Are you under 18?", "select")
     assert meanings.guard(field, agree("at_least_18")) == meanings.UNKNOWN
     assert meanings.guard(box("Are you at least 18?", "select"), agree("at_least_18")) != meanings.UNKNOWN
+
+
+def test_a_consent_box_that_says_what_it_is_needs_no_ai():
+    assert meanings.propose(box(PINTEREST), "Pinterest") == [Meaning("privacy_ack", polarity="positive")]
+    assert meanings.propose(box("I consent to arbitration and data processing of my privacy."), "Acme") == []

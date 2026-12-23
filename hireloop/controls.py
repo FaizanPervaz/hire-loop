@@ -177,11 +177,16 @@ class Controls:
         self.click(box)
         if box.get_attribute("aria-expanded") != "true":
             self.press(box, "ArrowDown")
-        self.page.wait_for_timeout(300)
-        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        if not listbox:
-            return []
-        labels = self.scope(frame or []).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
+        labels: list[str] = []
+        for tick in range(int(max(self.timeout_ms, 4000) / 100)):  # a slow list is waited for, not read as empty
+            self.page.wait_for_timeout(100)
+            listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
+            if listbox:
+                labels = self.scope(frame).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
+            if labels:
+                break
+            if tick == 10 and box.get_attribute("aria-expanded") != "true":
+                self.press(box, "ArrowDown")
         self.press(box, "Escape")
         return [label.strip() for label in labels]
 

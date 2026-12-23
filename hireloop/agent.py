@@ -188,10 +188,16 @@ class Run:
             fields.append(field)
         return fields
 
-    def list_options(self, field):
+    def list_options(self, job: Job, field):
         if field.control not in ("combobox", "multiselect"):
             return field
+        # What filled this field on a good run decides its kind, so a slow page cannot change the path.
+        known = self.snap.method(job, f"fill:{field.key}")
+        if known and known[0] == "type_then_pick":
+            return replace(field, control="typeahead", options_complete=False)
         labels = self.controls.list_options(self.spec(field), self.frame)
+        if not labels and known:
+            raise Stop("failed", f"dropdown did not open: {field.label}"[:300])
         if not labels:
             return replace(field, control="typeahead", options_complete=False)
         return replace(field, options=tuple(Option(label) for label in labels),
@@ -345,7 +351,7 @@ class Run:
             self.check_wall()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
-            fields = [self.list_options(f) for f in fields]
+            fields = [self.list_options(job, f) for f in fields]
             self.step("read", "page", "rule", detail={"fields": len(fields)})
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
@@ -356,35 +362,48 @@ class Run:
                     ask.append(index)
                     continue
                 answer, _ = self.answer(job, field, meaning)
+                # Options already bought are not bought again, even when none of them fits the answer.
                 if answer and self.needs_options(field) and field.options_complete \
+                        and any(normalise(o.label, "") not in saved for o in field.options) \
                         and not self.choose(field, answer, saved):
                     ask.append(index)
             if ask:
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
+                    field = fields[index]
                     known, method, level, _ = found[index]
                     if known is None:
                         found[index] = (meaning, "ai", None, options)
+                        self.remember(job, field, meaning, options)
                     elif known.meaning not in WORK_STATUS:
                         # The AI was asked for the options only: the meaning keeps its source.
                         found[index] = (known, method, level, options)
+                        self.remember(job, field, known, options)
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
         raise Stop("failed", "fields kept appearing")
+
+    def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
+        """Queue a paid reading for saving at once: the run may stop before it reaches the field.
+
+        A required question left without an answer is not kept, so it is asked again next time.
+        """
+        if field.required and (meaning.meaning == "unknown" or meaning.meaning in WORK_STATUS) \
+                and not self.profile.book_answer(field.key, job.company):
+            return
+        if meaning.meaning in WORK_STATUS and field.options_complete:
+            options = self.work_status_options(field)
+        self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         if method == "ai" and meaning.meaning in WORK_STATUS:
             if field.required:
                 raise Stop("needs_person", f"work-status question read only by the AI: {field.label}"[:300])
-            # Left blank, which states nothing, and saved as unknown so it is not paid for again.
-            self.learned.append((field, meanings.UNKNOWN, {}, "ai"))
+            # Left blank, which states nothing; the cache keeps it as unknown so it is not paid for again.
             self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"})
             return
         options = saved or option_map(field, {})
-        # Rules are free to run again. A required question the AI could not place is asked again next time.
-        if method == "ai" and not (field.required and meaning.meaning == "unknown"):
-            self.learned.append((field, meaning, options, method))
         answer, how = self.answer(job, field, meaning)
         if answer and answer.canonical == "yes" \
                 and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
@@ -410,6 +429,7 @@ class Run:
         self.readbacks.append(ok)
         if ok:
             self.seen.append((field, meaning))
+            self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error})
@@ -422,7 +442,10 @@ class Run:
     def learn(self, job: Job, keys: list[str]) -> None:
         standard = {}
         for field, meaning, options, learned_by in self.learned:
-            self.snap.learn_question(field, meaning, options, learned_by)
+            try:  # one refused entry must not lose the others that were paid for
+                self.snap.learn_question(field, meaning, options, learned_by)
+            except cache.CacheError as refused:
+                self.log.write("error", message=f"not saved: {field.key}: {refused}"[:300])
         for field, meaning in self.seen:
             ident = next((at.value for at in field.locators if at.by == "id"), "")
             if ident and not ident.startswith("question_") and not ident.isdigit() \
@@ -435,7 +458,8 @@ class Run:
         if job.site_type == "greenhouse":
             recipe["form_url"] = GREENHOUSE_FORM
         self.snap.learn_site(job.site_type, recipe)
-        self.snap.learn_job(job, keys)
+        if keys:  # a stopped run does not know the whole form
+            self.snap.learn_job(job, keys)
 
 
 def _git_sha() -> str:
