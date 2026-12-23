@@ -45,6 +45,12 @@ _PRESSED = """e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('
   || /(^|[\\s_-])(active|selected|checked)/i.test(e.className)"""
 
 
+# The whole name of a control that may open an application form. "Apply" otherwise reads as sending.
+OPENS_FORM = re.compile(r"\s*(?:application|apply|apply now|apply for this job)\s*", re.I)
+# What only an application form has: none of these on the page means there is nothing yet to send.
+_HAS_FORM = 'input[type=email], input[type=file], textarea'
+
+
 class SubmitRefused(Exception):
     """A click or key press that could submit the application."""
 
@@ -143,6 +149,42 @@ class Controls:
     def captcha_shown(self) -> bool:
         """True when a CAPTCHA challenge is visible. The invisible reCAPTCHA badge is not one."""
         return any(f.locator(_CAPTCHA).filter(visible=True).count() for f in self.page.frames)
+
+    def has_form(self) -> bool:
+        """Whether application fields show, in the page or a visible frame."""
+        for frame in self.page.frames:
+            try:
+                if frame.parent_frame and not frame.frame_element().is_visible():
+                    continue
+                found = frame.locator(_HAS_FORM)
+                if any(box.is_visible() or box.get_attribute("type") == "file" and box.evaluate(
+                        "e => e.parentElement.checkVisibility()") for box in found.all()):
+                    return True
+            except Exception:  # a frame that went away
+                continue
+        return False
+
+    def open_form(self) -> str | None:
+        """Click one plain Apply or Application control, when no form shows yet. Returns its name.
+
+        It is the one click the Submit guard's naming rule does not cover, so it is narrow: the whole
+        name must match, the control is in no form and submits nothing, and no application field shows.
+        """
+        if self.has_form():
+            return None
+        candidates = self.page.locator("[role=tab], button, a, [role=button]").filter(visible=True)
+        found = []
+        for element in candidates.all()[:200]:
+            name = (element.get_attribute("aria-label") or element.inner_text()).strip()
+            if OPENS_FORM.fullmatch(name):
+                found.append((name.casefold() != "application", element, name))
+        for _, element, name in sorted(found, key=lambda item: item[0]):  # a tab before a button
+            handle = element.element_handle(timeout=self.timeout_ms)
+            if handle.evaluate("e => !!(e.form || e.closest('form'))") or self._is_listed_submit(handle):
+                continue
+            handle.click(timeout=self.timeout_ms)
+            return name
+        return None
 
     # filling
 

@@ -13,6 +13,8 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import parse_qs, unquote_plus, urlsplit
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
 from hireloop import ai, ai_ban, cache, meanings, profile as profiles, success, summary
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
@@ -29,7 +31,7 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
           "ashby": [{"by": "role", "value": "button", "name": "Submit Application"}],
           "lever": [{"by": "css", "value": "#btn-submit, [data-qa=btn-submit]"},
                     {"by": "role", "value": "button", "name": "Submit application"}]}
-ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
+ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
@@ -262,8 +264,16 @@ class Run:
 
     def open(self) -> tuple[Job, object]:
         self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
-        self.page.wait_for_selector("input, iframe", state="attached", timeout=30000)
+        try:
+            self.page.wait_for_selector("input, iframe", state="attached", timeout=15000)
+        except PlaywrightTimeout:  # a job page with no form on it yet
+            pass
         self.page.wait_for_timeout(2000)
+        opened = self.controls.open_form()
+        if opened:
+            self.log.write("step", kind="open", page=0, target=opened.casefold(), method="rule", level=None,
+                           detail={}, ok=True, ms=0)
+            self.page.wait_for_timeout(3000)
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
                   and "job_app" in f.url]
@@ -1010,7 +1020,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent.check_wall()
         keys = agent.fill_page(job)
         if not keys:
-            raise Stop("failed", "no form fields found")
+            raise Stop("failed", "no form fields found" if agent.controls.has_form()
+                       else "no application form, and no plain Apply or Application control found")
     except Stop as stop:
         outcome, reason = stop.outcome, stop.reason
     except KeyboardInterrupt:
