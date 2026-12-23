@@ -1,0 +1,61 @@
+"""Tests for the report command."""
+
+from hireloop import cli
+from hireloop.report import summarise_run
+from hireloop.runlog import RunLog
+
+
+def make_run(directory, agent, site_known, tokens, outcome="ready", job_id="1", end=True):
+    log = RunLog(directory)
+    log.write("run_start", agent=agent, site_known=site_known,
+              job={"site_type": "g", "company": "acme", "job_id": job_id})
+    log.write("ai_call", input_tokens=tokens, cache_read_tokens=0, cache_write_tokens=0,
+              output_tokens=0, tokens_known=tokens is not None,
+              list_cost_usd=None if tokens is None else tokens / 1000)
+    if end:
+        log.end(outcome=outcome)
+    log.close()
+    return log.path
+
+
+def report(directory, capsys):
+    assert cli.main(["report", str(directory)]) == 0
+    return capsys.readouterr().out
+
+
+def test_savings_and_failed_runs_are_shown(tmp_path, capsys):
+    make_run(tmp_path, "learn", False, 1000)
+    make_run(tmp_path, "learn", True, 100, job_id="2")
+    make_run(tmp_path, "baseline", False, 2000, job_id="2")
+    make_run(tmp_path, "baseline", False, 9000, job_id="3", outcome="failed")
+    out = report(tmp_path, capsys)
+    assert "against the first run: 90.0% of tokens (1 runs against 1)" in out
+    assert "against the baseline, 1 jobs in both: 95.0%" in out
+    assert "1/2 (50%)" in out and ": failed" in out
+    assert "not checked" in out and "learn g/acme/2: 1 (1)" in out
+
+
+def test_a_crashed_run_counts_as_a_failure_with_its_tokens(tmp_path, capsys):
+    path = make_run(tmp_path, "learn", True, 70, end=False)
+    with path.open("a") as file:
+        file.write('{"event": "ai_')
+    run = summarise_run(path)
+    assert (run["outcome"], run["total_tokens"], run["tokens_known"]) == ("crashed", 70, False)
+    out = report(tmp_path, capsys)
+    assert "0/1 (0%)" in out and "at least 70" in out
+
+
+def test_unknown_tokens_give_no_saving(tmp_path, capsys):
+    make_run(tmp_path, "learn", False, 1000)
+    make_run(tmp_path, "learn", True, None)
+    assert "against the first run: unknown" in report(tmp_path, capsys)
+
+
+def test_an_empty_file_is_still_a_run(tmp_path, capsys):
+    (tmp_path / "x.jsonl").write_text("")
+    assert "x: crashed" in report(tmp_path, capsys)
+
+
+def test_no_logs_is_a_failure(tmp_path, capsys):
+    assert cli.main(["report", str(tmp_path)]) == 1
+    assert "no run logs" in capsys.readouterr().err

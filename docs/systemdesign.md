@@ -34,6 +34,7 @@ Import rules:
 - Only `agent`, `baseline`, `repair` and `cli` combine modules.
 - `cache` never imports `profile` or `Answer`.
 - `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
+- `cli` imports a subcommand's module only when that subcommand runs and calls its `command(args) -> int`, which returns the exit code: `run` in `agent`, the others in the module of the same name.
 
 ## 2. Field: what the reader produces
 
@@ -225,6 +226,7 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 ```
 
 - `agent`: `learn` or `baseline`.
+- An `ai_call` line has `env_dropped`, the names (never the values) of variables removed from the CLI's environment, when any were.
 - Step `kind`: `open`, `recognise`, `read`, `understand`, `answer`, `fill`, `next_page`, `rescan`, `repair`, `stop`. A `fill` step always includes its readback.
 - Step `method` for `understand`: `standard`, `cache`, `rule`, `ai`, `person`. For `answer`: `profile`, `answer_book`, `ai`, `person`, `skip`. For `fill`: a method from §5. Other kinds: `cache`, `rule`, `ai`, `person`.
 - `level`: the cache level that supplied it, or null.
@@ -267,6 +269,10 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - Routes, chosen by `HIRELOOP_AI_ROUTE`: `cli` (default) runs `claude -p --model MODEL --output-format json --tools "" --strict-mcp-config --setting-sources "" --system-prompt SYSTEM` with the prompt on stdin; `api` uses `ANTHROPIC_API_KEY`. If the CLI reports several models, the tokens and cost of all of them are added.
 - Page text goes in the prompt as JSON data. A reply can only choose from the schema: a listed meaning, a listed method, a Field on the page. It can never supply a URL, a script or a click on Submit.
 - `understand` prompts contain labels and options only, never profile data. `essay` and `custom` prompts contain the profile facts they need.
+- `schema` is checked here and not sent: `system` states the wanted shape. A schema keyword that cannot be checked is refused before any call.
+- The `cli` route runs in an empty temporary folder and removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX` and `_FOUNDRY` switches from its environment. Its cost is the CLI's own figure.
+- The `api` route is used only when `HIRELOOP_AI_ROUTE=api`; neither route falls back to the other. It sends the key only to `api.anthropic.com` (or a loopback address in tests), refuses redirects and allows 16,000 output tokens.
+- `api` cost is the token counts times a price table in `ai.py`, which holds the model, a price per token type, the source page and the date read. A model not in the table has cost null, shown as "unknown", never 0.
 
 ## 9. Submit guard
 
