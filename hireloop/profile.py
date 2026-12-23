@@ -54,7 +54,7 @@ class Profile:
         value = source.get(name)
         if isinstance(value, bool):
             # A yes/no fact about a legal question is only usable when the polarity is known.
-            if meaning.polarity is None and name not in _CONSENTS:
+            if meaning.polarity not in ("positive", "negative"):
                 return MissingFact(f"{name} without polarity")
             return _yes_no(value, meaning.polarity)
         if isinstance(value, str) and value:
@@ -64,7 +64,7 @@ class Profile:
     def _work(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         country = job.country if meaning.country == "JOB" else meaning.country
         status = self.work_status.get(country)
-        if status is None or meaning.polarity is None:
+        if status is None or meaning.polarity not in ("positive", "negative"):
             return MissingFact(f"work status for {country}")
         times = {"now": ("now",), "future": ("future",), "now_or_future": ("now", "future")}.get(meaning.when)
         if times is None:

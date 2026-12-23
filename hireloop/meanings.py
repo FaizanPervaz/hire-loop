@@ -43,7 +43,20 @@ _COUNTRIES = {
         "AE": "united arab emirates",
     }.items()},
 }
-_REGION = re.compile(r"(?i:\b(?:europe|european union|emea|apac|latam|schengen)\b)|\bEU\b|\bEEA\b")
+# Regions, and countries with no code above: a country-bound question naming one is never `JOB`.
+_ELSEWHERE = """afghanistan albania algeria armenia austria azerbaijan bahrain bangladesh belarus belgium
+bolivia bosnia botswana brunei bulgaria cambodia cameroon chile costa_rica croatia
+cuba cyprus czechia czech_republic denmark dominican_republic ecuador egypt el_salvador estonia
+ethiopia finland georgia ghana greece guatemala honduras hong_kong hungary iceland
+indonesia iran iraq jamaica jordan kazakhstan kenya kuwait latvia lebanon
+libya lithuania luxembourg macedonia malaysia malta mauritius moldova mongolia montenegro
+morocco myanmar nepal nicaragua nigeria north_korea norway oman panama paraguay
+peru philippines puerto_rico qatar romania russia rwanda saudi_arabia senegal serbia
+slovakia slovenia south_africa sri_lanka sudan syria taiwan tanzania thailand tunisia
+turkey uganda ukraine uruguay uzbekistan venezuela vietnam yemen zambia zimbabwe
+britain england scotland wales uae korea north_america south_america latin_america europe
+european_union emea apac latam schengen""".split()
+_REGION = re.compile(r"(?i:\b(?:" + "|".join(n.replace("_", " ") for n in _ELSEWHERE) + r")\b)|\bEU\b|\bEEA\b")
 _NEGATION = re.compile(r"\b(?:not|no|never|unable|cannot|neither|nor)\b|n['’]t\b", re.I)
 
 
@@ -130,16 +143,24 @@ def _rule_text(label: str, company: str) -> str:
     return normalise(text, company)
 
 
+# Time phrases the rules take out of a sentence before matching it.
+_TIME_WORDS = (r"\b(?:now|currently) or (?:will you )?(?:at any time )?in the future\b"
+               r"|\bin the future\b|\b(?:now|currently)\b")
+
+
+def _when(name: str, text: str) -> str:
+    """The time a work-status question asks about. Rules and guard both use this."""
+    now = re.search(r"\b(?:now|currently|today|presently|at present)\b", text)
+    future = re.search(r"\bfuture\b", text)
+    if now and future:
+        return "now_or_future"
+    if now or future:
+        return "now" if now else "future"
+    return "now_or_future" if name == "needs_sponsorship" else "now"
+
+
 def _legal_candidates(text: str) -> list[Meaning]:
-    both = r"\b(?:now|currently) or (?:will you )?(?:at any time )?in the future\b"
-    later = r"\bin the future\b"
-    today = r"\b(?:now|currently)\b"
-    now, future = re.search(today, text), re.search(later, text)
-    if re.search(both, text) or (now and future):
-        when = "now_or_future"
-    else:
-        when = "future" if future else "now" if now else None
-    bare = " ".join(re.sub(f"{both}|{later}|{today}", " ", text).split())
+    bare = " ".join(re.sub(_TIME_WORDS, " ", text).split())
     found = []
     for name, patterns in _LEGAL.items():
         for pattern in patterns:
@@ -153,8 +174,7 @@ def _legal_candidates(text: str) -> list[Meaning]:
             selected = any(k.startswith("sel") for k in groups)
             country = countries.pop() if countries else ("SELECTED" if selected else "JOB")
             sponsor = name != "work_authorized"
-            default = "now_or_future" if name == "needs_sponsorship" else "now"
-            found.append(Meaning(name, country, when or default, "positive", "this" if sponsor else None))
+            found.append(Meaning(name, country, _when(name, text), "positive", "this" if sponsor else None))
             break
     return found
 
@@ -175,14 +195,17 @@ def propose(field: Field, company: str) -> list[Meaning]:
 def guard(field: Field, proposed: Meaning) -> Meaning:
     """The proposal if it is safe to use for this field, else `UNKNOWN`. For cache, rule and AI alike."""
     kind = KINDS.get(proposed.meaning)
-    if kind is None or not field.label.strip():
+    if kind is None or not field.label.strip() or proposed.polarity not in (None, "positive", "negative"):
         return UNKNOWN
     text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
 
     sponsorship = re.search(r"sponsor|\bvisas?\b", text, re.I)
-    if proposed.meaning == "work_authorized" and sponsorship:
+    any_employer = re.search(r"\bany employer\b", text, re.I)
+    if proposed.meaning == "work_authorized" and (sponsorship or any_employer):
         return UNKNOWN
-    if proposed.meaning in ("needs_sponsorship", "authorized_without_sponsorship") and not sponsorship:
+    if proposed.meaning == "needs_sponsorship" and not sponsorship:
+        return UNKNOWN
+    if proposed.meaning == "authorized_without_sponsorship" and not (sponsorship or any_employer):
         return UNKNOWN
     if proposed.meaning == "needs_sponsorship" and re.search(
             r"(?:authori[sz]ed|eligible|entitled|permitted) to (?:\w+ )?work", text, re.I):
@@ -194,13 +217,20 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     if proposed.meaning in _COUNTRY_BOUND:
         if proposed.country is None or _REGION.search(text):
             return UNKNOWN
+        selects = re.search(r"\b(?:selected|chosen|chose|previous (?:response|question|answer))\b", text, re.I)
+        if bool(selects) != (proposed.country == "SELECTED"):
+            return UNKNOWN
+    if proposed.country not in (None, "JOB", "SELECTED") and proposed.country not in countries:
+        return UNKNOWN
+    if proposed.meaning in WORK_STATUS and proposed.when != _when(proposed.meaning, normalise(field.label, "")):
+        return UNKNOWN
     if proposed.country == "SELECTED" and not field.context:
         return UNKNOWN
 
     negated = bool(_NEGATION.search(re.sub(r"\bnon[- ]", "", text, flags=re.I)))
     if proposed.polarity == ("positive" if negated else "negative"):
         return UNKNOWN
-    if proposed.meaning in WORK_STATUS and (proposed.when is None or proposed.polarity is None):
+    if proposed.meaning in WORK_STATUS and proposed.polarity is None:
         return UNKNOWN
     yes_no = {o.label.strip().lower() for o in field.options} == {"yes", "no"}
     if kind == "legal" and yes_no and proposed.polarity is None:

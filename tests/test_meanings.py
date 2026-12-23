@@ -185,3 +185,38 @@ def test_wordings_seen_in_the_tuning_set(label, expected):
 
 def test_now_and_future_said_apart_is_not_read_as_future_only():
     assert read("Do you currently require visa sponsorship in the future?").when == "now_or_future"
+
+
+@pytest.mark.parametrize("label,proposed", [
+    ("Will you require sponsorship in the future?", sponsor(when="now")),
+    ("Will you require visa sponsorship?", sponsor(when="now")),
+    ("Do you currently require visa sponsorship?", sponsor(when="now_or_future")),
+    ("Will you be authorized to work in the future?", auth(when="now")),
+    ("Are you legally authorized to work?", auth("US")),
+    ("Are you authorized to work in the location(s) you selected?", auth("JOB")),
+    ("Are you authorized to work in Norway?", auth("JOB")),
+    ("Are you authorized to work in Nigeria?", auth("JOB")),
+    ("Are you authorized to work for any employer?", auth()),
+], ids=["later not now", "bare sponsorship not now", "now not both", "future auth", "unnamed country",
+        "selection read as job", "unlisted country", "another unlisted country", "any employer"])
+def test_guard_refuses_a_proposal_the_text_does_not_support(label, proposed):
+    assert guard(field(label, context="countries you anticipate working in"), proposed) == UNKNOWN
+
+
+def test_guard_refuses_selected_when_the_text_selects_nothing():
+    f = field("Are you authorized to work?", context="an earlier question")
+    assert guard(f, auth("SELECTED")) == UNKNOWN
+
+
+def test_guard_accepts_any_employer_as_the_combined_question():
+    f = field("Are you authorized to work for any employer in the United States?")
+    assert guard(f, without("US")) == without("US")
+
+
+def test_guard_refuses_needs_sponsorship_on_text_that_never_mentions_it():
+    assert guard(field("Do you need help relocating?"), sponsor()) == UNKNOWN
+
+
+def test_guard_refuses_a_polarity_that_is_neither_value():
+    odd = Meaning("at_least_18", polarity="maybe")
+    assert guard(field("Are you at least 18?"), odd) == UNKNOWN

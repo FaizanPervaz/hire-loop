@@ -90,7 +90,7 @@ def test_no_fact_is_missing_never_guessed(tmp_path, meaning, job):
 def test_false_is_an_answer(tmp_path):
     p = profile(tmp_path, facts={"noncompete": False}, consents={"marketing_opt_in": False})
     assert p.answer(m("noncompete", None, None, employer="other"), JOB).canonical == "no"
-    assert p.answer(m("marketing_opt_in", None, None), JOB).canonical == "no"
+    assert p.answer(m("marketing_opt_in", None, None), JOB).canonical == "no"  # polarity positive
 
 
 def test_a_fact_about_this_employer_does_not_answer_about_another(tmp_path):
@@ -138,3 +138,14 @@ def test_load_refuses_an_empty_broken_or_absent_file(tmp_path, content):
         path.write_text(content, encoding="utf-8")
     with pytest.raises((ValueError, OSError)):
         load(path)
+
+
+def test_a_consent_without_polarity_is_not_answered(tmp_path):
+    p = profile(tmp_path, consents={"marketing_opt_in": False})
+    assert isinstance(p.answer(m("marketing_opt_in", None, None, polarity=None), JOB), MissingFact)
+
+
+@pytest.mark.parametrize("meaning", [m("at_least_18", None, None, polarity="maybe"), m("work_authorized", polarity="")])
+def test_a_polarity_that_is_neither_value_is_not_answered(tmp_path, meaning):
+    p = profile(tmp_path, work_status=status(), facts={"at_least_18": True})
+    assert isinstance(p.answer(meaning, JOB), MissingFact)

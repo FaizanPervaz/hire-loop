@@ -115,11 +115,16 @@ The kind decides what happens when the profile has no fact (`spec.md` §3).
 
 The guard checks every proposed meaning, whether it came from the cache, a rule or the AI. It refuses, giving `unknown`, when:
 - the text mentions sponsorship or a visa and the meaning is `work_authorized`, or mentions neither and the meaning is `needs_sponsorship`;
+- the text mentions neither (nor "any employer") and the meaning is `authorized_without_sponsorship`;
 - the text names a country other than the one in the record;
 - the text contains a negation and the record's polarity is `positive`, or the reverse;
 - a legal meaning lacks `country`, `when` or `polarity` where its question needs one;
 - the text names a country and the record has none, or names several countries;
-- a country-bound question names a region such as the EU, or the record is `SELECTED` without a `context`;
+- the record has a country code that the text does not name;
+- a work-status record's `when` differs from the time the text asks about (no time words: sponsorship is `now_or_future`, authorization is `now`);
+- a country-bound question refers to a selection and the record is not `SELECTED`, or the reverse;
+- the text says "any employer" and the meaning is `work_authorized`;
+- a country-bound question names a region such as the EU or a country without a known code, or the record is `SELECTED` without a `context`;
 - the text asks about authorization and sponsorship together and the meaning is `needs_sponsorship`;
 - a legal yes/no question has no `polarity`;
 - the meaning is not on the list, or the label is empty;
