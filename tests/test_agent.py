@@ -390,3 +390,14 @@ def test_a_box_cleared_once_by_another_field_is_filled_again(page, calls, tmp_pa
     end = apply(page, "acme", tmp_path)
     assert (end["outcome"], end["reason"]) == ("ready", None)
     assert page.locator("#location_x").input_value() == "San Francisco, California, United States"
+
+
+@pytest.mark.parametrize("box,unknown", [
+    ('<label for="s">Zorp skills*Required</label><input id="s">', 0),
+    ('<input id="s" placeholder="Zorp skills">', 1),
+])
+def test_success_is_not_claimed_while_a_marked_or_unplaced_field_is_empty(page, calls, tmp_path, box, unknown):
+    serve(page, FORM.replace("<button>Submit application</button>", box + "<button>Submit application</button>"))
+    end = apply(page, "acme", tmp_path)
+    assert end["outcome"] != "ready"
+    assert not end["success"]["required_filled"] and end["success"]["required_unknown"] == unknown

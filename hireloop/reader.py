@@ -46,6 +46,26 @@ _SCAN = r"""() => {
       .querySelector('.application-label')) || {}).textContent);
   // An option is ticked by id. One without an id would otherwise be named by its value ("Yes"), which names nothing.
   const identify = (m, n) => m.id || (m.name && (m.id = 'hireloop-' + m.name + '-' + n)) || m.value;
+  const STAR = /[*✱∗＊]/, ENDS = /([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$|^\s*[*✱∗＊]/i;
+  const flagged = n => /(^|[\s_-])(is-)?required($|[\s_-])/i.test(typeof n.className === 'string' ? n.className : '')
+      || n.getAttribute('aria-required') === 'true';
+  const starAfter = n => ['::before', '::after'].some(side => STAR.test(getComputedStyle(n, side).content));
+  // The block that belongs to this question alone: the widest ancestor holding no other question's control.
+  const ownBlock = members => {
+    let block = members[0];
+    for (let n = block.parentElement, i = 0; n && i < 5 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      const others = [...n.querySelectorAll('input:not([type=hidden]),textarea,select')]
+          .filter(c => !members.includes(c) && !['submit', 'button'].includes(c.type));
+      if (others.length) break;
+      block = n;
+    }
+    return block;
+  };
+  // A sign in the block that is not the text of the label itself: a lone star or "required", a marked class.
+  const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n)
+      || (!n.children.length && /^\s*([*✱∗＊]|\(?required\)?)\s*$/i.test(n.textContent))
+      || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || ENDS.test(clean(n.textContent)))));
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
@@ -76,15 +96,20 @@ _SCAN = r"""() => {
     const options = tag === 'select'
         ? [...e.options].filter(o => o.value !== '').map(o => [clean(o.textContent), o.value])
         : control === 'radio' || control === 'checkbox_group' ? members.map((m, n) => [labelOf(m), identify(m, n)]) : [];
-    const required = e.required || e.getAttribute('aria-required') === 'true'
+    const required = members.some(m => m.required) || e.getAttribute('aria-required') === 'true'
         || /required/i.test((nearby(e) || {}).className || '')
         || /required/i.test((heading(group) || {}).className || '')
-        || (!!group && group.getAttribute('aria-required') === 'true') || /[*✱]\s*$/.test(label);
+        || (!!group && group.getAttribute('aria-required') === 'true') || ENDS.test(label)
+        || marked(ownBlock(members))
+        || members.some(m => [...(m.labels || [])].some(l => flagged(l) || starAfter(l)));
+    // Whether a mark, had there been one, would have been seen: the field has words of its own on the page.
+    const placed = !!(e.labels && e.labels.length) || !!e.getAttribute('aria-labelledby') || !!nearby(e)
+        || (members.length > 1 && !!groupLabel(group)) || !!question(e);
     const help = clean((e.getAttribute('aria-describedby') || '').split(' ')
         .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' ')
         + (lone && card && card !== label ? ' ' + card : ''));
     if (!e.id && !e.name) e.id = 'hireloop-field-' + out.length;  // the only way to find it again
-    out.push({label, control, required, options, section, help, id: e.id, name: e.name || '',
+    out.push({label, control, required, placed, options, section, help, id: e.id, name: e.name || '',
         accept: e.getAttribute('accept'), max: e.maxLength > 0 ? e.maxLength : null});
   }
   // A question answered by two buttons, Yes and No, with no input behind them that shows.
@@ -97,8 +122,19 @@ _SCAN = r"""() => {
     const label = found ? clean(found.textContent) : '';
     const n = out.length;
     for (const [button, side] of [[yes, 'yes'], [no, 'no']]) if (!button.id) button.id = 'hireloop-' + side + '-' + n;
-    out.push({label, control: 'radio', required: !!found && (/required/i.test(found.className) || /[*✱]\s*$/.test(label)),
+    out.push({label, control: 'radio', placed: !!found,
+        required: !!found && (/required/i.test(found.className) || ENDS.test(label)),
         options: [['Yes', yes.id], ['No', no.id]], section: '', help: '', id: '', name: '', accept: null, max: null});
+  }
+  // Never "optional" for want of a sign: where nothing is marked, or where the page marks and a field has
+  // no words a mark could sit on, it is unknown, and treated as required.
+  const note = /[*✱∗＊]\s*(=|:|indicates|denotes|marks|means)?\s*(an? )?(required|mandatory)/i
+      .test(document.body.innerText);
+  const any = out.some(f => f.required);
+  const marks = note || any;
+  for (const f of out) {
+    f.unsure = !f.required && (!any || (marks && !f.placed));
+    f.required = f.required || f.unsure;
   }
   return out;
 }"""
@@ -139,7 +175,7 @@ def read_fields(page: Page, company: str, page_index: int = 0) -> list[Field]:
             fields.append(Field(
                 key=key, label=raw["label"], control=raw["control"], section=raw["section"], help=raw["help"],
                 page={"index": page_index, "id": None},
-                required=raw["required"], options=tuple(Option(*o) for o in raw["options"]),
+                required=raw["required"], unsure=raw["unsure"], options=tuple(Option(*o) for o in raw["options"]),
                 options_complete=raw["control"] not in ("combobox", "multiselect"),
                 locators=tuple(locators), frame=path, accept=raw["accept"], max_length=raw["max"],
                 occurrence=seen.get(key, 0)))

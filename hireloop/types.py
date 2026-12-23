@@ -31,6 +31,7 @@ class Field:
     section: str = ""
     context: str | None = None
     required: bool = False
+    unsure: bool = False  # required only because nothing says it is optional
     options: tuple[Option, ...] = ()
     options_complete: bool = True
     locators: tuple[Locator, ...] = ()
