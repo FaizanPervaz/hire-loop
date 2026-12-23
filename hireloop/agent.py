@@ -20,6 +20,7 @@ from hireloop.types import Job, Meaning, Option
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
               "myworkdayjobs.com": "workday"}
+GREENHOUSE_JOB = "https://boards-api.greenhouse.io/v1/boards/{company}/jobs/{job_id}"
 GREENHOUSE_FORM = "https://boards.greenhouse.io/embed/job_app?for={company}&token={job_id}"
 SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
@@ -85,10 +86,25 @@ def job_of(url: str) -> Job:
 
 
 def country_of(location: str) -> str | None:
-    """US when every listed location names it; otherwise not stated."""
-    places = [p for p in location.split(";") if p.strip()]
-    us = re.compile(r"\bUnited States\b|\bUSA?\b|, (?:CA|NY|WA|TX|MA|IL|CO)\b|\bCalifornia\b|\bNew York\b")
-    return "US" if places and all(us.search(p) and "Canada" not in p and ", ON" not in p for p in places) else None
+    """US when every listed place says so; otherwise not stated.
+
+    "CA" alone is never read as California: in "Toronto, ON, CA" it is Canada.
+    """
+    states = r"(?:AL|AK|AZ|AR|CO|CT|DC|FL|GA|IL|MA|MD|MI|MN|NC|NJ|NV|NY|OH|OR|PA|TX|UT|VA|WA|California|New York|Washington|Texas)"
+    places = [p.strip() for p in location.split(";") if p.strip()]
+    us = re.compile(rf"(?:\bUnited States|\bUSA?)$|^[^,]+, {states}$")
+    return "US" if places and all(us.search(p) for p in places) else None
+
+
+def listed_location(page, job: Job) -> str:
+    """The location the job board itself publishes, for a form that does not show one."""
+    if job.site_type != "greenhouse" or not (job.company and job.job_id):
+        return ""
+    try:
+        found = page.request.get(GREENHOUSE_JOB.format(company=job.company, job_id=job.job_id), timeout=10000)
+        return str(found.json()["location"]["name"]) if found.ok else ""
+    except Exception:  # no location means no country, which stops legal questions
+        return ""
 
 
 def canonical_of(label: str) -> str:
@@ -149,7 +165,7 @@ class Run:
         job = job_of(frame.url)
         name = re.search(r" at (.+?)\s*$", frame.title() or "")
         location = frame.locator(".job__location")
-        country = country_of(location.first.inner_text()) if location.count() else None
+        country = country_of(location.first.inner_text() if location.count() else listed_location(self.page, job))
         return replace(job, url=self.url, country=country,
                        company_name=name[1] if name else job.company), frame
 

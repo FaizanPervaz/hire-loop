@@ -122,3 +122,20 @@ def test_an_optional_work_status_question_from_the_ai_is_left_blank_and_not_aske
     second = apply(page, "globex", tmp_path, no_ai=True)
     assert (second["outcome"], second["reason"]) == ("ready", None)
     assert len(asked) == 1
+
+
+@pytest.mark.parametrize("location,country", [
+    ("United States ", "US"),
+    ("San Francisco, CA, US; Seattle, WA, US", "US"),
+    ("Austin, TX", "US"),
+    ("Remote - United States", "US"),
+    ("Toronto, ON, CA", None),
+    ("Vancouver, BC, CA", None),
+    ("Toronto, CA", None),
+    ("San Francisco, CA, US; Toronto, ON, CA", None),
+    ("Remote", None),
+    ("London, United Kingdom", None),
+    ("", None),
+])
+def test_job_country_is_stated_only_when_every_place_says_it(location, country):
+    assert agent.country_of(location) == country
