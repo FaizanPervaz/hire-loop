@@ -61,9 +61,10 @@ class Controls:
 
     # finding
 
-    def _scope(self, frame: list[str]) -> Page | Frame:
+    def scope(self, frame: list[str] | None) -> Page | Frame:
+        """The page, or the frame at this iframe path."""
         scope = self.page
-        for css in frame:
+        for css in frame or []:
             handle = scope.wait_for_selector(css, timeout=self.timeout_ms)
             scope = handle.content_frame() if handle else None
             if scope is None:
@@ -88,7 +89,7 @@ class Controls:
 
     def find(self, locators: list[dict], frame: list[str] | None = None, hidden_ok: bool = False) -> Locator:
         """Return the first locator, in order, that matches exactly one (visible) element."""
-        scope = self._scope(frame or [])
+        scope = self.scope(frame or [])
         for spec in locators:
             found = self._locator(scope, spec)
             if not hidden_ok:
@@ -153,7 +154,7 @@ class Controls:
         Labels are compared ignoring case and spacing. For a place only, the single label that adds
         ", region" parts to option also counts.
         """
-        scope = self._scope(frame or [])
+        scope = self.scope(frame or [])
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
         wanted = _same(option)
@@ -180,7 +181,7 @@ class Controls:
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         if not listbox:
             return []
-        labels = self._scope(frame or []).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
+        labels = self.scope(frame or []).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
         self.press(box, "Escape")
         return [label.strip() for label in labels]
 
