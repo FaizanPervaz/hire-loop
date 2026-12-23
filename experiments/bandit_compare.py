@@ -18,6 +18,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from statistics import mean
 
+from playwright.sync_api import Error as PlaywrightError
+
 from experiments.common import ROOT, write_result
 from experiments.local_form import AUTHORIZED, PATH, build
 from experiments.local_form.__main__ import make_server
@@ -115,7 +117,7 @@ def one(kind: str, ways: tuple, policy: str, seed: int, phase: int, runs: Path) 
               local_copy=True, change=CHANGE if changed else None, change_at=phase if changed else None)
     try:
         with open_page() as page:
-            controls = Controls(page, timeout_ms=1500)
+            controls = Controls(page)  # the limits of a real run
 
             def attempt(way, number):
                 late = changed and number >= phase
@@ -125,7 +127,7 @@ def one(kind: str, ways: tuple, policy: str, seed: int, phase: int, runs: Path) 
                 try:
                     getattr(controls, way if kind == "fill" else "open_then_pick")(locators, option)
                     ok = holds_only(page, renamed if late else AUTHORIZED, option)
-                except ControlError:
+                except (ControlError, PlaywrightError):  # not found, or too slow: a failed attempt
                     ok = False
                 seconds = time.monotonic() - started
                 log.write("step", kind="fill", page=0, target="work authorization", method=way, level=None,
