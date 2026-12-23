@@ -177,6 +177,8 @@ Known bound: a city is not read as a country, so a `JOB` proposal for a question
 
 The plain rules answer without an AI call. Each one matches a whole normalised label, so a label that carries a second question, another consent or a condition matches no rule and goes to the AI or stops. "But not limited to" reverses nothing and is not read as a negation. A link in brackets is not part of the question.
 
+A consent box is read as `privacy_ack` or `truth_certification` only when its label has the words for it (privacy, personal data, collecting or processing data; true, accurate or complete information) and neither label nor help text asks for anything else: arbitration, a waiver, a background or credit check, a non-compete, marketing or promotions, messages or texts, sharing with partners or third parties, a talent community or future opportunities, an AI tool, recording.
+
 ### Status questions: the AI alone is not enough
 
 The guard checks that a question is on the right topic and that nothing contradicts the meaning. It cannot tell that the AI misread a question whose words fit: "Is your work authorization expired?" contains every word of an authorization question. So for questions about a person's status there is a stricter rule.

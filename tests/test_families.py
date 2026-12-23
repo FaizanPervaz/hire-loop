@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from hireloop.meanings import UNKNOWN, understand
+from hireloop.meanings import UNKNOWN, guard, understand
 from hireloop.text import normalise
-from hireloop.types import Field
+from hireloop.types import Field, Meaning
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,11 +28,6 @@ CASES = {
     ],
     "truth_certification": ["I certify that the information provided in this application is true and correct to the "
                             "best of my knowledge. I understand that any false statements may result in rejection."],
-    "ai_policy_ack": ["AI Policy for Application", "Candidate AI Usage Attestation:",
-                      "I understand that Acme may use AI tools to assist in the application and interview process."],
-    "talent_pool_opt_in": ["Please email me about future job openings", "Receive alerts for similar jobs?"],
-    "message_opt_in": ["Do you opt-in to receive WhatsApp messages from Acme Recruiting?"],
-    "marketing_opt_in": ["Would you like to stay up to date with Acme Culture and Careers content?"],
     "prior_employment": [
         "Are you currently or have you ever worked for Acme in any capacity? This could include, but is not limited "
         "to, a full-time employee or intern.",
@@ -165,3 +160,44 @@ def test_a_long_label_that_fails_late_is_read_quickly():
             "understand(Field('k', label, 'combobox'), 'acme')\n"
             "understand(Field('k', 'Are you willing to relocate to ' + 'somewhere far ' * 30 + '?!', 'combobox'), 'acme')")
     subprocess.run([sys.executable, "-c", code], check=True, timeout=20, cwd=ROOT)
+
+
+_PINTEREST = "By checking this box, I consent to Acme collecting, storing and processing my responses as personal data."
+
+
+def _box(label, name):
+    return guard(Field(key="k", label=label, control="checkbox"), Meaning(name, polarity="positive")).meaning
+
+
+@pytest.mark.parametrize("name,label", [
+    ("privacy_ack", _PINTEREST),
+    ("privacy_ack", "I have read the Privacy Policy."),
+    ("truth_certification", "I certify that the information I have given is true, accurate and complete."),
+])
+def test_a_privacy_or_truth_box_may_be_read_by_the_ai(name, label):
+    assert _box(label, name) == name
+
+
+@pytest.mark.parametrize("extra", [
+    "I agree to binding arbitration.", "I waive my right to sue.", "I consent to a background check.",
+    "I consent to a credit check.", "I accept a non-compete.", "Send me marketing.", "Send me promotional offers.",
+    "Send me messages.", "Send me texts.", "Contact me by SMS.", "Share my data with partners.",
+    "Disclose it to third parties.", "Add me to the talent community.", "Tell me about future opportunities.",
+    "An AI tool may assess me.", "The interview may be recorded.",
+])
+def test_a_box_that_also_asks_for_something_else_is_refused(extra):
+    assert _box(f"I have read the Privacy Policy. {extra}", "privacy_ack") == "unknown"
+    assert _box(f"I certify that this information is true. {extra}", "truth_certification") == "unknown"
+
+
+@pytest.mark.parametrize("name,label", [
+    ("privacy_ack", "I agree"), ("privacy_ack", "I consent to the terms."),
+    ("truth_certification", "I certify that I have read this."), ("truth_certification", ""),
+])
+def test_a_box_without_words_for_it_is_refused(name, label):
+    assert _box(label, name) == "unknown"
+
+
+def test_help_text_can_refuse_a_box_but_never_support_it():
+    field = Field(key="k", label="Privacy Policy", control="checkbox", help="You also agree to arbitration.")
+    assert guard(field, Meaning("privacy_ack")) == UNKNOWN

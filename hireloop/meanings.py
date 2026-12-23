@@ -75,7 +75,15 @@ _WITHOUT_SPONSOR = re.compile(r"\bwithout\b[^.?!]{0,60}?sponsor\w*", re.I)
 _ALLOWED = r"\b(?:authori[sz]ed|authori[sz]ation|eligible|entitled|permitted|right to|legally able)\b"
 _WORK = r"\bwork"
 _GOVERNMENT = r"\bgovernment"
+# The only boxes a reading may tick. The label needs the words for it, and none that ask for something else.
+_CONSENT_REFUSED = re.compile(
+    r"arbitrat|waiv|background|credit check|non[- ]?compet|marketing|promotion|\bmessag|\btexts?\b|\bsms\b|whatsapp"
+    r"|\bshar(?:e|ed|ing)\b|partners?\b|third part|talent (?:community|pool|network)|future (?:job |career )?"
+    r"(?:opening|opportunit|role|position)|\bai\b|artificial intelligence|record", re.I)
 REQUIRED = {
+    "privacy_ack": (r"privacy|personal (?:data|information)|(?:collect|process)\w*\b.*\bdata",),
+    "truth_certification": (r"\btrue\b|truthful|accurate|complete",
+                            r"information|facts|statements|answers|application"),
     "work_authorized": (_ALLOWED, _WORK),
     "needs_sponsorship": (r"sponsor|\b(?:require|need)\w*\b.*\bvisas?\b|\bvisas?\b.*\b(?:require|need)",),
     "authorized_without_sponsorship": (_ALLOWED, _WORK, r"sponsor|\bany employer\b"),
@@ -154,7 +162,7 @@ _PLAIN = {
     "first_name": r"(?:what is your )?(?:legal )?(?:first|given) name",
     "last_name": r"(?:legal )?(?:last|family) name|(?:legal )?surname",
     "full_name": r"(?:full )?(?:legal )?name",
-    "preferred_name": r"(?:what is your |optional )?preferred (?:first |last |full )?name(?: the name that you would like to be referred to as)?"
+    "preferred_name": r"(?:what is your |optional )?preferred (?:first |last |full )?name(?: the name that you would like to be referred to as)?(?: please input your legal name in the first and last name fields above)?"
                       r"|what s the name you d prefer us to use(?: throughout the interview process)?",
     "email": r"email(?: address)?",
     "phone": r"phone(?: number)?",
@@ -178,7 +186,7 @@ _PLAIN = {
                  rf"(?:{_HEARD}|the (?:job|role|company))(?: as an employer)?(?: (?:please )?select all that apply)?",
     "state": r"which state or province do you currently live in",
     "address": r"what is the address from which you plan on working"
-               r"(?: if you would need to relocate please type relocating)?",
+               r"(?: if you would need to relocate (?:please )?type relocating)?",
     "other_links": r"other links|twitter|portfolio(?: link)?|website or github"
                    r"|would you like to include your linkedin profile personal website or blog",
     "contact_preference": r"how should we communicate with you",
@@ -193,7 +201,7 @@ _PLAIN = {
     "race_ethnicity": r"race(?: ethnicity)?|ethnicity",
     "veteran_status": r"veteran status",
     "disability_status": r"disability status",
-    "accommodation": r"please describe any need for (?:a )?reasonable accommodation(?: for this hiring process)?",
+    "accommodation": r"please describe any need for (?:a )?reasonable accommodation(?: for this hiring process)?(?: no documentation required)?",
     "why_company": rf"why (?:{_CO}|do you want to (?:work (?:at|for)|join) {_CO})",
 }
 # Consents. A label that also speaks of another consent is bundled, and no single meaning.
@@ -202,7 +210,7 @@ _CONSENT = {
     "privacy_ack": [
         rf"(?:please (?:review and )?acknowledge (?:the )?(?:specific )?)?{_POLICY}"
         r"(?: applicable to the country where you are applying)?",
-        rf"please review the linked document (?:{_POLICY} )?and acknowledge that you have read it",
+        rf"please review the linked document {_POLICY} and acknowledge that you have read it",
         rf"i understand (?:that )?my application will be processed in accordance with {_POLICY}",
     ],
     "truth_certification": [
@@ -212,15 +220,7 @@ _CONSENT = {
         r"(?: i understand that (?:any )?(?:false|misleading) (?:statements?|information)(?: or omissions)?"
         r" (?:may|will|can) (?:result in|lead to) (?:disqualification(?: from employment consideration)?"
         r"|rejection|dismissal|termination)(?: or if employed in termination| or termination| or dismissal)?)?"],
-    "ai_policy_ack": [r"ai policy for (?:application|interviewers|applicants)", r"candidate ai usage attestation",
-                      rf"i understand that {_CO} may use ai tools to assist in the application and interview process"],
-    "talent_pool_opt_in": [r"please email me about future job openings", r"receive alerts for similar jobs"],
-    "message_opt_in": [rf"do you opt in to receive (?:whatsapp|sms|text) messages from {_CO}(?: recruiting)?"],
-    "marketing_opt_in": [rf"would you like to stay up to date with {_CO}(?: culture and careers)? content"],
 }
-_OTHER_TOPIC = {"arbitration": "arbitration_agreement", "marketing": "marketing_opt_in", "whatsapp": "message_opt_in",
-                "sms": "message_opt_in", "talent": "talent_pool_opt_in", "certify": "truth_certification",
-                "note taker": "ai_policy_ack"}
 # The place in a relocation question: words that do not add a second question or a condition.
 _PLACE_WORD = r"(?!(?:and|you|if|within|when|authori[sz]\w*|sponsor\w*|visa|expense|cost|without|unpaid)\b)\w+"
 _WHERE = rf"{_PLACE_WORD}(?: {_PLACE_WORD}){{0,7}}"
@@ -250,7 +250,7 @@ def _rule_text(label: str, company: str) -> str:
     text = decode(label).replace("’", "'")
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
-    text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+\)", " ", text, flags=re.I)
+    text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+(?:etc\.?)?\)", " ", text, flags=re.I)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
         text = re.sub(pattern, f" xx{code.lower()} ", text)
@@ -303,11 +303,8 @@ def propose(field: Field, company: str) -> list[Meaning]:
               for name, pattern in _PRIOR_MEANINGS.items() if re.fullmatch(pattern, text)]
     found += [Meaning(name, None, None, "positive", "this" if name == "product_user" else None)
               for name, patterns in _YES_NO.items() if any(re.fullmatch(p, text) for p in patterns)]
-    for name, patterns in _CONSENT.items():
-        if any(re.fullmatch(p, text) for p in patterns) and not any(
-                word in text and other != name for word, other in _OTHER_TOPIC.items()) \
-                and not re.search(r"\bi (?:also )?agree to\b", text):
-            found.append(Meaning(name, None, None, "positive", None))
+    found += [Meaning(name, None, None, "positive", None)
+              for name, patterns in _CONSENT.items() if any(re.fullmatch(p, text) for p in patterns)]
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
     return found + _legal_candidates(text)
@@ -335,6 +332,10 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     if kind is None or not field.label.strip():
         return UNKNOWN
     text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
+
+    if proposed.meaning in ("privacy_ack", "truth_certification") and _CONSENT_REFUSED.search(
+            decode(f"{field.label}\n{field.help}")):
+        return UNKNOWN
 
     # The label alone must support a legal meaning: help text cannot lend it the words.
     label = decode(field.label)
