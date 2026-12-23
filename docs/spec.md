@@ -81,6 +81,7 @@ Outcomes: `ready` (success), `needs_person`, `failed`. Success rate is runs that
 ## 6. Command line
 
 ```
+python -m hireloop app                             the app: your CV once, then paste job links (`systemdesign.md` §14)
 python -m hireloop run <url> --cache cache-demo     first run, when cache-demo is empty or absent
 python -m hireloop run <url> --cache cache-demo     repeat: the same command, now with something learned
 python -m hireloop run <url> --assist               fills what it can, asks you the rest once, leaves the form open

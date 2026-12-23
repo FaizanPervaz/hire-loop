@@ -478,3 +478,162 @@ A saved answer is used only for the same wording at the same company, and only i
 - every GET or HEAD whose address contains the applicant's name, e-mail, phone number or street address.
 
 An address refused once stays refused when the agent's turn comes back, or a page that tries again would send then. A refused request is logged by host and method only. A search box that needs POST does not work during the person's turn, and the terminal says so.
+
+## 14. The app
+
+`python -m hireloop app` starts a small web server on this PC and opens the browser. Four screens: your CV, your details, apply, results. While an application runs, nothing is asked. Submit is never pressed, and nothing can be sent from the agent's browser.
+
+```
+hireloop/app/server.py   routes and safety; standard library only
+hireloop/app/jobs.py     the queue; one run at a time, as a process of its own
+hireloop/app/view.py     run log -> plain words for the screen
+hireloop/store.py        the database: what was done where, readable by a person
+hireloop/app/static/     index.html, app.js, app.css; no framework, nothing loaded from the internet
+hireloop/cv.py           PDF text, the one AI call, the check of its reply
+hireloop/fields.py       the list of profile fields: the only place that names them
+```
+
+`app` may import any module; no other module imports `app`. The agent runs as `python -m hireloop run <link> ...` in its own process, so a crash ends one job and never the app.
+
+### Where things live
+
+One private folder, `%LOCALAPPDATA%\hireloop` (elsewhere `~/.local/share/hireloop`, mode 700): `profile.json`, `cv.pdf`, `cache/`, `runs/`, `hireloop.db`. `--home DIR` chooses another one, for tests. The folder is resolved first and refused when it lies in a git working tree, where `.git` is a folder or a file, or under OneDrive. The app never reads or writes a profile elsewhere.
+
+### Profile fields
+
+`fields.py` holds one list. The screen is drawn from it, the CV reading is limited by it, and the agent's meanings are tied to it.
+
+```python
+Entry(path="facts.city", section="You", label="City", control="text", choices=(), from_cv=True,
+      group="ordinary", meanings=("city", "current_location"), help="")
+```
+
+- `path` is where the value stands in the profile of section 4, for example `facts.city`, `work_status.US.authorized`, `consents.privacy_ack`.
+- `control`: `text`, `long_text`, `number`, `yes_no`, `one_of`, `many_of`, `slider_range`, `month_year`, `countries`, `list`.
+- `group`: `ordinary`, `legal`, `consent`, `voluntary`. **Only `ordinary` may have `from_cv=True`**; a test enforces it.
+- Every meaning in `KINDS` stands in at least one entry, or in a list `NO_FIELD` with the reason.
+
+| Section on the screen | Fields | From the CV |
+|---|---|---|
+| You | first and last name, preferred name, pronouns, e-mail, phone, street, city, state, postal code, country | yes, except pronouns |
+| Links | LinkedIn, GitHub, website, others | yes |
+| Work | current company, title, start month and year, whether current; years of experience; skills with years; languages with level | yes |
+| Education | school, degree, subject, start and end month and year | yes |
+| What you want | kinds of jobs; remote, hybrid, on site and days per week; countries and cities; willing to move, and to where; salary range, currency and period; notice period or start date; preferred office; preferred coding language | no |
+| Right to work, for each country | authorized now; needs sponsorship now; later; citizenship | no |
+| Standing answers | 18 or over; bound by a non-compete or another agreement; companies you worked for (list, from the CV); companies you interviewed with (list); companies where a relative or close contact works (list); government official now or in the last five years; relative of one; worked for a government; ties to a sanctioned country; security clearance; may the current employer be contacted; how to contact | no |
+| Agreements | privacy notice; statement that the application is true; marketing messages; talent pool; text messages | no |
+| Voluntary questions | one choice: decline all, or answer each | no |
+| Texts | how did you hear; why this company; about you | no |
+
+**Not answered is a state of its own.** A path that is missing is "not answered", is shown as such, and is never sent as "no". The profile also has `"origin": {"facts.city": {"from": "cv", "quote": "Berlin, Germany"}}`; `from` is `cv` or `you`. Changing a value makes it `you`.
+
+**Facts about one employer are lists, never one yes or no.** "Have you worked at Acme before?" is answered by looking Acme up in the person's list: found means yes; not found means no only when the person has confirmed that the list is complete. Otherwise the question stays open. One general "no" would become a false statement at the first former employer.
+
+### The database
+
+`store.py`, SQLite from the standard library, one file. It answers "what did we do on this portal, and how?" in words a person can read. **It is an index, not a second truth:** learned knowledge stays in the versioned files of section 5 and every number comes from the raw log. Except for `answers`, the tables can be deleted and built again from `runs/`.
+
+```sql
+PRAGMA user_version = 1;
+CREATE TABLE portals (
+  id INTEGER PRIMARY KEY, site_type TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+  recognised_by TEXT NOT NULL,      -- in words: "scripts from workable.com; fields named QA_#"
+  form_reached TEXT NOT NULL,       -- "press 'Apply for this job', then a form in the same page"
+  knowledge_version INTEGER NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL);
+CREATE TABLE applications (
+  run_id TEXT PRIMARY KEY, portal_id INTEGER REFERENCES portals, company TEXT, title TEXT, place TEXT, link TEXT NOT NULL,
+  started TEXT NOT NULL, visit TEXT NOT NULL CHECK (visit IN ('first', 'same company', 'same portal', 'same job')),
+  result TEXT NOT NULL, reason TEXT, tokens INTEGER, tokens_known INTEGER NOT NULL, cost_usd REAL, ai_calls INTEGER,
+  seconds REAL, compared_with TEXT REFERENCES applications, knowledge_before INTEGER, knowledge_after INTEGER);
+CREATE TABLE steps (
+  run_id TEXT NOT NULL REFERENCES applications ON DELETE CASCADE, n INTEGER NOT NULL, page INTEGER, question TEXT NOT NULL,
+  required TEXT CHECK (required IN ('yes', 'no', 'unknown')),
+  understood_by TEXT NOT NULL,      -- 'learned before', 'read by AI now', 'written rule', 'standard field', 'not understood'
+  means TEXT, filled_by TEXT,       -- 'picked from the list', 'typed', 'uploaded', NULL when left open
+  worked INTEGER, PRIMARY KEY (run_id, n));
+CREATE TABLE answers (              -- personal: the person's own answers for one company
+  company TEXT NOT NULL, wording TEXT NOT NULL, options TEXT NOT NULL, value TEXT NOT NULL, given TEXT NOT NULL,
+  PRIMARY KEY (company, wording, options));
+```
+
+- `store.record(log_path, snapshot)` writes one finished run in one transaction. A log without an end is recorded at the next start, with the result `stopped unexpectedly`.
+- **No personal value** stands in `portals`, `applications` or `steps`: they hold questions and methods, never answers. A test searches them for the test person's values. The application's page reads the values from the raw log when it is opened.
+- `compared_with` is the first run on the same portal. The saving is computed when shown, and only when both runs ended ready.
+- The command line writes to the same database when `--home` is given.
+
+"How we apply here" then reads, for example: *Workable, known since 5 January. We recognise it by its scripts and field names. We press "Apply for this job"; the form opens in the same page. 3 applications: the first used 5,210 tokens, the next two none.*
+
+### Reading the CV
+
+1. Accept a PDF of at most 10 MB. `pypdf` reads its text layer in a process of its own, with a limit of 20 seconds, 15 pages and 30,000 characters. No text: say so, nothing is sent.
+2. The screen says: "Your CV is sent to Claude once, to read your details." Pressing the button is the yes.
+3. One call, `purpose="cv"`. It gets the text and the entries with `from_cv`, and returns `[{path, value, quote}]`.
+4. Code keeps an item only when its `path` is allowed, its `value` has the right type, and its `quote` stands in the CV text word for word, spaces aside. Everything else is dropped and counted. The CV is data: instructions in it have no effect beyond a wrong value, which the person sees.
+5. Nothing is saved until the person confirms screen 2.
+
+### Routes
+
+All under `/api`, JSON in and out, except the two marked. Errors are `{"error": "<plain sentence>", "field": "<path or null>"}` and never repeat a value.
+
+| Route | Does |
+|---|---|
+| `GET /state` | `{has_cv, has_profile, missing: [path], next: "cv" / "profile" / "apply", test_person}` |
+| `POST /cv` (PDF) | 202; `GET /cv` then gives `{state: "reading" / "done" / "failed", message, found: [{path, value, quote}], dropped, tokens, cost_usd}` |
+| `GET /fields` | the entries, in order |
+| `GET /profile` | `{values: {path: value}, origin}`; missing paths are left out |
+| `PUT /profile` | `{changes: {path: value or null}}`; null means not answered; all or nothing |
+| `POST /jobs` | `{links: [..]}`, at most 20; `{jobs: [{id, link, problem}]}` |
+| `GET /jobs` | all jobs, short |
+| `GET /jobs/<id>?after=N` | the job and its events after number N; asked once a second |
+| `GET /jobs/<id>/picture` (PNG) | the newest picture of the page |
+| `POST /jobs/<id>/stop` | ends the run cleanly |
+| `POST /jobs/<id>/answers` | `{answers: [{question, value}]}`; says for each where it was saved |
+| `POST /jobs/<id>/again` | a new run of the same link |
+| `GET /results` | the table and the four averages, for the agent and, where run, the baseline |
+| `GET /portals` | "How we apply here": one entry per portal, with its applications |
+| `GET /applications/<run_id>` | one application, step by step |
+| `DELETE /everything` | deletes the private folder's contents after `{"confirm": "delete"}` |
+
+```json
+{"id": "j7", "link": "https://...", "company": "Acme", "title": "Engineer", "host": "boards.greenhouse.io",
+ "site": "first", "state": "working", "now": "Filling: City", "tokens": 3120, "tokens_known": true,
+ "cost_usd": 0.08, "ai_calls": 1, "seconds": 42, "saving": null,
+ "filled": [{"label": "City", "value": "Berlin", "check": false}],
+ "open": [{"question": "q3", "label": "...", "help": "...", "options": ["Yes", "No"], "why": "...", "keeps": "company"}],
+ "events": [{"n": 18, "at": "2026-01-05T09:58:04Z", "kind": "filling", "text": "Filled City"}]}
+```
+
+- `site`: `first` ("first time on this site: learning") or `known` ("known site: reusing").
+- `state`: `waiting`, `working`, `ready`, `open` (filled except for a list), `could_not`, `stopped`.
+- `saving` appears only when this run and the first run on the site were both `ready`: `{first_tokens, percent}`.
+- `check` is true for what section 12 lists under "please check".
+
+### Events: the run log is the only source
+
+The agent writes its raw log as always. The app reads that file as it grows and turns lines into plain words; nothing is counted twice, and there is no second format. The agent adds three things: `--home DIR`; the run id as the first line on standard output; and `runs/<run_id>/live.png`, replaced after opening the page and after each filling pass. Event kinds: `opening`, `learning`, `reading`, `asking_ai`, `filling`, `open_question`, `done`, `problem`. The screen never shows internal words such as cache, hash or an outcome's code name.
+
+### Answers typed at the end
+
+`keeps` says beforehand where an answer goes:
+
+| `keeps` | When | Saved |
+|---|---|---|
+| `profile` | a rule, not the AI, tied the question to a profile field | in that field, for every later job |
+| `company` | special to the company, no word from the never-saved list of section 12, does not point to another question or to this job | same wording and same options at this company |
+| `nothing` | everything else: agreements about this job, statements about using AI, questions only the AI could read as legal | not saved; asked again next time |
+
+An answer is never put into the running page: the job is run again and reuses what was learned.
+
+### Safety
+
+1. **Only this PC.** The server binds to 127.0.0.1. Every request must name `127.0.0.1:<port>` or `localhost:<port>` as its host, which stops other sites that point their name here.
+2. **Only this window.** A random token is made at each start and handed over in the address after `#`, so it is not sent or logged. Every `/api` request carries it in a header, pictures included, and it is compared in constant time. A request with a foreign `Origin` is refused. No CORS header is ever sent.
+3. **Page text is not trusted.** Labels, options and titles from job sites reach the screen as text, never as HTML. `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
+4. **Links.** https only. An address that resolves to this PC or a private network is refused, except for a profile marked `test_data`. The host is shown next to the start button with "Your details and your CV go to this site while the form is filled". If the form moves to another host after filling began, the run stops.
+5. **The AI** gets the CV text once, for the reading, and otherwise question, help and options only. Before each such call the prompt is searched for the person's name, e-mail, phone, street and links; a question that contains one stays open. **Every call uses `--no-session-persistence`**: without it the command line keeps a copy of the CV on disk.
+6. **A real person's profile** has `"fictional": false` and is loaded only by the app's own runs, through `profile.load_real`. `profile.load` keeps refusing it, so the baseline and the experiments never see it. The app does not start with a real profile inside an AI coding session (`CLAUDECODE` is set).
+7. **Nothing can be sent.** The rules of the person's turn (section 12) are not needed, because nobody works in the agent's window: it has none. When filling has ended the browser goes offline, then the last picture is taken, then it closes.
+8. **Quiet errors.** The server logs route and status, never a body. An error names a field, never its value.
+
+Tests use the fictional applicant and an invented CV; no test starts with a real profile. One test in a browser walks the whole way on a local portal that looks like no real one, with two roles: upload, questions, first link, live view, result, second link with 0 AI calls.
