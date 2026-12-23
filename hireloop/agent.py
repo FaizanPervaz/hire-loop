@@ -324,6 +324,8 @@ class Run:
 
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
+        if not meanings.is_question(field):
+            return None, "skip"
         booked = self.profile.book_answer(field.key, job.company)
         if booked:
             return booked, "answer_book"
@@ -451,6 +453,8 @@ class Run:
                      (m, how, level, saved) for f, (m, how, level, saved) in zip(fields, found)]
             ask = []
             for index, (field, (meaning, _, _, saved)) in enumerate(zip(fields, found)):
+                if not meanings.is_question(field):
+                    continue  # unread: nothing is asked, saved or answered
                 if self.site_known and not field.required:
                     continue  # on a known site an optional question is never worth a call
                 if meaning is None:
@@ -484,7 +488,7 @@ class Run:
     # the person
 
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
-        may_save = bool(self.person and self.person.may_save(field, meaning))
+        may_save = bool(self.person and meanings.is_question(field) and self.person.may_save(field, meaning))
         facts = tuple(f"{country}: {name.replace('_', ' ')}: {'yes' if value else 'no'}"
                       for country, status in self.profile.work_status.items()
                       for name, value in status.items()) if meaning.meaning in WORK_STATUS else ()
@@ -641,7 +645,9 @@ class Run:
         if field.control == "checkbox" and answer and answer.canonical != "yes":
             return
         if answer is None or (self.needs_options(field) and option is None):
-            if field.required:
+            if not meanings.is_question(field):  # the person reads what we could not
+                self.leave_open(field, meaning, "question text not read")
+            elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
                 self.leave_open(field, meaning, f"{why} for required {kind} question")

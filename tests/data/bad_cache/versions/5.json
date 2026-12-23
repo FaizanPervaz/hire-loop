@@ -1,0 +1,447 @@
+{
+ "schema": 1,
+ "version": 5,
+ "parent": 4,
+ "created": "2026-12-23T22:56:08.835Z",
+ "created_by_run": "20261223T225559Z-ashby-livekit-67db",
+ "site_types": {
+  "ashby": {
+   "recognise": {
+    "hosts": [
+     "jobs.ashbyhq.com"
+    ],
+    "markers": []
+   },
+   "submit": [
+    {
+     "by": "css",
+     "value": "button[type=submit], input[type=submit]"
+    }
+   ],
+   "standard": {
+    "c9e9072b-f426-470d-9035-a0076c2162b0": {
+     "meaning": "full_name",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "_systemfield_name": {
+     "meaning": "preferred_name",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "_systemfield_email": {
+     "meaning": "email",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "_systemfield_resume": {
+     "meaning": "resume",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "4b35a605-0673-471e-9beb-0399f722629a": {
+     "meaning": "linkedin",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "40fcc5e9-23ec-4ecd-8cda-cc6dd293ae1e": {
+     "meaning": "github",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    }
+   }
+  },
+  "lever": {
+   "recognise": {
+    "hosts": [
+     "jobs.lever.co"
+    ],
+    "markers": []
+   },
+   "submit": [
+    {
+     "by": "css",
+     "value": "button[type=submit], input[type=submit]"
+    }
+   ],
+   "standard": {
+    "resume-upload-input": {
+     "meaning": "resume",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "location-input": {
+     "meaning": "current_location",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    }
+   }
+  }
+ },
+ "companies": {
+  "ashby/livekit": {
+   "policy": {
+    "fill:full legal name": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:preferred name": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:email": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:resume": {
+     "method": "set_file",
+     "reason": "readback ok"
+    },
+    "fill:linkedin link": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:github link": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:yes": {
+     "method": "check",
+     "reason": "readback ok"
+    }
+   }
+  },
+  "lever/nium": {
+   "policy": {
+    "fill:resume cv attach resume cvcouldn t auto read resume analyzing resume success": {
+     "method": "set_file",
+     "reason": "readback ok"
+    },
+    "fill:full name": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:email": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:phone": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:current location no location found try entering a different locationloading": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:current company": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:linkedin url": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:genderselect malefemaledecline to self identify": {
+     "method": "select_option",
+     "reason": "readback ok"
+    },
+    "fill:resume cv resume pdfattach resume cvcouldn t auto read resume analyzing resume success": {
+     "method": "set_file",
+     "reason": "readback ok"
+    }
+   }
+  },
+  "lever/pointclickcare": {
+   "policy": {
+    "fill:resume cv attach resume cvcouldn t auto read resume analyzing resume success": {
+     "method": "set_file",
+     "reason": "readback ok"
+    },
+    "fill:full name": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:email": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:phone": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:current location no location found try entering a different locationloading": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:current company": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:linkedin url": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:resume cv resume pdfattach resume cvcouldn t auto read resume analyzing resume success": {
+     "method": "set_file",
+     "reason": "readback ok"
+    }
+   }
+  }
+ },
+ "jobs": {
+  "lever/pointclickcare/e56d6df3-16fb-4652-9d97-c6140700d2e0": {
+   "form_fingerprint": "sha256:833c96a14d4d75ddbd3a3776acb8b120906bc413becab4c73940e5e592145a03",
+   "field_keys": [
+    "resume cv attach resume cvcouldn t auto read resume analyzing resume success",
+    "full name",
+    "he him",
+    "custom",
+    "email",
+    "phone",
+    "current location no location found try entering a different locationloading",
+    "current company",
+    "linkedin url",
+    "portfolio url",
+    "other website",
+    "additional information",
+    "female",
+    "yes",
+    "hispanic or latine a person of cuban mexican puerto rican south or central american or other spanish culture or origin regardless of race",
+    "i am a veteran",
+    "yes i have a disability or have a history record of having a disability",
+    "resume cv resume pdfattach resume cvcouldn t auto read resume analyzing resume success"
+   ]
+  }
+ },
+ "questions": {
+  "tell us about you and why you re excited to apply to this specific role at {company}": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "why_role",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "tell us about a project you re proud of": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "experience_story",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "linkedin link": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "linkedin",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "github link": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "github",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "resume cv attach resume cvcouldn t auto read resume analyzing resume success": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "resume",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "current location no location found try entering a different locationloading": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "current_location",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "yes": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "willing_onsite",
+     "country": null,
+     "when": null,
+     "polarity": "positive",
+     "employer": null
+    },
+    "options": {
+     "yes": "yes",
+     "no": "no",
+     "i would prefer more flexibility remote": "i would prefer more flexibility remote"
+    },
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "genderselect malefemaledecline to self identify": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "gender",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {
+     "male": "male",
+     "female": "female",
+     "decline to self identify": "decline"
+    },
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "raceselect hispanic or latinowhite not hispanic or latino black or african american not hispanic or latino native hawaiian or other pacific islander not hispanic or latino asian not hispanic or latino american indian or alaska native not hispanic or latino two or more races not hispanic or latino decline to self identifyhispanic or latinoa person of cuban mexican puerto rican south or central american or other spanish culture or origin regardless of race white not hispanic or latino a person having origins in any of the original peoples of europe the middle east or north africa black or african american not hispanic or latino a person having origins in any of the black racial groups of africa native hawaiian or other pacific islander not hispanic or latino a person having origins in any of the peoples of hawaii guam samoa or other pacific islands asian not hispanic or latino a person having origins in any of the original peoples of the far east southeast asia or the indian subcontinent including for example cambodia china india japan korea malaysia pakistan the philippine islands thailand and vietnam american indian or alaska native not hispanic or latino a person having origins in any of the original peoples of north and south america including central america and who maintain tribal affiliation or community attachment two or more races not hispanic or latino all persons who identify with more than one of the above five races": [
+   {
+    "context": "genderselect malefemaledecline to self identify",
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "unknown",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {
+     "hispanic or latino": "hispanic or latino",
+     "white not hispanic or latino": "white not hispanic or latino",
+     "black or african american not hispanic or latino": "black or african american not hispanic or latino",
+     "native hawaiian or other pacific islander not hispanic or latino": "native hawaiian or other pacific islander not hispanic or latino",
+     "asian not hispanic or latino": "asian not hispanic or latino",
+     "american indian or alaska native not hispanic or latino": "american indian or alaska native not hispanic or latino",
+     "two or more races not hispanic or latino": "two or more races not hispanic or latino",
+     "decline to self identify": "decline"
+    },
+    "learned_by": "ai",
+    "meanings_id": "sha256:16d4598ee836305058661f0334013316a1c7cd4f05efd63ebe3a68aa8d4294cd"
+   }
+  ],
+  "veteran statusselect i am a veterani am not a veterandecline to self identify": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "unknown",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {
+     "i am a veteran": "yes",
+     "i am not a veteran": "no",
+     "decline to self identify": "decline"
+    },
+    "learned_by": "ai",
+    "meanings_id": "sha256:16d4598ee836305058661f0334013316a1c7cd4f05efd63ebe3a68aa8d4294cd"
+   }
+  ],
+  "{company} has my consent to contact me about future job opportunities": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "talent_pool_opt_in",
+     "country": null,
+     "when": null,
+     "polarity": "positive",
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "resume cv resume pdfattach resume cvcouldn t auto read resume analyzing resume success": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "resume",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ]
+ }
+}

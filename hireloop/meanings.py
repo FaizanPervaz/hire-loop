@@ -9,6 +9,7 @@ from pathlib import Path
 
 from hireloop import skills
 from hireloop.text import decode, normalise
+from hireloop.text import is_question as text_is_question
 from hireloop.types import Answer, Field, Meaning, Option
 
 _LIST = {
@@ -424,8 +425,15 @@ def _direction_holds(proposed: Meaning, text: str) -> bool:
     return proposed.polarity == ("negative" if negations else "positive")
 
 
+def is_question(field: Field) -> bool:
+    """Whether the field's label asks something (see `text.is_question`)."""
+    return text_is_question(field.label, [o.label for o in field.options])
+
+
 def guard(field: Field, proposed: Meaning) -> Meaning:
     """The proposal if it is safe to use for this field, else `UNKNOWN`. For cache, rule and AI alike."""
+    if not is_question(field):
+        return UNKNOWN
     kind = KINDS.get(proposed.meaning)
     if kind is None or not field.label.strip():
         return UNKNOWN

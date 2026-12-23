@@ -1,0 +1,164 @@
+{
+ "schema": 1,
+ "version": 2,
+ "parent": 1,
+ "created": "2026-12-23T22:53:40.285Z",
+ "created_by_run": "20261223T225328Z-ashby-livekit-684b",
+ "site_types": {
+  "ashby": {
+   "recognise": {
+    "hosts": [
+     "jobs.ashbyhq.com"
+    ],
+    "markers": []
+   },
+   "submit": [
+    {
+     "by": "css",
+     "value": "button[type=submit], input[type=submit]"
+    }
+   ],
+   "standard": {
+    "c9e9072b-f426-470d-9035-a0076c2162b0": {
+     "meaning": "full_name",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "_systemfield_name": {
+     "meaning": "preferred_name",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "_systemfield_email": {
+     "meaning": "email",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "_systemfield_resume": {
+     "meaning": "resume",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "4b35a605-0673-471e-9beb-0399f722629a": {
+     "meaning": "linkedin",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "40fcc5e9-23ec-4ecd-8cda-cc6dd293ae1e": {
+     "meaning": "github",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    }
+   }
+  }
+ },
+ "companies": {
+  "ashby/livekit": {
+   "policy": {
+    "fill:full legal name": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:preferred name": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:email": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:resume": {
+     "method": "set_file",
+     "reason": "readback ok"
+    },
+    "fill:linkedin link": {
+     "method": "set_value",
+     "reason": "readback ok"
+    },
+    "fill:github link": {
+     "method": "set_value",
+     "reason": "readback ok"
+    }
+   }
+  }
+ },
+ "jobs": {},
+ "questions": {
+  "tell us about you and why you re excited to apply to this specific role at {company}": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "why_role",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "tell us about a project you re proud of": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "experience_story",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "linkedin link": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "linkedin",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ],
+  "github link": [
+   {
+    "context": null,
+    "options_fingerprint": null,
+    "meaning": {
+     "meaning": "github",
+     "country": null,
+     "when": null,
+     "polarity": null,
+     "employer": null
+    },
+    "options": {},
+    "learned_by": "ai",
+    "meanings_id": null
+   }
+  ]
+ }
+}
