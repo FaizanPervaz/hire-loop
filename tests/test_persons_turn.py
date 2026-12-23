@@ -113,3 +113,31 @@ def test_neither_a_get_with_the_applicants_data_nor_a_socket_nor_a_retry_gets_ou
         run(page, url, tmp_path, Person(lambda q: None, during=act))
         page.wait_for_timeout(700)
         assert sent == [] and page.url == url
+
+
+@pytest.mark.parametrize("method,args", [("ask", ([],)), ("wait_in_browser", ([],)), ("confirm_saved", ([],))])
+def test_every_wait_for_the_person_is_inside_their_turn_whoever_calls(site, tmp_path, method, args):
+    """qa1: the job-country and saved-answer questions asked outside the block."""
+    url, sent, _ = site
+    with open_page() as page:
+        page.goto(url)
+
+        def send(*ignored):
+            page.evaluate("() => { fetch('/sent', {method: 'POST'}).catch(() => {}); "
+                          "navigator.sendBeacon('/sent', 'x'); location.href = '/away' }")
+            page.wait_for_timeout(600)
+            return []
+
+        class Anyone:
+            ask = wait_in_browser = confirm_saved = staticmethod(send)
+
+            def may_save(self, field, meaning):
+                return False
+
+        log = agent.RunLog(tmp_path)
+        profile = agent.profiles.load("profiles/test.json")
+        run = agent.Run(page, url, None, profile, "profiles/test.json", log, True, Anyone())
+        getattr(run.person, method)(*args)
+        page.wait_for_timeout(500)
+        log.close()
+        assert sent == [] and page.url == url

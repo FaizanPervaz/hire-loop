@@ -464,6 +464,18 @@ def propose(field: Field, company: str) -> list[Meaning]:
 
 # --- guard -----------------------------------------------------------------
 
+# The words that say a label asks for a different name from the one proposed. A preferred name may be
+# asked for in parts ("Preferred Last Name"); the profile answers the part the label names.
+_NOT_THIS_NAME = r"middle|maiden|former|previous|birth"
+_OTHER_PARTS = {
+    "first_name": re.compile(rf"\b(?:{_NOT_THIS_NAME}|last|family|surname|full)\b"),
+    "preferred_name": re.compile(rf"\b(?:{_NOT_THIS_NAME})\b"),
+    "last_name": re.compile(rf"\b(?:{_NOT_THIS_NAME}|first|given|full)\b"),
+    # A label naming both first and last asks for the full name.
+    "full_name": re.compile(rf"\b(?:{_NOT_THIS_NAME})\b|\A(?!.*\b(?:last|family|surname)\b).*\b(?:first|given)\b"),
+}
+
+
 _RELOCATE_AND_MORE = re.compile(
     r"\bwithin (?:\w+ )?(?:days?|weeks?|months?)\b|(?<!willing )(?<!able )\band\b(?! (?:able|willing)\b)", re.I)
 
@@ -504,6 +516,8 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     if field.control == "checkbox" and kind != "consent" and proposed.meaning != "unknown":
         return UNKNOWN
 
+    if proposed.meaning in _OTHER_PARTS and _OTHER_PARTS[proposed.meaning].search(normalise(field.label, "")):
+        return UNKNOWN
     # Moving by a deadline, or moving and something else, is more than being willing to move.
     if proposed.meaning == "willing_to_relocate" and _RELOCATE_AND_MORE.search(decode(field.label)):
         return UNKNOWN

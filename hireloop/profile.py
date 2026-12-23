@@ -1,6 +1,7 @@
 """The applicant's facts, and the answers computed from them at run time. Nothing here is cached."""
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,6 +53,8 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
+        if name == "preferred_name":
+            name = _name_part(label)
         if name in ("skill_experience", "skill_years"):
             return self._skill(meaning, label, options)
         if name == "how_heard":
@@ -148,6 +151,16 @@ class Profile:
         """A person's own saved answer to a custom or essay question at this company."""
         value = self.answer_book.get(f"{field_key}|{company}")
         return None if value is None else _text(value)
+
+
+def _name_part(label: str) -> str:
+    """Which fact a preferred-name question asks for. Words in brackets explain; they do not ask."""
+    asked = re.sub(r"\([^)]*\)?", " ", label).lower()
+    if re.search(r"\bfull\b|\bfirst and last\b", asked):
+        return "full_name"
+    if re.search(r"\b(?:last|family|surname)\b", asked) and not re.search(r"\bfirst\b", asked):
+        return "last_name"
+    return "preferred_name"
 
 
 def load(path: Path | str) -> Profile:

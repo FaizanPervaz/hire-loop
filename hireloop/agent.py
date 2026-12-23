@@ -26,10 +26,12 @@ SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com":
 GREENHOUSE_JOB = "https://boards-api.greenhouse.io/v1/boards/{company}/jobs/{job_id}"
 GREENHOUSE_FORM = "https://boards.greenhouse.io/embed/job_app?for={company}&token={job_id}"
 SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}],
+          "ashby": [{"by": "role", "value": "button", "name": "Submit Application"}],
           "lever": [{"by": "css", "value": "#btn-submit, [data-qa=btn-submit]"},
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
 MAX_PASSES = 5
+SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
 MAX_OPTIONS = 50
@@ -214,6 +216,29 @@ def _while_pumping(page, ask, prompt: str):
     return result["line"]
 
 
+class _OnTheirTurn:
+    """The person, with every call that waits for them made inside their turn, whoever makes it."""
+
+    WAITS = ("ask", "wait_in_browser", "confirm_saved")
+
+    def __init__(self, person, turn):
+        self.__dict__.update(person=person, turn=turn)
+
+    def __getattr__(self, name):
+        value = getattr(self.person, name)
+        if name not in self.WAITS:
+            return value
+
+        def inside(*args, **kwargs):
+            with self.turn():
+                return value(*args, **kwargs)
+
+        return inside
+
+    def __setattr__(self, name, value):
+        setattr(self.person, name, value)
+
+
 class Run:
     """One application: read, understand, answer, fill, read back, judge."""
 
@@ -222,7 +247,8 @@ class Run:
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
         self.site_known = False
-        self.person, self.helped = person, False
+        self.person = _OnTheirTurn(person, self.persons_turn) if person else None
+        self.helped = False
         self.theirs, self.refused = False, set()
         if person:  # before the page loads: a socket opened earlier cannot be caught later
             page.context.route_web_socket("**/*", self.web_socket)
@@ -238,7 +264,8 @@ class Run:
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
-        self.typed: list = []  # fields a value was typed into and read back
+        # What was filled and read back, to be read again before success is judged.
+        self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
              field=None):
@@ -298,6 +325,16 @@ class Run:
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         return fields
+
+    def options_or_skip(self, job: Job, field):
+        """One control that cannot be opened is reported and left to the person; the others go on."""
+        try:
+            return self.list_options(job, field)
+        except Stop:
+            raise
+        except Exception as failure:
+            self.log.write("error", message=f"could not open {field.key}: {type(failure).__name__}"[:300])
+            return replace(field, control="unsupported", options_complete=False)
 
     def list_options(self, job: Job, field):
         if field.control not in ("combobox", "multiselect"):
@@ -439,26 +476,22 @@ class Run:
         """Fill one field and read it back: (ok, method, expected, actual)."""
         controls, spec, frame = self.controls, self.spec(field), self.frame
         control = field.control
+        if control == "unsupported":
+            raise ControlError("a control the agent could not open")
         if control == "file":
             path = self.profile_path.resolve().parent.parent / answer.text
             controls.set_file(spec, path, frame)
             self.page.wait_for_timeout(3000)
-            shown = controls.scope(frame).get_by_text(path.name, exact=True).filter(visible=True).count() > 0
-            if not shown:  # a page need not print the name: ask the input what it holds
-                try:
-                    shown = controls.read("file", spec, frame) == [path.name]
-                except ControlError:
-                    pass
-            return shown, "set_file", path.name, path.name if shown else "file name not shown"
+            ok, actual = self.read_back(field, answer, None, path.name)
+            return ok, "set_file", path.name, actual
         if control in ("radio", "checkbox_group"):
-            target = [{"by": "id", "value": option.dom_id}]
-            controls.check(target, frame)
-            ticked = controls.read("checkbox", target, frame)
-            return ticked, "check", option.label, option.label if ticked else ""
+            controls.check([{"by": "id", "value": option.dom_id}], frame)
+            ok, actual = self.read_back(field, answer, option, option.label)
+            return ok, "check", option.label, actual
         if control == "checkbox":
             controls.check(spec, frame)
-            ticked = controls.read("checkbox", spec, frame)
-            return ticked, "check", True, ticked
+            ok, actual = self.read_back(field, answer, option, True)
+            return ok, "check", True, actual
         if control == "select":
             controls.select_option(spec, option.label, frame)
             expected, method = option.label, "select_option"
@@ -473,13 +506,37 @@ class Run:
         else:
             controls.set_value(spec, answer.text, frame)
             expected, method = answer.text, "set_value"
+        ok, actual = self.read_back(field, answer, option, expected)
+        return ok, method, expected, actual
+
+    def read_back(self, field, answer, option, expected) -> tuple[bool, object]:
+        """Whether the field holds, now, what was filled: (ok, what it holds)."""
+        controls, spec, frame = self.controls, self.spec(field), self.frame
+        control = field.control
+        if control == "file":
+            name = expected
+            shown = controls.scope(frame).get_by_text(name, exact=True).filter(visible=True).count() > 0
+            if not shown:  # a page need not print the name: ask the input what it holds
+                try:
+                    shown = controls.read("file", spec, frame) == [name]
+                except ControlError:
+                    pass
+            return shown, name if shown else "file name not shown"
+        if control in ("radio", "checkbox_group"):
+            ticked = controls.read("checkbox", [{"by": "id", "value": option.dom_id}], frame)
+            return ticked, option.label if ticked else ""
+        if control == "checkbox":
+            ticked = controls.read("checkbox", spec, frame)
+            return ticked, ticked
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
-            return str(expected).replace(" ", "").endswith(actual), method, expected, actual
+            return str(expected).replace(" ", "").endswith(actual), actual
         if field.locators and field.locators[0].value == "phone":
             digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
-            return len(digits) >= 10 and wanted.endswith(digits), method, expected, actual
-        return actual == expected, method, expected, actual
+            return len(digits) >= 10 and wanted.endswith(digits), actual
+        if isinstance(actual, list) and not isinstance(expected, list):
+            return expected in actual, actual
+        return actual == expected, actual
 
     # one page
 
@@ -501,7 +558,7 @@ class Run:
             self.check_wall()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
-            fields = [self.list_options(job, f) for f in fields]
+            fields = [self.options_or_skip(job, f) for f in fields]
             self.step("read", "page", "rule", detail={"fields": len(fields)})
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
@@ -664,8 +721,7 @@ class Run:
             return
         self.check_wall()
         started = time.monotonic()
-        with self.persons_turn():
-            replies = list(self.person.ask(batch))
+        replies = list(self.person.ask(batch))
         self.helped = True
         self.check_wall()
         on_page = []
@@ -677,10 +733,10 @@ class Run:
         if on_page:  # only after the terminal replies, so the two never type at the same time
             print("Nothing can be sent while you work in the browser: a search box that needs to send will "
                   "not work.", file=sys.stderr)
-            with self.persons_turn():
-                self.person.wait_in_browser(on_page)
+            self.person.wait_in_browser(on_page)
             self.check_wall()
-            for question in on_page:
+            for question in on_page:  # what the person did is not judged by what the agent filled
+                self.filled.pop((question.field.key, question.field.occurrence), None)
                 if self.holds_something(question.field):
                     self.step("answer", question.field.key, "person", field=question.field)
                 else:
@@ -715,8 +771,7 @@ class Run:
     def use_saved(self, job: Job, reused: list) -> list:
         """Show what was saved last time, fill what the person keeps; the rest is asked again."""
         confirm = getattr(self.person, "confirm_saved", None)
-        with self.log.paused():
-            change = confirm([(q.field.label, value) for q, value in reused]) if confirm else set()
+        change = confirm([(q.field.label, value) for q, value in reused]) if confirm else set()
         self.check_wall()
         self.helped = True
         return [question for n, (question, value) in enumerate(reused)
@@ -756,15 +811,17 @@ class Run:
             if not text:
                 return False
             if query or field.control == "typeahead":  # exactly the offered label, never a longer one
-                ok, how = self.pick_searched(field, text, query), "type_then_pick"
+                ok, how, expected = self.pick_searched(field, text, query), "type_then_pick", text
             else:
-                ok, how, _, _ = self.fill(field, Answer(text, text), option)
+                ok, how, expected, _ = self.fill(field, Answer(text, text), option)
         except Exception as failure:  # the person can still do it by hand
             self.log.write("error", message=f"reply not filled: {field.key}: {type(failure).__name__}")
             return False
         if not ok:
             return False
         self.readbacks.append(True)
+        searched = (query or "") if how == "type_then_pick" else None
+        self.filled[(field.key, field.occurrence)] = (field, Answer(text, text), option, expected, searched)
         self.given[(field.key, field.occurrence)] = text
         self.history.append((field.label, text))
         self.step("answer", field.key, "person", field=field)
@@ -774,17 +831,54 @@ class Run:
             self.person.save(field, job.company, text)
         return True
 
-    def check_kept(self) -> None:
-        """A page can drop a value after it read back (a location box does when focus moves on)."""
-        for field in self.typed:
+    def check_kept(self) -> dict:
+        """Read every filled field again, now: key -> whether it still holds what was filled.
+
+        A page can drop a value after it read back (a location box does when it is left, or when
+        another field is filled). An emptied field is filled once more, then all are read again.
+        One that holds something else is not overwritten: the person may have changed it.
+        """
+        if not self.filled:
+            return {}
+        first = self._read_all()
+        emptied = [key for key, (ok, actual) in first.items() if not ok and actual in ("", [], False, None)]
+        for key in emptied:
+            field, answer, option, _, searched = self.filled[key]
             try:
-                kept = str(self.controls.read(field.control, self.spec(field), self.frame)).strip()
-            except ControlError:
-                continue  # the field is gone: a later page, judged by what is on it now
-            if not kept:
-                self.readbacks.append(False)
-                self.step("fill", field.key, "recheck", ok=False, detail={"error": "empty at the end of the run"},
-                          field=field)
+                if searched is None:
+                    self.fill(field, answer, option)
+                else:
+                    self.pick_searched(field, answer.text, searched or None)
+                self.step("rescan", field.key, "refill", field=field)
+            except Exception as failure:  # the last reading below says what it holds
+                self.log.write("error", message=f"refill: {field.key}: {type(failure).__name__}")
+        last = self._read_all() if emptied else first
+        for key, (ok, _) in last.items():
+            if not ok:
+                field = self.filled[key][0]
+                self.step("fill", field.key, "recheck", ok=False,
+                          detail={"error": "not held at the end of the run"}, field=field)
+        return {key: ok for key, (ok, _) in last.items()}
+
+    def _read_all(self) -> dict:
+        """key -> (ok, held) for every filled field, after leaving the last one and letting the page settle."""
+        for frame in self.page.frames:
+            try:
+                frame.evaluate("() => document.activeElement && document.activeElement.blur()")
+            except Exception:
+                pass  # a frame that is gone holds nothing
+        self.page.wait_for_timeout(SETTLE_MS)
+        found = {}
+        for key, (field, answer, option, expected, _) in self.filled.items():
+            try:
+                found[key] = self.read_back(field, answer, option, expected)
+            except Exception:
+                found[key] = (False, None)  # what cannot be read is not known to be there
+        return found
+
+    def lost(self, readings: dict) -> str:
+        """The wording of each field that did not hold, for the run's reason."""
+        return ", ".join(self.filled[key][0].label.strip(" *✱") for key, ok in readings.items() if not ok)
 
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
@@ -814,6 +908,10 @@ class Run:
             self.step("answer", field.key, "skip", ok=False, detail={"why": "follow-up not asked for"}, field=field)
             if field.required:
                 self.leave_open(field, meaning, "follow-up box: the answer above does not clearly ask for it")
+            return
+        if field.control == "unsupported" and field.required:  # never silently missing
+            self.step("answer", field.key, "skip", ok=False, field=field)
+            self.leave_open(field, meaning, "a control the agent could not open")
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
@@ -860,8 +958,7 @@ class Run:
             self.given[place] = option.label if option else answer.text
             self.history.append((field.label, self.given[place]))
             self.seen.append((field, meaning))
-            if field.control in ("text", "textarea", "typeahead", "date"):
-                self.typed.append(field)
+            self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
             self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
@@ -881,7 +978,7 @@ class Run:
                 self.log.write("error", message=f"not saved: {field.key}: {refused}"[:300])
         for field, meaning in self.seen:
             ident = next((at.value for at in field.locators if at.by == "id"), "")
-            if ident and not ident.startswith("question_") and not ident.isdigit() \
+            if ident and not ident.startswith(("question_", "hireloop-")) and not ident.isdigit() \
                     and meanings.KINDS.get(meaning.meaning) in ("contact", "document"):
                 standard[ident] = asdict(meaning)
         recipe = {"recognise": {"hosts": [urlsplit(self.controls.scope(self.frame).url).hostname], "markers": []},
@@ -944,8 +1041,12 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             reason = f"{type(failure).__name__}: {str(failure)[:300]}"
             log.write("error", message=reason)
     if agent and job and reason not in (STOPPED, CLOSED):
+        kept, lost = {}, ""
         try:
-            agent.check_kept()
+            kept = agent.check_kept()
+            lost = agent.lost(kept)
+            # Success rests on this last reading only; a fill that failed stays failed.
+            agent.readbacks = [ok for ok in agent.readbacks if not ok] + list(kept.values())
         except Exception as failure:  # an unreadable page must not look like a kept one
             agent.readbacks.append(False)
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
@@ -953,6 +1054,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
+            if lost:
+                reason = f"lost after filling: {lost}"[:300]
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
             if not agent.helped:  # a picture would hold what the person typed
