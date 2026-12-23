@@ -5,7 +5,15 @@ from typing import Iterator
 
 from playwright.sync_api import Page, sync_playwright
 
-from hireloop.controls import SUBMIT_BARRIER
+
+SUBMIT_BARRIER = """
+(() => {
+  const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
+  window.addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); }, true);
+  HTMLFormElement.prototype.submit = blocked;
+  HTMLFormElement.prototype.requestSubmit = blocked;
+})();
+"""
 
 
 @contextmanager

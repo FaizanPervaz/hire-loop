@@ -8,15 +8,6 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
-SUBMIT_BARRIER = """
-(() => {
-  const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
-  window.addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); }, true);
-  HTMLFormElement.prototype.submit = blocked;
-  HTMLFormElement.prototype.requestSubmit = blocked;
-})();
-"""
-
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
 _SUBMITS = re.compile(r"\b(submit|send|apply)\b", re.I)
@@ -144,7 +135,7 @@ class Controls:
 
     def captcha_shown(self) -> bool:
         """True when a CAPTCHA challenge is visible. The invisible reCAPTCHA badge is not one."""
-        return self.page.locator(_CAPTCHA).filter(visible=True).count() > 0
+        return any(f.locator(_CAPTCHA).filter(visible=True).count() for f in self.page.frames)
 
     # filling
 
