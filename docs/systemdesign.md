@@ -204,6 +204,8 @@ The guard checks that a question is on the right topic and that nothing contradi
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
 
+**Work-status options.** Where the options of a status question add words to "yes" or "no", `meanings.work_status_option` picks only the one option that is wholly true: its first word is the answer, and what follows claims something the profile's status for that country confirms (no restriction, a need for sponsorship now or later, no need, authorized). Wording it does not understand, a missing status fact, or two true options give no pick, and the run stops for a person.
+
 ## 5. Cache
 
 One snapshot file per version holds all four levels, so one number names everything the agent knew.
@@ -272,7 +274,7 @@ cache/versions/12.json   never edited after it is written
 
 **No place for a value.** Every object has a closed set of fields; an extra field is refused on save and on load. No field is meant for an answer, name, contact detail, essay, password, cookie or screenshot. The only page text stored is label and option wording, read before anything is filled. `form_url` and `hosts` keep no query beyond `{company}` and `{job_id}`. The marker test fills a form with unique marker data and finds none of it under `cache/`.
 
-**Reading.** A run loads one version at the start and uses only that version to the end. A missing cache is an empty cache. Bad JSON, an unknown `schema` or an extra field is refused: the run logs `cache_refused`, starts empty, and leaves the bad file in place.
+**Reading.** A run loads one version at the start and uses only that version to the end. A missing cache is an empty cache. Any failure to read or check the file (bad JSON, too deeply nested, an unknown `schema`, an extra field, a missing or wrongly typed one) refuses it: the run logs `cache_refused`, starts empty, and leaves the bad file in place.
 
 **Saving.** Once, at the end of a run that reached `run_end`, whatever its outcome. A question entry is saved when the AI's meaning passed the guard, even if the field was left blank or its fill failed: readback proves the filling, not the meaning. Locators, methods and recipes are saved only when their step passed readback, and nothing is saved from a failed repair. Meanings found by a standard field or a rule are not saved, because they are free to find again. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
 

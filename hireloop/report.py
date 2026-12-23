@@ -1,5 +1,6 @@
 """``report``: totals from raw run logs only (spec 6). No run is ever left out."""
 
+import json
 import sys
 from collections import Counter
 from datetime import datetime
@@ -127,6 +128,18 @@ def render(runs: list[dict]) -> str:
     return "\n".join(out)
 
 
+def scored(directory: Path) -> dict:
+    """Wrong answers per run id from the `score-*.json` results, the newest result winning."""
+    found = {}
+    for path in sorted(directory.glob("score-*.json")):
+        for run in json.loads(path.read_text(encoding="utf-8"))["runs"]:
+            counts = run["counts"] or {}
+            # A run where no field could be judged stays "not checked", never 0 wrong.
+            if any(n for verdict, n in counts.items() if verdict != "not_checked"):
+                found[run["run_id"]] = run["counts"]["wrong"]
+    return found
+
+
 def command(args) -> int:
     """Print the report for every ``*.jsonl`` in ``args.runs``."""
     paths = sorted(Path(args.runs).glob("*.jsonl"))
@@ -134,12 +147,14 @@ def command(args) -> int:
         print(f"hireloop: no run logs in {args.runs}", file=sys.stderr)
         return 1
     runs, unread, others = [], [], Counter()
+    wrong = scored(Path(args.runs).resolve().parent / "evidence" / "experiments")
     for path in paths:
         try:
             run = summarise_run(path)
         except Exception:  # a log of another shape must be named, not stop the report
             unread.append(path.name)
             continue
+        run["wrong_answers"] = wrong.get(run["run_id"], run["wrong_answers"])
         if run["agent"] in COUNTED:
             runs.append(run)
         elif run["agent"] == "unknown":

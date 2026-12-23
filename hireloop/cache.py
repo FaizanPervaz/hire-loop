@@ -44,6 +44,14 @@ class Entry:
 # A spec is: a type, a function that accepts or refuses, [spec] for a list,
 # {str: spec} for a mapping with free keys, or {name: spec} for a closed object.
 
+class _Needs(dict):
+    """A closed object in which these keys must also be present: a lookup reads them."""
+
+    def __init__(self, spec: dict, *needs: str):
+        super().__init__(spec)
+        self.needs = frozenset(needs)
+
+
 def _check(value, spec, where: str) -> None:
     if isinstance(spec, list):
         _expect(isinstance(value, list), where)
@@ -55,6 +63,7 @@ def _check(value, spec, where: str) -> None:
             _check(item, spec[str], f"{where}.{key}")
     elif isinstance(spec, dict):
         _expect(isinstance(value, dict) and value.keys() <= spec.keys(), where)
+        _expect(getattr(spec, "needs", frozenset()) <= value.keys(), where)
         for key, item in value.items():
             _check(item, spec[key], f"{where}.{key}")
     elif isinstance(spec, type):
@@ -84,9 +93,9 @@ def _address(value) -> bool:
     return not query and not parts.fragment and "@" not in parts.netloc
 
 
-_LOCATOR = {"by": str, "value": str, "name": _text_or_none}
-_POLICY = {str: {"method": str, "reason": str}}
-_A_MEANING = {name: _text_or_none for name in _MEANING}
+_LOCATOR = _Needs({"by": str, "value": str, "name": _text_or_none}, "by", "value")
+_POLICY = {str: _Needs({"method": str, "reason": str}, "method", "reason")}
+_A_MEANING = _Needs({name: _text_or_none for name in _MEANING} | {"meaning": str}, "meaning")
 _SITE = {
     "recognise": {"hosts": [_address], "markers": [_LOCATOR]}, "form_url": _address,
     "pages": [{"id": str, "marker": lambda v: v is None or _check(v, _LOCATOR, "marker") is None,
@@ -94,7 +103,7 @@ _SITE = {
     "submit": [_LOCATOR], "standard": {str: _A_MEANING}, "ignore": [_LOCATOR], "policy": _POLICY,
 }
 _COMPANY = {"name": str, "hosts": [_address], "form_url": _address, "locators": {str: [_LOCATOR]}, "policy": _POLICY}
-_JOB = {"form_fingerprint": str, "field_keys": [str]}
+_JOB = _Needs({"form_fingerprint": str, "field_keys": [str]}, "form_fingerprint", "field_keys")
 _QUESTION = {"context": _text_or_none, "options_fingerprint": _text_or_none, "meaning": _A_MEANING,
              "options": {str: str}, "learned_by": lambda v: v in _LEARNERS, "meanings_id": _text_or_none}
 
@@ -108,7 +117,8 @@ def _validate(data) -> None:
     top = {"schema": int, "version": int, "parent": int, "created": str, "created_by_run": str,
            "site_types": {str: _SITE}, "companies": {str: _COMPANY}, "jobs": {str: _JOB},
            "questions": {str: [_QUESTION]}}
-    _expect(isinstance(data, dict) and data.keys() == top.keys() and data["schema"] == SCHEMA, "top")
+    _expect(isinstance(data, dict) and data.keys() == top.keys()
+            and type(data["schema"]) is int and data["schema"] == SCHEMA, "top")
     _check(data, top, "cache")
     for entries in data["questions"].values():
         for entry in entries:
@@ -140,7 +150,7 @@ def _load_data(directory: Path) -> tuple[int, dict, str | None]:
     try:
         version = _current(directory)
         return (version, _read(directory, version), None) if version else (0, _empty(), None)
-    except (OSError, ValueError, TypeError, AttributeError) as error:
+    except Exception as error:  # any failure to read or validate means the file is not used
         return 0, _empty(), type(error).__name__
 
 
@@ -361,7 +371,7 @@ def rollback(directory: Path | str, version: int) -> None:
     directory = Path(directory)
     try:
         _read(directory, version)
-    except (OSError, ValueError) as error:
+    except Exception as error:
         raise CacheError(f"no usable version {version}") from error
     temporary = directory / "CURRENT.tmp"
     temporary.write_text(str(version), encoding="utf-8")
