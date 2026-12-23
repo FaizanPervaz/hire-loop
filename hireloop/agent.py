@@ -1,6 +1,7 @@
 """The learning agent: a first run and a repeat are the same code (spec §2, systemdesign §10)."""
 
 import hashlib
+import html
 import json
 import re
 import subprocess
@@ -10,7 +11,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import ai, cache, meanings, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, meanings, profile as profiles, success, summary
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
@@ -134,15 +135,17 @@ def follow_up_applies(label: str, earlier: str | None, company: str) -> bool | N
     return bool(answer) and f" {answer} " in f" {named} "
 
 
-def listed_location(page, job: Job) -> str:
-    """The location the job board itself publishes, for a form that does not show one."""
+def listed_job(page, job: Job) -> tuple[str, str]:
+    """The location and description the job board itself publishes, for a form that does not show them."""
     if job.site_type != "greenhouse" or not (job.company and job.job_id):
-        return ""
+        return "", ""
     try:
         found = page.request.get(GREENHOUSE_JOB.format(company=job.company, job_id=job.job_id), timeout=10000)
-        return str(found.json()["location"]["name"]) if found.ok else ""
+        data = found.json() if found.ok else {}
     except Exception:  # no location means no country, which stops legal questions
-        return ""
+        return "", ""
+    description = re.sub(r"<[^>]+>", "\n", html.unescape(str(data.get("content") or "")))
+    return str((data.get("location") or {}).get("name") or ""), description
 
 
 def canonical_of(label: str) -> str:
@@ -213,7 +216,12 @@ class Run:
         job = job_of(frame.url)
         name = re.search(r" at (.+?)\s*$", frame.title() or "")
         location = frame.locator(".job__location")
-        country = country_of(location.first.inner_text() if location.count() else listed_location(self.page, job))
+        listed, description = listed_job(self.page, job)
+        country = country_of(location.first.inner_text() if location.count() else listed)
+        texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
+        asked = ai_ban.request("\n".join(texts))
+        if asked:
+            raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
         return replace(job, url=self.url, country=country,
                        company_name=name[1] if name else job.company), frame
 

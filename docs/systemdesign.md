@@ -60,6 +60,7 @@ hireloop/
   ai.py         ask(): the only place that calls a model
   runlog.py     RunLog writer, path hash, token totals
   cache.py      load, look up, save a new version, roll back
+  ai_ban.py     a page that asks applicants not to use AI or automation: stop before filling
   agent.py      the learning agent (first run and repeat are the same code)
   person.py     ask the person in the terminal; the private answers file
   summary.py    the closing list, from the run's own steps
