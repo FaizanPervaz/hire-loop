@@ -44,7 +44,7 @@
      "value": "country"
     }
    ],
-   "value": "United States",
+   "value": "United States +1",
    "shows": "+1"
   },
   {
@@ -89,7 +89,7 @@
      "value": "question_71584008"
     }
    ],
-   "value": "Social media"
+   "value": "Social media (Facebook, LinkedIn, Twitter, Instagram)"
   },
   {
    "label": "Legally authorized to work",
@@ -100,7 +100,7 @@
      "value": "question_71584013"
     }
    ],
-   "value": "Yes"
+   "value": "Yes, I am currently legally authorized to work in the country where the job is located."
   },
   {
    "label": "Require sponsorship",
@@ -111,7 +111,7 @@
      "value": "question_71584014"
     }
    ],
-   "value": "No"
+   "value": "No, I do not and will not require immigration sponsorship to legally work in the country where the job is located."
   },
   {
    "label": "Candidate Privacy Policy",
@@ -122,7 +122,7 @@
      "value": "question_71584015"
     }
    ],
-   "value": "I acknowledge"
+   "value": "I acknowledge that I have read and understood the Airbnb Candidate Privacy Policy."
   },
   {
    "label": "Subject to non-compete",

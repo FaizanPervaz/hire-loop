@@ -10,7 +10,7 @@ from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
-_SUBMITS = re.compile(r"\b(submit|send|apply)\b", re.I)
+_SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b", re.I)
 _NEXT = re.compile(r"^\s*(next|continue)\s*$", re.I)
 _SAFE_KEYS = {"Tab", "Escape", "ArrowDown", "ArrowUp"}
 
@@ -49,17 +49,6 @@ class ControlError(Exception):
 
 def _same(text: str) -> str:
     return " ".join(text.split()).casefold()
-
-
-def _extends(label: str, wanted: str) -> bool:
-    """True when label is wanted followed by an explanation, never a different word or answer.
-
-    A bare yes or no must be followed by punctuation: "No preference" is not "No".
-    """
-    if not label.startswith(wanted):
-        return False
-    after = r"\s*[,.;:(\u2013\u2014-]" if wanted in ("yes", "no") else r"\W"
-    return re.match(after, label[len(wanted):]) is not None
 
 
 class Controls:
@@ -158,8 +147,12 @@ class Controls:
         """Pick from a native select."""
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
 
-    def _pick(self, box: Locator, option: str, frame: list[str] | None) -> str:
-        """Click the option of box's open list: the exact label, else the only one that extends it. Return its label."""
+    def _pick(self, box: Locator, option: str, frame: list[str] | None, place: bool = False) -> str:
+        """Click the option of box's open list whose label is exactly option, and return that label.
+
+        Labels are compared ignoring case and spacing. For a place only, the single label that adds
+        ", region" parts to option also counts.
+        """
         scope = self._scope(frame or [])
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
@@ -167,8 +160,8 @@ class Controls:
         for _ in range(int(self.timeout_ms / 100)):
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
-            starts = [i for i, t in enumerate(labels) if _extends(t, wanted)]
-            hits = exact or starts
+            longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
+            hits = exact or longer
             if len(hits) == 1:
                 chosen = options.nth(hits[0])
                 label = chosen.inner_text().strip()
@@ -186,13 +179,13 @@ class Controls:
         return self._pick(box, option, frame)
 
     def type_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None,
-                       query: str | None = None) -> str:
+                       query: str | None = None, place: bool = False) -> str:
         """Type into a filtering dropdown or typeahead, then click the option."""
         box = self.find(locators, frame)
         self.click(box)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
-        return self._pick(box, option, frame)
+        return self._pick(box, option, frame, place)
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
