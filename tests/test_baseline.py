@@ -132,7 +132,7 @@ def field(control="text", help=""):
 def test_help_text_is_sent_when_there_is_some(page):
     page.set_content("<p>form</p>")
     for text in ("Select all that apply.", ""):
-        agent = stub(page, read=lambda job: [field(help=text)], list_options=lambda f: f, current=lambda f: "")
+        agent = stub(page, read=lambda job: [field(help=text)], list_options=lambda job, f: f, current=lambda f: "")
         item = agent.observe(None)[1]["fields"][0]
         assert item.get("help") == (text or None)
 
@@ -165,3 +165,4 @@ def test_a_box_set_to_no_reports_what_the_box_shows(page, ticked, expected):
     agent = stub(page)
     agent.controls.read = lambda control, spec, frame: ticked
     assert agent.act({"do": "fill", "field": 0, "value": "no"}, [field("checkbox")]) == expected
+    assert not agent.results  # the agent ignores a box it did not tick; so does the check
