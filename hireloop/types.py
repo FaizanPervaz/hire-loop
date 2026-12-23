@@ -61,6 +61,7 @@ class Job:
     company: str
     job_id: str
     country: str | None = None
+    company_name: str = ""  # as the page shows it, or `company`; used wherever a key is made
 
 
 @dataclass(frozen=True)

@@ -3,10 +3,12 @@
 A rule must match the whole question, so an unexpected word gives `unknown`, never a guess.
 """
 
+import hashlib
 import re
+from pathlib import Path
 
 from hireloop.text import decode, normalise
-from hireloop.types import Field, Meaning
+from hireloop.types import Answer, Field, Meaning, Option
 
 _LIST = {
     "contact": "first_name last_name full_name preferred_name email phone phone_country address city state "
@@ -27,6 +29,8 @@ _LIST = {
 }
 KINDS = {name: kind for kind, names in _LIST.items() for name in names.split()}
 UNKNOWN = Meaning("unknown")
+# Changes when the list, rules or guard change; a saved `unknown` is then asked again.
+VERSION = "sha256:" + hashlib.sha256(Path(__file__).read_text(encoding="utf-8").encode("utf-8")).hexdigest()
 
 WORK_STATUS = frozenset({"work_authorized", "needs_sponsorship", "authorized_without_sponsorship"})
 _COUNTRY_BOUND = WORK_STATUS | {"visa_type", "visa_expiry", "sponsorship_type"}
@@ -291,3 +295,12 @@ def understand(field: Field, company: str, *, guarded: bool = True) -> Meaning:
     if len(candidates) != 1:
         return UNKNOWN
     return guard(field, candidates[0]) if guarded else candidates[0]
+
+
+def pick(field: Field, answer: Answer, saved_options: dict | None = None) -> Option | None:
+    """The one offered option that is this answer. None or several is no match, never the nearest."""
+    saved = saved_options or {}
+    wanted = {normalise(answer.canonical, ""), normalise(answer.text, "")} - {""}
+    found = [o for o in field.options
+             if saved.get(normalise(o.label, "")) == answer.canonical or normalise(o.label, "") in wanted]
+    return found[0] if len(found) == 1 else None
