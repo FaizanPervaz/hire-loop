@@ -2,6 +2,7 @@
 
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -252,3 +253,41 @@ def test_a_current_file_that_is_not_plain_digits_is_refused(tmp_path):
     learned(tmp_path)
     (tmp_path / "CURRENT").write_text("+1")
     assert load(tmp_path).version == 0
+
+
+_DAMAGED = {
+    "locator": {"companies": {"greenhouse/acme": {"locators": {"email": [{}]}}}},
+    "policy": {"companies": {"greenhouse/acme": {"policy": {"fill": {}}}}},
+    "job": {"jobs": {"greenhouse/acme/1": {}}},
+    "standard": {"site_types": {"greenhouse": {"standard": {"email": {}}}}},
+    "marker": {"site_types": {"greenhouse": {"recognise": {"markers": [{"by": "id"}]}}}},
+    "null meaning": {"site_types": {"greenhouse": {"standard": {"email": {"meaning": None}}}}},
+    "boolean schema": {"schema": True},
+}
+
+
+@pytest.mark.parametrize("text", [
+    *(json.dumps({"schema": 1, "version": 1, "parent": 0, "created": "t", "created_by_run": "r", "site_types": {},
+                  "companies": {}, "jobs": {}, "questions": {}} | damage) for damage in _DAMAGED.values()),
+    "[" * 200_000,
+], ids=[*_DAMAGED, "deep nesting"])
+def test_a_damaged_file_that_is_valid_json_is_refused_and_kept(tmp_path, text):
+    (tmp_path / "versions").mkdir()
+    (tmp_path / "versions" / "1.json").write_text(text, encoding="utf-8")
+    (tmp_path / "CURRENT").write_text("1", encoding="utf-8")
+    events = []
+    log = SimpleNamespace(write=lambda event, **fields: events.append(event))
+    snapshot = cache.load(tmp_path, log, "m1")
+    assert events == ["cache_refused"] and snapshot.version == 0
+    assert snapshot.company("greenhouse", "acme") is None
+    with pytest.raises(cache.CacheError):
+        cache.rollback(tmp_path, 1)
+    snapshot.learn_company("greenhouse", "acme", {"name": "Acme"})
+    assert snapshot.save("r2", log) == 2
+    assert (tmp_path / "versions" / "1.json").read_text(encoding="utf-8") == text
+
+
+def test_a_partial_entry_is_refused_on_learning_too(tmp_path):
+    snapshot = cache.load(tmp_path, SimpleNamespace(write=lambda *a, **k: None), "m1")
+    with pytest.raises(cache.CacheError):
+        snapshot.learn_company("greenhouse", "acme", {"policy": {"fill": {"method": "type"}}})
