@@ -23,3 +23,4 @@ credentials.json
 storage_state*.json
 
 # Run logs are evidence and are deliberately not ignored.
+local-portal-requests.jsonl
