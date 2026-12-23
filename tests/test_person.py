@@ -106,3 +106,48 @@ def test_review_and_waiting_return_on_enter(tmp_path):
     p.wait_in_browser([Question(field(), "w", False)])
     p.review(["Filled:", "  Name: Jordan"])
     assert "  - Which editor do you use?" in said and "  Name: Jordan" in said
+
+
+@pytest.mark.parametrize("why, said", [
+    ("no answer for required unknown question", "I could not find this in your profile"),
+    ("no answer for required legal question", "This is a legal question, so only you can answer"),
+    ("could not fill", "I could not fill this in myself"),
+])
+def test_why_you_are_asked_is_said_plainly_under_the_job(tmp_path, why, said):
+    shown = []
+    p = person(tmp_path, "", said=shown)
+    p.about("Engineer at Acme, Berlin")
+    p.ask([Question(field(), why, False)])
+    assert f"  Why you are asked: {said}" in shown and "\nThe job: Engineer at Acme, Berlin" in shown
+
+
+@pytest.mark.parametrize("typed, changed", [(("",), set()), (("2",), {1}), (("7", "x", "1, 2"), {0, 1})])
+def test_saved_answers_are_shown_and_can_be_changed_by_number(tmp_path, typed, changed):
+    said = []
+    assert person(tmp_path, *typed, said=said).confirm_saved([("Editor?", "Vim"), ("Shell?", "zsh")]) == changed
+    assert "  1. Editor?: Vim (saved from last time)" in said
+
+
+def test_ctrl_c_is_not_taken_as_an_empty_answer(tmp_path, monkeypatch):
+    from hireloop import person as module
+
+    def windows_ctrl_c(prompt):
+        raise EOFError
+
+    def interrupt_arrives(seconds):
+        raise KeyboardInterrupt
+
+    p = person(tmp_path)
+    p.ask_line = windows_ctrl_c
+    monkeypatch.setattr(module.time, "sleep", interrupt_arrives)
+    with pytest.raises(KeyboardInterrupt):
+        p.ask([Question(field(), "w", True)])
+
+
+def test_nul_is_not_a_terminal():
+    import os
+
+    from hireloop.person import at_terminal
+
+    with open(os.devnull) as nothing:
+        assert not at_terminal(nothing)

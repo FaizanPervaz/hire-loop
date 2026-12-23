@@ -217,3 +217,43 @@ def test_an_unknown_job_country_is_asked_once(page, calls, tmp_path, monkeypatch
     assert [q.field.key for batch in person.batches for q in batch].count("job country") == 1
     assert page.locator("#s1").input_value() == filled
     assert (end["outcome"] == "ready") is (filled == "0")
+
+
+class Returning(Person):
+    """Has one saved answer."""
+
+    def __init__(self, change):
+        super().__init__(answers)
+        self.change, self.shown = change, []
+
+    def saved(self, field, company):
+        return "Red" if field.label.startswith("Favourite") else None
+
+    def confirm_saved(self, reused):
+        self.shown.append(reused)
+        return self.change
+
+
+@pytest.mark.parametrize("change, value, asked", [(set(), "1", 2), ({0}, "2", 3)])
+def test_a_saved_answer_is_shown_and_kept_or_asked_again(page, calls, tmp_path, change, value, asked):
+    serve(page, BODY)
+    person = Returning(change)
+    assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
+    assert page.locator("#q2").input_value() == value
+    assert [[answer for _, answer in shown] for shown in person.shown] == [["Red"]]
+    assert sum(len(batch) for batch in person.batches) == asked
+
+
+@pytest.mark.parametrize("stop", ["ctrl_c", "window"])
+def test_stopping_at_a_question_ends_the_run_cleanly(page, calls, tmp_path, stop):
+    serve(page, BODY)
+
+    def reply(question):
+        if stop == "ctrl_c":
+            raise KeyboardInterrupt
+        page.close()
+        return None
+
+    end = apply(page, "acme", tmp_path, person=Person(reply))
+    assert end["outcome"] == "needs_person"
+    assert end["reason"] == (agent.STOPPED if stop == "ctrl_c" else agent.CLOSED)

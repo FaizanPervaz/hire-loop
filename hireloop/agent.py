@@ -1,15 +1,17 @@
 """The learning agent: a first run and a repeat are the same code (spec §2, systemdesign §10)."""
 
+import contextlib
 import hashlib
 import html
 import json
 import re
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 from hireloop import ai, ai_ban, cache, meanings, profile as profiles, success, summary
 from hireloop.browser import open_page
@@ -176,6 +178,26 @@ def option_map(field, proposed: dict) -> dict:
     return mapped
 
 
+def _while_pumping(page, ask, prompt: str):
+    """Read a line on a side thread while the browser is served: request blocking only runs inside a
+    Playwright call, and a plain ``input`` would freeze every load on the page."""
+    result: dict = {}
+
+    def read():
+        try:
+            result["line"] = ask(prompt)
+        except BaseException as stopped:  # end of input and Ctrl+C belong to the caller
+            result["error"] = stopped
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    while thread.is_alive():
+        page.wait_for_timeout(100)
+    if "error" in result:
+        raise result["error"]
+    return result["line"]
+
+
 class Run:
     """One application: read, understand, answer, fill, read back, judge."""
 
@@ -185,11 +207,15 @@ class Run:
         self.controls = Controls(page)
         self.site_known = False
         self.person, self.helped = person, False
+        self.theirs, self.refused = False, set()
+        if person:  # before the page loads: a socket opened earlier cannot be caught later
+            page.context.route_web_socket("**/*", self.web_socket)
         self.waiting: list[Question] = []  # not yet put to the person
         self.left: list[Question] = []  # put to the person and still open
         self.before: dict = {}  # (key, occurrence) -> the field above it on the page
         self.given: dict = {}  # (key, occurrence) -> what was filled there
         self.country_asked = False
+        self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
@@ -199,7 +225,7 @@ class Run:
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
              field=None):
         if field is not None:  # the closing list marks required blanks and tells equal wordings apart
-            detail = (detail or {}) | {"required": field.required, "occurrence": field.occurrence}
+            detail = (detail or {}) | {"required": field.required, "occurrence": field.occurrence, "label": field.label}
         self.log.write("step", kind=kind, page=0, target=target, method=method, level=level,
                        detail=detail or {}, ok=ok, ms=ms)
 
@@ -225,6 +251,8 @@ class Run:
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
+        place = location.first.inner_text() if location.count() else listed
+        self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         return replace(job, url=self.url, country=country,
                        company_name=name[1] if name else job.company), frame
 
@@ -358,12 +386,7 @@ class Run:
         if option is None and answer.canonical in COUNTRY_LABELS:
             hits = [o for o in field.options if normalise(o.label, "") in COUNTRY_LABELS[answer.canonical]]
             option = hits[0] if len(hits) == 1 else None
-        option = option or self.ordinary_wording(job, field, meaning, answer, method)
-        # "I agree to arbitration" is not the yes to a privacy question, however it starts.
-        if option and answer.canonical == "yes" and meanings.KINDS.get(meaning.meaning) == "consent" \
-                and meanings._NEVER_ON_AI_WORD.search(option.label):
-            return None
-        return option
+        return option or self.ordinary_wording(job, field, meaning, answer, method)
 
     def ordinary_wording(self, job: Job, field, meaning: Meaning, answer, method: str | None):
         """The one option that says this answer in a common other way, else None."""
@@ -527,19 +550,88 @@ class Run:
         if still:
             raise Stop("needs_person", "; ".join(f"{q.why}: {q.field.label}" for q in still)[:600])
 
+    def names_applicant(self, url: str) -> bool:
+        """Whether an address carries the applicant's name, e-mail, phone number or street address."""
+        address = unquote_plus(url).casefold()
+        facts = self.profile.facts
+        words = [facts.get(name) for name in ("full_name", "first_name", "last_name", "email", "address")]
+        phone = re.sub(r"\D", "", str(facts.get("phone", "")))[-7:]
+        return any(isinstance(word, str) and word and word.casefold() in address for word in words) \
+            or (len(phone) == 7 and phone in re.sub(r"[\s().+-]", "", address))
+
+    def keep_refusing(self, route) -> None:
+        """An address refused once stays refused, or a page that tries again would send now."""
+        request = route.request
+        if (request.method, request.url.split("?")[0]) in self.refused:
+            route.abort("aborted")
+        else:
+            route.fallback()
+
+    def web_socket(self, socket) -> None:
+        """Closed during the person's turn, and silent in that direction if opened before it."""
+        if self.theirs:
+            socket.close()
+            return
+        server = socket.connect_to_server()
+        socket.on_message(lambda message: None if self.theirs else server.send(message))
+
+    @contextlib.contextmanager
+    def persons_turn(self):
+        """While the person has the turn the page may load, never send: only GET and HEAD leave it."""
+        blocked: list[str] = []
+
+        def only_load(route):
+            request = route.request
+            # A navigation leaves the form, and a GET can carry what was typed in its address.
+            if request.method in ("GET", "HEAD") and not request.is_navigation_request() \
+                    and not self.names_applicant(request.url):
+                route.fallback()
+                return
+            blocked.append(f"{request.method} {urlsplit(request.url).hostname}")  # never the content
+            self.refused.add((request.method, request.url.split("?")[0]))
+            route.abort("aborted")  # any other reason replaces the filled form with an error page
+
+        context, ask_line = self.page.context, getattr(self.person, "ask_line", None)
+        context.route("**/*", only_load)
+        self.theirs = True
+        if ask_line:
+            self.person.ask_line = lambda prompt: _while_pumping(self.page, ask_line, prompt)
+        try:
+            with self.log.paused():
+                yield
+        finally:
+            if ask_line:
+                self.person.ask_line = ask_line
+            try:
+                self.page.wait_for_timeout(300)  # whatever is waiting is delivered while still blocked
+                context.unroute("**/*", only_load)
+                context.route("**/*", self.keep_refusing)
+            except Exception:  # the window was closed
+                pass
+            self.theirs = False
+            for what in blocked:
+                self.log.write("error", message=f"blocked while it was your turn: {what}")
+
     def ask_person(self, job: Job) -> None:
         """Put all waiting questions to the person at once and fill exactly what they chose."""
-        batch, self.waiting = [], self.waiting
+        batch, reused, self.waiting = [], [], self.waiting
         for question in self.waiting:  # what this person already answered here is not asked again
             known = question.may_save and self.person.saved(question.field, job.company)
-            if not (known and self.apply_reply(job, replace(question, may_save=False), known)):
+            if known:
+                reused.append((question, known))
+            else:
                 batch.append(question)
         self.waiting = []
+        if (reused or batch) and hasattr(self.person, "about"):
+            self.person.about(self.about)
+            self.about = ""
+        if reused:
+            batch += self.use_saved(job, reused)
         if not batch:
             return
         self.check_wall()
         started = time.monotonic()
-        with self.log.paused():
+        with self.persons_turn():
             replies = list(self.person.ask(batch))
         self.helped = True
         self.check_wall()
@@ -550,7 +642,9 @@ class Run:
             elif reply is None or not self.apply_reply(job, question, reply):
                 self.leave_unanswered(question)
         if on_page:  # only after the terminal replies, so the two never type at the same time
-            with self.log.paused():
+            print("Nothing can be sent while you work in the browser: a search box that needs to send will "
+                  "not work.", file=sys.stderr)
+            with self.persons_turn():
                 self.person.wait_in_browser(on_page)
             self.check_wall()
             for question in on_page:
@@ -561,6 +655,16 @@ class Run:
         self.log.write("human_help", reason=f"asked {len(batch)} questions",
                        waited_ms=int((time.monotonic() - started) * 1000))
         self.page.wait_for_timeout(500)
+
+    def use_saved(self, job: Job, reused: list) -> list:
+        """Show what was saved last time, fill what the person keeps; the rest is asked again."""
+        confirm = getattr(self.person, "confirm_saved", None)
+        with self.log.paused():
+            change = confirm([(q.field.label, value) for q, value in reused]) if confirm else set()
+        self.check_wall()
+        self.helped = True
+        return [question for n, (question, value) in enumerate(reused)
+                if n in change or not self.apply_reply(job, replace(question, may_save=False), value, saved=True)]
 
     def leave_unanswered(self, question: Question) -> None:
         self.step("answer", question.field.key, "skip", ok=False, field=question.field)
@@ -578,7 +682,7 @@ class Run:
         except Exception:
             return False
 
-    def apply_reply(self, job: Job, question: Question, reply) -> bool:
+    def apply_reply(self, job: Job, question: Question, reply, saved: bool = False) -> bool:
         """Fill one reply as given. It passes no meaning or consent check, and its words are not logged."""
         field = question.field
         try:
@@ -608,7 +712,7 @@ class Run:
         self.given[(field.key, field.occurrence)] = text
         self.step("answer", field.key, "person", field=field)
         shown = text if question.may_save else "your answer"  # anything else is written to no file
-        self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "expected": shown}, field=field)
+        self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "saved": saved, "expected": shown}, field=field)
         if question.may_save:
             self.person.save(field, job.company, text)
         return True
@@ -730,6 +834,10 @@ def _git_sha() -> str:
     return found.stdout.strip() or "unknown"
 
 
+STOPPED = "stopped by the person (Ctrl+C)"
+CLOSED = "you closed the window"
+
+
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
@@ -760,10 +868,15 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             raise Stop("failed", "no form fields found")
     except Stop as stop:
         outcome, reason = stop.outcome, stop.reason
+    except KeyboardInterrupt:
+        outcome, reason = "needs_person", STOPPED
     except Exception as failure:  # the log must still get its end line
-        reason = f"{type(failure).__name__}: {str(failure)[:300]}"
-        log.write("error", message=reason)
-    if agent and job:
+        if type(failure).__name__ == "TargetClosedError":
+            outcome, reason = "needs_person", CLOSED
+        else:
+            reason = f"{type(failure).__name__}: {str(failure)[:300]}"
+            log.write("error", message=reason)
+    if agent and job and reason not in (STOPPED, CLOSED):
         try:
             agent.check_kept()
         except Exception as failure:  # an unreadable page must not look like a kept one
@@ -781,7 +894,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             agent.snap.save(log.run_id, log)
         except Exception as failure:
             log.write("error", message=f"not saved: {type(failure).__name__}: {str(failure)[:300]}")
-    return log.end(outcome=outcome, reason=reason, success=judged)
+    end = log.end(outcome=outcome, reason=reason, success=judged)
+    # What was filled, for the closing list on the person's own screen: held in memory, written nowhere.
+    return end | {"given": dict(agent.given) if agent else {}}
 
 
 def command(args) -> int:
@@ -793,12 +908,12 @@ def command(args) -> int:
                   no_ai=args.no_ai, counter=sys.stderr, person=person)
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
-        if assist:  # the log is closed and the cache saved: the page is only looked at from here
+        if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
             page.context.set_offline(True)  # for good: the test profile's application can never leave
             steps = [line for line in read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
                      if line.get("event") == "step"]
             if person:
-                person.review(summary.lines(steps))
+                person.review(summary.lines(steps, end.get("given")))
             else:
-                print("\n".join(summary.lines(steps)))
+                print("\n".join(summary.lines(steps, end.get("given"))))
     return {"ready": 0, "needs_person": 2}.get(end["outcome"], 1)
