@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from hireloop import meanings
 from hireloop.meanings import UNKNOWN, guard, understand
 from hireloop.text import normalise
 from hireloop.types import Field, Meaning
@@ -285,3 +286,30 @@ def test_a_truth_box_needs_both_a_truth_word_and_what_is_true(label):
 
 def test_a_relocation_place_cannot_carry_a_second_promise():
     assert read("Are you currently based in or willing to relocate to London and sign a bond?") == UNKNOWN
+
+
+def test_two_rules_that_agree_are_one_reading(monkeypatch):
+    twice = [Meaning("email"), Meaning("email")]
+    monkeypatch.setattr(meanings, "propose", lambda field, company: twice)
+    assert read("Email").meaning == "email"
+
+
+def test_a_whole_label_rule_wins_over_a_skill_reading(monkeypatch):
+    both = [Meaning("years_experience"), Meaning("skill_years")]
+    monkeypatch.setattr(meanings, "propose", lambda field, company: both)
+    assert read("How many years of professional experience do you have?").meaning == "years_experience"
+
+
+@pytest.mark.parametrize("label", [
+    "Are you willing to relocate to London within two weeks?",
+    "Are you willing to relocate to London and sign a bond?",
+    "Are you willing to relocate to London within 3 months?",
+])
+def test_the_guard_refuses_a_relocation_with_a_time_limit_or_a_second_promise(label):
+    assert guard(Field(key="k", label=label, control="combobox"),
+                 Meaning("willing_to_relocate", polarity="positive")) == UNKNOWN
+
+
+def test_willing_and_able_is_one_promise():
+    field = Field(key="k", label="Are you willing and able to relocate?", control="combobox")
+    assert guard(field, Meaning("willing_to_relocate", polarity="positive")) != UNKNOWN

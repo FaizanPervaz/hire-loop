@@ -71,3 +71,12 @@ def test_an_unknown_status_stops_on_a_qualified_option(status):
 
 def test_an_answer_that_is_not_yes_or_no_stops():
     assert picked(Answer("US", "United States"), ["Yes", "No"]) is None
+
+
+@pytest.mark.parametrize("option", ["Yes, I require sponsorship", "Yes, I need sponsorship", "Yes, with sponsorship"])
+def test_a_present_tense_need_is_false_for_someone_who_needs_it_only_later(option):
+    assert picked(YES, [option, "No"], LATER) is None
+
+
+def test_a_future_tense_need_is_true_for_someone_who_needs_it_later():
+    assert picked(YES, ["Yes, I will require sponsorship", "No"], LATER) == "Yes, I will require sponsorship"

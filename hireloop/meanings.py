@@ -351,6 +351,10 @@ def propose(field: Field, company: str) -> list[Meaning]:
 
 # --- guard -----------------------------------------------------------------
 
+_RELOCATE_AND_MORE = re.compile(
+    r"\bwithin (?:\w+ )?(?:days?|weeks?|months?)\b|(?<!willing )(?<!able )\band\b(?! (?:able|willing)\b)", re.I)
+
+
 def _direction_holds(proposed: Meaning, text: str) -> bool:
     """Whether the text's negations agree with the proposed polarity."""
     text = _NAMES.sub("", text)
@@ -376,6 +380,10 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
 
     if proposed.meaning in ("privacy_ack", "truth_certification") and _CONSENT_REFUSED.search(
             decode(f"{field.label}\n{field.help}")):
+        return UNKNOWN
+
+    # Moving by a deadline, or moving and something else, is more than being willing to move.
+    if proposed.meaning == "willing_to_relocate" and _RELOCATE_AND_MORE.search(decode(field.label)):
         return UNKNOWN
 
     # The label alone must support a legal meaning: help text cannot lend it the words.
@@ -418,7 +426,10 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
 
 def understand(field: Field, company: str, *, guarded: bool = True) -> Meaning:
     """The one meaning the rules give this field, or `UNKNOWN`. `guarded=False` is for measuring."""
-    candidates = propose(field, company)
+    candidates = list(dict.fromkeys(propose(field, company)))
+    # A rule for the whole label wins over reading part of it as the name of a skill.
+    plain = [c for c in candidates if not c.meaning.startswith("skill_")]
+    candidates = plain or candidates
     if len(candidates) != 1:
         return UNKNOWN
     return guard(field, candidates[0]) if guarded else candidates[0]
@@ -439,9 +450,10 @@ _CLAIMS = [
     (r"no restrictions?", lambda ok, now, later: ok and not now and not later),
     (rf"(?:and )?(?:i )?(?:do not|will not) {_NEED} (?:visa )?sponsorship(?: now or in the future)?"
      r"|without (?:visa )?sponsorship", lambda ok, now, later: not now and not later),
-    (rf"(?:but |and )?i (?:will )?{_NEED} (?:visa )?sponsorship now", lambda ok, now, later: now),
-    (rf"(?:but |and )?i will {_NEED} (?:visa )?sponsorship in the future", lambda ok, now, later: later),
-    (rf"(?:but |and )?(?:i (?:will )?{_NEED}|with) (?:visa )?sponsorship", lambda ok, now, later: now or later),
+    # The present tense means now; only "will" speaks of later.
+    (rf"(?:but |and )?(?:i (?:will )?{_NEED} (?:visa )?sponsorship now|i {_NEED} (?:visa )?sponsorship"
+     r"|with (?:visa )?sponsorship)", lambda ok, now, later: now),
+    (rf"(?:but |and )?i will {_NEED} (?:visa )?sponsorship(?: in the future)?", lambda ok, now, later: later),
     (r"i am (?:legally )?authori[sz]ed to work", lambda ok, now, later: ok),
 ]
 
