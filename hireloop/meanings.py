@@ -69,6 +69,8 @@ _NEGATION = re.compile(r"\b(?:not|no|non|never|unable|cannot|neither|nor|ineligi
 _DOUBT = re.compile(r"\b(?:without|unless|except|denied|refused|rejected|revoked|barred|prohibited|prevent(?:s|ed)?)\b", re.I)
 # "non-compete" names a thing, and "but not limited to" reverses nothing.
 _NAMES = re.compile(r"\bnon[- ](?=compet|solicit|disclos)|\bbut (?:is |are )?not limited to\b", re.I)
+# The usual end of a non-compete question; for any other meaning "prevent" leaves the direction open.
+_OFFER_CLAUSE = re.compile(r"\bor prevent you from accepting a job offer\b", re.I)
 _WITHOUT_SPONSOR = re.compile(r"\bwithout\b[^.?!]{0,60}?sponsor\w*", re.I)
 
 # What a label must say before a legal meaning may be accepted: every pattern of the entry.
@@ -186,6 +188,7 @@ _PLAIN = {
                 r"(?: how should we refer to you in the third person)?",
     "how_heard": rf"(?:(?:how|where) did you (?:first |initially )?(?:hear|learn)|where have you learned) about "
                  rf"(?:{_HEARD}|the (?:job|role|company))(?: as an employer)?(?: (?:please )?select all that apply)?",
+    "languages": r"please select all the languages you speak fluently",
     "state": r"which state or province do you currently live in",
     "address": r"what is the address from which you plan on working"
                r"(?: if you would need to relocate (?:please )?type relocating)?",
@@ -232,13 +235,31 @@ _CONSENT = {
 }
 # The place in a relocation question: words that do not add a second question or a condition.
 _PLACE_WORD = r"(?!(?:and|you|if|within|when|authori[sz]\w*|sponsor\w*|visa|expense|cost|without|unpaid)\b)\w+"
-_WHERE = rf"{_PLACE_WORD}(?: {_PLACE_WORD}){{0,7}}"
+_WHERE = rf"{_PLACE_WORD}(?: {_PLACE_WORD}){{0,11}}"
+# A non-compete question asks about an agreement with another employer.
+_NONCOMPETE = [
+    rf"are you (?:currently )?subject to any non compete or non solicitation agreements?"
+    rf"(?: that would impact your ability to work at {_CO} or prevent you from accepting a job offer from {_CO})?",
+    r"are you subject to any employment agreements and or post employment restrictions with your current employer "
+    r"or a past employer",
+]
+# Other ways of asking about earlier work here; contractors count.
+_ENGAGED = [
+    rf"have you been employed (?:or otherwise engaged )?by (?:an |a )?{_CO}(?: entity)?"
+    rf"(?: or any subsidiary affiliate or business unit of {_CO})? in the past"
+    r"(?: previous independent contractors select yes| whether on a full time or part time basis)?",
+    rf"do you currently or have you previously worked at {_CO}(?: or a company acquired by {_CO})?"
+    r"(?: as an employee contractor consultant or temp)?",
+]
 # Yes-or-no questions: a match carries positive polarity.
 _YES_NO = {
     "willing_to_relocate": [
         r"are you (?:open to relocation|planning to relocate|willing to relocate)(?: for this (?:role|position))?",
         rf"are you (?:currently )?(?:based|located|living) in or (?:willing|able|open) to relocat(?:e|ing) to {_WHERE}",
-        rf"do you currently live in or plan to relocate to {_WHERE}"],
+        rf"do you currently live in or plan to relocate to {_WHERE}",
+        r"(?:the person in this role is required to live within \d+ miles commuting distance of the office where "
+        r"the role is listed )?are you currently based within \d+ miles of the job location or able to relocate "
+        r"there before your start date"],
     "willing_onsite": [
         r"are you (?:open|willing) to (?:working|work) (?:in person|on ?site|from) (?:in )?"
         r"(?:one of our offices|the office|our office)(?: \d+ (?:of the time|days (?:a|per) week))?",
@@ -308,6 +329,10 @@ def propose(field: Field, company: str) -> list[Meaning]:
     found = [Meaning(name) for name, pattern in _PLAIN.items() if re.fullmatch(pattern, text)]
     if re.fullmatch(_PRIOR, text):
         found.append(Meaning("prior_employment", None, "past", "positive", "this"))
+    if any(re.fullmatch(p, text) for p in _NONCOMPETE):
+        found.append(Meaning("noncompete", None, None, "positive", "other"))
+    if any(re.fullmatch(p, text) for p in _ENGAGED):
+        found.append(Meaning("prior_employment", None, "past", "positive", "this"))
     found += [Meaning(name, None, "past", "positive", "this")
               for name, pattern in _PRIOR_MEANINGS.items() if re.fullmatch(pattern, text)]
     found += [Meaning(name, None, None, "positive", "this" if name == "product_user" else None)
@@ -324,6 +349,8 @@ def propose(field: Field, company: str) -> list[Meaning]:
 def _direction_holds(proposed: Meaning, text: str) -> bool:
     """Whether the text's negations agree with the proposed polarity."""
     text = _NAMES.sub("", text)
+    if proposed.meaning == "noncompete":
+        text = _OFFER_CLAUSE.sub("", text)
     negations = 0
     if proposed.meaning == "authorized_without_sponsorship":
         text = _WITHOUT_SPONSOR.sub(" ", text)  # part of the meaning, not a reversal

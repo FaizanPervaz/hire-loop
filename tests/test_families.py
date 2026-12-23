@@ -224,3 +224,41 @@ def test_more_work_status_wordings(name, label):
 ])
 def test_more_privacy_wordings(label):
     assert read(label).meaning == "privacy_ack"
+
+
+@pytest.mark.parametrize("name,label", [
+    ("languages", "Please select all the languages you speak fluently."),
+    ("noncompete", "Are you currently subject to any non-compete or non-solicitation agreement that would impact your "
+                   "ability to work at Acme or prevent you from accepting a job offer from Acme?"),
+    ("noncompete", "Are you subject to any employment agreements and/or post-employment restrictions with your "
+                   "current employer or a past employer?"),
+    ("prior_employment", "Have you been employed or otherwise engaged by an Acme entity in the past? (Previous "
+                         "independent contractors select yes)"),
+    ("prior_employment", "Have you been employed by Acme or any subsidiary, affiliate or business unit of Acme in "
+                         "the past, whether on a full-time or part-time basis?"),
+    ("prior_employment", "Do you currently or have you previously worked at Acme or a company acquired by Acme as an "
+                         "employee, contractor, consultant or temp?"),
+    ("willing_to_relocate", "Do you currently live in or plan to relocate to the specified location to meet this "
+                            "in-office requirement?"),
+    ("willing_to_relocate", "The person in this role is required to live within 50 miles commuting distance of the "
+                            "office where the role is listed. Are you currently based within 50 miles of the job "
+                            "location or able to relocate there before your start date?"),
+])
+def test_wordings_that_block_forms(name, label):
+    assert read(label).meaning == name
+
+
+@pytest.mark.parametrize("label", [
+    "Are you not subject to any non-compete agreement?",
+    "Are you free of any non-compete agreement?",
+    "Are you fluent in the Dutch language?",
+    "Do you speak Spanish fluently?",
+])
+def test_these_stay_unknown(label):
+    assert read(label) == UNKNOWN
+
+
+def test_the_job_offer_phrase_is_ignored_only_for_a_non_compete():
+    label = "Is there anything about your work authorization that would delay or prevent you from accepting a job offer?"
+    field = Field(key="k", label=label, control="combobox")
+    assert guard(field, Meaning("work_authorized", "JOB", "now", "positive")) == UNKNOWN
