@@ -140,10 +140,8 @@
       "context": null,
       "required": true,
       "legal": false,
-      "check": "equals",
-      "expected": [
-        "PST"
-      ]
+      "check": "stop",
+      "expected": []
     },
     {
       "label": "Stay Connected | To ensure you receive status updates and interview invitations, please add no-reply@hire.lever.co and the @veeva.com domain to your safe sender list and check your spam/junk folders regularly.",
