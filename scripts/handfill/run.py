@@ -67,7 +67,7 @@ def apply(controls: Controls, field: dict, resume: Path) -> tuple[bool, object]:
     elif control == "multiselect":
         picked = [controls.open_then_pick(locators, option, frame=frame) for option in value]
     elif control == "typeahead":
-        picked = controls.type_then_pick(locators, value, frame=frame, query=field.get("query"))
+        picked = controls.type_then_pick(locators, value, frame=frame, query=field.get("query"), place=True)
     elif control == "checkbox":
         controls.check(locators, frame=frame)
     else:

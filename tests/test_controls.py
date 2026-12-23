@@ -45,7 +45,7 @@ def test_open_then_pick_prefers_the_exact_label(controls):
 
 
 def test_type_then_pick_filtering_typeahead(controls):
-    controls.type_then_pick(at("combo"), "San Francisco, California", query="San F")
+    controls.type_then_pick(at("combo"), "San Francisco, California", query="San F", place=True)
     assert controls.read("typeahead", at("combo")) == "San Francisco, California, United States"
 
 
@@ -56,7 +56,7 @@ def test_ambiguous_option_is_refused_and_nothing_is_picked(controls):
 
 
 def test_picking_returns_the_full_label_the_page_will_show(controls):
-    assert controls.open_then_pick(at("combo"), "Yell") == "Yellow"
+    assert controls.open_then_pick(at("combo"), "  yellow ") == "Yellow"
 
 
 def test_multiselect(controls):
@@ -154,22 +154,31 @@ def offer(controls, *labels):
 
 @pytest.mark.parametrize("wanted,offered", [
     ("No", ["Yes", "Not applicable"]),
-    ("No", ["Yes", "No preference"]),
-    ("Yell", ["Yellow"]),
+    ("No", ["Yes", "None of the above"]),
+    ("No", ["Yes", "No, I do not require sponsorship"]),
+    ("No", ["No preference"]),
+    ("Yes", ["Yes, but I will need sponsorship"]),
+    ("San Francisco, California", ["San Francisco, California, United States"]),
     ("Male", ["Female"]),
 ])
-def test_a_partial_word_or_another_answer_is_never_picked(controls, wanted, offered):
+def test_only_an_exact_option_is_ever_picked(controls, wanted, offered):
     offer(controls, *offered)
     with pytest.raises(ControlError):
         controls.open_then_pick(at("q"), wanted)
 
 
-@pytest.mark.parametrize("wanted,label", [
-    ("No", "No, I do not require sponsorship"),
-    ("Yes", "Yes (authorized)"),
-    ("Social media", "Social media (Facebook, LinkedIn)"),
-    ("I acknowledge", "I acknowledge that I have read it."),
+@pytest.mark.parametrize("wanted,offered", [
+    ("San Francisco", ["San Francisco County, California"]),
+    ("Paris", ["Paris, France", "Paris, Texas, United States"]),
 ])
-def test_an_answer_followed_by_its_explanation_is_picked(controls, wanted, label):
-    offer(controls, "Something else", label)
-    assert controls.open_then_pick(at("q"), wanted) == label
+def test_a_place_may_only_gain_one_unambiguous_tail(controls, wanted, offered):
+    offer(controls, *offered)
+    with pytest.raises(ControlError):
+        controls.type_then_pick(at("q"), wanted, place=True)
+
+
+@pytest.mark.parametrize("name", ["Finish application", "SubmitApplication", "Complete", "Confirm and finish"])
+def test_guard_refuses_custom_buttons_that_read_as_finishing(controls, name):
+    controls.page.set_content(f'<div role="button" id="b">{name}</div>')
+    with pytest.raises(SubmitRefused):
+        controls.click(controls.page.locator("#b"))
