@@ -268,6 +268,7 @@ cache/versions/12.json   never edited after it is written
 - A question entry matches when `context` is equal and `options_fingerprint` is null or equal. The fingerprint (sha256 of the sorted normalised option labels) is set when the label alone does not settle the meaning, for example "Work authorization".
 - `options` maps every offered option's normalised label to its canonical answer. All offered options are saved together, never only the one picked: saving only the pick would reveal the applicant's answer.
 - `learned_by`: `ai` or `person`.
+- A work authorization, sponsorship, visa, citizenship or export control meaning that only the AI gave is never answered and never saved as usable: the run stops as `needs_person` and names the question, and the entry is saved as `unknown`.
 - `meanings_id`: null, except on an entry whose meaning is `unknown` (the AI found none, the guard refused it, or it is a status question only the AI could read). It then holds `meanings.VERSION`, a sha256 of `meanings.py` read as text with `\n` line ends. Such an entry stops the same question being paid for on every run; it is ignored once the list, rules or guard change.
 - `policy` and `next` name methods and locators that exist in `controls.py`. The cache holds no code.
 - Methods for filling, by control: `set_value`; `select_option`; `type_then_pick`, `open_then_pick`; `check`; `set_file`.

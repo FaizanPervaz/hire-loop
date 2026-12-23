@@ -323,7 +323,7 @@ def test_a_double_or_doubtful_negative_is_not_negative_either(label):
 
 def test_one_clear_negation_passes_as_negative_and_the_combined_question_stays_positive():
     negative = Meaning("work_authorized", "US", "now", "negative", None)
-    assert guard(field("Are you not able to work in the US?"), negative) == negative
+    assert guard(field("Are you not legally able to work in the US?"), negative) == negative
     combined = field("Are you authorized to work in the US without sponsorship?")
     assert guard(combined, without("US")) == without("US")
 
@@ -334,3 +334,12 @@ def test_guard_refuses_work_authorized_on_an_authorization_question_about_a_visa
 
 def test_guard_refuses_an_empty_label_for_a_meaning_that_needs_no_words():
     assert guard(field("  "), Meaning("email")) == UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "Are you able to work from our office three days a week?",
+    "Are you able to work weekends?",
+    "Is this the right work schedule for you?",
+])
+def test_an_office_question_is_not_work_authorization(label):
+    assert guard(field(label), auth()) == UNKNOWN
