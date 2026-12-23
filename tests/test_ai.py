@@ -261,6 +261,12 @@ def server(monkeypatch):
             self.end_headers()
             self.wfile.write(data)
 
+        def do_GET(self):
+            state["seen"].append((self.path, dict(self.headers), None))
+            self.send_response(200)
+            self.send_header("content-length", "0")
+            self.end_headers()
+
         def log_message(self, *args):
             pass
 
@@ -315,8 +321,10 @@ def test_api_http_errors_never_log_the_echoed_key(log, server, status, kind, cou
     assert tokens(failed(log, kind, api_url=server["url"])) == [counts] * 4
 
 
-def test_api_redirect_is_refused(log, server):
-    server.update(status=307, headers={"location": server["url"] + "/elsewhere"})
+@pytest.mark.parametrize("status", [301, 302, 303, 307])
+def test_api_redirect_is_refused(log, server, status):
+    # urllib would follow 301 to 303 and carry the key header along.
+    server.update(status=status, headers={"location": server["url"] + "/elsewhere"})
     failed(log, "other", api_url=server["url"])
     assert [seen[0] for seen in server["seen"]] == ["/v1/messages"]
 
