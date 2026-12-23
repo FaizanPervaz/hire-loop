@@ -209,7 +209,7 @@ The guard checks that a question is on the right topic and that nothing contradi
 }
 ```
 
-- `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`. The agent never writes to a profile; answers given during a run go to the private answers file (section 12).
+- `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
 
@@ -458,7 +458,7 @@ summary.lines(steps: list[dict]) -> list[str]
 
 A saved answer is used only for the same wording at the same company, and only if it is still one of the offered options.
 
-**The private answers file** is `<profile name>.answers.json` beside the profile, ignored by git: `{"schema": 1, "profile_id": "test", "answers": {"<field key>|<company>": "..."}}`. It is written to a temporary file and renamed. A damaged file, or one for another profile, is refused with a clear message and never overwritten. It is read only with a person present, so that a run without one depends on the profile alone.
+**The private answers file** holds what the person allowed to be kept; the agent never writes to a profile. It is `<profile name>.answers.json` beside the profile, ignored by git: `{"schema": 1, "profile_id": "test", "answers": {"<field key>|<company>": "..."}}`. It is written to a temporary file and renamed. A damaged file, or one for another profile, is refused with a clear message and never overwritten. It is read only with a person present, so that a run without one depends on the profile alone.
 
 **The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field stands in one group only; "please check" wins over "filled".
 
