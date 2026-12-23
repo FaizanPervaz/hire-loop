@@ -21,6 +21,7 @@ The central choice: it saves **what a question means**, not what was clicked and
     |
     v
  guard: is there a reason NOT to use this meaning?   refused = unknown
+        work status read only by the AI (visa, sponsorship, ...) = unknown
     |
     v
  answer from the profile            no fact for a legal question = stop, ask a person
@@ -34,7 +35,7 @@ The central choice: it saves **what a question means**, not what was clicked and
 
 Five rules hold everywhere:
 
-1. **Unknown is a valid result.** Nothing is guessed on a legal question; the run stops for a person.
+1. **Unknown is a valid result.** Nothing is guessed on a legal question; the run stops for a person. An AI reading alone is never enough for a question about work status (section 3).
 2. **Same input, same path.** A run uses one fixed version of the saved knowledge. Trying alternatives happens only in training, on a local copy of a form (section 11).
 3. **Submit is never pressed**, and no setting turns that off (section 9).
 4. **The AI chooses from fixed lists.** It cannot supply an address, a script or a click (section 8).
@@ -172,6 +173,17 @@ The guard checks every proposed meaning, whether it came from the cache, a rule 
 
 Known bound: a city is not read as a country, so a `JOB` proposal for a question that names only a city passes the guard. The rules do not propose one.
 
+### Status questions: the AI alone is not enough
+
+The guard checks that a question is on the right topic and that nothing contradicts the meaning. It cannot tell that the AI misread a question whose words fit: "Is your work authorization expired?" contains every word of an authorization question. So for questions about a person's status there is a stricter rule.
+
+- It covers `work_authorized`, `needs_sponsorship`, `authorized_without_sponsorship`, `authorized_countries`, `visa_type`, `visa_expiry`, `sponsorship_type`, `citizenship`, `permanent_residency`, `export_control` and `sanctioned_country`.
+- A standard field or a written rule may give such a meaning. **A meaning that comes only from the AI is not used**, even when the guard accepts it. The same holds when a rule knows the question but only the AI can say what its options mean.
+- A required question then stops the run as `needs_person`, with the question named. An optional one is left blank.
+- The AI's reading is never saved as a meaning. The question is saved as `unknown` (section 5), so the next run stops at once without paying for the AI again.
+- When the run stops, the command line shows the question, its options and the AI's reading. A person may confirm it or pick another meaning; that is saved with `learned_by: person` and is free from then on, at every company. No input means stop. A saved status meaning with `learned_by: ai` is ignored. Runs a person helped are counted apart and are not a success.
+- This is the default. It may be relaxed only if the AI makes no wrong reading on a separate set of at least 100 status questions that the builders have not seen.
+
 ## 4. Profile and answers
 
 `profiles/test.json` is fictional. `answer()` is computed at run time and is never cached.
@@ -253,7 +265,7 @@ cache/versions/12.json   never edited after it is written
 - A question entry matches when `context` is equal and `options_fingerprint` is null or equal. The fingerprint (sha256 of the sorted normalised option labels) is set when the label alone does not settle the meaning, for example "Work authorization".
 - `options` maps every offered option's normalised label to its canonical answer. All offered options are saved together, never only the one picked: saving only the pick would reveal the applicant's answer.
 - `learned_by`: `ai` or `person`.
-- `meanings_id`: null, except on an entry whose meaning is `unknown` (the AI found none, or the guard refused it). It then holds `meanings.VERSION`, a sha256 of `meanings.py` read as text with `\n` line ends. Such an entry stops the same question being paid for on every run; it is ignored once the list, rules or guard change.
+- `meanings_id`: null, except on an entry whose meaning is `unknown` (the AI found none, the guard refused it, or it is a status question only the AI could read). It then holds `meanings.VERSION`, a sha256 of `meanings.py` read as text with `\n` line ends. Such an entry stops the same question being paid for on every run; it is ignored once the list, rules or guard change.
 - `policy` and `next` name methods and locators that exist in `controls.py`. The cache holds no code.
 - Methods for filling, by control: `set_value`; `select_option`; `type_then_pick`, `open_then_pick`; `check`; `set_file`.
 
@@ -366,7 +378,7 @@ Order of work for the fields of a page:
 
 1. `reader.read_fields`. For each custom dropdown, the agent asks `controls` to open it, list its options and close it, and puts them in the Field. Over 50 options, or options that come from typing, `options_complete` is false and they are not sent to the AI.
 2. For each field in page order: `standard`, then `question`, then the rules. **Every proposal goes through `meanings.guard`**; a refused one counts as no match and the next method is tried. A saved `unknown` ends the search without an AI call.
-3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`.
+3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`, and so does every status meaning from section 3 that only the AI gave.
 4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ stop the run.
 5. `profile.answer`, then `meanings.pick(field, answer, saved_options) -> Option | None` for controls with options. It accepts exactly one offered option: the one whose saved canonical answer is equal, or whose normalised label is exactly the answer. None or several is no match, never the nearest.
 6. Fill and read back through `controls`, in page order.
