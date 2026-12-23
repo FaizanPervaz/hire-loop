@@ -35,7 +35,7 @@ def batch(runs, name: str, call) -> tuple[list, dict]:
     log = RunLog(runs, site="experiment", company=name, counter=sys.stderr)
     found = call(log)
     log.end(outcome="ready")
-    return found, totals(read_run(log.path))
+    return found, totals(read_run(log.path)[0])
 
 
 def main(argv=None) -> None:
