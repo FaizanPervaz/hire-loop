@@ -100,3 +100,24 @@ def test_a_persons_answer_lands_on_the_same_wording_and_occurrence():
              step("fill", "school", "set_value", occurrence=0, expected="One", actual="One")]
     found = groups(steps)
     assert found["ANSWERED BY YOU"] == ["school: One"] and found["LEFT BLANK"] == ["REQUIRED: school"]
+
+
+def test_the_pages_own_wording_is_shown_shortened():
+    short = step("answer", "key one", "skip", ok=False, label="Why us?", occurrence=0)
+    long = step("answer", "key two", "skip", ok=False, label="Please   tell us " + "about yourself " * 12, occurrence=0)
+    first, second = groups([short, long])["LEFT BLANK"]
+    assert first == "Why us?"
+    assert second.endswith("…") and len(second) <= 91 and "  " not in second
+
+
+def test_a_persons_value_comes_from_memory_not_from_the_log():
+    steps = [step("answer", "gender", "person", label="Gender", occurrence=0),
+             step("fill", "gender", "check", occurrence=0, expected="your answer")]
+    text = lines(steps, {("gender", 0): "Woman"})
+    assert "  Gender: Woman" in text
+    assert "  gender: your answer" not in text
+
+
+def test_a_value_given_for_a_field_done_without_a_fill_step_is_shown_too():
+    steps = [step("answer", "a", "person", occurrence=1)]
+    assert "  a: typed" in lines(steps, {("a", 1): "typed"})

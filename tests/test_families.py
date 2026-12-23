@@ -314,3 +314,21 @@ def test_the_guard_refuses_a_relocation_with_a_time_limit_or_a_second_promise(la
 def test_willing_and_able_is_one_promise():
     field = Field(key="k", label="Are you willing and able to relocate?", control="combobox")
     assert guard(field, Meaning("willing_to_relocate", polarity="positive")) != UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "Are you legally work authorized to work in the US?",
+    "Are you legally work authorized in the United States?",
+    "Are you work authorized to work in the US?",
+])
+def test_work_authorized_said_as_work_authorized(label):
+    got = read(label)
+    assert (got.meaning, got.country, got.polarity) == ("work_authorized", "US", "positive")
+
+
+@pytest.mark.parametrize("label", [
+    "Are you not legally work authorized to work in the US?",
+    "Are you work authorized to work in the US without sponsorship?",
+])
+def test_work_authorized_wording_keeps_direction(label):
+    assert read(label).meaning != "work_authorized"

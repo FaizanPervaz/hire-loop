@@ -140,8 +140,9 @@ def _place(n: int, words: str = "in|within") -> str:
             rf"|(?P<sel{n}>{_SELECTED_REF})))?")
 
 
-_AUTH = (r"(?:(?:are you|will you be) (?:legally )?(?:authorized|authorised|eligible|entitled|permitted|legally able)"
+_AUTH = (r"(?:(?:are you|will you be) (?:legally )?(?:work )?(?:authorized|authorised|eligible|entitled|permitted|legally able)"
          rf" to (?:legally |lawfully )?work(?: lawfully| full time)?(?: for {_CO})?"
+         r"|(?:are you|will you be) (?:legally )?work (?:authori[sz]ed|eligible)"  # "work authorized in the US"
          r"|do you have (?:the |a )?(?:legal )?(?:right|authorization|authorisation) to work)")
 _KIND_OF = r"(?:(?:visa|immigration|employment|employer|company|work) )*"
 _ASK = r"(?:will|do|would) you (?:require|need)"
