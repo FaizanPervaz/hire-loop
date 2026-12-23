@@ -27,6 +27,9 @@ class Person:
     def wait_in_browser(self, questions):
         self.during and self.during()
 
+    def saved(self, field, company):
+        return None
+
     def may_save(self, field, meaning):
         return field.label.startswith("Favourite")
 
@@ -138,3 +141,15 @@ def test_every_answer_and_fill_step_says_required_and_occurrence(page, calls, tm
     log = next((tmp_path / "runs").glob("*.jsonl")).read_text(encoding="utf-8").splitlines()
     steps = [line for line in map(json.loads, log) if line.get("kind") in ("answer", "fill")]
     assert len(steps) > 8 and all({"required", "occurrence"} <= line["detail"].keys() for line in steps)
+
+
+def test_a_saved_answer_is_used_without_asking(page, calls, tmp_path):
+    class Remembers(Person):
+        def saved(self, field, company):
+            return "Blue" if field.label.startswith("Favourite") else None
+
+    serve(page, BODY)
+    person = Remembers(answers)
+    assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
+    assert [q.field.label for q in person.batches[0]] == ["Zorp preference*", "I accept the arbitration agreement.*"]
+    assert page.locator("#q2").input_value() == "2"
