@@ -55,7 +55,7 @@ def test_a_run_killed_mid_way_never_claims_a_complete_token_count(tmp_path):
 @pytest.mark.parametrize(
     "first, repeat, expected",
     [
-        ((1000, None), (100,), "at least 90.0% of tokens"),
+        ((1000, None), (100,), "at least 80.0% of tokens"),  # mean before is at least (1000 + 0) / 2
         ((1000,), (100, None), "at most 95.0% of tokens"),
         ((1000, None), (100, None), "unknown (token counts are missing on both sides)"),
     ],
