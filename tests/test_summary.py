@@ -17,6 +17,8 @@ def field(key, meaning, source="rule", answer="profile", value="x", filled=True)
 def groups(steps):
     found, title = {}, None
     for line in lines(steps):
+        if line.startswith("Test profile"):
+            continue
         if line.startswith("  "):
             found[title].append(line.strip())
         else:
@@ -69,9 +71,15 @@ def test_two_fields_with_the_same_wording_are_both_listed():
 
 def test_the_list_says_the_profile_is_a_test_profile_and_counts_the_groups():
     text = lines([])
-    assert text[0] == "TEST PROFILE: do not submit this application."
+    assert text[-1] == "Test profile: do not submit"
     assert "FILLED (0)" in text and "PLEASE CHECK (0)" in text
 
 
 def test_the_company_placeholder_is_not_shown():
     assert groups(field("why {company}", "why_company"))["FILLED"] == ["why the company: x"]
+
+
+def test_a_field_the_person_did_in_the_browser_is_not_judged_by_the_earlier_readback():
+    steps = [*field("start date", "start_date", "ai", filled=False), step("answer", "start date", "person")]
+    found = groups(steps)
+    assert found["ANSWERED BY YOU"] == ["start date"] and found["PLEASE CHECK"] == []
