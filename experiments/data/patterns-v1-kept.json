@@ -1,0 +1,1192 @@
+{
+ "schema": 1,
+ "run_id": "20261223T193925Z-experiment-patterns-c23d",
+ "learning_cost": {
+  "ai_calls": 1,
+  "input_tokens": 2,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 1391,
+  "output_tokens": 13867,
+  "total_tokens": 15260,
+  "tokens_known": true,
+  "list_cost_usd": 0.28847600000000007
+ },
+ "patterns": [
+  {
+   "meaning": "preferred_name",
+   "all": [
+    [
+     "preferred name",
+     "preferred first name",
+     "chosen name",
+     "nickname"
+    ]
+   ],
+   "none": [
+    "pronoun*",
+    "pronounce*",
+    "pronunciation",
+    "legal",
+    "company",
+    "reference*",
+    "emergency",
+    "manager",
+    "last name",
+    "surname",
+    "school",
+    "if different from"
+   ],
+   "max_words": 8,
+   "correct": 4,
+   "wrong": 0
+  },
+  {
+   "meaning": "state",
+   "all": [
+    [
+     "what state",
+     "which state",
+     "what us state",
+     "which us state",
+     "what province",
+     "which province",
+     "state or province"
+    ],
+    [
+     "do you live",
+     "do you currently live",
+     "do you reside",
+     "do you currently reside",
+     "you live in"
+    ]
+   ],
+   "none": [
+    "city",
+    "country",
+    "licens*",
+    "relocat*",
+    "work",
+    "prefer*",
+    "previous*",
+    "plan*",
+    "would",
+    "tax*"
+   ],
+   "max_words": 13,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "current_location",
+   "all": [
+    [
+     "current location",
+     "your current location",
+     "present location"
+    ]
+   ],
+   "none": [
+    "relocat*",
+    "office",
+    "prefer*",
+    "company",
+    "employer",
+    "work",
+    "job",
+    "is your",
+    "willing",
+    "from your",
+    "how",
+    "why",
+    "if",
+    "time zone",
+    "timezone",
+    "commut*"
+   ],
+   "max_words": 8,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "current_location",
+   "all": [
+    [
+     "location",
+     "your location",
+     "candidate location",
+     "applicant location"
+    ]
+   ],
+   "none": [
+    "prefer*",
+    "desired",
+    "job",
+    "work",
+    "office",
+    "company",
+    "employer",
+    "school",
+    "interview",
+    "relocat*",
+    "target",
+    "which",
+    "position",
+    "role",
+    "any",
+    "new",
+    "birth",
+    "previous",
+    "locations"
+   ],
+   "max_words": 2,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "country_of_residence",
+   "all": [
+    [
+     "what country",
+     "which country"
+    ],
+    [
+     "do you live",
+     "do you currently live",
+     "do you reside",
+     "do you currently reside",
+     "are you based",
+     "are you currently based",
+     "are you located",
+     "are you currently located",
+     "are you living in",
+     "you live in"
+    ]
+   ],
+   "none": [
+    "citizen*",
+    "authori*",
+    "visa",
+    "work",
+    "relocat*",
+    "prefer*",
+    "previous*",
+    "plan*",
+    "would",
+    "city",
+    "state"
+   ],
+   "max_words": 12,
+   "correct": 2,
+   "wrong": 0
+  },
+  {
+   "meaning": "linkedin",
+   "all": [
+    [
+     "linkedin",
+     "linked in"
+    ]
+   ],
+   "none": [
+    "github",
+    "website",
+    "portfolio",
+    "or",
+    "and",
+    "other",
+    "twitter",
+    "how",
+    "hear",
+    "heard",
+    "find",
+    "found",
+    "recruiter",
+    "learning",
+    "message",
+    "post",
+    "ad",
+    "job",
+    "company",
+    "followers",
+    "experience",
+    "why",
+    "do you",
+    "have you"
+   ],
+   "max_words": 6,
+   "correct": 23,
+   "wrong": 0
+  },
+  {
+   "meaning": "github",
+   "all": [
+    [
+     "github",
+     "git hub"
+    ]
+   ],
+   "none": [
+    "linkedin",
+    "website",
+    "portfolio",
+    "gitlab",
+    "bitbucket",
+    "or",
+    "and",
+    "other",
+    "actions",
+    "copilot",
+    "experience",
+    "how",
+    "have you",
+    "do you",
+    "used",
+    "using",
+    "with",
+    "project",
+    "repo*",
+    "stars",
+    "enterprise",
+    "why",
+    "hear",
+    "company"
+   ],
+   "max_words": 6,
+   "correct": 2,
+   "wrong": 0
+  },
+  {
+   "meaning": "other_links",
+   "all": [
+    [
+     "other links",
+     "additional links",
+     "other urls",
+     "other website",
+     "other websites",
+     "other profiles",
+     "additional urls",
+     "other url",
+     "other link"
+    ]
+   ],
+   "none": [
+    "how",
+    "hear",
+    "heard",
+    "company",
+    "employer",
+    "job",
+    "why",
+    "applied",
+    "found"
+   ],
+   "max_words": 12,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "other_links",
+   "all": [
+    [
+     "linkedin"
+    ],
+    [
+     "github",
+     "portfolio",
+     "website",
+     "personal site",
+     "twitter",
+     "blog"
+    ]
+   ],
+   "none": [
+    "how",
+    "hear",
+    "heard",
+    "find",
+    "found",
+    "learn",
+    "learned",
+    "why",
+    "company",
+    "experience",
+    "resume",
+    "cv",
+    "job board",
+    "referr*",
+    "recruiter",
+    "source"
+   ],
+   "max_words": 18,
+   "correct": 2,
+   "wrong": 0
+  },
+  {
+   "meaning": "other_links",
+   "all": [
+    [
+     "github"
+    ],
+    [
+     "portfolio",
+     "website",
+     "personal site",
+     "gitlab",
+     "stack overflow",
+     "kaggle",
+     "blog"
+    ]
+   ],
+   "none": [
+    "how",
+    "hear",
+    "heard",
+    "find",
+    "found",
+    "why",
+    "company",
+    "experience",
+    "resume",
+    "cv",
+    "used",
+    "using",
+    "tools",
+    "proficien*",
+    "describe",
+    "familiar"
+   ],
+   "max_words": 18,
+   "correct": 2,
+   "wrong": 0
+  },
+  {
+   "meaning": "other_links",
+   "all": [
+    [
+     "links",
+     "relevant links",
+     "any links",
+     "social links",
+     "web links",
+     "social media links"
+    ]
+   ],
+   "none": [
+    "how",
+    "hear",
+    "company",
+    "why",
+    "experience",
+    "job",
+    "build*",
+    "broken",
+    "click*",
+    "project",
+    "publication*",
+    "video*"
+   ],
+   "max_words": 4,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "current_company",
+   "all": [
+    [
+     "current company",
+     "current employer",
+     "current or previous employer",
+     "current or last employer",
+     "current or previous company",
+     "most recent employer",
+     "most recent company",
+     "current or most recent"
+    ]
+   ],
+   "none": [
+    "title",
+    "role",
+    "position",
+    "job",
+    "salary",
+    "compensation",
+    "notice",
+    "why",
+    "leav*",
+    "contact",
+    "how",
+    "may we",
+    "can we",
+    "do you",
+    "are you",
+    "is your",
+    "have you",
+    "address",
+    "phone",
+    "size",
+    "industry",
+    "agreement",
+    "reason",
+    "supervisor",
+    "manager",
+    "location",
+    "website",
+    "start",
+    "end",
+    "date*",
+    "school",
+    "degree",
+    "education",
+    "with your",
+    "does",
+    "pay",
+    "years",
+    "experience",
+    "project",
+    "responsibilities",
+    "sponsor*",
+    "bonus",
+    "non compete"
+   ],
+   "max_words": 8,
+   "correct": 3,
+   "wrong": 0
+  },
+  {
+   "meaning": "current_title",
+   "all": [
+    [
+     "current title",
+     "current job title",
+     "current position",
+     "current role",
+     "most recent title",
+     "most recent job title",
+     "current or previous title",
+     "current or previous job",
+     "most recent position",
+     "current position title"
+    ]
+   ],
+   "none": [
+    "company",
+    "employer",
+    "salary",
+    "compensation",
+    "notice",
+    "why",
+    "leav*",
+    "how",
+    "do you",
+    "are you",
+    "is your",
+    "have you",
+    "does",
+    "describe",
+    "in your",
+    "from your",
+    "responsibilities",
+    "duties",
+    "location",
+    "start",
+    "end",
+    "date*",
+    "reason",
+    "looking",
+    "pay",
+    "years",
+    "manager",
+    "team",
+    "tell us",
+    "enjoy",
+    "like",
+    "with",
+    "about",
+    "level",
+    "status",
+    "bonus",
+    "at {company}"
+   ],
+   "max_words": 7,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "languages",
+   "all": [
+    [
+     "languages spoken",
+     "spoken languages",
+     "languages you speak",
+     "languages do you speak",
+     "languages can you speak",
+     "languages are you fluent",
+     "foreign languages"
+    ]
+   ],
+   "none": [
+    "programming",
+    "coding",
+    "code",
+    "scripting",
+    "computer",
+    "technical",
+    "software",
+    "sign",
+    "body",
+    "how many",
+    "than english",
+    "at home",
+    "framework*",
+    "markup"
+   ],
+   "max_words": 16,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "salary_expectation",
+   "all": [
+    [
+     "salary expectation",
+     "salary expectations",
+     "compensation expectation",
+     "compensation expectations",
+     "expected salary",
+     "desired salary",
+     "desired compensation",
+     "expected compensation",
+     "salary requirement",
+     "salary requirements",
+     "pay expectations",
+     "desired pay",
+     "compensation requirements",
+     "target compensation"
+    ]
+   ],
+   "none": [
+    "current salary",
+    "current compensation",
+    "is your",
+    "are your",
+    "are you",
+    "do your",
+    "does",
+    "do you agree",
+    "within",
+    "align*",
+    "meet*",
+    "match*",
+    "comfortable",
+    "flexible",
+    "negotiable",
+    "currency",
+    "why",
+    "notice",
+    "start date",
+    "previous",
+    "ok",
+    "okay",
+    "fit",
+    "fits",
+    "in line"
+   ],
+   "max_words": 16,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "willing_to_relocate",
+   "all": [
+    [
+     "are you willing to",
+     "are you open to",
+     "would you be willing",
+     "are you able to",
+     "would you consider",
+     "are you prepared to",
+     "would you be open"
+    ],
+    [
+     "relocate",
+     "relocating",
+     "relocation"
+    ]
+   ],
+   "none": [
+    "assistance",
+    "where",
+    "why",
+    "when",
+    "which",
+    "how",
+    "without",
+    "package",
+    "reimburse*",
+    "travel",
+    "visa",
+    "sponsor*",
+    "remote",
+    "hybrid",
+    "days",
+    "commute",
+    "expense*",
+    "cost*",
+    "not willing",
+    "unable"
+   ],
+   "max_words": 20,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "willing_to_relocate",
+   "all": [
+    [
+     "willing to relocate",
+     "open to relocation",
+     "open to relocating",
+     "willingness to relocate"
+    ]
+   ],
+   "none": [
+    "assistance",
+    "where",
+    "why",
+    "when",
+    "which",
+    "how",
+    "without",
+    "package",
+    "reimburse*",
+    "travel",
+    "visa",
+    "sponsor*",
+    "remote",
+    "hybrid",
+    "days",
+    "commute",
+    "not",
+    "unable",
+    "if",
+    "locations",
+    "list",
+    "expense*",
+    "cost*"
+   ],
+   "max_words": 10,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "willing_to_relocate",
+   "all": [
+    [
+     "are you based in",
+     "are you located in",
+     "do you live in",
+     "are you currently based",
+     "are you currently located",
+     "do you currently live"
+    ],
+    [
+     "or willing to relocate",
+     "or open to relocating",
+     "or able to relocate",
+     "or willing to move",
+     "or are you willing",
+     "or would you be"
+    ],
+    [
+     "relocate",
+     "relocating",
+     "move"
+    ]
+   ],
+   "none": [
+    "assistance",
+    "where",
+    "why",
+    "when",
+    "which",
+    "how",
+    "without",
+    "visa",
+    "sponsor*",
+    "remote",
+    "days",
+    "hybrid",
+    "authori*"
+   ],
+   "max_words": 28,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "willing_onsite",
+   "all": [
+    [
+     "are you willing to",
+     "are you able to",
+     "are you comfortable",
+     "are you open to",
+     "can you",
+     "would you be willing",
+     "would you be able",
+     "would you be comfortable"
+    ],
+    [
+     "work onsite",
+     "working onsite",
+     "work on site",
+     "working on site",
+     "work in office",
+     "working in office",
+     "work in person",
+     "working in person",
+     "work from our office",
+     "working from our office",
+     "come into the office",
+     "coming into the office",
+     "work in our office",
+     "working in our office",
+     "work from the office",
+     "working from the office",
+     "work in the office",
+     "working in the office"
+    ]
+   ],
+   "none": [
+    "relocat*",
+    "why",
+    "how many",
+    "how often",
+    "which",
+    "where",
+    "travel",
+    "client*",
+    "customer*",
+    "weekend*",
+    "night*",
+    "overtime",
+    "holiday*",
+    "visa",
+    "sponsor*",
+    "authori*",
+    "or remote",
+    "vaccin*",
+    "lift"
+   ],
+   "max_words": 30,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "work_location",
+   "all": [
+    [
+     "where do you plan",
+     "where do you intend",
+     "where are you planning",
+     "where would you plan"
+    ],
+    [
+     "to work from",
+     "to be working from",
+     "on working from",
+     "to work"
+    ]
+   ],
+   "none": [
+    "office",
+    "after",
+    "future",
+    "years",
+    "relocat*",
+    "why",
+    "next",
+    "long term",
+    "if you leave"
+   ],
+   "max_words": 16,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "how_heard",
+   "all": [
+    [
+     "how did you",
+     "how have you",
+     "where did you"
+    ],
+    [
+     "hear about",
+     "first hear about",
+     "heard about",
+     "learn about",
+     "first learn about",
+     "find out about",
+     "hear of"
+    ],
+    [
+     "us",
+     "{company}",
+     "this job",
+     "this role",
+     "this position",
+     "this opportunity",
+     "this opening",
+     "the job",
+     "the role",
+     "the position",
+     "our company",
+     "job opening"
+    ]
+   ],
+   "none": [
+    "why",
+    "product",
+    "products",
+    "what",
+    "who",
+    "if",
+    "tell us",
+    "name of"
+   ],
+   "max_words": 16,
+   "correct": 16,
+   "wrong": 0
+  },
+  {
+   "meaning": "prior_employment",
+   "all": [
+    [
+     "have you ever",
+     "have you previously",
+     "have you"
+    ],
+    [
+     "worked for {company}",
+     "worked at {company}",
+     "been employed by {company}",
+     "been employed at {company}",
+     "worked with {company}",
+     "employed by {company}",
+     "employed at {company}",
+     "worked for us",
+     "worked here"
+    ]
+   ],
+   "none": [
+    "interview*",
+    "applied",
+    "apply",
+    "competitor*",
+    "client*",
+    "customer*",
+    "partner*",
+    "vendor*",
+    "product*",
+    "relative*",
+    "family",
+    "friend*",
+    "anyone",
+    "someone",
+    "when",
+    "why",
+    "contractor",
+    "intern",
+    "how",
+    "similar",
+    "or",
+    "on",
+    "worked with {company}"
+   ],
+   "max_words": 14,
+   "correct": 6,
+   "wrong": 0
+  },
+  {
+   "meaning": "prior_employment",
+   "all": [
+    [
+     "did you previously work",
+     "did you ever work",
+     "have you previously worked",
+     "have you ever worked",
+     "have you worked"
+    ],
+    [
+     "for {company}",
+     "at {company}",
+     "for our company",
+     "at our company",
+     "for this company",
+     "at this company"
+    ]
+   ],
+   "none": [
+    "interview*",
+    "applied",
+    "apply",
+    "competitor*",
+    "client*",
+    "customer*",
+    "partner*",
+    "vendor*",
+    "product*",
+    "relative*",
+    "family",
+    "friend*",
+    "anyone",
+    "someone",
+    "when",
+    "why",
+    "how",
+    "similar",
+    "with",
+    "on"
+   ],
+   "max_words": 16,
+   "correct": 8,
+   "wrong": 0
+  },
+  {
+   "meaning": "prior_interview",
+   "all": [
+    [
+     "have you ever",
+     "have you previously",
+     "have you"
+    ],
+    [
+     "interviewed at {company}",
+     "interviewed with {company}",
+     "interviewed for {company}",
+     "interviewed with us",
+     "interviewed here",
+     "been interviewed by {company}",
+     "interviewed at our company",
+     "interviewed with our company"
+    ]
+   ],
+   "none": [
+    "worked",
+    "employed",
+    "applied",
+    "apply",
+    "when",
+    "why",
+    "how",
+    "competitor*",
+    "customer*",
+    "candidates",
+    "users",
+    "anyone",
+    "someone"
+   ],
+   "max_words": 16,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "prior_interview",
+   "all": [
+    [
+     "have you ever interviewed",
+     "have you previously interviewed",
+     "have you interviewed",
+     "did you previously interview",
+     "did you ever interview"
+    ],
+    [
+     "at {company}",
+     "with {company}",
+     "with us",
+     "for {company}",
+     "at this company",
+     "with this company",
+     "at our company"
+    ]
+   ],
+   "none": [
+    "worked",
+    "employed",
+    "applied",
+    "apply",
+    "when",
+    "why",
+    "how",
+    "competitor*",
+    "customer*",
+    "candidates",
+    "users",
+    "anyone",
+    "someone"
+   ],
+   "max_words": 18,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "product_user",
+   "all": [
+    [
+     "have you used",
+     "have you ever used",
+     "have you previously used",
+     "have you tried",
+     "have you ever tried"
+    ],
+    [
+     "used {company}",
+     "tried {company}",
+     "{company} before",
+     "{company} product",
+     "{company} products",
+     "our product",
+     "our products",
+     "our app",
+     "our platform"
+    ]
+   ],
+   "none": [
+    "how",
+    "why",
+    "what",
+    "which",
+    "describe",
+    "tell us",
+    "competitor*",
+    "similar",
+    "api",
+    "built",
+    "or",
+    "other",
+    "if",
+    "tools like",
+    "such as"
+   ],
+   "max_words": 12,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "additional_info",
+   "all": [
+    [
+     "additional information",
+     "additional comments",
+     "additional info",
+     "additional notes",
+     "other comments",
+     "further information",
+     "any other information"
+    ]
+   ],
+   "none": [
+    "accommodat*",
+    "disab*",
+    "why",
+    "if yes",
+    "if you answered",
+    "if no",
+    "salary",
+    "visa",
+    "sponsor*",
+    "about our",
+    "about the",
+    "contact you",
+    "contact",
+    "conviction*",
+    "criminal",
+    "link*",
+    "require*",
+    "how",
+    "conflict*",
+    "receive",
+    "request",
+    "education",
+    "gap*",
+    "referr*",
+    "relocat*"
+   ],
+   "max_words": 12,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "why_company",
+   "all": [
+    [
+     "why do you want",
+     "why would you like",
+     "why are you interested",
+     "why do you wish"
+    ],
+    [
+     "to work at {company}",
+     "to work for {company}",
+     "to join {company}",
+     "in joining {company}",
+     "in working at {company}",
+     "in working for {company}",
+     "to work with {company}",
+     "to work with us",
+     "to join us",
+     "to work here",
+     "interested in {company}",
+     "in working with us",
+     "in joining us"
+    ]
+   ],
+   "none": [
+    "role",
+    "position",
+    "job",
+    "leave",
+    "leaving",
+    "team",
+    "or",
+    "product",
+    "how"
+   ],
+   "max_words": 16,
+   "correct": 1,
+   "wrong": 0
+  },
+  {
+   "meaning": "why_company",
+   "all": [
+    [
+     "why {company}",
+     "why us",
+     "why our company"
+    ]
+   ],
+   "none": [
+    "role",
+    "position",
+    "job",
+    "leave",
+    "leaving",
+    "left",
+    "team",
+    "and",
+    "product*",
+    "competitor*",
+    "customer*",
+    "is",
+    "should",
+    "how",
+    "did"
+   ],
+   "max_words": 4,
+   "correct": 1,
+   "wrong": 0
+  }
+ ],
+ "chosen_on": "questions_tuning.jsonl"
+}
