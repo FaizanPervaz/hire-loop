@@ -31,3 +31,9 @@ Fix: declare it `multiselect`.
 Run `20261223T185821Z-greenhouse-databricks-5bba` (raw log: `runs/20261223T185821Z-greenhouse-databricks-5bba.jsonl`). Screenshot: `005-wrong-legal-answer.png`.
 Cause: the second export-control question applies only if the first answer is not "None of the above". The hand-written values ticked "U.S. citizen" anyway. Every readback matched, so the run could not see it.
 Fix: tick "Not applicable". No automatic check catches this yet; it needs expected answers written down per job (spec §5).
+
+## 006 Form embedded in a company careers page stays hidden
+
+Run `20261223T190619Z-greenhouse-airbnb-8c4a` (raw log: `runs/20261223T190619Z-greenhouse-airbnb-8c4a.jsonl`). Screenshot, taken on a separate load of the same page: `006-embedded-form-hidden.png`.
+Cause: careers.airbnb.com embeds the Greenhouse form in `iframe#grnhse_iframe`, hidden until the "Application" tab is opened. The hand fill waits for a visible frame and does not open tabs, so it filled nothing.
+Fix: not fixed. The embedded `boards.greenhouse.io/embed` address of the same form fills without the careers page. Opening the tab, and an "Apply Now" button that the Submit guard refuses, belong to the step that reaches a form from a job page.
