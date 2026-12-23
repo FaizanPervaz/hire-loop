@@ -7,7 +7,9 @@ build/
 .pytest_cache/
 
 # Browser profiles
-profiles/
+profiles/*
+!profiles/test.json
+!profiles/resume.pdf
 browser-profiles/
 *-profile/
 
