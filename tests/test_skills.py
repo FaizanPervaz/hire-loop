@@ -167,3 +167,20 @@ def test_the_current_job_block_is_answered_by_its_ids(label, ident, expected):
                                           ("End date month*", "end-date-month-0")])
 def test_an_older_job_or_an_end_date_is_not_answered(label, ident):
     assert meanings.understand(education(label, ident), "Acme") == meanings.UNKNOWN
+
+
+@pytest.mark.parametrize("label, expected", [
+    ("Do you live in Mexico?", "no"), ("Do you currently reside in the US?", "yes"),
+    ("Are you currently located in Canada?", "no"),
+])
+def test_do_you_live_in_a_country_follows_the_profile_country(label, expected):
+    assert answer(label, "Yes", "No").canonical == expected
+
+
+@pytest.mark.parametrize("options, expected", [
+    ((), "San Francisco, California"), (("London", "San Francisco, CA"), "San Francisco, CA"),
+    (("London", "Remote"), None),
+])
+def test_work_location_is_offered_word_for_word(options, expected):
+    found = PROFILE.answer(Meaning("work_location"), JOB, "Work location", options)
+    assert getattr(found, "text", None) == expected

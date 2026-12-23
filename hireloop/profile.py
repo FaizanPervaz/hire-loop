@@ -65,6 +65,13 @@ class Profile:
             if not isinstance(value, bool) or meaning.polarity not in ("positive", "negative"):
                 return MissingFact(name)
             return _yes_no(value, meaning.polarity)
+        if name == "work_location" and meaning.country is None:
+            return self._first_offered(self.facts.get(name), options, ())
+        if name == "country_of_residence" and meaning.country is not None:
+            held = self.facts.get(name)
+            if not held or meaning.country in ("JOB", "SELECTED") or meaning.polarity not in ("positive", "negative"):
+                return MissingFact(f"residence in {meaning.country}")
+            return _yes_no(held == meaning.country, meaning.polarity)
         if name == "school":
             return self._first_offered(self.facts.get(name), options, _NOT_LISTED)
         if name == "citizenship" and meaning.country is not None:
