@@ -304,3 +304,40 @@ def pick(field: Field, answer: Answer, saved_options: dict | None = None) -> Opt
     found = [o for o in field.options
              if saved.get(normalise(o.label, "")) == answer.canonical or normalise(o.label, "") in wanted]
     return found[0] if len(found) == 1 else None
+
+
+# What the words after "yes" or "no" may claim, and the status facts that make each claim true.
+_NEED = r"(?:need|require)"
+_CLAIMS = [
+    (r"no restrictions?", lambda ok, now, later: ok and not now and not later),
+    (rf"(?:and )?(?:i )?(?:do not|will not) {_NEED} (?:visa )?sponsorship(?: now or in the future)?"
+     r"|without (?:visa )?sponsorship", lambda ok, now, later: not now and not later),
+    (rf"(?:but |and )?i (?:will )?{_NEED} (?:visa )?sponsorship now", lambda ok, now, later: now),
+    (rf"(?:but |and )?i will {_NEED} (?:visa )?sponsorship in the future", lambda ok, now, later: later),
+    (rf"(?:but |and )?(?:i (?:will )?{_NEED}|with) (?:visa )?sponsorship", lambda ok, now, later: now or later),
+    (r"i am (?:legally )?authori[sz]ed to work", lambda ok, now, later: ok),
+]
+
+
+def work_status_option(field: Field, answer: Answer, status: dict) -> Option | None:
+    """The one yes-or-no option of a work-status question that is wholly true, else None.
+
+    `status` is the profile's work status for the job's country. Words after a matching "yes"
+    or "no" that are not understood, or a status fact that is missing, give None.
+    """
+    facts = [status.get(name) for name in ("authorized", "needs_sponsorship_now", "needs_sponsorship_future")]
+    true = []
+    for option in field.options:
+        head = re.match(r"\s*(yes|no)\b[\s,.:;!\-–—]*(.*)", option.label, re.I | re.S)
+        if not head or head[1].lower() != answer.canonical:
+            continue
+        words = normalise(decode(head[2]).replace("’", "'").replace("n't", " not"), "")
+        if not words:
+            true.append(option)
+            continue
+        claim = next((holds for pattern, holds in _CLAIMS if re.fullmatch(pattern, words)), None)
+        if claim is None or None in facts:
+            return None
+        if claim(*facts):
+            true.append(option)
+    return true[0] if len(true) == 1 else None
