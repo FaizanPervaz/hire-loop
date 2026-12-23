@@ -7,7 +7,6 @@ build/
 .pytest_cache/
 
 # Browser profiles
-profiles/
 browser-profiles/
 *-profile/
 
