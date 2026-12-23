@@ -273,3 +273,15 @@ def test_the_job_offer_phrase_is_ignored_only_for_a_non_compete():
 ])
 def test_work_location_wordings(name, label):
     assert read(label).meaning == name
+
+
+@pytest.mark.parametrize("label", [
+    "I certify that I have read the information above.",
+    "I agree to complete the assessment.",
+])
+def test_a_truth_box_needs_both_a_truth_word_and_what_is_true(label):
+    assert _box(label, "truth_certification") == "unknown"
+
+
+def test_a_relocation_place_cannot_carry_a_second_promise():
+    assert read("Are you currently based in or willing to relocate to London and sign a bond?") == UNKNOWN
