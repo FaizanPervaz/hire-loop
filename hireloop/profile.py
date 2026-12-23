@@ -53,6 +53,8 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
+        if name in _COMPANY_LISTS and _COMPANY_LISTS[name] in self.facts:
+            return self._at_company(meaning, job, _COMPANY_LISTS[name])
         if name == "preferred_name":
             name = _name_part(label)
         if name in ("skill_experience", "skill_years"):
@@ -147,10 +149,33 @@ class Profile:
         option = skill_list.years_option(list(options), skill["years"])
         return _text(option) if option else MissingFact(f"no option for {skill['years']} years")
 
+    def _at_company(self, meaning: Meaning, job: Job, listed: str) -> Answer | MissingFact:
+        """Yes when this employer is on the list. No only when the list is complete and nothing comes near."""
+        company = _company_words(job.company_name or job.company)
+        if meaning.employer != "this" or meaning.polarity not in ("positive", "negative") or not company:
+            return MissingFact(f"{meaning.meaning} about that employer")
+        names = [_company_words(name) for name in self.facts[listed]]
+        if company in names:
+            return _yes_no(True, meaning.polarity)
+        near = any(set(company.split()) & set(name.split()) for name in names)
+        if self.facts.get(f"{listed}_complete") is True and not near:
+            return _yes_no(False, meaning.polarity)
+        return MissingFact(f"whether {job.company_name or job.company} is on the list")
+
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
         value = self.answer_book.get(f"{field_key}|{company}")
         return None if value is None else _text(value)
+
+
+# The meaning about one employer, and the list of companies it is looked up in.
+_COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
+                  "conflict_of_interest": "relative_companies"}
+_LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
+
+
+def _company_words(name: str) -> str:
+    return " ".join(re.sub(_LEGAL_FORMS, " ", normalise(name, "")).split())
 
 
 def _name_part(label: str) -> str:
