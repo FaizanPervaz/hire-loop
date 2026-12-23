@@ -137,3 +137,10 @@ def test_page_barrier_cancels_a_submit_the_guard_never_saw(controls, script):
 def test_captcha_challenge_is_detected_but_not_the_badge(controls, html, shown):
     controls.page.set_content(html)
     assert controls.captcha_shown() is shown
+
+
+def test_captcha_challenge_inside_an_embedded_form_is_detected(controls):
+    inner = "<iframe src='https://www.recaptcha.net/recaptcha/enterprise/bframe?k=x'></iframe>"
+    controls.page.set_content(f'<iframe id="emb" srcdoc="{inner}"></iframe>')
+    controls.page.wait_for_timeout(500)
+    assert controls.captcha_shown() is True
