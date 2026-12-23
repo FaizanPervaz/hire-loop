@@ -15,7 +15,7 @@
 | Seconds per run | [PENDING: C] | [PENDING: A] | [PENDING: A] | [PENDING: B] |
 | Wrong answers, all runs | [PENDING: C] | [PENDING: A] | [PENDING: A] | [PENDING: B] |
 
-*Similar job* means a company the agent has never seen; the 95% target is judged on that column only. *Completed* means every required field filled and read back correctly, no visible error, and Submit reached but **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A run that stops early is cheap but has not done the work, so **we count no saving for it**. Jobs that needed a person: [PENDING: A2, tokens summed over all their runs, number of answers].
+*Similar job* means a company the agent has never seen; the 95% target is judged on that column only. *Completed* means every required field filled and read back correctly, no visible error, and Submit reached but **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A run that stops early is cheap but has not done the work, so **we count no saving for it**. Where a person had to answer, the job ran again with those answers: [PENDING: A2, tokens summed over all runs of the job, answers used].
 
 **Not done in this version:** self-repair of broken fields, choosing the best method from past runs, record-and-replay, Lever, Ashby, Workday, and a test on links nobody had seen. We give no results for them.
 
@@ -45,7 +45,18 @@ On a new job it reads the form, looks up each question, works out the answer fro
 1. *Every call has a fixed price.* Our smallest call used 701 tokens. One trial first run used 3,473, so 95% less leaves 174 tokens, a quarter of the smallest possible call. A similar job must therefore make almost no calls at all.
 2. *About half of the forms ask something of their own.* On 13 of 25 forms a required question was special to that employer or unclear, such as "Do you have experience working with BPOs?". No memory of other companies answers that.
 
-Before the runs we forecast [PENDING: super's freeze decision: 82% with the compact call, or 30 to 54% without] fewer tokens on similar jobs if a person answers what the agent may not. Measured: [PENDING: A]. A direct API connection, without the command-line tool's fixed part, might bring this to about 93%. That is an estimate from two small calls; we did not have such a connection and did not test it.
+**Forecast and result.** Before the runs we wrote down: 30 to 54% fewer tokens on similar jobs, 1 of 5 jobs completed alone, no AI on exact repeats. Measured: [PENDING: A, B].
+
+**Read the saving with this in mind.** The first run also asks the AI about optional questions, because it is learning; similar runs leave unknown optional ones blank. That makes the first run larger and the saving look better. Optional questions sent in the first run: [PENDING: A]; left blank in the 4 similar runs: [PENDING: A].
+
+**The most promising next step** is a much shorter call that sends only the open questions, each with 5 possible meanings chosen without AI. We built and measured it on the questions our rules did not know, and did not use it, because it failed the limit we had set beforehand (at most 1 in 100 worse):
+
+| 59 questions sent to the AI | Right | Rightly "none of these" | No reading | Wrong | Tokens for a call with 4 questions |
+|---|---|---|---|---|---|
+| Our normal call | 32 | 6 | 3 | 18 | 2,023 |
+| Short call | 23 | 15 | 19 | 2 | 1,203 |
+
+It reads less, but it is wrong far less often, and what it cannot read goes to a person. ("Wrong" is strict: any of five parts differs, and neither call was shown the answer options.) With one question it used 864 tokens on average. We *forecast* about 82% fewer tokens with it, and about 93% over a direct API connection without the tool's fixed part. Neither is a result. *(`evidence/experiments/tiny_compare-20261223T221358980273Z.json`)*
 
 ## 3. How similar is similar enough?
 
@@ -106,7 +117,7 @@ We ran the AI-on-every-step agent once per job, so we cannot say whether its pat
 | AI every time | [PENDING: C] | [PENDING: C] | [PENDING: C] |
 | Our agent | [PENDING: A] | [PENDING: A] | [PENDING: A] |
 
-Only completed runs enter this table; jobs that needed a person are priced over all their runs and shown apart. The person's time is not priced. Calls went through a Claude subscription, so these are list-price equivalents, and no API bill was paid. Building the agent cost tokens too: the largest experiment, described in section 9, used 101,229.
+Only completed runs enter this table; jobs that needed a person are priced over all their runs and shown apart. The person's time is not priced. Calls went through a Claude subscription, so these are list-price equivalents, and no API bill was paid. Building the agent cost tokens too: the largest experiment, described in section 9, used 101,229, without counting the coding agents that wrote the software.
 
 ## 8. Roadmap
 
@@ -114,6 +125,7 @@ Only completed runs enter this table; jobs that needed a person are priced over 
 |---|---|---|
 | Week 1 | Repair one broken step and prove the next run is free | Not built (section 4) |
 | Week 1 | Let a person answer inside the run, without starting again | After a stop, the job has to run again from the beginning |
+| Week 1 | Improve the short AI call until it passes its limit | Too few right readings, 23 against 32 (section 2) |
 | Week 1 | Reach forms hidden behind a tab or button on the company's own page | One such page left the form hidden and nothing was filled (failure 006) |
 | Month 1 | Widen the meaning rules from new companies, each time tested on unseen ones | 11% of new wording understood |
 | Month 1 | Lever, Ashby, then Workday with the person signing in | Everything measured live is Greenhouse |
@@ -131,11 +143,11 @@ Only completed runs enter this table; jobs that needed a person are priced over 
 | Shared letters | 117 | 250 | 3 | 0 |
 | Our rules | 101 | 269 | 0 | 0 |
 
-Similarity finds *more* matches than our rules. We dropped it because it also answers wrongly, once on a legal question, and our rule fixed beforehand was "no wrong legal match". *(Threshold: `evidence/experiments/similarity-20261223T192021268378Z.json`)*
+Similarity finds *more* matches than our rules. We dropped it because it also answers wrongly, once on a legal question, and our rule fixed beforehand was "no wrong legal match". *(Threshold: `evidence/experiments/similarity-20261223T192021268378Z.json`; unseen questions and raw output: [PENDING: published by the tester after the runs].)*
 
 **Dropped 2: an apprentice.** The AI labelled 760 question wordings from 100 other companies once, and a small free model on our own machine learned from those labels. The labels were good: on our 267 questions the AI agreed with our own on 253. The small model was not. At its best it answered 13 of the 156 questions the rules did not know, 11 correctly and 2 wrongly, far from our limit of 1 wrong in 100, and only 1 of 25 forms no longer needed AI. Learning cost for this and a related trial: 101,229 tokens. *(`evidence/experiments/apprentice-20261223T195233661499Z.json`)*
 
-**Three real failures**, of those with screenshots, causes and fixes in `evidence/failures/failures.md`:
+**Three real failures.** Screenshots, causes and fixes for these and others are in `evidence/failures/failures.md`:
 
 1. **A wrong legal answer on a run that reported "ready"** (005). A follow-up export-control question was ticked when it did not apply. Every readback matched. That is why answers are now also checked against a sheet a tester writes beforehand.
 2. **Correct answers reported as failures** (003). We compared "Yes" with the page's full sentence. We now compare with the option actually offered.
@@ -145,9 +157,10 @@ Similarity finds *more* matches than our rules. We dropped it because it also an
 
 ## Limits and disclosure
 
-- **Trial runs before the final version:** 13 live runs at 13 companies, one AI call each (2,455 to 5,515 tokens). All 13 stopped for a person. We used them to find causes, not as results.
+- **Trial runs before the final version:** 13 live runs at 13 companies, one AI call each (2,455 to 5,515 tokens). All 13 stopped for a person. At a 14th company, a tester ran the same job three times: the first two runs completed, the second without AI, and the third failed because a dropdown was read as another kind of control (failure 008). We used all of these to find causes, not as results.
 - **Small samples:** 5 jobs, one first run, one round. Which company came first decides much of the saving. Even 5 of 5 would only support "about 57% or better", so we do not claim a higher success rate than the baseline.
 - **This will not always succeed.** CAPTCHAs, account sign-ups and email codes are passed to a person, never bypassed.
-- **Where the jobs came from:** picked by a rule fixed beforehand, from companies nobody had tuned on; not at random from LinkedIn. Forms with special questions were not swapped out.
+- **Where the jobs came from:** picked by a rule fixed beforehand, from companies nobody had tuned on; not at random from LinkedIn. No form was swapped for an easier one. Fingerprints of the job list and of the person's answers were published before the first run (`docs/experiments.md` §3).
+- **The helping person was a tester,** with answers written before the runs. [PENDING: A2, whether baseline help rounds were dropped.]
 - **Written by us, not learned by the agent:** the form reader, the list of meanings, the rules and the guard. **Learned:** site details, question wordings, option meanings.
 - **AI help:** AI coding agents (Claude Code) wrote most of the code, tests and this text, directed by the author. The applicant is fictional, and no application was submitted.
