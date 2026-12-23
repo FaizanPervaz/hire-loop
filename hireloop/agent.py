@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, meanings, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
@@ -158,6 +158,16 @@ def listed_job(page, job: Job) -> tuple[str, str]:
         return "", ""
     description = re.sub(r"<[^>]+>", "\n", html.unescape(str(data.get("content") or "")))
     return str((data.get("location") or {}).get("name") or ""), description
+
+
+_US_NAMES = ("us", "usa", "united states", "united states of america")
+
+
+def posted_country(places: list[dict]) -> str | None:
+    """US when every place a posting names is in the US; else not stated."""
+    found = {("US" if normalise(p["country"], "") in _US_NAMES else None) if p["country"]
+             else country_of(p["text"]) for p in places}
+    return "US" if found == {"US"} else None
 
 
 def canonical_of(label: str) -> str:
@@ -309,6 +319,11 @@ class Run:
         except PlaywrightTimeout:  # a job page with no form on it yet
             pass
         self.page.wait_for_timeout(2000)
+        banner = cookies.dismiss(self.page, self.controls)
+        if banner:
+            self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
+                           detail={"result": banner}, ok=banner != "left", ms=0)
+        posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
         self.reach_form()
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
@@ -321,15 +336,19 @@ class Run:
         name = re.search(r" at (.+?)\s*$", frame.title() or "")
         location = frame.locator(".job__location")
         listed, description = listed_job(self.page, job)
-        country = country_of(location.first.inner_text() if location.count() else listed)
+        place = location.first.inner_text() if location.count() else listed
+        country = country_of(place)
+        posted = posted or posting.read(frame)
+        if posted and posted["places"]:  # the posting's own data comes first
+            country = posted_country(posted["places"])
+            place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
-        place = location.first.inner_text() if location.count() else listed
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         return replace(job, url=self.url, country=country,
-                       company_name=name[1] if name else job.company), frame
+                       company_name=(posted or {}).get("company") or (name[1] if name else job.company)), frame
 
     def check_wall(self) -> None:
         if self.controls.captcha_shown():
@@ -455,8 +474,17 @@ class Run:
             return booked, "answer_book"
         if meaning.meaning == "unknown":
             return None, "skip"
+        if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
+            return None, "skip"  # no right to work there is on file: the person says
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
         return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
+
+    def may_relocate(self, job: Job, label: str, meaning: Meaning) -> bool:
+        """Only where the profile has a work status; a place we cannot put in a country is not one."""
+        if (meaning.country or job.country) not in self.profile.work_status and meaning.country != "JOB":
+            return False
+        named = re.search(r"(?i:relocat\w*)[^?.]*?\bto (?:the )?([A-Z][\w'-]*(?:[ ,]+[A-Z][\w'-]*)*)", label)
+        return not named or meaning.country is not None or country_of(named[1]) in self.profile.work_status
 
     def choose(self, job: Job, field, meaning: Meaning, answer, saved: dict, method: str | None = None):
         """The one offered option for this answer, or None.
@@ -558,9 +586,10 @@ class Run:
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
             return str(expected).replace(" ", "").endswith(actual), actual
-        if field.locators and field.locators[0].value == "phone":
-            digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
-            return len(digits) >= 10 and wanted.endswith(digits), actual
+        digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
+        if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str):
+            short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
+            return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
         if isinstance(actual, list) and not isinstance(expected, list):
             return expected in actual, actual
         return actual == expected, actual
