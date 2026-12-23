@@ -183,3 +183,14 @@ def test_rollback_points_back_and_deletes_nothing(tmp_path):
     for bad in (9, 0, -1):
         with pytest.raises(cache.CacheError):
             cache.rollback(tmp_path, bad)
+
+
+def test_the_cache_command_shows_and_rolls_back(tmp_path, capsys):
+    from hireloop.cli import main
+    learned(tmp_path)
+    learned(tmp_path, SPONSOR)
+    assert main(["cache", "rollback", "1", "--cache", str(tmp_path)]) == 0
+    assert "version 1: " in capsys.readouterr().out
+    assert main(["cache", "rollback", "7", "--cache", str(tmp_path)]) == 1
+    (tmp_path / "CURRENT").write_text("x")
+    assert main(["cache", "show", "--cache", str(tmp_path)]) == 1
