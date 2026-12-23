@@ -174,6 +174,8 @@ class Baseline(Run):
 
     def next_page(self) -> str:
         self.recheck()
+        self.pages_filled = self.pages_filled and not self.empty_required()
+        self.must_hold.clear()
         filled = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame)["required_filled"]
         button = self.controls.scope(self.frame).get_by_role("button", name="Next", exact=True).or_(
             self.controls.scope(self.frame).get_by_role("button", name="Continue", exact=True))
@@ -262,6 +264,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
         log.write("error", message=reason)
     if agent and job:
         lost = ""
+        empty = agent.empty_required()  # before the last reading forgets what was filled
         try:
             lost = agent.recheck()
         except Exception as failure:
@@ -269,13 +272,14 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators,
                                   list(agent.results.values()), agent.frame)
-        judged["required_filled"] = judged["required_filled"] and agent.pages_filled
+        judged["required_filled"] = judged["required_filled"] and agent.pages_filled and not empty
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
             if lost:
                 reason = f"lost after filling: {lost}"[:300]
+        judged["required_unknown"] = sum(field.unsure for field in empty)
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
             page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)

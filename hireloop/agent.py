@@ -267,6 +267,7 @@ class Run:
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
+        self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
              field=None):
@@ -370,6 +371,7 @@ class Run:
             fields.append(field)
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
+        self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
         return fields
 
     def options_or_skip(self, job: Job, field):
@@ -887,6 +889,12 @@ class Run:
             self.person.save(field, job.company, text)
         return True
 
+    def empty_required(self) -> list:
+        """The fields that must hold something and do not. The page's own attributes are not the only signs."""
+        held = {(entry[0].key, entry[0].occurrence) for entry in self.filled.values()}
+        return [field for place, field in self.must_hold.items()
+                if place not in held and not self.holds_something(field)]
+
     def check_kept(self) -> dict:
         """Read every filled field again, now: key -> whether it still holds what was filled.
 
@@ -1112,11 +1120,18 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame)
         if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
             judged = {name: False for name in judged}
+        empty = agent.empty_required()
+        judged["required_filled"] = judged["required_filled"] and not empty
+        judged["ok"] = all(value for name, value in judged.items() if name != "ok")
+        unknown = sum(field.unsure for field in empty)
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
             if lost:
                 reason = f"lost after filling: {lost}"[:300]
+        judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
+        if unknown and reason:
+            reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
             if not agent.helped:  # a picture would hold what the person typed
