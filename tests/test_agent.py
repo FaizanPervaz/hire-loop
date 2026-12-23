@@ -67,7 +67,7 @@ def test_a_required_question_with_no_answer_stops_for_a_person(page, calls, tmp_
 
 
 VISA = """<label for="question_3">Sponsorship zorp?</label>
-  <select id="question_3"><option value="">Choose</option><option value="1">Yes</option><option value="0">No</option></select>
+  <select id="question_3" REQUIRED><option value="">Choose</option><option value="1">Yes</option><option value="0">No</option></select>
   <button>Submit application</button>"""
 
 
@@ -86,7 +86,7 @@ def test_a_work_status_meaning_from_the_ai_alone_stops_unanswered_and_unsaved(pa
 
     monkeypatch.setattr(agent.ai, "ask", ask)
     monkeypatch.setattr(agent.meanings, "guard", lambda field, proposed: proposed)
-    serve(page, FORM.replace("<button>Submit application</button>", VISA))
+    serve(page, FORM.replace("<button>Submit application</button>", VISA.replace("REQUIRED", "required")))
     end = apply(page, "acme", tmp_path)
     assert end["outcome"] == "needs_person" and "Sponsorship zorp?" in end["reason"]
     assert page.locator("#question_3").input_value() == ""
@@ -99,3 +99,26 @@ def test_the_same_kind_of_question_matched_by_a_rule_is_filled(page, calls, tmp_
     assert end["outcome"] == "ready"
     assert page.locator("#question_1").input_value() == "1"
     assert not any("legally authorized" in prompt for prompt in calls)
+
+
+def test_an_optional_work_status_question_from_the_ai_is_left_blank_and_not_asked_again(page, monkeypatch, tmp_path):
+    reading = {"meaning": "needs_sponsorship", "country": "JOB", "when": "now_or_future", "polarity": "positive"}
+    asked = []
+
+    def ask(**kwargs):
+        questions = json.loads(kwargs["prompt"])["questions"]
+        asked.append([q["label"] for q in questions])
+        return {"answers": [{"n": q["n"], "options": {"Yes": "yes", "No": "no"},
+                             "meaning": reading if "zorp?" in q["label"] else {"meaning": "unknown"}}
+                            for q in questions]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    monkeypatch.setattr(agent.meanings, "guard", lambda field, proposed: proposed)
+    optional = VISA.replace(" REQUIRED", "")
+    serve(page, FORM.replace("<button>Submit application</button>", optional))
+    first = apply(page, "acme", tmp_path)
+    assert (first["outcome"], first["reason"]) == ("ready", None)
+    assert page.locator("#question_3").input_value() == ""
+    second = apply(page, "globex", tmp_path, no_ai=True)
+    assert (second["outcome"], second["reason"]) == ("ready", None)
+    assert len(asked) == 1
