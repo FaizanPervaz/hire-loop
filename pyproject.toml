@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hireloop"
+version = "0.1.0"
+description = "Learn a job application form once, repeat it almost free."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["playwright==1.66.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+include = ["hireloop*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
