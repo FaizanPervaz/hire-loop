@@ -153,3 +153,67 @@ def test_a_saved_answer_is_used_without_asking(page, calls, tmp_path):
     assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
     assert [q.field.label for q in person.batches[0]] == ["Zorp preference*", "I accept the arbitration agreement.*"]
     assert page.locator("#q2").input_value() == "2"
+
+
+@pytest.mark.parametrize("location, country", [
+    ("New York City; San Francisco, CA; Austin; Seattle", "US"),
+    ("New York City; Gurugram Zorp; Seattle", None),
+    ("Atlanta, GA or Remote - United States", "US"),
+    ("London", None), ("Toronto, ON, CA", None), ("United States; Canada", None), ("", None), ("Remote", None),
+    ("Dublin, CA", None), ("London, United Kingdom", None),
+])
+def test_a_job_country_needs_every_place_recognised(location, country):
+    assert agent.country_of(location) == country
+
+
+FOLLOW_UP = "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:"
+
+
+@pytest.mark.parametrize("label, earlier, applies", [
+    (FOLLOW_UP, "LinkedIn", False), (FOLLOW_UP, "Other", True), (FOLLOW_UP, "MongoDB Event", True),
+    (FOLLOW_UP, None, False), ('If you answered "Yes" to the above question, please explain', "Yes", True),
+    ('If you answered "Yes" to the above question, please explain', "No", False),
+    ("If you selected a response other than \u201cnone of the above,\u201d please confirm", "none of the above", False),
+    ("If you selected 'Other' for where you learned about us, please share details.", "Other", True),
+    ("Anything else? If you like, tell us.", "Other", None),
+])
+def test_a_follow_up_box_needs_an_answer_it_names(label, earlier, applies):
+    assert agent.follow_up_applies(label, earlier, "MongoDB") is applies
+
+
+SPECIFY = """<label for="f1">Zorp preference*</label><input id="f1" required>
+  <label for="f2">If you answered Quux or Other, please specify REQ</label><input id="f2" ATTR>"""
+
+
+@pytest.mark.parametrize("first, ready, asked", [("Quux", True, 2), ("Blue", True, 1)])
+def test_an_optional_or_unmet_follow_up_box(page, calls, tmp_path, first, ready, asked):
+    body = SPECIFY.replace("REQ", "").replace("ATTR", "")
+    serve(page, FORM.replace('<label for="question_2">Zorp preference</label><input id="question_2">', body))
+    person = Person(lambda q: first)
+    end = apply(page, "acme", tmp_path, person=person)
+    assert (end["outcome"] == "ready") is ready
+    assert page.locator("#f2").input_value() == ""
+
+
+def test_a_required_follow_up_box_that_is_not_named_is_asked(page, calls, tmp_path):
+    body = SPECIFY.replace("REQ", "*").replace("ATTR", "required")
+    serve(page, FORM.replace('<label for="question_2">Zorp preference</label><input id="question_2">', body))
+    person = Person(lambda q: "Blue" if q.field.label.startswith("Zorp") else "typed by me")
+    assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
+    assert [q.field.label[:6] for batch in person.batches for q in batch] == ["Zorp p", "If you"]
+    assert page.locator("#f2").input_value() == "typed by me"
+
+
+@pytest.mark.parametrize("picked, filled", [("US", "0"), ("other / not sure", "")])
+def test_an_unknown_job_country_is_asked_once(page, calls, tmp_path, monkeypatch, picked, filled):
+    monkeypatch.setattr(agent, "country_of", lambda location: None)
+    question = """<label for="s1">Will you now or in the future require visa sponsorship?*</label>
+      <select id="s1" required><option value="">Choose</option><option value="1">Yes</option>
+      <option value="0">No</option></select>"""
+    serve(page, FORM.replace('<label for="question_2">Zorp preference</label><input id="question_2">', question))
+    person = Person(lambda q: next((o for o in q.field.options if o.label == picked), None)
+                    if q.field.key == "job country" else None)
+    end = apply(page, "acme", tmp_path, person=person)
+    assert [q.field.key for batch in person.batches for q in batch].count("job country") == 1
+    assert page.locator("#s1").input_value() == filled
+    assert (end["outcome"] == "ready") is (filled == "0")

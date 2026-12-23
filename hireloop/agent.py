@@ -16,7 +16,7 @@ from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
 from hireloop.text import normalise, refers_back
-from hireloop.types import IN_BROWSER, Answer, Job, Meaning, Option, Question
+from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
               "myworkdayjobs.com": "workday"}
@@ -88,15 +88,50 @@ def job_of(url: str) -> Job:
     return Job(url=url, site_type=site, company=company, job_id=job_id, country=None, company_name=company)
 
 
-def country_of(location: str) -> str | None:
-    """US when every listed place says so; otherwise not stated.
+# "CA" is left out: in "Toronto, ON, CA" it is Canada. Cities: large ones that name no other country's large city.
+_US_STATES = ("AL AK AZ AR CO CT DC FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY "
+              "OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY").split() + ["California", "New York", "Washington", "Texas"]
+_US_CITIES = frozenset((
+    "new york", "new york city", "nyc", "san francisco", "los angeles", "chicago", "seattle", "boston", "austin",
+    "denver", "atlanta", "washington", "washington dc", "san diego", "philadelphia", "houston", "dallas", "miami",
+    "pittsburgh", "san jose", "palo alto", "mountain view", "menlo park", "sunnyvale",
+))
+_STATE_SUFFIX = re.compile(rf"^[^,]+, (?:{'|'.join(_US_STATES)})$")
 
-    "CA" alone is never read as California: in "Toronto, ON, CA" it is Canada.
-    """
-    states = r"(?:AL|AK|AZ|AR|CO|CT|DC|FL|GA|IL|MA|MD|MI|MN|NC|NJ|NV|NY|OH|OR|PA|TX|UT|VA|WA|California|New York|Washington|Texas)"
-    places = [p.strip() for p in location.split(";") if p.strip()]
-    us = re.compile(rf"(?:\bUnited States|\bUSA?)$|^[^,]+, {states}$")
-    return "US" if places and all(us.search(p) for p in places) else None
+
+def _country_of_place(place: str) -> str | None:
+    """The one country a listed place is in, or None when it is not recognised."""
+    named = meanings._named(place)
+    if named:
+        return named.pop() if len(named) == 1 else None
+    if _STATE_SUFFIX.match(place):
+        return "US"
+    city = re.sub(r", (?:CA|California)$", "", place)
+    return "US" if normalise(city, "") in _US_CITIES else None
+
+
+def country_of(location: str) -> str | None:
+    """US when every listed place is in the US; anything else means not stated."""
+    places = [p.strip() for p in re.split(r"[;|]| or ", location) if p.strip()]
+    found = {_country_of_place(place) for place in places}
+    return "US" if found == {"US"} else None
+
+
+# A box that asks for more only after certain answers to the question before it.
+_FOLLOW_UP = re.compile(r"^\s*if you (?:have )?(?:answered|selected|chose|chosen|checked|picked)\b(.*?)(?:\bplease\b|$)",
+                        re.I | re.S)
+_INVERTED = re.compile(r"\b(?:other than|not|none|except|anything but)\b|n['’]t\b", re.I)
+
+
+def follow_up_applies(label: str, earlier: str | None, company: str) -> bool | None:
+    """None when the label is no follow-up box; else whether the earlier answer is one it names."""
+    found = _FOLLOW_UP.match(label)
+    if not found:
+        return None
+    if not earlier or _INVERTED.search(found[1]):
+        return False
+    named, answer = normalise(found[1], company), normalise(earlier, company)
+    return bool(answer) and f" {answer} " in f" {named} "
 
 
 def listed_location(page, job: Job) -> str:
@@ -147,6 +182,9 @@ class Run:
         self.person, self.helped = person, False
         self.waiting: list[Question] = []  # not yet put to the person
         self.left: list[Question] = []  # put to the person and still open
+        self.before: dict = {}  # (key, occurrence) -> the field above it on the page
+        self.given: dict = {}  # (key, occurrence) -> what was filled there
+        self.country_asked = False
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
@@ -197,6 +235,8 @@ class Run:
             if field.context is None and refers_back(field.label) and fields:
                 field = replace(field, context=fields[-1].key)
             fields.append(field)
+        for above, below in zip(fields, fields[1:]):
+            self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         return fields
 
     def list_options(self, job: Job, field):
@@ -434,6 +474,9 @@ class Run:
                         found[index] = (known, method, level, options)
                         self.remember(job, field, known, options)
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
+            if self.person and not self.country_asked and job.country is None and any(
+                    m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
+                job = self.ask_country(job)
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
@@ -446,6 +489,23 @@ class Run:
                       for country, status in self.profile.work_status.items()
                       for name, value in status.items()) if meaning.meaning in WORK_STATUS else ()
         self.waiting.append(Question(field, why, may_save, facts))
+
+    def ask_country(self, job: Job) -> Job:
+        """Ask once which country the job is in. Used for this run only, never saved."""
+        self.country_asked = True
+        options = tuple(Option(code) for code in sorted(self.profile.work_status)) + (Option("other / not sure"),)
+        field = Field(key="job country", label="Which country is this job in?", control="select", required=True,
+                      options=options)
+        started = time.monotonic()
+        replies = list(self.person.ask([Question(field, "the page does not say, and a work question depends on it",
+                                                 False)]))
+        self.helped = True
+        self.log.write("human_help", reason="asked the job country",
+                       waited_ms=int((time.monotonic() - started) * 1000))
+        reply = replies[0] if replies else None
+        if isinstance(reply, Option) and reply.label in self.profile.work_status:
+            return replace(job, country=reply.label)
+        return job
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -530,6 +590,7 @@ class Run:
         if not ok:
             return False
         self.readbacks.append(True)
+        self.given[(field.key, field.occurrence)] = text
         self.step("answer", field.key, "person", field=field)
         shown = text if question.may_save else "your answer"  # anything else is written to no file
         self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "expected": shown}, field=field)
@@ -558,6 +619,13 @@ class Run:
                 return
             # Left blank, which states nothing; the cache keeps it as unknown so it is not paid for again.
             self.step("answer", field.key, "skip", ok=False, detail={"why": "work status read only by the AI"}, field=field)
+            return
+        place = (field.key, field.occurrence)
+        earlier = self.given.get(self.before.get(place))
+        if follow_up_applies(field.label, earlier, job.company_name) is False:
+            self.step("answer", field.key, "skip", ok=False, detail={"why": "follow-up not asked for"}, field=field)
+            if field.required:
+                self.leave_open(field, meaning, "follow-up box: the answer above does not clearly ask for it")
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
@@ -590,6 +658,7 @@ class Run:
         else:
             self.readbacks.append(ok)
         if ok:
+            self.given[place] = option.label if option else answer.text
             self.seen.append((field, meaning))
             self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
