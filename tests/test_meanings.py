@@ -162,3 +162,22 @@ def test_two_fitting_meanings_are_unknown(monkeypatch):
 def test_a_rule_that_reads_two_countries_proposes_nothing():
     f = field("Are you authorized to work in the US without sponsorship in Canada?")
     assert understand(f, "acme", guarded=False) == UNKNOWN
+
+
+@pytest.mark.parametrize("label,expected", [
+    ("Are you legally authorised to work full-time in the country where this job is based?", auth()),
+    ("Are you authorized to work lawfully in the United States for Acme?", auth("US")),
+    ("Do you now, or will you in the future, require immigration sponsorship to work at Acme?", sponsor()),
+    ("Will you now or in the future require company sponsorship to retain or extend your work authorization "
+     "in the country where the job is located?", sponsor()),
+    ("Will you require Acme's sponsorship to continue or extend your work authorization status?", sponsor()),
+    ("Have you previously been employed at Acme for any length of time?",
+     Meaning("prior_employment", None, "past", "positive", "this")),
+    ("Do you currently or have you previously worked for Acme?",
+     Meaning("prior_employment", None, "past", "positive", "this")),
+    ("Do you live in Mexico?", Meaning("country_of_residence", "MX", None, "positive", None)),
+    ("How did you hear about this role? (Please select all that apply)", Meaning("how_heard")),
+    ("Most Recent Employer", Meaning("current_company")),
+])
+def test_wordings_seen_in_the_tuning_set(label, expected):
+    assert read(label) == expected

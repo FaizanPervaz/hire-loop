@@ -54,9 +54,11 @@ def _named(text: str) -> set[str]:
 # --- rules -----------------------------------------------------------------
 
 _CO = r"\{company\}"
-_JOB_REF = (r"(?:(?:country|location) (?:in which|where) (?:this|the) (?:job|role|position) is (?:located|based)"
+_JOB_REF = (r"(?:(?:country|location) (?:in which|where) (?:this|the) (?:job|role|position) is (?:located|based|listed)"
+            r"|country (?:in which|for which) (?:you are applying(?: for a position)?|you applied)"
+            r"|country in which the job you re applying for is located"
             r"|country of employment|(?:country|location) of (?:this|the) (?:job|role|position)"
-            r"|this (?:country|location))")
+            r"|stated location of (?:this|the) role|this (?:country|location))")
 _SELECTED_REF = (r"(?:location|country|countries) (?:that )?(?:you (?:have )?)?selected"
                  r"(?: above| (?:in )+(?:your |the )?(?:previous|prior|last) (?:response|question|answer))?")
 
@@ -67,16 +69,18 @@ def _place(n: int, words: str = "in|within") -> str:
 
 
 _AUTH = (r"(?:(?:are you|will you be) (?:legally )?(?:authorized|authorised|eligible|entitled|permitted|legally able)"
-         rf" to (?:legally |lawfully )?work(?: for {_CO})?"
+         rf" to (?:legally |lawfully )?work(?: lawfully| full time)?(?: for {_CO})?"
          r"|do you have (?:the |a )?(?:legal )?(?:right|authorization|authorisation) to work)")
-_KIND_OF = r"(?:(?:visa|immigration|employment|employer|work) )*"
+_KIND_OF = r"(?:(?:visa|immigration|employment|employer|company|work) )*"
 _ASK = r"(?:will|do|would) you (?:require|need)"
+_KEEP = (r"(?: (?:or other employer assistance )?to (?:retain|obtain|continue|extend|maintain)"
+         r"(?: (?:or )?(?:extend|maintain))* (?:your )?(?:work authorization(?: status)?|authorization to work))?")
 _LEGAL = {
-    "work_authorized": [_AUTH + _place(1)],
+    "work_authorized": [_AUTH + _place(1) + rf"(?: for (?:our company|{_CO}))?"],
     "needs_sponsorship": [
-        rf"{_ASK} {_KIND_OF}sponsorship(?: from {_CO})?"
-        r"(?: for (?:a |an )?(?:work |employment )?(?:visa|permit|authorization)(?: status)?)?"
-        r"(?: to work)?" + _place(1, "in|within|for"),
+        rf"{_ASK} (?:{_CO} s )?{_KIND_OF}sponsorship(?: from {_CO})?" + _KEEP +
+        r"(?: for (?:a |an )?(?:work |employment )?(?:visa|permit|authorization|work authorization)(?: status)?)?"
+        rf"(?: to (?:legally )?work(?: (?:at|for) {_CO})?)?" + _place(1, "in|within|for"),
         rf"{_ASK} {_CO} to sponsor (?:you )?(?:for )?(?:a |an )?(?:work |employment )?(?:visa|permit)"
         + _place(1, "in|within|for"),
     ],
@@ -85,29 +89,36 @@ _LEGAL = {
         + _place(2),
     ],
 }
+_HEARD = rf"(?:us|{_CO}|this (?:job|role|position|opportunity))"
+_WORKED = (rf"(?:been employed (?:by|at)|worked (?:for|at)) {_CO}"
+           r"(?: before| in the past| in any capacity| for any length of time)?")
 _PLAIN = {
-    "first_name": r"(?:legal )?(?:first|given) name",
+    "first_name": r"(?:what is your )?(?:legal )?(?:first|given) name",
     "last_name": r"(?:legal )?(?:last|family) name|(?:legal )?surname",
     "full_name": r"(?:full )?(?:legal )?name",
-    "preferred_name": r"(?:what is your )?preferred (?:first )?name",
+    "preferred_name": r"(?:what is your )?preferred (?:first |last |full )?name",
     "email": r"email(?: address)?",
     "phone": r"phone(?: number)?",
+    "postal_code": r"(?:zip|postal) code|what is the zip code of your primary residence",
     "current_location": r"(?:current )?location(?: city)?|where are you (?:currently )?(?:located|based)",
-    "country_of_residence": r"country of residence|(?:what|which) country do you (?:currently )?(?:reside|live) in"
+    "country_of_residence": r"(?:current )?country of residence|what is your current country of residence"
+                            r"|(?:what|which) country (?:do you (?:currently )?(?:reside|live) in|are you based in)"
                             r"|(?:please )?select the country where you (?:currently )?(?:reside|live)",
     "linkedin": r"linkedin(?: profile| url| profile url)?",
     "github": r"github(?: profile| url| profile url)?",
-    "website": r"(?:personal )?(?:website|portfolio)(?: url)?",
+    "website": r"(?:personal )?website(?: url)?",
     "resume": r"resume(?: cv)?|cv",
     "cover_letter": r"cover letter",
-    "current_company": r"current (?:company|employer)",
+    "current_company": r"(?:current|most recent) (?:company|employer)",
     "current_title": r"current (?:job )?title",
-    "how_heard": rf"how did you (?:first )?hear about (?:us|{_CO}|this (?:job|role|position|opportunity))",
-    "prior_employment": rf"have you (?:ever |previously )?(?:been employed (?:by|at)|worked (?:for|at)) {_CO}"
-                        r"(?: before| in the past)?",
+    "pronouns": r"(?:(?:what are|please share) your )?(?:personal |preferred |gender )*pronouns",
+    "how_heard": rf"(?:how|where) did you (?:first )?(?:hear|learn) about {_HEARD}(?: please select all that apply)?",
     "why_company": rf"why (?:{_CO}|do you want to (?:work (?:at|for)|join) {_CO})",
 }
-_PRIOR = {"prior_employment": Meaning("prior_employment", None, "past", "positive", "this")}
+_PRIOR = (rf"have you (?:ever |previously )?{_WORKED}"
+          rf"|(?:do you|are you) currently (?:or )?have you (?:ever |previously )?{_WORKED}")
+_RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:currently )?(?:live|reside) in)"
+                      r" (?:the )?xx([a-z][a-z])")
 
 
 def _rule_text(label: str, company: str) -> str:
@@ -120,7 +131,7 @@ def _rule_text(label: str, company: str) -> str:
 
 
 def _legal_candidates(text: str) -> list[Meaning]:
-    both = r"\b(?:now|currently) or (?:at any time )?in the future\b"
+    both = r"\b(?:now|currently) or (?:will you )?(?:at any time )?in the future\b"
     later = r"\bin the future\b"
     today = r"\b(?:now|currently)\b"
     when = None
@@ -151,8 +162,12 @@ def _legal_candidates(text: str) -> list[Meaning]:
 def propose(field: Field, company: str) -> list[Meaning]:
     """Every meaning a rule reads in the label. Unchecked: see `guard`."""
     text = _rule_text(field.label, company)
-    plain = [_PRIOR.get(name, Meaning(name)) for name, pattern in _PLAIN.items() if re.fullmatch(pattern, text)]
-    return plain + _legal_candidates(text)
+    found = [Meaning(name) for name, pattern in _PLAIN.items() if re.fullmatch(pattern, text)]
+    if re.fullmatch(_PRIOR, text):
+        found.append(Meaning("prior_employment", None, "past", "positive", "this"))
+    if resides := _RESIDES.fullmatch(text):
+        found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
+    return found + _legal_candidates(text)
 
 
 # --- guard -----------------------------------------------------------------
