@@ -19,40 +19,51 @@ SPONSORSHIP = "question_71584014"
 NONCOMPETE = "question_71584016"
 
 
-def _field(fields: list[dict], ident: str) -> dict:
-    return next(f for f in fields if f["id"] == ident)
+def _find(pages: list[list[dict]], ident: str) -> tuple[list[dict], dict]:
+    """The page holding a field, and the field, by the id it had before any change."""
+    return next((page, f) for page in pages for f in page if f.get("was", f["id"]) == ident)
+
+
+def _field(pages, ident: str) -> dict:
+    return _find(pages, ident)[1]
+
+
+def _new_id(field: dict, ident: str) -> None:
+    field.setdefault("was", field["id"])
+    field["id"] = ident
 
 
 def _rename_id(pages):
-    _field(pages[0], AUTHORIZED)["id"] = "q_work_permit"
+    _new_id(_field(pages, AUTHORIZED), "q_work_permit")
 
 
 def _rename(pages):
-    field = _field(pages[0], AUTHORIZED)
-    field["id"] = "q_work_permit"
-    field["label"] = "Is your right to take up this job already in place?"
+    _rename_id(pages)
+    _field(pages, AUTHORIZED)["label"] = "Is your right to take up this job already in place?"
 
 
 def _move(pages):
-    field = _field(pages[0], AUTHORIZED)
-    pages[0].remove(field)
+    page, field = _find(pages, AUTHORIZED)
+    page.remove(field)
     pages[0].insert(0, field)
 
 
 def _control(pages):
-    _field(pages[0], NONCOMPETE)["control"] = "radio"
+    _field(pages, NONCOMPETE)["control"] = "radio"
 
 
 def _extra_page(pages):
-    moved = [_field(pages[0], i) for i in (AUTHORIZED, SPONSORSHIP)]
-    for field in moved:
-        pages[0].remove(field)
+    moved = []
+    for ident in (AUTHORIZED, SPONSORSHIP):
+        page, field = _find(pages, ident)
+        page.remove(field)
+        moved.append(field)
     pages.append(moved)
 
 
 def _sponsorship(pages):
     # Same element, a different legal question: the old answer ("Yes") would be wrong.
-    field = _field(pages[0], AUTHORIZED)
+    field = _field(pages, AUTHORIZED)
     field["label"] = "Will you need visa sponsorship to work in the country where the job is located?"
     field["options"] = ["Yes", "No"]
 
@@ -63,7 +74,7 @@ def _add_field(pages):
 
 
 def _reword(pages):
-    _field(pages[0], HEARD)["label"] = "What first put this opening in front of you?"
+    _field(pages, HEARD)["label"] = "What first put this opening in front of you?"
 
 
 CHANGES = {
@@ -76,7 +87,7 @@ def build(changes=()) -> list[list[dict]]:
     """The fields of each page after applying ``changes`` in the order given."""
     data = json.loads((Path(__file__).with_name("form.json")).read_text(encoding="utf-8"))
     pages = [data["fields"]]
-    for name in changes:
+    for name in dict.fromkeys(changes):  # a change applies once
         CHANGES[name](pages)
     return pages
 
