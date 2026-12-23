@@ -1,0 +1,191 @@
+{
+ "company": "databricks",
+ "job_id": "8410762002",
+ "fields": [
+  {
+   "label": "First Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "first_name"
+    }
+   ],
+   "value": "Jordan"
+  },
+  {
+   "label": "Last Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "last_name"
+    }
+   ],
+   "value": "Sample"
+  },
+  {
+   "label": "Email",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "email"
+    }
+   ],
+   "value": "jordan.sample@example.com"
+  },
+  {
+   "label": "Country",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "country"
+    }
+   ],
+   "value": "United States",
+   "shows": "+1"
+  },
+  {
+   "label": "Phone",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "phone"
+    }
+   ],
+   "value": "(415) 555-0132"
+  },
+  {
+   "label": "Preferred First Name",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "preferred_name"
+    }
+   ],
+   "value": "Jordan"
+  },
+  {
+   "label": "Resume",
+   "control": "file",
+   "locators": [
+    {
+     "by": "id",
+     "value": "resume"
+    }
+   ]
+  },
+  {
+   "label": "AI project you are proud of",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_39559954002"
+    }
+   ],
+   "value": "Fictional test answer: a document search tool."
+  },
+  {
+   "label": "A failure deploying an LLM application",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_39559955002"
+    }
+   ],
+   "value": "Fictional test answer: retrieval returned stale pages."
+  },
+  {
+   "label": "Willing to travel to customers",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_39559956002"
+    }
+   ],
+   "value": "Yes"
+  },
+  {
+   "label": "Deployed an AI/ML system",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_39568858002"
+    }
+   ],
+   "value": "Yes"
+  },
+  {
+   "label": "LinkedIn Profile URL",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_35231670002"
+    }
+   ],
+   "value": "https://www.linkedin.com/in/jordan-sample-fictional"
+  },
+  {
+   "label": "GitHub Profile URL",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_39559957002"
+    }
+   ],
+   "value": "https://github.com/jordan-sample-fictional"
+  },
+  {
+   "label": "Legally authorized to work",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_35231672002"
+    }
+   ],
+   "value": "Yes"
+  },
+  {
+   "label": "Need sponsorship",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_35231673002"
+    }
+   ],
+   "value": "No"
+  },
+  {
+   "label": "Sanctions: none of the above",
+   "control": "checkbox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_35231676002[]_230412592002"
+    }
+   ]
+  },
+  {
+   "label": "Export control: not applicable",
+   "control": "checkbox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_35231677002[]_230412601002"
+    }
+   ]
+  }
+ ]
+}

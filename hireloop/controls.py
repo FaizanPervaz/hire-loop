@@ -17,6 +17,8 @@ SUBMIT_BARRIER = """
 })();
 """
 
+_CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
+
 _SUBMITS = re.compile(r"\b(submit|send|apply)\b", re.I)
 _NEXT = re.compile(r"^\s*(next|continue)\s*$", re.I)
 _SAFE_KEYS = {"Tab", "Escape", "ArrowDown", "ArrowUp"}
@@ -140,6 +142,10 @@ class Controls:
         """Submit events the page barrier had to cancel, over all frames."""
         return sum(f.evaluate("window.__hireloopBlockedSubmits || 0") for f in self.page.frames)
 
+    def captcha_shown(self) -> bool:
+        """True when a CAPTCHA challenge is visible. The invisible reCAPTCHA badge is not one."""
+        return self.page.locator(_CAPTCHA).filter(visible=True).count() > 0
+
     # filling
 
     def set_value(self, locators: list[dict], value: str, frame: list[str] | None = None) -> None:
@@ -150,8 +156,8 @@ class Controls:
         """Pick from a native select."""
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
 
-    def _pick(self, box: Locator, option: str, frame: list[str] | None) -> None:
-        """Click the option of box's open list: the exact label, else the only one starting with it."""
+    def _pick(self, box: Locator, option: str, frame: list[str] | None) -> str:
+        """Click the option of box's open list: the exact label, else the only one starting with it. Return its label."""
         scope = self._scope(frame or [])
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
@@ -162,38 +168,29 @@ class Controls:
             starts = [i for i, t in enumerate(labels) if t.startswith(wanted)]
             hits = exact or starts
             if len(hits) == 1:
-                self.click(options.nth(hits[0]))
-                return
+                chosen = options.nth(hits[0])
+                label = chosen.inner_text().strip()
+                self.click(chosen)
+                return label
             self.page.wait_for_timeout(100)
         raise ControlError(f"no single option for {option!r}; offered: {options.all_inner_texts()[:15]}")
 
-    def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> None:
+    def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
         box = self.find(locators, frame)
         self.click(box)
         if box.get_attribute("aria-expanded") != "true":
             self.press(box, "ArrowDown")
-        self._pick(box, option, frame)
+        return self._pick(box, option, frame)
 
     def type_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None,
-                       query: str | None = None) -> None:
+                       query: str | None = None) -> str:
         """Type into a filtering dropdown or typeahead, then click the option."""
         box = self.find(locators, frame)
         self.click(box)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
-        self._pick(box, option, frame)
-
-    def pick_phone_country(self, country: str, frame: list[str] | None = None) -> None:
-        """Set the country of an intl-tel-input phone field."""
-        scope = self._scope(frame or [])
-        button = scope.locator(".iti__selected-country")
-        self.click(button)
-        search = scope.locator(".iti__search-input")
-        search.fill(country, timeout=self.timeout_ms)
-        options = scope.locator(".iti__country-list [role=option]").filter(visible=True)
-        match = options.filter(has=scope.locator(".iti__country-name", has_text=re.compile(f"^{re.escape(country)}$")))
-        self.click(match)
+        return self._pick(box, option, frame)
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
