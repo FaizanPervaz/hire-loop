@@ -117,6 +117,7 @@ _CO = r"\{company\}"
 _JOB_REF = (r"(?:(?:country|location) (?:in which|where) (?:this|the) (?:job|role|position) is (?:located|based|listed)"
             r"|country (?:in which|for which) (?:you are applying(?: for a position)?|you applied)"
             r"|country in which the job you re applying for is located"
+            r"|country in which this (?:job|role|position) is (?:located|based)"
             r"|country of employment|(?:country|location) of (?:this|the) (?:job|role|position)"
             r"|stated location of (?:this|the) role|this (?:country|location))")
 _SELECTED_REF = (r"(?:location|country|countries) (?:that )?(?:you (?:have )?)?selected"
@@ -144,6 +145,7 @@ _LEGAL = {
         rf"{_ASK} {_CO} to sponsor (?:you )?(?:for )?(?:a |an )?(?:work |employment )?(?:visa|permit)"
         + _place(1, "in|within|for"),
         rf"{_ASK} {_KIND_OF}sponsorship for a visa to remain in your current location",
+        rf"{_ASK} {_CO} to (?:commence )?sponsor an immigration case(?: in order to employ you)?",
     ],
     "authorized_without_sponsorship": [
         _AUTH + _place(1) + r" without (?:the need for |needing |requiring )?" + _KIND_OF + "sponsorship"

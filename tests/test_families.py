@@ -201,3 +201,13 @@ def test_a_box_without_words_for_it_is_refused(name, label):
 def test_help_text_can_refuse_a_box_but_never_support_it():
     field = Field(key="k", label="Privacy Policy", control="checkbox", help="You also agree to arbitration.")
     assert guard(field, Meaning("privacy_ack")) == UNKNOWN
+
+
+@pytest.mark.parametrize("name,label", [
+    ("work_authorized", "Are you currently legally authorized to work in the country in which this job is based?"),
+    ("needs_sponsorship", "Will you now or in the future require Acme to commence (sponsor) an immigration case in "
+                          "order to employ you?"),
+    ("needs_sponsorship", "Will you now or in the future require Acme to sponsor an immigration case?"),
+])
+def test_more_work_status_wordings(name, label):
+    assert read(label).meaning == name
