@@ -103,7 +103,7 @@ def test_cli_success_logs_the_four_token_types_and_the_lean_flags(log, cli):
     assert (line["route"], line["model"], line["list_cost_usd"], line["ok"]) == ("cli", ai.MODEL, 0.005948, True)
     assert (line["system"], line["prompt"], line["reply"]) == ("sys", "Zürich — 東京", '{"ok": true}')
     record = seen()
-    assert record["argv"] == ["-p", "--model", ai.MODEL, "--output-format", "json", "--tools", "",
+    assert record["argv"] == ["-p", "--model", ai.MODEL, "--output-format", "json", "--no-session-persistence", "--tools", "",
                               "--strict-mcp-config", "--setting-sources", "", "--system-prompt", "sys"]
     assert record["stdin"] == "Zürich — 東京"
     assert record["files"] == []
@@ -204,7 +204,7 @@ def test_a_system_prompt_too_long_for_the_command_line_is_not_reported_as_missin
 def test_the_default_setup_sends_no_lean_flags(log, cli):
     seen = cli(stdout=envelope())
     ask(log, system="", lean=False)
-    assert seen()["argv"] == ["-p", "--model", ai.MODEL, "--output-format", "json"]
+    assert seen()["argv"] == ["-p", "--model", ai.MODEL, "--output-format", "json", "--no-session-persistence"]
     assert calls(log)[0]["setup"] == "default"
 
 
