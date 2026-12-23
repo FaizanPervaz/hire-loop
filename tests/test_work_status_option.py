@@ -80,3 +80,26 @@ def test_a_present_tense_need_is_false_for_someone_who_needs_it_only_later(optio
 
 def test_a_future_tense_need_is_true_for_someone_who_needs_it_later():
     assert picked(YES, ["Yes, I will require sponsorship", "No"], LATER) == "Yes, I will require sponsorship"
+
+
+AIRBNB_YES = "Yes, I am currently legally authorized to work in the country where the job is located."
+AIRBNB_NO = ("No, I do not and will not require immigration sponsorship to legally work in the country where the "
+             "job is located.")
+
+
+def test_the_airbnb_options_are_understood():
+    assert picked(YES, [AIRBNB_YES, "No"]) == AIRBNB_YES
+    assert picked(NO, ["Yes", AIRBNB_NO]) == AIRBNB_NO
+
+
+def test_the_airbnb_options_are_not_picked_when_false():
+    assert picked(NO, ["Yes", AIRBNB_NO], LATER) is None
+    assert picked(YES, [AIRBNB_YES, "No"], NONE_NEEDED | {"authorized": False}) is None
+
+
+@pytest.mark.parametrize("option", [
+    "Yes, I am currently legally authorized to work in the country where I live.",
+    "No, I do not and will not require immigration sponsorship to legally work in Canada.",
+])
+def test_another_place_than_the_jobs_is_not_understood(option):
+    assert picked(Answer(option.split(",")[0].lower(), ""), [option]) is None

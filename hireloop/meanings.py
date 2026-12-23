@@ -344,6 +344,10 @@ def propose(field: Field, company: str) -> list[Meaning]:
               for name, patterns in _YES_NO.items() if any(re.fullmatch(p, text) for p in patterns)]
     found += [Meaning(name, None, None, "positive", None)
               for name, patterns in _CONSENT.items() if any(re.fullmatch(p, text) for p in patterns)]
+    lone = Meaning("privacy_ack", polarity="positive")
+    if field.control == "checkbox" and ai_may_agree(field, lone) \
+            and re.search(r"\bI (?:consent|agree|acknowledge)\b", field.label, re.I):
+        found.append(lone)
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
     return found + _legal_candidates(text)
@@ -398,6 +402,11 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
             r"(?:authori[sz]ed|eligible|entitled|permitted) to (?:\w+ )?work", text, re.I):
         return UNKNOWN
 
+    # "Are you under 18?" is not the question "are you at least 18?" asked positively.
+    if proposed.meaning == "at_least_18" and proposed.polarity != "negative" \
+            and re.search(r"\bunder\b|\byounger\b|\bbelow\b|\bminor\b", text, re.I):
+        return UNKNOWN
+
     countries = _named(text)
     if len(countries) > 1 or (countries and proposed.country not in countries):
         return UNKNOWN
@@ -424,6 +433,24 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     return proposed
 
 
+# The only boxes an AI reading may tick, each with words the box's own text must have.
+_AI_MAY_TICK = {
+    "privacy_ack": re.compile(r"privacy|personal (?:data|information)|(?:collect|process)\w*\b.{0,80}\bdata\b", re.I | re.S),
+    "truth_certification": re.compile(r"\btrue\b|\btruthful\b|\baccurate\b|complete information", re.I),
+}
+_NEVER_ON_AI_WORD = re.compile(
+    r"arbitrat|\bwaiv|background|credit (?:check|report)|non[- ]?compet|marketing|promotion|\bmessag|\btexts?\b|\bSMS\b"
+    r"|\bpartners?\b|third[- ]part|talent (?:community|pool|network)|future (?:opportunit|role|position|job)"
+    r"|\bAI\b|artificial intelligence|\brecord", re.I)
+
+
+def ai_may_agree(field: Field, meaning: Meaning) -> bool:
+    """Whether a reading that came from the AI may tick a box or agree to something."""
+    words = _AI_MAY_TICK.get(meaning.meaning)
+    text = decode(f"{field.label}\n{field.help}")
+    return bool(words and words.search(text) and not _NEVER_ON_AI_WORD.search(text))
+
+
 def understand(field: Field, company: str, *, guarded: bool = True) -> Meaning:
     """The one meaning the rules give this field, or `UNKNOWN`. `guarded=False` is for measuring."""
     candidates = list(dict.fromkeys(propose(field, company)))
@@ -446,15 +473,19 @@ def pick(field: Field, answer: Answer, saved_options: dict | None = None) -> Opt
 
 # What the words after "yes" or "no" may claim, and the status facts that make each claim true.
 _NEED = r"(?:need|require)"
+_SPONSORSHIP = r"(?:(?:visa|immigration) )?sponsorship"
+# Only the job's country: the status passed in is the status for that country.
+_AT_JOB = (r"(?: to (?:legally )?work)?"
+           r"(?: in the country (?:where|in which) (?:the|this) (?:job|role|position) is (?:located|based))?")
 _CLAIMS = [
     (r"no restrictions?", lambda ok, now, later: ok and not now and not later),
-    (rf"(?:and )?(?:i )?(?:do not|will not) {_NEED} (?:visa )?sponsorship(?: now or in the future)?"
-     r"|without (?:visa )?sponsorship", lambda ok, now, later: not now and not later),
+    (rf"(?:and )?(?:i )?(?:do not and will not|do not|will not) {_NEED} {_SPONSORSHIP}(?: now or in the future)?"
+     rf"{_AT_JOB}|without {_SPONSORSHIP}", lambda ok, now, later: not now and not later),
     # The present tense means now; only "will" speaks of later.
     (rf"(?:but |and )?(?:i (?:will )?{_NEED} (?:visa )?sponsorship now|i {_NEED} (?:visa )?sponsorship"
      r"|with (?:visa )?sponsorship)", lambda ok, now, later: now),
     (rf"(?:but |and )?i will {_NEED} (?:visa )?sponsorship(?: in the future)?", lambda ok, now, later: later),
-    (r"i am (?:legally )?authori[sz]ed to work", lambda ok, now, later: ok),
+    (rf"i am (?:currently )?(?:legally )?authori[sz]ed to work{_AT_JOB}", lambda ok, now, later: ok),
 ]
 
 
