@@ -1,0 +1,1640 @@
+{
+ "experiment": "reuse_count",
+ "at": "20261223T191911781000Z",
+ "git_sha": "02f05d07209913acf1aaa8791d5f6f7cb6bab7e85576490759cdbb2589c75298",
+ "uncommitted_changes": false,
+ "inputs": {
+  "questions_tuning.jsonl": "7e9167ac46afca1e48cb5efe78f61438e8b20f7a6eda65825445f5e48e8b710b"
+ },
+ "companies": 25,
+ "totals": {
+  "all": {
+   "occurrences": 267,
+   "occurrences_shared": 57,
+   "distinct": 221,
+   "distinct_shared": 12
+  },
+  "profile_links": {
+   "occurrences": 43,
+   "occurrences_shared": 33,
+   "distinct": 13,
+   "distinct_shared": 3
+  },
+  "how_heard": {
+   "occurrences": 17,
+   "occurrences_shared": 10,
+   "distinct": 9,
+   "distinct_shared": 2
+  },
+  "rest": {
+   "occurrences": 207,
+   "occurrences_shared": 14,
+   "distinct": 199,
+   "distinct_shared": 7
+  }
+ },
+ "items": [
+  {
+   "company": "stripe",
+   "key": "who is your current or previous employer",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "what is your current or previous job title",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "please select the country where you currently reside",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "please select the country or countries you anticipate working in for the role in which you are applying",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "are you authorized to work in the location s you selected in your previous response",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "will you require {company} to sponsor you for a work permit now or in the future for the location s you selected in in your previous response",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "if this role offers the option to work from a remote location do you plan to work remotely",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "have you ever been employed by {company} or a {company} affiliate",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "do you opt in to receive whatsapp messages from {company} recruiting",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "approximately how many years have you been selling directly into enterprise accounts",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "stripe",
+   "key": "if located in the us in what city and state do you reside",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "airbnb",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "airbnb",
+   "key": "u s equal opportunity employment information completion is voluntary",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "gender",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "race",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "veteran status",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "are you legally authorized to work in the country where the job is located",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "airbnb",
+   "key": "will you now or in the future require company sponsorship to retain or extend your work authorization in the country where the job is located",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "airbnb",
+   "key": "{company} candidate privacy policy",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "are you currently subject to any non compete or non solicitation agreement that would impact your ability to work at {company} or prevent you from accepting a job offer from {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "are you currently or have you ever worked for {company} in any capacity this could include but is not limited to a full time employee intern apprentice or contingent worker",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "candidate ai usage attestation",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "do you have experience working with bpos if so please summarize your experience in 1 2 sentences",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "airbnb",
+   "key": "do you have experience working in vendor operations if so please summarize your experience in 1 2 sentences",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "personal preferences",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "anthropic",
+   "key": "are you open to working in person in one of our offices 25 of the time",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "when is the earliest you would want to start working with us",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "do you have any deadlines or timeline considerations we should be aware of",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "ai policy for application",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "why {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "do you require visa sponsorship",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "will you now or will you in the future require employment visa sponsorship to work in the country in which the job you re applying for is located",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "additional information",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "anthropic",
+   "key": "are you open to relocation for this role",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "what is the address from which you plan on working if you would need to relocate please type relocating",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "anthropic",
+   "key": "have you ever interviewed at {company} before",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "figma",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "figma",
+   "key": "do you have cms experience payload is preferred",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "figma",
+   "key": "from where do you intend to work",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "figma",
+   "key": "are you authorized to work in the country for which you applied",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "figma",
+   "key": "have you ever worked for {company} before as an employee or a contractor consultant",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "databricks",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "databricks",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "databricks",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "databricks",
+   "key": "are you legally authorized to work in the country in which you are applying",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "databricks",
+   "key": "do you now or will you in the future need sponsorship for employment visa status in the country in which you are applying",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "databricks",
+   "key": "do you currently or have you previously worked for {company} in the past",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "databricks",
+   "key": "please confirm whether any of the below applies to you select all that apply note this information will only be used to ensure compliance with u s sanctions and export controls",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "databricks",
+   "key": "if you selected a response to the prior question other than none of the above please confirm whether any of the following also applies to you select all that apply",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "discord",
+   "key": "why do you want to work at {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "discord",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "discord",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "discord",
+   "key": "are you legally authorized to work in the united states for our company",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "discord",
+   "key": "are you currently located in the us",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "discord",
+   "key": "are you currently based in or willing to relocate to the bay area for this position",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "gitlab",
+   "key": "what s the name you d prefer us to use throughout the interview process",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "please choose the country in which you are located",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "are you subject to any employment agreements and or post employment restrictions with your current employer or a past employer",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "it is important to us to create an accessible and inclusive interview experience please let us know if there are any adjustments we can make to assist you during the hiring and interview process",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "will you now or in the future require sponsorship for a visa to remain in your current location",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "have you previously worked at or consulted for {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "what is your current country of residence",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "are you fluent in the dutch language",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "gitlab",
+   "key": "do you have professional experience working for a saas software company in a customer facing role involving renewals business development retention account management or customer success",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "cloudflare",
+   "key": "legal name if different than above",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "cloudflare",
+   "key": "would you like to include your linkedin profile personal website or blog",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "cloudflare",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "cloudflare",
+   "key": "do you now or will you in the future require immigration sponsorship to work at {company}",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "cloudflare",
+   "key": "please review and acknowledge {company} s candidate privacy policy {company} com candidate privacy notice",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "linkedin profile url",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "are you at least 18 years of age",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "have you previously been employed by {company} in any capacity",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "coinbase",
+   "key": "please confirm receipt of the above linked global data privacy notice and us arbitration agreement",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "i understand that {company} may use ai tools to assist in the application and interview process",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "which of the following best describes how you use ai tools today",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "are you legally authorized to work in the country where this position is located",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "will you require sponsorship for employment visa status now or in the future",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "are you a current government official or were you a government official in the last five years e g employee of a government agency or a government owned controlled company holder of public office or a civil service position",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "are you a close relative of a government official i e child step child spouse partner parent guardian aunt uncle first cousin in law",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "to your knowledge do you or a close relative currently hold a role have a significant financial interest in or maintain a close personal relationship with a senior leader at a company connected to {company} that could create an actual or perceived conflict of interest",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "coinbase",
+   "key": "to your knowledge were you referred to this position by a senior leader or decision maker at a current or prospective institutional client business partner or vendor of {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "robinhood",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "robinhood",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "robinhood",
+   "key": "have you used {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "have you ever worked for {company} as an employee intern or contractor note that providing false or misleading information may result in disqualification from the hiring process",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "are you legally eligible to work in the country where this role is located",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "will you now or in the future require visa sponsorship in order to work in the country where this role is located",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "please review and acknowledge the specific {company} applicant privacy policy applicable to the country where you are applying",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "do you have a any personal familial relationships current {company} employees or employees of {company} s vendors b any outside business activities that you wish to continue c any investment that is greater than 5 of the outstanding shares of a publicly traded company d any investment in a private company that has a business relationship or that is a current competitor of {company} or e any intellectual property ownership patents trademarks copyrights that you wish to retain and or create develop while at {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "if you answered yes to the above question please provide additional information here",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "{company} adheres to applicable laws and regulations in relation to government officials given inherent bribery and or corruption risk a government official is any person that performs a public function on any level or acts in any official capacity on behalf of a government or government owned entity a do you currently hold or have you held within the last 5 years a position as a government official b have you been referred or recommended for this position by a government official c are you related to or have a close personal relationship with a government official",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "if you answered yes to the above question please provide additional information here",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "robinhood",
+   "key": "interview recording consent to help our hiring team stay fully engaged during your interview we use an ai tool called brighthire please select yes if you consent to using brighthire to record and transcribe your interview your decision will not impact your candidacy",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "instacart",
+   "key": "are you currently or have you previously worked for {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "instacart",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "instacart",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "instacart",
+   "key": "are you legally entitled to work in canada",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "instacart",
+   "key": "are you authorized to work in the united states",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "instacart",
+   "key": "which state or province do you currently live in",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "instacart",
+   "key": "will you now or in the future require immigration sponsorship to work for {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "instacart",
+   "key": "do you have experience selling ads with platform experience",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "dropbox",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "dropbox",
+   "key": "what is your legal first name",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "what are your personal pronouns",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "current location",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "do you live in mexico",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "are you currently authorized to work for any employer in the country outlined for this role",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "how did you hear about this role please select all that apply",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "have you previously worked for {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "do you have at least 5 years of full time relevant working experience",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "please email me about future job openings",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "location cost tier",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "dropbox",
+   "key": "fingerprint",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "pinterest",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "pinterest",
+   "key": "please select your country of residence from the list below {company} typically requires employees to work and reside in the country of their employment certain geographies may also have provincial requirements",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "pinterest",
+   "key": "are you legally authorized to work in the country in which you are applying for a position",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "pinterest",
+   "key": "will you now or in the future require employer sponsorship or other employer assistance to obtain extend or maintain authorization to work in the country in which you are applying for a position",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "pinterest",
+   "key": "if you do require employee sponsorship or assistance for work authorization please list the type of support you may require",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "pinterest",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "reddit",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "reddit",
+   "key": "how did you hear about this job",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "reddit",
+   "key": "please provide the name of your current or most recent company",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "reddit",
+   "key": "the person in this role is required to live within 50 miles commuting distance of the office where the role is listed are you currently based within 50 miles of the job location or able to relocate there before your start date",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "reddit",
+   "key": "if not tell us a bit more about your location or relocation plans",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "reddit",
+   "key": "are you currently authorized to work in the u s",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "reddit",
+   "key": "do you now or will you in the future require immigration sponsorship to work at {company}",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "reddit",
+   "key": "by selecting i agree i understand that the information i have provided as part of this job application will be processed in accordance with {company} s candidate privacy policy",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "optional preferred full name the name that you would like to be referred to as please input your legal name in the first and last name fields above",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "current company",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "asana",
+   "key": "current title",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "asana",
+   "key": "personal website",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "optional pronouns how should we refer to you in the third person",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "optional if other is selected above my pronouns are",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "do you now or will you in the future require immigration sponsorship for work authorization to work in this location",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "have you been employed or otherwise engaged by an {company} entity in the past previous independent contractors select yes",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "{company} is seeking the below information for the exclusive and limited purpose of complying with u s export control laws given that the position for which you are applying may require access to technology subject to those laws we will not use the information that you provide for any other purpose are you a citizen or legal permanent resident of cuba iran north korea syria or ukraine crimea region",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "do you currently work for or have you ever worked for a u s government entity either as a contractor or employee",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "if you answered yes please list the u s government entity you worked for if not applicable type n a",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "asana",
+   "key": "by agreeing here 1 i certify that the information i provided to {company} in connection with my application for employment is accurate and truthful and 2 i acknowledge and agree that i have carefully read the mutual applicant arbitration agreement set out below and agree to be bound by it",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "lyft",
+   "key": "what s your proficiency in italian",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "please describe any need for a reasonable accommodation for this hiring process no documentation required",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "please review the linked document candidate privacy policy and acknowledge that you have read it",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "please share your gender pronouns",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "have you been employed by {company} or any subsidiary affiliate or business unit of {company} in the past whether on a full time or part time basis",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "are you planning to relocate for this position",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "what is your earliest possible starting date",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "please mention your salary expectation gross year private",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "we tend to open our vacancies across multiple locations please select the location s you are open to working in",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "i acknowledge that this is a hybrid role and agree to work three days per week in the office",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "i hereby give my consent to add my application data to the talent pool in case of a rejection to get back to me for similar vacancies",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "work authorization",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "if you currently hold a visa what type do you hold",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "until when is your current visa valid",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "lyft",
+   "key": "i certify that the facts set forth in this application for employment are true and complete to the best of my knowledge i understand that if i am employed false statements omissions or misrepresentations may result in my dismissal i authorize the employer to make an investigation of any of the facts set forth in this application and release the employer from any liability the employer may contact any provided references",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "twilio",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "twilio",
+   "key": "how did you hear about {company}",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "twilio",
+   "key": "are you legally authorized to work in the country in which this role is located",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "twilio",
+   "key": "what is the source of your right to work where this role is listed",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "twilio",
+   "key": "by clicking the acknowledge button you acknowledge that {company} processes data in accordance with the {company} applicant privacy policy",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "twilio",
+   "key": "by checking this box i confirm i have read reviewed and understood the guidelines outlined in the candidate ai responsible use policy i affirm that all the information and materials i submit throughout my application and candidacy will reflect my own work and experience",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "datadog",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "datadog",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "datadog",
+   "key": "i certify that the information provided in this application is true and correct to the best of my knowledge i understand that any false statements or omissions may result in disqualification from employment consideration or if employed in termination",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "datadog",
+   "key": "i understand my application will be processed in accordance with {company} s candidate privacy policy",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "datadog",
+   "key": "are you legally authorised to work full time in the country where this job is based",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "datadog",
+   "key": "in what cities are you available to work",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "datadog",
+   "key": "please select all the languages you speak fluently",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "datadog",
+   "key": "how did you hear about this opportunity",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "mongodb",
+   "key": "preferred name",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "mongodb",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "mongodb",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "mongodb",
+   "key": "github",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "mongodb",
+   "key": "stackexchange",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "would you like to stay up to date with {company} culture and careers content",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "how did you learn about this job",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "if you answered {company} employee {company} event or other please specify here",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "receive alerts for similar jobs",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "will you now or in the future require employment sponsorship",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "have you ever worked at {company} before",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "do you speak spanish fluently",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "mongodb",
+   "key": "do you speak portuguese fluently",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "what is your experience with search and vector search systems please focus on your experience building or extending search internals indexing retrieval ranking or similarity algorithms like hnsw or ivf rather than making use of off the shelf services please also highlight any experience contributing to or working close to open source query engines database or search projects",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "professional profile linkedin github website etc",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "will you require {company} s sponsorship to continue or extend your work authorization status",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "in what countries do you have the unrestricted right to work",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "gender pronouns she her hers he him his they them theirs etc",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "are you located in one of the following countries or regions belarus cuba iran north korea dprk syria or russia including the ukrainian territories annexed by russia the crimea region of ukraine the donetsk people s republic dnr the luhansk people s republic lnr kherson or zaporizhzhia",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "is your most recent country of citizenship one of the following countries cuba iran north korea dprk or syria",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "is your most recent legal permanent residency in one of the following countries cuba iran north korea dprk or syria",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "by selecting i acknowledge and submitting this application you confirm that you have read {company} s candidate privacy statement and understand how your data will be processed to evaluate your candidacy in jurisdictions where consent is legally required your submission constitutes express consent to the processing of your personal data for recruitment purposes",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "elastic",
+   "key": "how should we communicate with you",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "preferred first name",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "duolingo",
+   "key": "how do you pronounce your name e g an na or ah na",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "this role requires working from a {company} office four days per week please select all office locations where you would be willing to work note some roles may be limited to specific offices",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "duolingo",
+   "key": "portfolio link",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "portfolio password if applicable",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "are you authorized to work lawfully in the united states for {company}",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "will you now or in the future require sponsorship i e h 1b visa etc to legally work in the u s",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "if so are you eligible or currently in a period of optional practical training opt",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "after the opt are you eligible for a 24 month opt extension or are currently in a 24 month opt extension based upon a degree from a qualifying u s institution in science technology engineering or mathematics after the optional practical training opt",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "if you re less than 3 years out of school what is your undergraduate gpa",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "where did you hear about this job",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "how has ai changed the way you approach your work",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "duolingo",
+   "key": "how would you describe your current level of experience using ai tools or technologies in your work select the option that best fits",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "affirm",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "affirm",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "affirm",
+   "key": "current company",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "affirm",
+   "key": "preferred name",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "affirm",
+   "key": "name pronunciation",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "pronouns",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "which country do you currently reside in",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "do you require visa sponsorship to work at {company} in the uk",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "how did you first learn about {company} as an employer",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "have you previously been employed at {company} for any length of time",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "github",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "affirm",
+   "key": "twitter",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "portfolio",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "affirm",
+   "key": "other links",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "brex",
+   "key": "website or github",
+   "group": "profile_links",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "what are your preferred gender pronouns she her hers he him his they them theirs etc",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "how did you hear about us",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "if you heard about us through a referral please state the {company} employee s name",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "what country are you based in",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "are you authorized to work in the stated location of this role",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "if you re not authorized to work at the stated location what sponsorship would you require for the role",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "do you currently live in or plan to relocate to the specified location to meet this in office requirement",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "do you consent to {company} processing your personal information for the purpose of assessing your candidacy for this position in accordance with {company} s applicant privacy policy",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "this role requires in office work three days per week mon wed thurs do you acknowledge and agree to this requirement",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "do you currently or have you previously worked at capital one or a company acquired by capital one as an employee contractor consultant or temp for example capital one bank n a capital one services inc chevy chase bank discover hibernia ing direct north fork bank",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "if you currently work or have previously worked at capital one or a company acquired by capital one please provide your employee id eid this information is required for former current employees",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "brex",
+   "key": "have you previously worked at {company}",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "scaleai",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "scaleai",
+   "key": "website",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "scaleai",
+   "key": "do you have an active top secret with sci clearance",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "scaleai",
+   "key": "do you have an active full scope polygraph fsp",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "scaleai",
+   "key": "are you currently bound by any agreements with a current or former employer that may restrict your ability to work for scale ai or perform the duties of the position for which you are applying this includes but is not limited to non compete agreements non solicitation agreements confidentiality or non disclosure agreements or any other contractual obligations that could limit your employment activities",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "scaleai",
+   "key": "if yes please provide further explanation below",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "scaleai",
+   "key": "are you legally authorized to work in the country where the job is located",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "scaleai",
+   "key": "will you now or in the future require company sponsorship to retain or extend your work authorization in the country where the job is located",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "samsara",
+   "key": "preferred first name",
+   "group": "rest",
+   "shared": true
+  },
+  {
+   "company": "samsara",
+   "key": "preferred last name",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "linkedin profile",
+   "group": "profile_links",
+   "shared": true
+  },
+  {
+   "company": "samsara",
+   "key": "will you now or in the future require {company} to commence sponsor an immigration case in order to employ you",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "are you currently legally authorized to work in the country in which this job is based e g you are a citizen you have a visa etc",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "at {company} we encourage employees to bring their whole selves to work this includes applicants too feel free to share your preferred name and pronouns she her they them he him ze zir etc",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "processing of personal data",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "relocation {company} will not provide relocation assistance for this role do you require relocation assistance",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "compensation do you accept the listed salary range for this position",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "what is the zip code of your primary residence",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "how did you hear about this opportunity",
+   "group": "how_heard",
+   "shared": true
+  },
+  {
+   "company": "samsara",
+   "key": "ai policy for interviewers",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "most recent employer",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "where have you learned about {company} select all that apply",
+   "group": "how_heard",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "if you selected other for where you learned about {company} please share additional details",
+   "group": "rest",
+   "shared": false
+  },
+  {
+   "company": "samsara",
+   "key": "have you previously worked at {company}",
+   "group": "rest",
+   "shared": true
+  }
+ ]
+}

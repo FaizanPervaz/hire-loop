@@ -1,0 +1,67 @@
+"""Command line of spec section 6.
+
+Each subcommand imports its module only when it runs and calls that module's
+``command(args) -> int``, which returns the exit code. ``run`` is served by
+``hireloop.agent``; the others by the module of the same name.
+"""
+
+import argparse
+import importlib
+import sys
+
+EXIT_READY, EXIT_FAILED, EXIT_NEEDS_PERSON, EXIT_USAGE = 0, 1, 2, 3
+
+_MODULES = {"run": "agent", "baseline": "baseline", "report": "report", "cache": "cache"}
+
+
+class _Parser(argparse.ArgumentParser):
+    """An ArgumentParser that exits with the bad-usage code of the spec."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(EXIT_USAGE, f"{self.prog}: error: {message}\n")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Return the parser for every subcommand and option of spec section 6."""
+    parser = _Parser(prog="hireloop")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    run = commands.add_parser("run", help="fill one application, learning as it goes")
+    run.add_argument("url")
+    run.add_argument("--cache", default="cache", metavar="DIR")
+    run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
+
+    baseline = commands.add_parser("baseline", help="AI on every step, no cache")
+    baseline.add_argument("url")
+
+    for command in (run, baseline):
+        command.add_argument("--profile", default="profiles/test.json", metavar="FILE")
+        command.add_argument("--headed", action="store_true")
+        command.add_argument("--runs", default="runs", metavar="DIR")
+
+    report = commands.add_parser("report", help="table from raw logs")
+    report.add_argument("runs", metavar="DIR")
+
+    cache = commands.add_parser("cache", help="show or roll back learned data")
+    actions = cache.add_subparsers(dest="action", required=True)
+    show = actions.add_parser("show")
+    rollback = actions.add_parser("rollback")
+    rollback.add_argument("version", type=int)
+    for action in (show, rollback):
+        action.add_argument("--cache", default="cache", metavar="DIR")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one command and return its exit code."""
+    args = build_parser().parse_args(argv)
+    name = f"hireloop.{_MODULES[args.command]}"
+    try:
+        module = importlib.import_module(name)
+    except ModuleNotFoundError as error:
+        if error.name != name:
+            raise
+        print(f"hireloop: '{args.command}' is not built yet", file=sys.stderr)
+        return EXIT_FAILED
+    return module.command(args)

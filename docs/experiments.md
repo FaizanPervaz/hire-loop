@@ -110,9 +110,9 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 
 ### E10. Best path by record, not chance
 - **Claim:** the agent keeps the cheapest method that has proved reliable.
-- **Runs:** scripted: a cheap unreliable method against a dearer reliable one, then a drop in success. Real: method scores computed from all raw logs.
+- **Runs:** training on the local form copy: the bandit of `systemdesign.md` §11, always the first method, and taking turns; 30 attempts, then 30 after a change that breaks one method, 10 seeds, the same attempts in the same order, both orders of the methods. Scripted: a cheap unreliable method against a dearer reliable one. Real: method scores computed from all raw logs. A simulation is labelled as one and never merged with browser attempts.
 - **Command:** `python -m experiments.path_choice runs/`; the scripted case is a test in `tests/`.
-- **Report:** successes, attempts, lower bound, tokens and time per method; each promotion and its reason. The scripted case is labelled as scripted. If the real data never changes a choice, that is stated.
+- **Report:** successes, attempts, lower bound, tokens and time per method; each promotion and its reason. For each training policy, mean and range of failed attempts, tokens, time, attempts until a method is proven, and attempts to recover after the change. If the bandit does not win, that is the result. The scripted case is labelled as scripted. If the real data never changes a choice, that is stated.
 - **Task:** Best path.
 
 ### E11. More kinds of site

@@ -1,6 +1,48 @@
 # System design
 
-How hire-loop works: modules, data formats, boundaries. Behaviour, success and the command line are in `spec.md`. Field names in the JSON examples are exact; the selectors and values in them are illustrations, not measured from a site.
+## Overview
+
+hire-loop fills job applications on company websites. AI agents that do this today ask a model what to do on every page of every run, so the same work is paid for again and again. hire-loop asks the AI about something once, saves what it learned, and uses that at other companies without AI.
+
+The central choice: it saves **what a question means**, not what was clicked and not what was answered. "Are you authorized to work in the US?" and "Do you have the legal right to work in the United States?" share one saved meaning. The answer is worked out fresh from the applicant's own profile each time, so nothing personal is in the saved knowledge and it can serve any applicant.
+
+```
+ job link
+    |
+    v
+ open in our own browser --> read the visible fields
+    |
+    v
+ what does each question mean?      cheapest first, stop at the first safe match
+    1. standard field   (free)
+    2. saved wording    (free)      <-- knowledge from earlier runs
+    3. written rule     (free)
+    4. AI, one call for all the rest --> saved for next time
+    |
+    v
+ guard: is there a reason NOT to use this meaning?   refused = unknown
+    |
+    v
+ answer from the profile            no fact for a legal question = stop, ask a person
+    |
+    v
+ fill --> read back from the page   different = repair that step only
+    |
+    v
+ new fields or next page? repeat    otherwise stop at Submit, never press it
+```
+
+Five rules hold everywhere:
+
+1. **Unknown is a valid result.** Nothing is guessed on a legal question; the run stops for a person.
+2. **Same input, same path.** A run uses one fixed version of the saved knowledge. Trying alternatives happens only in training, on a local copy of a form (section 11).
+3. **Submit is never pressed**, and no setting turns that off (section 9).
+4. **The AI chooses from fixed lists.** It cannot supply an address, a script or a click (section 8).
+5. **Every step and every AI call is logged as it happens**, with its tokens and list price (section 6). An agent that uses AI on every step runs under the same conditions, for comparison.
+
+This document describes the design the code is built to. It is not a list of results: measurements and their limits are in `report.md`, and how each is obtained is in `experiments.md`. Behaviour, success and the command line are in `spec.md`.
+
+Field names in the JSON examples are exact; the selectors and values in them are illustrations, not measured from a site.
 
 ## 1. Package layout
 
@@ -35,6 +77,7 @@ Import rules:
 - Only `agent`, `baseline`, `repair` and `cli` combine modules.
 - `cache` never imports `profile` or `Answer`.
 - `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
+- `cli` imports a subcommand's module only when that subcommand runs and calls its `command(args) -> int`, which returns the exit code: `run` in `agent`, the others in the module of the same name.
 
 ## 2. Field: what the reader produces
 
@@ -147,7 +190,7 @@ Known bound: a city is not read as a country, so a `JOB` proposal for a question
 
 - `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
-- `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
+- `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
 
 ## 5. Cache
 
@@ -189,7 +232,8 @@ cache/versions/12.json   never edited after it is written
         "options_fingerprint": null,
         "meaning": {"meaning": "work_authorized", "country": "US", "when": "now", "polarity": "positive", "employer": null},
         "options": {"yes": "yes", "no": "no"},
-        "learned_by": "ai"
+        "learned_by": "ai",
+        "meanings_id": null
       }
     ]
   }
@@ -208,7 +252,8 @@ cache/versions/12.json   never edited after it is written
 - `standard` maps a control's `name` or `id` to a meaning. `locators` at company level maps a Field `key` to a replacement locator list.
 - A question entry matches when `context` is equal and `options_fingerprint` is null or equal. The fingerprint (sha256 of the sorted normalised option labels) is set when the label alone does not settle the meaning, for example "Work authorization".
 - `options` maps every offered option's normalised label to its canonical answer. All offered options are saved together, never only the one picked: saving only the pick would reveal the applicant's answer.
-- `learned_by`: `rule`, `ai` or `person`.
+- `learned_by`: `ai` or `person`.
+- `meanings_id`: null, except on an entry whose meaning is `unknown` (the AI found none, or the guard refused it). It then holds `meanings.VERSION`, a sha256 of `meanings.py` read as text with `\n` line ends. Such an entry stops the same question being paid for on every run; it is ignored once the list, rules or guard change.
 - `policy` and `next` name methods and locators that exist in `controls.py`. The cache holds no code.
 - Methods for filling, by control: `set_value`; `select_option`; `type_then_pick`, `open_then_pick`; `check`; `set_file`.
 
@@ -216,7 +261,7 @@ cache/versions/12.json   never edited after it is written
 
 **Reading.** A run loads one version at the start and uses only that version to the end. A missing cache is an empty cache. Bad JSON, an unknown `schema` or an extra field is refused: the run logs `cache_refused`, starts empty, and leaves the bad file in place.
 
-**Saving.** Once, at the end of a run: only entries whose step passed readback, and nothing from a failed repair. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
+**Saving.** Once, at the end of a run that reached `run_end`, whatever its outcome. A question entry is saved when the AI's meaning passed the guard, even if the field was left blank or its fill failed: readback proves the filling, not the meaning. Locators, methods and recipes are saved only when their step passed readback, and nothing is saved from a failed repair. Meanings found by a standard field or a rule are not saved, because they are free to find again. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
 
 **Rollback** points `CURRENT` at an older version. No version file is deleted.
 
@@ -227,20 +272,24 @@ cache/versions/12.json   never edited after it is written
 Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `event`: `run_start`, `step`, `ai_call`, `human_help`, `error`, `cache_refused`, `cache_saved`, `run_end`.
 
 ```json
-{"ts": "2026-01-05T09:58:00.120Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 0, "event": "run_start", "agent": "learn", "url": "https://job-boards.greenhouse.io/acme/jobs/123", "job": {"url": "https://job-boards.greenhouse.io/acme/jobs/123", "site_type": "greenhouse", "company": "acme", "job_id": "123", "country": "US"}, "cache_version": 12, "site_known": true, "profile_id": "test", "profile_sha256": "sha256:77aa", "git_sha": "13ea205", "model": "claude-opus-5-6", "host": "container"}
+{"ts": "2026-01-05T09:58:00.120Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 0, "event": "run_start", "agent": "learn", "url": "https://job-boards.greenhouse.io/acme/jobs/123", "job": {"url": "https://job-boards.greenhouse.io/acme/jobs/123", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}, "cache_version": 12, "site_known": true, "profile_id": "test", "profile_sha256": "sha256:77aa", "git_sha": "13ea205", "model": "claude-opus-5-6", "host": "container"}
 {"ts": "2026-01-05T09:58:04.310Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 9, "event": "step", "kind": "understand", "page": 0, "target": "are you legally authorized to work in the united states", "method": "cache", "level": "question", "detail": {"meaning": "work_authorized", "country": "US", "when": "now", "polarity": "positive", "employer": null}, "ok": true, "ms": 1}
 {"ts": "2026-01-05T09:58:04.900Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 10, "event": "step", "kind": "fill", "page": 0, "target": "are you legally authorized to work in the united states", "method": "type_then_pick", "level": "site_type", "detail": {"locator": "label", "expected": "Yes", "actual": "Yes"}, "ok": true, "ms": 410}
 {"ts": "2026-01-05T09:58:09.050Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 31, "event": "ai_call", "call_id": "c1", "purpose": "understand", "attempt": 1, "route": "cli", "model": "claude-opus-5-6", "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "tokens_known": true, "list_cost_usd": 0.01662, "latency_ms": 3846, "ok": true, "error": null, "system": "You map form questions to meanings.", "prompt": "full text sent", "reply": "full text received"}
 {"ts": "2026-01-05T09:58:21.700Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 58, "event": "run_end", "outcome": "ready", "reason": null, "success": {"ok": true, "required_filled": true, "readback_equal": true, "no_visible_errors": true, "submit_reached": true, "submit_not_pressed": true}, "ai_calls": 1, "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "total_tokens": 1426, "tokens_known": true, "list_cost_usd": 0.01662, "duration_ms": 21580, "human_help": 0, "path_hash": "sha256:51d0"}
 ```
 
-- `agent`: `learn` or `baseline`.
+- `agent`: `train` for a training run on a local form; `learn` or `baseline`; `experiment` for an experiment's calls and `hand` for a hand trial. `report` averages only `learn` and `baseline`, counts the others on their own lines, and names a log it cannot read.
+- An `ai_call` made with the CLI's default setup has `setup: "default"`.
+- On a failed `ai_call`, `error` is `{"kind": "rate_limited", "message": "rate limited or overloaded"}`: an `AIError.kind` and a fixed text. `route` is `cli`, `api`, or `unknown` when `HIRELOOP_AI_ROUTE` names neither.
+- `run_end` has `wrong_answers`: the count against the expected answers for that job, or null when not checked.
+- An `ai_call` line has `env_dropped`, the names (never the values) of variables removed from the CLI's environment, when any were.
 - Step `kind`: `open`, `recognise`, `read`, `understand`, `answer`, `fill`, `next_page`, `rescan`, `repair`, `stop`. A `fill` step always includes its readback.
 - Step `method` for `understand`: `standard`, `cache`, `rule`, `ai`, `person`. For `answer`: `profile`, `answer_book`, `ai`, `person`, `skip`. For `fill`: a method from §5. Other kinds: `cache`, `rule`, `ai`, `person`.
 - `level`: the cache level that supplied it, or null.
 - `total_tokens` is the sum of all four token types. A call that dies before reporting usage has null tokens and `tokens_known: false`; totals containing one are shown as "at least".
 - `list_cost_usd` is the list-price equivalent, not money billed.
-- A run without a `run_end` line crashed. It counts as a failure and stays in the report.
+- A run without a `run_end` line crashed. It counts as a failure and stays in the report, and its token totals are shown as "at least".
 - Logs contain the fictional profile's answers. Credentials are never logged.
 
 ## 7. Path hash
@@ -277,6 +326,12 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - Routes, chosen by `HIRELOOP_AI_ROUTE`: `cli` (default) runs `claude -p --model MODEL --output-format json --tools "" --strict-mcp-config --setting-sources "" --system-prompt SYSTEM` with the prompt on stdin; `api` uses `ANTHROPIC_API_KEY`. If the CLI reports several models, the tokens and cost of all of them are added.
 - Page text goes in the prompt as JSON data. A reply can only choose from the schema: a listed meaning, a listed method, a Field on the page. It can never supply a URL, a script or a click on Submit.
 - `understand` prompts contain labels and options only, never profile data. `essay` and `custom` prompts contain the profile facts they need.
+- `schema` is checked here and not sent: `system` states the wanted shape. A schema keyword that cannot be checked is refused before any call.
+- The `cli` route runs in an empty temporary folder and removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX` and `_FOUNDRY` switches from its environment. Its cost is the CLI's own figure.
+- The `api` route is used only when `HIRELOOP_AI_ROUTE=api`; neither route falls back to the other. It sends the key only to `api.anthropic.com` (or a loopback address in tests), refuses redirects and allows 16,000 output tokens.
+- `lean=False` leaves the lean flags and the system prompt out. Only `experiments/cli_overhead.py` uses it.
+- A command line over 32,000 characters is refused as `other` before the CLI starts.
+- `api` cost is the token counts times a price table in `ai.py`, which holds the model, a price per token type, the source page and the date read. A model not in the table has cost null, shown as "unknown", never 0.
 
 ## 9. Submit guard
 
@@ -286,3 +341,61 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - Enter, except inside an open dropdown list, because Enter in a text box can submit a form.
 
 An unclear button is refused. On the page that holds Submit, a page script also cancels any submit event, as a second barrier. There is no flag that turns the guard off.
+
+## 10. Agent, reader and cache together
+
+The agent always talks to a snapshot. A first run has an empty one, so there is one code path and no "cache on" switch.
+
+```python
+snap = cache.load(directory, log, meanings.VERSION)    # missing or refused = empty snapshot
+snap.version                                           # int, 0 when empty
+snap.site(hosts, present) -> (site_type, recipe) | None   # present(Locator) -> bool, supplied by the agent
+snap.company(site_type, company) -> dict | None
+snap.form_changed(job, field_keys) -> bool | None      # None = job never seen
+snap.standard(site_type, field) -> Meaning | None
+snap.question(field) -> Entry | None                   # Entry(meaning, options, learned_by)
+snap.locators(job, field) -> tuple[Locator, ...]       # saved first, then the field's own
+snap.method(job, step) -> (method, level) | None
+snap.learn_site / learn_company / learn_job / learn_question / learn_locators / learn_method (...)
+snap.save(run_id, log) -> int | None                   # new version, or None when nothing was learned
+```
+
+Lookups read the version loaded at the start; what a run learns is not visible to its own lookups. `cache` knows nothing of the browser, the profile or `meanings`.
+
+Order of work for the fields of a page:
+
+1. `reader.read_fields`. For each custom dropdown, the agent asks `controls` to open it, list its options and close it, and puts them in the Field. Over 50 options, or options that come from typing, `options_complete` is false and they are not sent to the AI.
+2. For each field in page order: `standard`, then `question`, then the rules. **Every proposal goes through `meanings.guard`**; a refused one counts as no match and the next method is tried. A saved `unknown` ends the search without an AI call.
+3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`.
+4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ stop the run.
+5. `profile.answer`, then `meanings.pick(field, answer, saved_options) -> Option | None` for controls with options. It accepts exactly one offered option: the one whose saved canonical answer is equal, or whose normalised label is exactly the answer. None or several is no match, never the nearest.
+6. Fill and read back through `controls`, in page order.
+
+- `context` is set by the reader when `text.refers_back(label)` is true ("if yes", "if so", "above", "previous response", "you selected"): the key of the field before it.
+- One company name is used everywhere a key is made: `Job.company_name`, as displayed on the page, or `company` when none is shown. `Job.company` is the short name in addresses and cache keys.
+- `site_type` comes from the host of the frame that holds the form: `greenhouse`, `lever`, `ashby` or `workday` for their hosts, otherwise the host itself.
+
+## 11. Choosing a method: a bandit in training, a fixed choice in real runs
+
+Some steps can be done in more than one way: a dropdown can be opened and picked from, or typed into; a field can be found by id, name or label. Which way is best differs by kind of site and control. This is a multi-armed bandit, the simplest form of reinforcement learning, and it is used only in training.
+
+**Arms.** Two separate learners per site type and control type: `find:<control>`, whose arms are the kinds of locator the field has, and `fill:<control>`, whose arms are the methods in `controls.py`. A find arm is tried without its fallbacks, and a failed find is not charged to the fill arm. A step with one arm has nothing to learn and is skipped.
+
+**Reward.** Success is 1 when the intended field, and only that field, holds the intended value; otherwise 0. It is read from the state of the local form, not by readback: a locator that hits the wrong field reads back perfectly.
+
+**Learner.** Thompson sampling with a recorded seed. Each arm has a Beta(1, 1) prior updated by its last 20 attempts, so a site change is noticed. For each attempt a success rate is drawn per arm, and the highest score is tried:
+
+```
+score = drawn success rate - 0.0001 x mean tokens - 0.01 x mean seconds
+```
+
+Success and cost are kept apart, so cost never distorts the learned success rate. The constants are fixed before any measurement. Every fill method uses 0 tokens today, so in practice only time separates methods that work.
+
+**From training to real runs.**
+- *Promote* when the training record of the local copy's site type (`greenhouse-local` for `greenhouse`) passes: its Wilson lower bound must be at least 0.75. 12 of 12 passes, 12 of 13 does not, 19 of 20 does. A method that is already proven is replaced only by one at least 20% cheaper, so timing noise does not change the path.
+- *Demote* on real runs only: 2 failures in the last 10 real attempts of that step. One failure goes to repair.
+- The choice is written into a new cache version between runs. A real run never explores, and `agent.py` cannot reach the learner.
+
+**Limits.** The local copy behaves almost the same way every time, so training shows how fast a working method is found, and found again after a change, not how random failures are handled. Attempts on it are not independent, and the record is checked repeatedly, so the 0.75 gate is a cautious rule and not a statistical guarantee. A failure in training costs only time, so what the bandit can save is training attempts; it does not make real runs safer. With two arms, trying them in turn may do as well. It is therefore measured against always using the first arm and against taking turns, with the same attempts, and the result is reported either way.
+
+Training runs log `agent: "train"` and are never averaged into results.
