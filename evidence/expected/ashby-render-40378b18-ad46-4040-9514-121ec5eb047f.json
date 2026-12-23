@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "url": "https://jobs.ashbyhq.com/render/40378b18-ad46-4040-9514-121ec5eb047f/application",
+  "site_type": "ashby",
+  "company": "render",
+  "job_id": "40378b18-ad46-4040-9514-121ec5eb047f",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa2",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Pronouns",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Location",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Website",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://jordan-sample.example.com"
+      ]
+    },
+    {
+      "label": "LinkedIn",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Resume",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Cover Letter",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Are you legally authorized to work in the United States of America?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Will you now or in the future require visa sponsorship for employment in the United States of America?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "How did you hear about Render?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "LinkedIn"
+      ]
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Race",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Veteran Status",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I decline to self-identify for protected veteran status"
+      ]
+    }
+  ],
+  "appears_after": []
+}

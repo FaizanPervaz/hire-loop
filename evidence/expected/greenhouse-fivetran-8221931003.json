@@ -1,0 +1,271 @@
+{
+  "schema": 1,
+  "url": "https://job-boards.greenhouse.io/embed/job_app?for=fivetran&token=8221931003",
+  "site_type": "greenhouse",
+  "company": "fivetran",
+  "job_id": "8221931003",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa2",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "First Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Last Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Sample"
+      ]
+    },
+    {
+      "label": "Preferred First Name",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Country",
+      "context": "Phone",
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "United States +1",
+        "United States"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": "Phone",
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Location (City)",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Address Line 1",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Address Line 2 (Optional)",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "City",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "San Francisco"
+      ]
+    },
+    {
+      "label": "Province/State",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "California"
+      ]
+    },
+    {
+      "label": "Postal/Zip Code",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "94105"
+      ]
+    },
+    {
+      "label": "Country",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "United States",
+        "United States of America",
+        "USA",
+        "US"
+      ]
+    },
+    {
+      "label": "Preferred First Name",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "What is your Preferred Pronoun?",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "LinkedIn Profile",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "How did you hear about Fivetran + dbt Labs?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "LinkedIn job search",
+        "LinkedIn advertisement"
+      ]
+    },
+    {
+      "label": "If you were referred for this role, please share the name of the employee that referred you",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Are you currently or have you ever provided services to Fivetran (or any of its global subsidiaries or affiliated entities) as a consultant or independent contractor, or through an employment agency or placement firm of any kind?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Will you now or in the future require sponsorship for an employment visa in order to work in the country for which you are applying?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "Do you have the right to work in the country for which you are applying?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "By submitting this application, I acknowledge that I have read and understand Fivetran's Applicant Privacy Notice regarding the collection, use, and sharing of my personal information for recruitment and hiring purposes.",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Acknowledge/Confirm"
+      ]
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline To Self Identify"
+      ]
+    },
+    {
+      "label": "Are you Hispanic/Latino?",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline To Self Identify"
+      ]
+    },
+    {
+      "label": "Veteran Status",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I don't wish to answer"
+      ]
+    }
+  ],
+  "appears_after": []
+}

@@ -1,0 +1,71 @@
+"""Shared data formats (systemdesign §2-4). Dataclasses only, no logic."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Locator:
+    """One way to find an element."""
+
+    by: str
+    value: str
+    name: str | None = None
+
+
+@dataclass(frozen=True)
+class Option:
+    """One offered choice."""
+
+    label: str
+    dom_id: str | None = None
+
+
+@dataclass(frozen=True)
+class Field:
+    """A question on the page. It never holds what is typed in it."""
+
+    key: str
+    label: str
+    control: str
+    help: str = ""
+    section: str = ""
+    context: str | None = None
+    required: bool = False
+    options: tuple[Option, ...] = ()
+    options_complete: bool = True
+    locators: tuple[Locator, ...] = ()
+    frame: tuple[str, ...] = ()
+    page: dict | None = None
+    accept: str | None = None
+    max_length: int | None = None
+    occurrence: int = 0
+
+
+@dataclass(frozen=True)
+class Meaning:
+    """What a question asks. Two questions are the same only if all five parts are equal."""
+
+    meaning: str
+    country: str | None = None
+    when: str | None = None
+    polarity: str | None = None
+    employer: str | None = None
+
+
+@dataclass(frozen=True)
+class Job:
+    """The job applied to. `country` is None when the page does not state exactly one."""
+
+    url: str
+    site_type: str
+    company: str
+    job_id: str
+    country: str | None = None
+
+
+@dataclass(frozen=True)
+class Answer:
+    """A computed answer: canonical is yes, no, decline, an ISO code or the text itself."""
+
+    canonical: str
+    text: str

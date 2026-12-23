@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "test",
+  "fictional": true,
+  "facts": {
+    "first_name": "Jordan", "last_name": "Sample", "full_name": "Jordan Sample", "preferred_name": "Jordan",
+    "email": "jordan.sample@example.com", "phone": "+1 415 555 0132",
+    "city": "San Francisco", "state": "California", "postal_code": "94105",
+    "current_location": "San Francisco, California, United States", "country_of_residence": "US",
+    "linkedin": "https://www.linkedin.example.com/in/jordan-sample",
+    "github": "https://github.example.com/jordan-sample",
+    "website": "https://jordan-sample.example.com",
+    "resume": "profiles/resume.pdf",
+    "current_company": "Northwind Example Labs", "current_title": "Software Engineer",
+    "years_experience": "5", "how_heard": "LinkedIn", "notice_period": "Two weeks",
+    "at_least_18": true, "legal_name": false, "noncompete": false, "prior_employment": false,
+    "prior_interview": false, "government_official": false,
+    "gender": "decline", "race_ethnicity": "decline", "veteran_status": "decline", "disability_status": "decline"
+  },
+  "work_status": {"US": {"authorized": true, "needs_sponsorship_now": false, "needs_sponsorship_future": false}},
+  "consents": {"privacy_ack": true, "truth_certification": true, "marketing_opt_in": false, "message_opt_in": false},
+  "answer_book": {}
+}

@@ -1,0 +1,276 @@
+{
+  "schema": 1,
+  "url": "https://jobs.lever.co/palantir/ab7e3425-81d5-4705-a7b5-cd60c8a45cdb/apply",
+  "site_type": "lever",
+  "company": "palantir",
+  "job_id": "ab7e3425-81d5-4705-a7b5-cd60c8a45cdb",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa1",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Full name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Current location",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Current company",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Northwind Example Labs"
+      ]
+    },
+    {
+      "label": "LinkedIn URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "GitHub URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://github.example.com/jordan-sample"
+      ]
+    },
+    {
+      "label": "Portfolio URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "https://jordan-sample.example.com",
+        ""
+      ]
+    },
+    {
+      "label": "Language Skill(s) (Check all that apply)",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Preferred Name | What would you like us to call you?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Name Pronunciation | How do you pronounce your name?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Are you legally authorized to work in the country for which you are applying?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B, etc.)?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "Which university are you currently attending or did you last attend? Please select \"Other (School Not Listed)\" if your school is not listed.",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Please tell us how you heard about this opportunity.",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "LinkedIn"
+      ]
+    },
+    {
+      "label": "Do you currently hold an active US security clearance?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Are you eligible to obtain the security clearance specified in the job description? Please see https://state.gov/security-clearances for further details on security clearance requirements.",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "How many years of relevant, post college work experience do you have?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "5"
+      ]
+    },
+    {
+      "label": "Describe your experience designing and implementing a backend service to support a complex/new user workflow requirement, and/or a way you improved user experience through backend optimizations.",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "by_person",
+      "expected": []
+    },
+    {
+      "label": "What has been your favorite project or proudest accomplishment? Why?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "by_person",
+      "expected": []
+    },
+    {
+      "label": "Why do you want to work at Palantir?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "by_person",
+      "expected": []
+    },
+    {
+      "label": "As part of our interview process, we may use AI notetakers to transcribe conversations for accuracy and efficiency. Please see our candidate privacy policy for more information on how we process your data. Your decision to opt in or out of this tooling will not impact your candidacy.",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Please share my resume and contact information with external Palantir partners for job seeking purposes.",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Are you a resident of California?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Veteran status",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "Decline to self-identify",
+        "I decline to self-identify for protected veteran status"
+      ]
+    },
+    {
+      "label": "Disability status",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "I do not want to answer"
+      ]
+    },
+    {
+      "label": "Additional information",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    }
+  ],
+  "appears_after": []
+}
