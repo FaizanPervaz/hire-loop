@@ -23,7 +23,9 @@ SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com":
               "myworkdayjobs.com": "workday"}
 GREENHOUSE_JOB = "https://boards-api.greenhouse.io/v1/boards/{company}/jobs/{job_id}"
 GREENHOUSE_FORM = "https://boards.greenhouse.io/embed/job_app?for={company}&token={job_id}"
-SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}]}
+SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit application"}],
+          "lever": [{"by": "css", "value": "#btn-submit, [data-qa=btn-submit]"},
+                    {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit]"}]
 MAX_PASSES = 5
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
