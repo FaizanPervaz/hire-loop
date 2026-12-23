@@ -190,6 +190,8 @@ class Run:
         self.before: dict = {}  # (key, occurrence) -> the field above it on the page
         self.given: dict = {}  # (key, occurrence) -> what was filled there
         self.country_asked = False
+        self.queries: dict = {}  # (key, occurrence) -> what the person typed into that search box
+        self.history: list[tuple[str, str]] = []  # (label, what was filled), in order; never written out
         self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
@@ -505,6 +507,8 @@ class Run:
         facts = tuple(f"{country}: {name.replace('_', ' ')}: {'yes' if value else 'no'}"
                       for country, status in self.profile.work_status.items()
                       for name, value in status.items()) if meaning.meaning in WORK_STATUS else ()
+        if refers_back(field.label):
+            facts += self.said_above(field)
         self.waiting.append(Question(field, why, may_save, facts))
 
     def ask_country(self, job: Job) -> Job:
@@ -523,6 +527,14 @@ class Run:
         if isinstance(reply, Option) and reply.label in self.profile.work_status:
             return replace(job, country=reply.label)
         return job
+
+    def said_above(self, field) -> tuple[str, ...]:
+        """What the form holds in the field a question points back to, named by that field's label."""
+        place = re.compile(r"location|countr", re.I)
+        for label, text in reversed(self.history):
+            if not place.search(field.label) or place.search(label):
+                return (f"Above, on “{label.strip()[:90]}”, the form has: {text}",)
+        return ()
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -544,6 +556,8 @@ class Run:
             self.about = ""
         if reused:
             batch += self.use_saved(job, reused)
+        if hasattr(self.person, "matches"):
+            self.person.matches = self.search_matches
         if not batch:
             return
         self.check_wall()
@@ -570,6 +584,29 @@ class Run:
         self.log.write("human_help", reason=f"asked {len(batch)} questions",
                        waited_ms=int((time.monotonic() - started) * 1000))
         self.page.wait_for_timeout(500)
+
+    def search_matches(self, question: Question, typed: str) -> list[str]:
+        """What the search box offers for the words the person typed."""
+        field = question.field
+        self.queries[(field.key, field.occurrence)] = typed
+        try:
+            return self.controls.search_options(self.spec(field), typed, self.frame)
+        except Exception as failure:
+            self.log.write("error", message=f"search failed: {field.key}: {type(failure).__name__}")
+            return []
+
+    def pick_searched(self, field, label: str, query: str | None = None) -> bool:
+        """Pick exactly this label in a search box and read it back."""
+        try:
+            expected = self.controls.type_then_pick(self.spec(field), label, self.frame, query=query)
+            actual = self.controls.read(field.control, self.spec(field), self.frame)
+        except Exception:
+            try:
+                self.controls.find(self.spec(field), self.frame).fill("")  # leave no half-typed words
+            except Exception:
+                pass
+            return False
+        return expected in actual if isinstance(actual, list) else expected == actual
 
     def use_saved(self, job: Job, reused: list) -> list:
         """Show what was saved last time, fill what the person keeps; the rest is asked again."""
@@ -603,19 +640,19 @@ class Run:
         try:
             text = reply.label if isinstance(reply, Option) else str(reply).strip()
             option = None
-            if self.needs_options(field):
+            query = self.queries.get((field.key, field.occurrence))
+            if not query and self.needs_options(field):
                 hits = [o for o in field.options
                         if o == reply or normalise(o.label, "") == normalise(text, "")]
                 if len(hits) != 1:
                     return False
                 option = hits[0]
-            elif field.control == "checkbox" and normalise(text, "") != "yes":
+            elif not query and field.control == "checkbox" and normalise(text, "") != "yes":
                 return False
             if not text:
                 return False
-            if field.control == "typeahead":  # exactly the offered label, never a longer one
-                expected = self.controls.type_then_pick(self.spec(field), text, self.frame)
-                ok, how = self.controls.read("typeahead", self.spec(field), self.frame) == expected, "type_then_pick"
+            if query or field.control == "typeahead":  # exactly the offered label, never a longer one
+                ok, how = self.pick_searched(field, text, query), "type_then_pick"
             else:
                 ok, how, _, _ = self.fill(field, Answer(text, text), option)
         except Exception as failure:  # the person can still do it by hand
@@ -625,6 +662,7 @@ class Run:
             return False
         self.readbacks.append(True)
         self.given[(field.key, field.occurrence)] = text
+        self.history.append((field.label, text))
         self.step("answer", field.key, "person", field=field)
         shown = text if question.may_save else "your answer"  # anything else is written to no file
         self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "saved": saved, "expected": shown}, field=field)
@@ -674,6 +712,15 @@ class Run:
         self.step("answer", field.key, how, ok=answer is not None, field=field)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
             return
+        school = self.profile.facts.get("school")
+        if meaning.meaning == "school" and school and option is None and not field.options_complete \
+                and field.control in ("typeahead", "combobox") and self.pick_searched(field, school):
+            self.readbacks.append(True)  # exactly one offered match equals the profile's school
+            self.given[place] = school
+            self.seen.append((field, meaning))
+            self.step("fill", field.key, "type_then_pick",
+                      detail={"control": field.control, "expected": school, "actual": school}, field=field)
+            return
         if answer is None or (self.needs_options(field) and option is None):
             if not meanings.is_question(field):  # the person reads what we could not
                 self.leave_open(field, meaning, "question text not read")
@@ -695,6 +742,7 @@ class Run:
             self.readbacks.append(ok)
         if ok:
             self.given[place] = option.label if option else answer.text
+            self.history.append((field.label, self.given[place]))
             self.seen.append((field, meaning))
             self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),

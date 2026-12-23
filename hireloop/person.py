@@ -42,6 +42,8 @@ _NEVER_SAVED = re.compile(
     r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
 )
 _SAVABLE = ("custom", "unknown")
+_SEARCHABLE = ("typeahead", "combobox", "multiselect")
+_SHOWN = 10
 
 
 def _clean(text: str) -> str:
@@ -95,6 +97,7 @@ class Person:
         self.ask_line, self.say = ask_line, say
         self.answers = self._load()
         self.job = ""  # "title at company, place", shown once above the first question
+        self.matches = None  # the agent sets it: (question, typed) -> the options a search box offers
 
     def _load(self) -> dict:
         """The saved answers; a damaged file or another profile's is refused and left as it is."""
@@ -178,7 +181,9 @@ class Person:
             self.say(f"  {_clean(field.help)}")
         self.say(f"  Why you are asked: {_clean(plain_why(question.why))}")
         for fact in question.facts:
-            self.say(f"  Your profile: {_clean(fact)}")
+            self.say(f"  {_clean(fact)}" if fact.startswith("Above,") else f"  Your profile: {_clean(fact)}")
+        if self.matches and field.control in _SEARCHABLE and not (field.options and field.options_complete):
+            return self._search(question)
         numbered = field.options if field.options_complete else ()
         for n, option in enumerate(numbered, 1):
             self.say(f"  {n}. {_clean(option.label)}")
@@ -211,6 +216,24 @@ class Person:
             elif field.control != "file":
                 return typed
             self.say("  That is not one of the choices.")
+
+    def _search(self, question: Question):
+        """A search box: the person types part of a name and picks one of the matches."""
+        found: list[str] = []
+        while True:
+            how = "a number, or other words to search again" if found else "type part of the name"
+            typed = self._line(f"  {how}; b = I do it in the browser; Enter = leave open: ")
+            if not typed:
+                return None
+            if typed.lower() == "b":
+                return IN_BROWSER
+            if found and typed.isdecimal() and 1 <= int(typed) <= len(found):
+                return Option(found[int(typed) - 1])
+            found = self.matches(question, typed)[:_SHOWN]
+            for number, label in enumerate(found, 1):
+                self.say(f"  {number}. {_clean(label)}")
+            if not found:
+                self.say("  Nothing matches.")
 
     def wait_in_browser(self, questions: list[Question]) -> None:
         self.say("\nDo these in the browser window:")
