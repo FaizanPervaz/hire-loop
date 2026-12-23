@@ -1,0 +1,197 @@
+{
+  "schema": 1,
+  "url": "https://jobs.lever.co/veeva/1e656505-1b56-4756-85b0-95144d433188/apply",
+  "site_type": "lever",
+  "company": "veeva",
+  "job_id": "1e656505-1b56-4756-85b0-95144d433188",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa1",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Full name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Current location",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Current company",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Northwind Example Labs"
+      ]
+    },
+    {
+      "label": "LinkedIn URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Do you have the unrestricted right to work in the United States?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Do you now, or will you in the future, require employment visa sponsorship to work in the United States? (For example, F-1, CPT/OPT, J-1, H-1B, TN, etc.)",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "Are you currently living in the US or Canada?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "US"
+      ]
+    },
+    {
+      "label": "What are your total compensation expectations? (Base + Bonuses)",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Why are you interested in Veeva?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "by_person",
+      "expected": []
+    },
+    {
+      "label": "How do your skills align with the job?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "by_person",
+      "expected": []
+    },
+    {
+      "label": "Which timezone are you currently located in?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "PST"
+      ]
+    },
+    {
+      "label": "Stay Connected | To ensure you receive status updates and interview invitations, please add no-reply@hire.lever.co and the @veeva.com domain to your safe sender list and check your spam/junk folders regularly.",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Race",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Veteran status",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "Decline to self-identify",
+        "I decline to self-identify for protected veteran status"
+      ]
+    },
+    {
+      "label": "Yes, Veeva Systems can contact me about future job opportunities for up to 2 years Privacy policy",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    }
+  ],
+  "appears_after": []
+}

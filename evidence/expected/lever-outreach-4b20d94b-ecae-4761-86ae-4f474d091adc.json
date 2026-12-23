@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "url": "https://jobs.lever.co/outreach/4b20d94b-ecae-4761-86ae-4f474d091adc/apply",
+  "site_type": "lever",
+  "company": "outreach",
+  "job_id": "4b20d94b-ecae-4761-86ae-4f474d091adc",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa1",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "LinkedIn profile",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Full name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Pronouns",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Current location",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Current company",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Northwind Example Labs"
+      ]
+    },
+    {
+      "label": "LinkedIn URL",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Twitter URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "GitHub URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://github.example.com/jordan-sample"
+      ]
+    },
+    {
+      "label": "Portfolio URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "https://jordan-sample.example.com",
+        ""
+      ]
+    },
+    {
+      "label": "Other website",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "https://jordan-sample.example.com",
+        ""
+      ]
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Race",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Veteran status",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "Decline to self-identify",
+        "I decline to self-identify for protected veteran status"
+      ]
+    }
+  ],
+  "appears_after": []
+}
