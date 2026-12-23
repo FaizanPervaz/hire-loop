@@ -1,6 +1,9 @@
 .git
 .venv
 **/__pycache__
+profiles/*
+!profiles/test.json
+!profiles/resume.pdf
 browser-profiles
 **/*-profile
 secrets
