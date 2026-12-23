@@ -54,6 +54,8 @@ hireloop/
   browser.py    start our own Chromium with a fresh profile; open a URL
   controls.py   fill and read back each control type; the Submit guard
   reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
+  shortlist.py  likely meanings of a wording, no AI
+  tiny.py       the one compact call: names required leftover questions, never answers
   skills.py     skill questions: exact names from the profile's list
   meanings.py   fixed meaning list, normalise(), rules, do-not-reuse guard
   profile.py    load a profile; answer(meaning, job) -> Answer or MissingFact

@@ -104,7 +104,8 @@ REQUIRED = {
 }
 
 
-def _named(text: str) -> set[str]:
+def named_countries(text: str) -> set[str]:
+    """ISO codes of the countries named in the text."""
     return {code for code, pattern in _COUNTRIES.items() if re.search(pattern, text)}
 
 
@@ -317,7 +318,7 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
             and re.search(r"\bunder\b|\byounger\b|\bbelow\b|\bminor\b", text, re.I):
         return UNKNOWN
 
-    countries = _named(text)
+    countries = named_countries(text)
     if len(countries) > 1 or (countries and proposed.country not in countries):
         return UNKNOWN
     if proposed.meaning in _COUNTRY_BOUND:
