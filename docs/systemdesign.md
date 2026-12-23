@@ -181,7 +181,7 @@ Known bound: a city is not read as a country, so a `JOB` proposal for a question
 
 The plain rules answer without an AI call. Each one matches a whole normalised label, so a label that carries a second question, another consent or a condition matches no rule and goes to the AI or stops. "But not limited to" reverses nothing and is not read as a negation. A link in brackets is not part of the question.
 
-A consent box is read as `privacy_ack` or `truth_certification` only when its label has the words for it (privacy, personal data, collecting or processing data; true, accurate or complete information) and neither label nor help text asks for anything else: arbitration, a waiver, a background or credit check, a non-compete, marketing or promotions, messages or texts, sharing with partners or third parties, a talent community or future opportunities, an AI tool, recording.
+A box is ticked without a person only when the whole of its text is understood. `meanings.consent_understood` reads the label, the help text and every option that says more than yes or no, and all of it must be made of known clauses: a plain privacy notice (read, acknowledge or agree to the processing of data for this application) or a plain truth statement (what was given is true and complete). Anything left over, or no text, means no. A second net refuses words such as arbitration, waiver, background or drug check, non-disclosure, marketing, messages, sharing, future opportunities, AI or recording. Rules, AI readings and saved meanings all pass this one check, and a single box takes no meaning other than a consent. A box that fails it is left to a person, or blank when optional.
 
 ### Status questions: the AI alone is not enough
 

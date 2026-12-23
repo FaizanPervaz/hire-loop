@@ -167,7 +167,8 @@ _PINTEREST = "By checking this box, I consent to Acme collecting, storing and pr
 
 
 def _box(label, name):
-    return guard(Field(key="k", label=label, control="checkbox"), Meaning(name, polarity="positive")).meaning
+    field = Field(key=normalise(label, "acme"), label=label, control="checkbox")
+    return guard(field, Meaning(name, polarity="positive")).meaning
 
 
 @pytest.mark.parametrize("name,label", [

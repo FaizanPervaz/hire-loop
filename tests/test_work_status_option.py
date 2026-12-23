@@ -103,3 +103,8 @@ def test_the_airbnb_options_are_not_picked_when_false():
 ])
 def test_another_place_than_the_jobs_is_not_understood(option):
     assert picked(Answer(option.split(",")[0].lower(), ""), [option]) is None
+
+
+def test_without_sponsorship_is_false_for_someone_not_authorized():
+    assert picked(YES, ["Yes, without sponsorship", "No"], NONE_NEEDED | {"authorized": False}) is None
+    assert picked(YES, ["Yes, without sponsorship", "No"]) == "Yes, without sponsorship"
