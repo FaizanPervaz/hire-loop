@@ -34,6 +34,7 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 
 | Part | What | Runs | Entry |
 |---|---|---|---|
+| P | pairs: a first job on a site, then a second, different job on the same site | 2 for each pair, at least 8 pairs on S1 and 6 on S2 | E15 |
 | A | Greenhouse, 5 companies, 3 rounds, each from an empty cache | 15: 3 first runs, 12 similar runs | E2 |
 | B | exact repeats after the last round, `--no-ai` | 10 live, 10 on a local copy | E3 |
 | C | baseline on the same jobs | 15: 3 per job | E1, E2, E3 |
@@ -44,7 +45,9 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 | H | record and replay | 1 recording, 5 replays | E6 |
 | I | training attempts for the best method, local copy | see entry | E10 |
 
-If time or the AI usage limit runs short, parts are given up from the bottom, except that G is never given up. Within a part nothing is left out. A, B and C with one round instead of three are the smallest plan that still says something; if it comes to that, the report says so before any number.
+If time or the AI usage limit runs short, parts are given up from the bottom, except that P and G are never given up. Within a part nothing is left out. A, B and C with one round instead of three are the smallest plan that still says something; if it comes to that, the report says so before any number.
+
+**This plan was changed on 24 December 2026, before any counted run existed.** Part P was added and put first, because the goal was stated more exactly: on any job site, the second application uses at least 95% fewer tokens than the first. Until then the plan judged only companies the agent had never seen, on one system. That stricter question stays, as S2 and as part A; the easier one, S1, stands beside it under its own name. Nothing was removed.
 
 **Fixed before the first run of a part**
 - **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. The sha256 of the job list, of the sheets and of the person's answers are published here before the first run, and the files themselves after the last. A change of the profile changes right answers, so the sheets are gone over again and get new hashes. If anything from a sealed job became known to a builder and led to a fix, the job is replaced and the report says why.
@@ -198,6 +201,19 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Cannot show:** how long a real applicant needs, or whether they would answer truthfully. The person is a tester with prepared answers.
 - **Task:** Assist.
 
+### E15. Pairs: the second application on the same site
+- **Claim:** the second application on a site uses at least 95% fewer tokens than the first.
+- **Two meanings of "the same site", never mixed:** **S1**, another job at the same company. **S2**, another company on the same system. S1 is easier: most questions return word for word. S2 is the transfer the brief asks for.
+- **Runs:** first job with an empty cache, then a second, different job with what the first one left; both with `--assist`. S1: at least 8 companies, on at least 4 systems. S2: at least 6 systems with two companies each, one of them a company's own page if one can be found. The systems aimed at are Greenhouse, Lever, Ashby, Workable, Teamtailor, SmartRecruiters and Personio; one that cannot be tested is named with the reason.
+- **Choice of jobs:** by QA, by a rule fixed beforehand. Both jobs of a pair are chosen before the first is run, and the second is not chosen for being like the first.
+- **Report, one line per pair:** tokens of the first run, tokens of the second, saving; AI calls and what each one was for; completed alone, or with how many answers of the person, in each run; seconds; wrong answers. S1 and S2 have their own tables and their own averages. A saving is given only for pairs in which both runs were completed; the other pairs are listed with the reason.
+- **The first run is allowed to cost.** It learns the whole form, optional questions and all options included, because that is what the second run lives on. So that nobody has to trust this, each first-run call is listed with what was saved from it. A call after which nothing new was saved counts as waste and is reported as such. The saving is also given against the baseline on the same job, which does not depend on how large our first run is.
+- **Zero tokens is not the whole story:** the answers the person had to give stand beside every saving. An answer the person gave in the first run and that was used again is counted apart from a new one.
+- **Rules on and off:** 3 S1 pairs and 3 S2 pairs are run a second time with the hand-written wording rules switched off (`--no-rules`, a switch for experiments only; checks for safety stay on). This shows what the agent learned and what we wrote.
+- **Disproved for S1 if:** a pair with both runs completed saves less than 95%, or more than 1 in 5 second runs needs an AI call, or a saved reading leads to a wrong answer. S2 is judged in the same way and separately.
+- **Cannot show:** how a site behaves weeks later, or a third and tenth application.
+- **Task:** Learning; Repeat jobs.
+
 ## 4. Metrics table
 
 Filled by `report` from parts A, B and C only: one table for runs completed alone, one for runs completed with help. Every run counts in the success rate; runs that were not completed stand in a list below. Other site types get their own copy.
@@ -251,7 +267,7 @@ One file per job: `evidence/expected/<site>-<company>-<job_id>.json`. qa1 or qa2
 
 | Brief | Proven by | Task |
 |---|---|---|
-| Goal: 95% fewer tokens, stretch 99% | E2 | Repeat jobs |
+| Goal: 95% fewer tokens, stretch 99% | E15 (S1 and S2 apart), E2 | Learning; Repeat jobs |
 | Goal: success equal or better | E2 | Repeat jobs; Baseline |
 | Goal: same input, same path | E3 | Repeat jobs; Best path |
 | Similar: Company A to Company B on Greenhouse | E2 | Repeat jobs |
