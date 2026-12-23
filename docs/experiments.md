@@ -30,37 +30,62 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 
 ### The counted runs of this release
 
-This release measures a reduced plan of 23 runs. It replaces the run counts under E1, E2, E3, E8 and E13 below; their claims, methods and pass marks stay. The other entries describe the full plan, and each says so where it is not run.
+This release measures a reduced plan of 23 runs, plus the help rounds of part A2. It replaces the run counts under E1, E2, E3, E8 and E13 below; their claims, methods and pass marks stay. The other entries describe the full plan, and each says so where it is not run.
 
 | Part | Runs | Where | Command |
 |---|---|---|---|
 | A. Learn, then similar | 5: 1 first run, then 4 similar runs on the same cache | 5 Greenhouse jobs at 5 companies, live | `python -m hireloop run <url> --cache cache-a` |
-| B. Exact repeats | 10: 2 for each job of A | the same jobs, live, with the cache as A left it | `python -m hireloop run <url> --cache cache-a --no-ai` |
+| A2. Completed with help | up to 3 more for each job of A or C that stopped at a question | the same job, live, right after its stopped run and before the next job | as A or C, with `--profile profiles/<copy>.json` |
+| B. Exact repeats | 10: 2 for each job of A | the same jobs, live, with the cache as A and A2 left it; a job that needed help uses its profile copy | `python -m hireloop run <url> --cache cache-a --no-ai` |
 | C. Baseline | 5: 1 for each job of A | the same jobs, live | `python -m hireloop baseline <url>` |
 | D. A reworded question | 3: before, changed, after | the local form, with an empty cache of its own | `python -m experiments.local_form`, then `--change reword` for runs 2 and 3; `python -m hireloop run <local url> --cache cache-d` |
 
 **Fixed before run 1**
 - **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. Before run 1 QA records the sha256 of the job list in the log of the work, and publishes the list with the results, so that anyone can check that it did not change.
 - **Order:** alphabetical by company. The first company in that order is the first run, whatever its form looks like.
-- **Code:** one frozen git tag for all 23 runs, the same profile and model. If the code has to change after run 1, the earlier runs are reported and the whole plan starts again.
+- **Code:** one frozen git tag for all runs, the same profile and model. If the code has to change after run 1, the earlier runs are reported and the whole plan starts again.
 - **No second tries for a better result.** Only when the AI service or the network is not available is a run repeated, once, and both are reported.
 - **Trial runs** made before the tag are kept, labelled, and never enter a table.
 
 **How results are counted**
-- Every run started is reported as one of three: **completed alone** (`ready`, no help), **completed with help**, or **not completed** (stopped for a person, or failed). After a stop, this release cannot take a person's answer and go on, so a run that meets a question it may not answer ends as not completed.
+- Every job ends, for each agent, as one of three: **completed alone** (its first run is `ready`), **completed with help** (`ready` after help rounds), or **not completed**. The three are never averaged together. Every single run is listed as well.
 - **A saving is claimed only for completed runs.** A run that stops early is cheap, but it has not done the work.
   - Against the first run: the mean of the completed similar runs against the first run, and only if the first run was completed.
   - Against the baseline: only over jobs that both agents completed, as pairs.
+  - Jobs completed with help get the same two comparisons in a table of their own, with summed tokens and the number of questions a person answered.
   - If no such run or pair exists, the report says "no saving shown". Tokens of runs that were not completed are listed one by one, without a percentage.
 - Wrong answers come from the sheets, for every run, completed or not. A completed run with a wrong answer is shown as such beside its tokens.
 - In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as it did in A, and whether both repeats have the same path hash.
 - In part D, run 2 must send the AI the reworded question and nothing already known, and run 3 must use no tokens. It shows learning a new wording. It does not show repair of a broken field.
+
+**Help rounds (A2)**
+- A run cannot wait for a person and go on. So QA, acting as the fictional applicant, adds the answer to the `answer_book` of a copy of the profile, and the job runs again from the start. At most 3 rounds for each job and agent.
+- Only the question named in the stop is answered, from the answer sheet, before the next round. Code and cache are never touched by hand. This is not a second try: the only thing that changes is what the person said.
+- **Tokens are the sum of all runs of that job**, the stopped ones included, never the last run alone. The same holds for time and cost.
+- The baseline gets the same answers and the same number of rounds at most.
+- The key is `<question key>|<company>` as they stand in the log of the stopped run. The value is the exact text of the offered option. The copy stays in `profiles/`, because the resume is found from there. Its hash in the log shows which copy a run used.
+
+Which stops an answer can clear, for the learning agent:
+
+| Stop | Cleared? |
+|---|---|
+| Essay, or a question special to the employer, as text or as a list | Yes |
+| No offered option matched the profile's wording | Yes, with the option's exact text |
+| Consent list read by the AI whose option is a sentence, such as "I acknowledge" | Yes, with that sentence |
+| Consent question read by the AI with the options Yes and No | No, a "Yes" is refused |
+| A single box to tick, when a rule did not read it | No |
+| Work-status question that only the AI could read | No, it stops before the answer book is read |
+| Work-status question read by a rule, about a country the profile does not cover | Not relied on |
+| CAPTCHA, account wall, unsupported control, a field that did not fill | No |
+
+A job with a stop that cannot be cleared, or with more than 3 of them, stays not completed. The baseline is not bound by these limits, since its model reads the saved answers itself; this difference is stated beside the results.
 
 **What so few runs cannot show**
 - **One first run.** The saving against it depends on which company came first, and there is no average over rounds.
 - **Success rates.** 5 of 5 only supports "about 57% or more", 4 of 4 "about 51% or more". No claim is made that one agent succeeds more often than the other.
 - **The baseline's path.** With one run per job, nothing is known about whether AI on every step takes a different path each time. That half of E3 is not claimed.
 - **Repeats.** 10 runs are 5 jobs twice, not 10 independent cases.
+- **Real help.** The person is a tester with the answer sheet at hand. How long a real applicant needs is not measured.
 - **Other sites.** Everything live is Greenhouse.
 
 **Not run in this release, and reported as not done:** self-repair (E9), the extra field and extra page of E8, choosing the best path by bandit (E10), record and replay (E6), the guard on recorded AI replies (part of E5), Lever, Ashby and Workday (E11), and the rehearsal on unseen links (E12). No result is stated for any of them.
