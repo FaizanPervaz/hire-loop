@@ -28,6 +28,43 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 
 ## 3. Experiments
 
+### The counted runs of this release
+
+This release measures a reduced plan of 23 runs. It replaces the run counts under E1, E2, E3, E8 and E13 below; their claims, methods and pass marks stay. The other entries describe the full plan, and each says so where it is not run.
+
+| Part | Runs | Where | Command |
+|---|---|---|---|
+| A. Learn, then similar | 5: 1 first run, then 4 similar runs on the same cache | 5 Greenhouse jobs at 5 companies, live | `python -m hireloop run <url> --cache cache-a` |
+| B. Exact repeats | 10: 2 for each job of A | the same jobs, live, with the cache as A left it | `python -m hireloop run <url> --cache cache-a --no-ai` |
+| C. Baseline | 5: 1 for each job of A | the same jobs, live | `python -m hireloop baseline <url>` |
+| D. A reworded question | 3: before, changed, after | the local form, with an empty cache of its own | `python -m experiments.local_form`, then `--change reword` for runs 2 and 3; `python -m hireloop run <local url> --cache cache-d` |
+
+**Fixed before run 1**
+- **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. Before run 1 QA records the sha256 of the job list in the log of the work, and publishes the list with the results, so that anyone can check that it did not change.
+- **Order:** alphabetical by company. The first company in that order is the first run, whatever its form looks like.
+- **Code:** one frozen git tag for all 23 runs, the same profile and model. If the code has to change after run 1, the earlier runs are reported and the whole plan starts again.
+- **No second tries for a better result.** Only when the AI service or the network is not available is a run repeated, once, and both are reported.
+- **Trial runs** made before the tag are kept, labelled, and never enter a table.
+
+**How results are counted**
+- Every run started is reported as one of three: **completed alone** (`ready`, no help), **completed with help**, or **not completed** (stopped for a person, or failed). After a stop, this release cannot take a person's answer and go on, so a run that meets a question it may not answer ends as not completed.
+- **A saving is claimed only for completed runs.** A run that stops early is cheap, but it has not done the work.
+  - Against the first run: the mean of the completed similar runs against the first run, and only if the first run was completed.
+  - Against the baseline: only over jobs that both agents completed, as pairs.
+  - If no such run or pair exists, the report says "no saving shown". Tokens of runs that were not completed are listed one by one, without a percentage.
+- Wrong answers come from the sheets, for every run, completed or not. A completed run with a wrong answer is shown as such beside its tokens.
+- In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as it did in A, and whether both repeats have the same path hash.
+- In part D, run 2 must send the AI the reworded question and nothing already known, and run 3 must use no tokens. It shows learning a new wording. It does not show repair of a broken field.
+
+**What so few runs cannot show**
+- **One first run.** The saving against it depends on which company came first, and there is no average over rounds.
+- **Success rates.** 5 of 5 only supports "about 57% or more", 4 of 4 "about 51% or more". No claim is made that one agent succeeds more often than the other.
+- **The baseline's path.** With one run per job, nothing is known about whether AI on every step takes a different path each time. That half of E3 is not claimed.
+- **Repeats.** 10 runs are 5 jobs twice, not 10 independent cases.
+- **Other sites.** Everything live is Greenhouse.
+
+**Not run in this release, and reported as not done:** self-repair (E9), the extra field and extra page of E8, choosing the best path by bandit (E10), record and replay (E6), the guard on recorded AI replies (part of E5), Lever, Ashby and Workday (E11), and the rehearsal on unseen links (E12). No result is stated for any of them.
+
 ### E1. Where tokens go in a browser agent that uses AI on every step
 - **Claim:** most tokens are the page and the history sent again at each step; little is output.
 - **Runs:** the baseline runs of E2; nothing extra.
@@ -38,6 +75,7 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 - **Task:** Baseline (split); AI calls (overhead).
 
 ### E2. Similar jobs: learned once, then nearly free
+- **In this release:** the reduced plan above.
 - **Claim:** similar runs use at least 95% fewer tokens than the first run, and succeed at least as often as the baseline.
 - **Jobs:** 5 companies on Greenhouse, one job each.
 - **Runs:** 3 rounds. Each round starts from an empty cache and visits the 5 companies in turn, starting from a different company each time: 3 first runs and 12 similar runs. Baseline: 3 runs per job, 15 in all.
@@ -48,6 +86,7 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 - **Task:** Repeat jobs; Baseline.
 
 ### E3. Same input, same path
+- **In this release:** the reduced plan above.
 - **Claim:** exact repeats give one path; the AI-every-time agent does not.
 - **Runs:** after round 3 of E2, 2 exact repeats of each of the 5 jobs with that cache unchanged and `--no-ai`: 10 runs. On a local copy, 10 runs of one job. Baseline paths come from its 3 runs per job.
 - **Command:** `python -m hireloop run <url> --cache cache-e2-r3 --no-ai`
@@ -65,6 +104,7 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 - **Task:** Honest test set (labels); Questions (rules).
 
 ### E5. Do-not-reuse guard, on and off (our own idea)
+- **In this release:** rules and saved wording only. No AI replies are recorded, so the guard is not tested where an AI can be wrong.
 - **Claim:** refusing to reuse an answer when country, time, polarity or sponsorship differ removes wrong legal answers at a small cost in unknowns.
 - **Runs:** the E4 held-out set, once with the guard and once without, for every source of a meaning: rules, saved wording, AI. The AI's replies are recorded once and scored both ways, so the guard is the only difference.
 - **Report:** wrong with and without; correct matches the guard refused; extra AI tokens those refusals would cost.
@@ -73,6 +113,7 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 - **Task:** Questions.
 
 ### E6. Tried: record and replay
+- **Not run in this release.**
 - **Idea:** record the first job's steps with their locators and replay them on other jobs.
 - **Fair test:** same control layer, same profile, recorded values replaced with profile slots, locators with the same fallbacks the agent uses. Tested where it should win (the same job again) and where it must transfer (companies 2 to 5).
 - **Runs:** record at the first company of E2; replay once on it and once on each of the other 4.
@@ -92,6 +133,7 @@ A second run of the same company is an exact repeat, however it is labelled. Ave
 If E6 or E7 turns out better than the design, it is adopted and is not presented as dropped. Two dropped approaches are still required, so the next candidates are one AI call per question instead of one batch, and saved selectors without question meanings.
 
 ### E8. Something new on a known site
+- **In this release:** the reduced plan above.
 - **Claim:** a new wording or extra field costs AI for that part only, then nothing.
 - **Runs:** three cases: a reworded known question, an extra field, an extra page. Each: before, with the change, again. 9 runs on a local copy. Any similar run in E2 that met something new is the live example.
 - **Command:** `python -m hireloop run <local url> --cache cache-e8`
@@ -101,6 +143,7 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Task:** Any form; Broken forms (local copy).
 
 ### E9. A broken form repairs itself
+- **Not run in this release.**
 - **Claim:** a changed form is repaired at the broken step only, and the next run is free.
 - **Runs:** rename a field, move a field, new control type, extra page. Each: before, broken, after. 12 runs on a local copy of a real form. Plus one change picked by QA that the engineer has not seen, and one legal question reworded into a different one, which must be understood again and not repaired.
 - **Command:** as E8, with the change switched on in the local copy.
@@ -109,6 +152,7 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Task:** Broken forms.
 
 ### E10. Best path by record, not chance
+- **Not run in this release.**
 - **Claim:** the agent keeps the cheapest method that has proved reliable.
 - **Runs:** training on the local form copy: the bandit of `systemdesign.md` §11, always the first method, and taking turns; 30 attempts, then 30 after a change that breaks one method, 10 seeds, the same attempts in the same order, both orders of the methods. Scripted: a cheap unreliable method against a dearer reliable one. Real: method scores computed from all raw logs. A simulation is labelled as one and never merged with browser attempts.
 - **Command:** `python -m experiments.path_choice runs/`; the scripted case is a test in `tests/`.
@@ -116,6 +160,7 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Task:** Best path.
 
 ### E11. More kinds of site
+- **Not run in this release.**
 - **Claim:** the same code transfers on Lever and Ashby.
 - **Runs:** for each, the E2 plan: 5 companies, 3 rounds, 3 first and 12 similar runs. Baseline: 1 run per job, 5 for each site type, stated as thinner than E2. Workday: 2 companies up to the account step; the later pages and the extra page on a local copy only.
 - **Command:** as E2, with `cache-lever-r1` and so on.
@@ -123,6 +168,7 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Task:** Lever and Ashby; Workday.
 
 ### E12. Unseen links
+- **Not run in this release.**
 - **Claim:** the agent completes, or stops cleanly with a reason, on links nobody on the team prepared for.
 - **Runs:** at least 10 links chosen by QA and hidden from engineers, including one outside the supported site types. One run each, in the container. Each link is used once.
 - **Command:** `python -m hireloop run <url>` with the cache as shipped.
@@ -138,9 +184,9 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 
 ## 4. Metrics table
 
-Filled by `report` from E2 only. Other site types get their own copy.
+Filled by `report` from parts A, B and C only. Every run counts in the success rate; the tokens, cost and time of runs that were not completed stand in a list below the table. Other site types get their own copy.
 
-| Metric | AI every time (15 runs, 5 jobs) | First run (3) | Similar run (12) | Exact repeat (10) |
+| Metric, completed runs | AI every time (5 runs, 5 jobs) | First run (1) | Similar run (4) | Exact repeat (10) |
 |---|---|---|---|---|
 | Tokens per run | | | | |
 | Cost per run (USD, list price) | | | | |
