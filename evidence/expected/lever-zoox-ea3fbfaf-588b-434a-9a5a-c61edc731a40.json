@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "url": "https://jobs.lever.co/zoox/ea3fbfaf-588b-434a-9a5a-c61edc731a40/apply",
+  "site_type": "lever",
+  "company": "zoox",
+  "job_id": "ea3fbfaf-588b-434a-9a5a-c61edc731a40",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa1",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Full name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Pronouns",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Current location",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Current company",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Northwind Example Labs"
+      ]
+    },
+    {
+      "label": "LinkedIn URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Other website",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "https://jordan-sample.example.com",
+        ""
+      ]
+    },
+    {
+      "label": "What is your preferred first name and last name? If your legal first and last name is your preferred name, you do not need to respond.",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "",
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Export Control and Compliance: For the sole purpose of determining export licensing requirements, please list any countries of which you are a citizen or legal permanent resident, and when you obtained such status.",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Sponsorship: Do you require sponsorship, or will you require sponsorship in the future for employment authorization in the United States?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "How did you hear about us?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "LinkedIn"
+      ]
+    },
+    {
+      "label": "If you attended an on-campus or virtual event, which did you attend?",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Race",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Veteran status",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "Decline to self-identify",
+        "I decline to self-identify for protected veteran status"
+      ]
+    }
+  ],
+  "appears_after": []
+}

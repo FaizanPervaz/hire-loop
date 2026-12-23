@@ -35,6 +35,8 @@ Each step takes the cheapest method first and moves on only when there is no mat
 
 A fact that is present is used for optional questions too.
 
+A question about work status (`systemdesign.md` §3) that only the AI could read counts as unknown.
+
 ## 4. Edge cases
 
 - **Fields that appear after an answer:** after each filling pass the page is read again; only new or emptied fields are handled, and fields that vanished are dropped from the success check. At most 5 passes per page, then the run fails.
@@ -64,7 +66,7 @@ A check that cannot be made is false. Success says the form is complete, not tha
 
 Wrong answers are counted separately, against expected answers a person wrote down for that job, never against the agent's own understanding. A job without them reports "not checked". A run that is complete but has a wrong legal answer is reported as both.
 
-Outcomes: `ready` (success), `needs_person`, `failed`. Success rate is `ready` runs over all runs started; a run a person helped is also counted in its own column.
+Outcomes: `ready` (success), `needs_person`, `failed`. Success rate is runs that ended `ready` without a person's help, over all runs started; runs completed after a person helped are counted in their own column.
 
 ## 6. Command line
 
