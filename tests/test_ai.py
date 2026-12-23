@@ -193,6 +193,17 @@ def test_a_fenced_reply_is_read(log, cli):
     assert ask(log) == {"ok": True}
 
 
+def test_an_interrupted_call_still_writes_its_line(log, monkeypatch):
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(ai, "_ask_cli", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        ask(log)
+    (line,) = calls(log)
+    assert line["ok"] is False and line["tokens_known"] is False
+
+
 def test_a_second_attempt_writes_its_own_line(log, cli):
     cli(stdout=envelope(result="x"))
     for attempt in (1, 2):

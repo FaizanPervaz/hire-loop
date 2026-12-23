@@ -110,6 +110,7 @@ def ask(
     route = os.environ.get("HIRELOOP_AI_ROUTE") or "cli"
     key = os.environ.get("ANTHROPIC_API_KEY", "") if route == "api" else ""
     started = time.monotonic()
+    interrupted = None
     try:
         if route == "cli":
             result = _ask_cli(system, prompt, timeout_s)
@@ -119,6 +120,8 @@ def ask(
             route, result = "unknown", _Result("other")
     except Exception:  # the line must be written whatever went wrong
         result = _Result("other")
+    except BaseException as stop:  # Ctrl-C during a paid call: log it, then stop
+        result, interrupted = _Result("other"), stop
 
     value = None
     if result.kind is None:
@@ -147,6 +150,8 @@ def ask(
         reply=clean(result.reply),
         **extra,
     )
+    if interrupted is not None:
+        raise interrupted
     if result.kind is not None:
         raise AIError(result.kind)
     return value

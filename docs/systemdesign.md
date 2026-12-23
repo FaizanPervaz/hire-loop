@@ -232,7 +232,7 @@ Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `
 - `level`: the cache level that supplied it, or null.
 - `total_tokens` is the sum of all four token types. A call that dies before reporting usage has null tokens and `tokens_known: false`; totals containing one are shown as "at least".
 - `list_cost_usd` is the list-price equivalent, not money billed.
-- A run without a `run_end` line crashed. It counts as a failure and stays in the report.
+- A run without a `run_end` line crashed. It counts as a failure and stays in the report, and its token totals are shown as "at least".
 - Logs contain the fictional profile's answers. Credentials are never logged.
 
 ## 7. Path hash

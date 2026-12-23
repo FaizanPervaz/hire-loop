@@ -31,7 +31,8 @@ def summarise_run(path) -> dict:
         "wrong_answers": None if end is None else end.get("wrong_answers"),
         "path_hash": None if end is None else end.get("path_hash"),
         **totals(lines),
-        **({"tokens_known": False} if damaged else {}),
+        # A call in flight when a run died has no line, so its sums are "at least".
+        **({"tokens_known": False} if crashed else {}),
     }
 
 

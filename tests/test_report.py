@@ -45,6 +45,11 @@ def test_a_crashed_run_counts_as_a_failure_with_its_tokens(tmp_path, capsys):
     assert "0/1 (0%)" in out and "at least 70" in out
 
 
+def test_a_run_killed_mid_way_never_claims_a_complete_token_count(tmp_path):
+    run = summarise_run(make_run(tmp_path, "learn", True, 70, end=False))
+    assert (run["outcome"], run["total_tokens"], run["tokens_known"]) == ("crashed", 70, False)
+
+
 def test_unknown_tokens_give_no_saving(tmp_path, capsys):
     make_run(tmp_path, "learn", False, 1000)
     make_run(tmp_path, "learn", True, None)
