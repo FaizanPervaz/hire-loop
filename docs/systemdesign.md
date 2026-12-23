@@ -37,7 +37,7 @@ Five rules hold everywhere:
 
 1. **Unknown is a valid result.** Nothing is guessed. What the agent may not answer becomes an open question for the person (section 12). An AI reading alone is never enough for a question about work status (section 3).
 2. **Same input, same path.** A run uses one fixed version of the saved knowledge. Trying alternatives happens only in training, on a local copy of a form (section 11).
-3. **Submit is never pressed**, and no setting turns that off (section 9).
+3. **The agent never presses Submit**, and no setting turns that off (section 9). In real mode the person can (section 13).
 4. **The AI chooses from fixed lists.** It cannot supply an address, a script or a click (section 8).
 5. **Every step and every AI call is logged as it happens**, with its tokens and list price (section 6). An agent that uses AI on every step runs under the same conditions, for comparison.
 
@@ -463,3 +463,39 @@ A saved answer is used only for the same wording at the same company, and only i
 **The closing list** has four groups: filled; answered by you; left blank; please check. The last holds every filled field whose meaning came from the AI, now or from the cache, and every status and consent answer the agent gave, with the value filled in. A field whose readback failed stands there as "not filled as intended". A field stands in one group only; "please check" wins over "filled". Under "left blank", required fields come first and are marked REQUIRED.
 
 **Reviewing.** The log is closed with `run_end`, and the cache saved, before the closing list is shown. After that the agent does not touch the page. The window stays open until the person presses Enter or closes it. With a fictional profile the list ends with "Test profile: do not submit", and nothing can be sent: the page cancels form submission and every click, Enter or Space on a submit-like control, and before the window is handed over the browser goes offline for good. Cancelling form submission alone is not enough, because a button can also send by script.
+
+## 13. Real mode: your own details, only you press Submit
+
+```
+python -m hireloop profile new                    make the private folder, enter your facts
+python -m hireloop run <url> --assist --real      use them
+```
+
+It is a second road beside the fictional one. `profile.load` refuses every profile not marked fictional, as everywhere else; only `run --assist --real` calls `profile.load_real`. The baseline, experiments and training cannot reach real details.
+
+**Starting.** All must hold, otherwise nothing is opened:
+- `--real` is given and the profile says exactly `"fictional": false`. Any other pair of the two is refused.
+- A person is at a terminal, and the variable `CLAUDECODE` is not set: inside an AI coding session the screen content goes into a transcript.
+- Profile, CV, answers, logs, screenshots and cache are inside the private folder: `%LOCALAPPDATA%\hireloop`, or `~/.local/share/hireloop` with mode 700. Each path is resolved first. It may not lie in a git working tree, where `.git` is a folder or a file, nor under OneDrive. A path that cannot be checked is refused.
+- The person has seen the company, the job, the host of the frame that holds the form, and the sentence "Your details and your CV go to this site while I fill the form, before you press Submit", and has typed yes. The address is https and the site type is a known one. If the form later sits on another host, the run stops.
+
+**The profile** starts empty. Every fact is typed by the person, and Enter means missing, never "no". Work status is asked for each country. Nothing is read from the CV. National ID, date of birth, bank account and passwords are never asked for, and never saved when a form wants them.
+
+**The AI** gets question, help text and options only. Before each call the prompt is searched for the person's name, e-mail, phone number, street address and links. A question that contains one, or that cannot be checked, is not sent and becomes an open question.
+
+**Submitting.**
+
+| Phase | Page | Agent |
+|---|---|---|
+| filling, asking | submission blocked | Submit guard on |
+| `run_end` written, cache saved | blocked | `controls` closed: every later call raises |
+| closing list shown; the person types `unlock` | the person can submit, also on the pages that follow | cannot act any more |
+| the person presses Enter instead | window closes, nothing sent | |
+
+- `unlock` is offered only after `ready` or `needs_person`, never after `failed`, an error or a CAPTCHA stop.
+- The page block opens only with a random value made for the run, in every frame. A script on the page cannot open it.
+- The Submit guard in `controls.py` knows no real mode and has no switch.
+
+**Staying private.** Nothing is copied from the private folder into the project. An error in real mode names the field and never its value. Logs and screenshots there hold everything that was filled in; deleting the folder removes them.
+
+**Testing.** An invented person has a profile with `"fictional": false` and `"test_data": true`. Only with that mark may a script stand in for the terminal, and then only a local address is accepted: test data never reaches a company.
