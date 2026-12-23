@@ -12,12 +12,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from hireloop.text import normalise
-from hireloop.types import Field, Meaning
+from hireloop.types import Field, Job, Locator, Meaning
 
 SCHEMA = 1
 LOCK_WAIT_S = 10.0
 _LEVELS = ("site_types", "companies", "jobs", "questions")
-_LEARNERS = ("rule", "ai", "person")
+_LEARNERS = ("ai", "person")
 _MEANING = ("meaning", "country", "when", "polarity", "employer")
 
 
@@ -90,7 +90,7 @@ _SITE = {
 _COMPANY = {"name": str, "hosts": [_address], "form_url": _address, "locators": {str: [_LOCATOR]}, "policy": _POLICY}
 _JOB = {"form_fingerprint": str, "field_keys": [str]}
 _QUESTION = {"context": _text_or_none, "options_fingerprint": _text_or_none, "meaning": _A_MEANING,
-             "options": {str: str}, "learned_by": lambda v: v in _LEARNERS}
+             "options": {str: str}, "learned_by": lambda v: v in _LEARNERS, "meanings_id": _text_or_none}
 
 
 def _canonical_ok(label: str, canonical: str) -> bool:
@@ -146,47 +146,61 @@ def _options_fingerprint(field: Field) -> str:
 class Snapshot:
     """One run's view: the version loaded at the start, plus what this run has learned."""
 
-    def __init__(self, directory: Path, version: int, data: dict):
+    def __init__(self, directory: Path, version: int, data: dict, meanings_version: str):
         self.directory, self.version = directory, version
+        self._meanings_version = meanings_version
         self._data = data
         self._learned: list[tuple] = []
 
     # lookup: job, company, site type, question
 
-    def job(self, key: str) -> dict | None:
-        """The remembered shape of one job's form."""
-        return copy.deepcopy(self._data["jobs"].get(key))
-
-    def company(self, key: str) -> dict | None:
-        """What differs at one company, keyed `<site>/<company>`."""
-        return copy.deepcopy(self._data["companies"].get(key))
-
-    def site(self, name: str) -> dict | None:
-        """The recipe for a site type."""
-        return copy.deepcopy(self._data["site_types"].get(name))
-
-    def standard(self, site: str, names: list[str]) -> Meaning | None:
-        """The meaning of a standard control, found by its `name` or `id`."""
-        standard = self._data["site_types"].get(site, {}).get("standard", {})
-        return next((Meaning(**standard[n]) for n in names if n in standard), None)
-
-    def method(self, site: str, company: str, step: str) -> str | None:
-        """The method for a step: the company's choice, else the site type's."""
-        for level in (self._data["companies"].get(f"{site}/{company}"), self._data["site_types"].get(site)):
-            if level and step in level.get("policy", {}):
-                return level["policy"][step]["method"]
+    def site(self, hosts, present) -> tuple[str, dict] | None:
+        """The site type known by one of these hosts, else by a marker `present(Locator)` finds."""
+        sites = self._data["site_types"]
+        for name, recipe in sites.items():
+            if set(hosts) & set(recipe.get("recognise", {}).get("hosts", [])):
+                return name, copy.deepcopy(recipe)
+        for name, recipe in sites.items():
+            if any(present(Locator(**m)) for m in recipe.get("recognise", {}).get("markers", [])):
+                return name, copy.deepcopy(recipe)
         return None
 
-    def locators(self, site: str, company: str, field_key: str) -> list | None:
-        """A company's replacement locators for a field, if it has any."""
-        found = self._data["companies"].get(f"{site}/{company}", {}).get("locators", {}).get(field_key)
-        return copy.deepcopy(found)
+    def company(self, site_type: str, company: str) -> dict | None:
+        """What differs at one company."""
+        return copy.deepcopy(self._data["companies"].get(f"{site_type}/{company}"))
+
+    def form_changed(self, job: Job, field_keys: list[str]) -> bool | None:
+        """Whether this job's form differs from last time. None: never seen."""
+        known = self._data["jobs"].get(_job_key(job))
+        return None if known is None else known["field_keys"] != list(field_keys)
+
+    def standard(self, site_type: str, field: Field) -> Meaning | None:
+        """The meaning of a standard control, found by its `name` or `id`."""
+        standard = self._data["site_types"].get(site_type, {}).get("standard", {})
+        return next((Meaning(**standard[at.value]) for at in field.locators
+                     if at.by in ("id", "name") and at.value in standard), None)
+
+    def locators(self, job: Job, field: Field) -> tuple[Locator, ...]:
+        """The company's saved locators first, then the field's own."""
+        company = self._data["companies"].get(f"{job.site_type}/{job.company}", {})
+        saved = tuple(Locator(**at) for at in company.get("locators", {}).get(field.key, []))
+        return saved + tuple(at for at in field.locators if at not in saved)
+
+    def method(self, job: Job, step: str) -> tuple[str, str] | None:
+        """The method for a step and the level that supplied it."""
+        for level, known in (("company", self._data["companies"].get(f"{job.site_type}/{job.company}")),
+                             ("site_type", self._data["site_types"].get(job.site_type))):
+            if known and step in known.get("policy", {}):
+                return known["policy"][step]["method"], level
+        return None
 
     def question(self, field: Field) -> Entry | None:
         """What this wording meant before: same context, and same options where they mattered."""
         fingerprint = _options_fingerprint(field)
         matches = [e for e in self._data["questions"].get(field.key, [])
                    if e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)]
+        # A saved `unknown` stands only until the list, rules or guard change.
+        matches = [e for e in matches if e["meanings_id"] in (None, self._meanings_version)]
         if not matches:
             return None
         best = max(matches, key=lambda e: e["options_fingerprint"] is not None)
@@ -199,26 +213,45 @@ class Snapshot:
         _check(recipe, _SITE, "site_types")
         self._learned.append(("site_types", name, copy.deepcopy(recipe)))
 
-    def learn_company(self, key: str, parts: dict) -> None:
+    def learn_company(self, site_type: str, company: str, parts: dict) -> None:
         """Remember what differs at one company."""
         _check(parts, _COMPANY, "companies")
-        self._learned.append(("companies", key, copy.deepcopy(parts)))
+        self._learned.append(("companies", f"{site_type}/{company}", copy.deepcopy(parts)))
 
-    def learn_job(self, key: str, form_fingerprint: str, field_keys: list[str]) -> None:
+    def learn_job(self, job: Job, field_keys: list[str]) -> None:
         """Remember the shape of one job's form."""
-        job = {"form_fingerprint": form_fingerprint, "field_keys": list(field_keys)}
-        _check(job, _JOB, "jobs")
-        self._learned.append(("jobs", key, job))
+        keys = list(field_keys)
+        entry = {"form_fingerprint": "sha256:" + hashlib.sha256(json.dumps(keys).encode()).hexdigest(),
+                 "field_keys": keys}
+        _check(entry, _JOB, "jobs")
+        self._learned.append(("jobs", _job_key(job), entry))
+
+    def learn_locators(self, job: Job, field: Field, locators: tuple[Locator, ...]) -> None:
+        """Remember what found a field at this company, after its readback passed."""
+        self.learn_company(job.site_type, job.company, {"locators": {field.key: [asdict(at) for at in locators]}})
+
+    def learn_method(self, job: Job, step: str, method: str, reason: str, *, level: str = "company") -> None:
+        """Remember the method that worked for a step, for this company or its whole site type."""
+        _expect(level in ("company", "site_type"), "policy level")
+        policy = {"policy": {step: {"method": method, "reason": reason}}}
+        if level == "company":
+            self.learn_company(job.site_type, job.company, policy)
+        else:
+            self.learn_site(job.site_type, policy)
 
     def learn_question(self, field: Field, meaning: Meaning, options: dict, learned_by: str, *,
                        options_settle: bool = False) -> None:
-        """Remember a wording. `options` covers every offered option, so no pick can be told from it."""
-        _expect(meaning.meaning != "unknown", "meaning")
+        """Remember a wording. `options` covers every offered option, so no pick can be told from it.
+
+        An `unknown` meaning is saved too, so the same question is not paid for on every run.
+        """
+        unknown = meaning.meaning == "unknown"
         offered = {normalise(o.label, "") for o in field.options}
-        _expect(set(options) == offered or (not field.options_complete and not options), "options")
+        _expect(set(options) == offered or (not options and (unknown or not field.options_complete)), "options")
         entry = {"context": field.context,
                  "options_fingerprint": _options_fingerprint(field) if options_settle else None,
-                 "meaning": asdict(meaning), "options": dict(options), "learned_by": learned_by}
+                 "meaning": asdict(meaning), "options": dict(options), "learned_by": learned_by,
+                 "meanings_id": self._meanings_version if unknown else None}
         _check(entry, _QUESTION, "questions")
         _expect(all(_canonical_ok(k, v) for k, v in options.items()), "options")
         self._learned.append(("questions", field.key, entry))
@@ -301,13 +334,17 @@ class Snapshot:
             data["questions"].pop(key, None)
 
 
-def load(directory: Path | str, log) -> Snapshot:
+def _job_key(job: Job) -> str:
+    return f"{job.site_type}/{job.company}/{job.job_id}"
+
+
+def load(directory: Path | str, log, meanings_version: str) -> Snapshot:
     """Load CURRENT. A missing cache is empty; a bad one is logged, left in place and not used."""
     directory = Path(directory)
     version, data, refused = _load_data(directory)
     if refused:
         log.write("cache_refused", reason=refused)
-    return Snapshot(directory, version, data)
+    return Snapshot(directory, version, data, meanings_version)
 
 
 def rollback(directory: Path | str, version: int) -> None:

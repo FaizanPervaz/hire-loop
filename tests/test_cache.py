@@ -6,7 +6,7 @@ import os
 import pytest
 
 from hireloop import cache
-from hireloop.types import Field, Meaning, Option
+from hireloop.types import Field, Job, Locator, Meaning, Option
 
 AUTH = Meaning("work_authorized", "US", "now", "positive", None)
 SPONSOR = Meaning("needs_sponsorship", "US", "now_or_future", "positive", "this")
@@ -22,18 +22,22 @@ class Log:
         self.events.append((event, fields))
 
 
+def load(path, log=None, version="v1"):
+    return cache.load(path, log or Log(), version)
+
+
 def field(key="are you authorized", **kw):
     return Field(key=key, label=key, control="combobox", options=YES_NO, **kw)
 
 
 def learned(tmp_path, meaning=AUTH, f=None):
-    snap = cache.load(tmp_path, Log())
+    snap = load(tmp_path)
     snap.learn_question(f or field(), meaning, MAP, "ai")
     return snap.save("run-1", Log())
 
 
 def test_a_missing_cache_is_empty_and_saves_nothing_when_nothing_was_learned(tmp_path):
-    snap = cache.load(tmp_path / "c", Log())
+    snap = load(tmp_path / "c")
     assert snap.version == 0 and snap.question(field()) is None
     assert snap.save("run", Log()) is None
     assert not (tmp_path / "c" / "CURRENT").exists()
@@ -41,54 +45,75 @@ def test_a_missing_cache_is_empty_and_saves_nothing_when_nothing_was_learned(tmp
 
 def test_what_one_run_learns_the_next_finds(tmp_path):
     assert learned(tmp_path) == 1
-    entry = cache.load(tmp_path, Log()).question(field())
+    entry = load(tmp_path).question(field())
     assert (entry.meaning, entry.options, entry.learned_by) == (AUTH, MAP, "ai")
     assert learned(tmp_path) is None  # the same again is not a new version
 
 
 def test_a_question_matches_only_with_the_same_context_and_options(tmp_path):
-    snap = cache.load(tmp_path, Log())
+    snap = load(tmp_path)
     snap.learn_question(field(), AUTH, MAP, "ai", options_settle=True)
     snap.save("r", Log())
-    snap = cache.load(tmp_path, Log())
+    snap = load(tmp_path)
     assert snap.question(field()).meaning == AUTH
     assert snap.question(field(context="countries")) is None
     assert snap.question(Field(key="are you authorized", label="x", control="text")) is None
 
 
+JOB = Job("u", "greenhouse", "acme", "1", "US", "Acme")
+OTHER = Job("u", "greenhouse", "other", "2", "US", "Other")
+
+
 def test_site_company_and_job_levels_and_company_wins(tmp_path):
-    snap = cache.load(tmp_path, Log())
-    by_id = {"by": "id", "value": "a"}
-    snap.learn_site("greenhouse", {"standard": {"first_name": vars(Meaning("first_name"))},
-                                   "policy": {"fill:combobox": {"method": "type_then_pick", "reason": "ok"}}})
-    snap.learn_company("greenhouse/acme", {"name": "Acme", "locators": {"k": [by_id]},
-                                           "policy": {"fill:combobox": {"method": "open_then_pick", "reason": "x"}}})
-    snap.learn_job("greenhouse/acme/1", "sha256:ab", ["k"])
+    snap = load(tmp_path)
+    by_id, own = Locator("id", "a"), Locator("label", "A")
+    snap.learn_site("greenhouse", {"recognise": {"hosts": ["job-boards.greenhouse.io"],
+                                                 "markers": [{"by": "css", "value": "form#f"}]},
+                                   "standard": {"first_name": vars(Meaning("first_name"))}})
+    snap.learn_method(JOB, "fill:combobox", "type_then_pick", "ok", level="site_type")
+    snap.learn_method(JOB, "fill:combobox", "open_then_pick", "x")
+    snap.learn_locators(JOB, Field(key="k", label="k", control="text"), (by_id,))
+    snap.learn_job(JOB, ["k"])
     snap.save("r", Log())
-    snap = cache.load(tmp_path, Log())
-    assert snap.standard("greenhouse", ["nope", "first_name"]) == Meaning("first_name")
-    assert snap.standard("lever", ["first_name"]) is None
-    assert snap.method("greenhouse", "acme", "fill:combobox") == "open_then_pick"
-    assert snap.method("greenhouse", "other", "fill:combobox") == "type_then_pick"
-    assert snap.locators("greenhouse", "acme", "k") == [by_id]
-    assert snap.job("greenhouse/acme/1")["field_keys"] == ["k"]
-    assert snap.site("greenhouse") and snap.company("greenhouse/acme")
+    snap = load(tmp_path)
+    named = Field(key="k", label="k", control="text", locators=(Locator("name", "first_name"), own))
+    assert snap.standard("greenhouse", named) == Meaning("first_name")
+    assert snap.standard("lever", named) is None
+    assert snap.method(JOB, "fill:combobox") == ("open_then_pick", "company")
+    assert snap.method(OTHER, "fill:combobox") == ("type_then_pick", "site_type")
+    assert snap.method(JOB, "nothing") is None
+    assert snap.locators(JOB, named) == (by_id,) + named.locators
+    assert snap.locators(OTHER, named) == named.locators
+    assert snap.form_changed(JOB, ["k"]) is False and snap.form_changed(JOB, ["k", "l"]) is True
+    assert snap.form_changed(OTHER, ["k"]) is None
+    assert snap.company("greenhouse", "acme") and snap.company("greenhouse", "other") is None
+    assert snap.site(["job-boards.greenhouse.io"], lambda at: False)[0] == "greenhouse"
+    assert snap.site(["careers.acme.example"], lambda at: at.value == "form#f")[0] == "greenhouse"
+    assert snap.site(["careers.acme.example"], lambda at: False) is None
+
+
+def test_a_saved_unknown_is_kept_until_the_rules_change(tmp_path):
+    snap = load(tmp_path)
+    snap.learn_question(field(), Meaning("unknown"), {}, "ai")
+    snap.save("r", Log())
+    assert load(tmp_path).question(field()).meaning == Meaning("unknown")
+    assert load(tmp_path, version="v2").question(field()) is None
 
 
 @pytest.mark.parametrize("learn", [
     lambda s: s.learn_site("g", {"answer": "Jordan"}),
     lambda s: s.learn_site("g", {"submit": [{"by": "id", "value": "a", "typed": "Jordan"}]}),
     lambda s: s.learn_site("g", {"form_url": "https://x.example/?email=a@example.com"}),
-    lambda s: s.learn_company("g/a", {"hosts": ["x.example?q=1"]}),
-    lambda s: s.learn_company("g/a", {"value": "Jordan"}),
+    lambda s: s.learn_company("g", "a", {"hosts": ["x.example?q=1"]}),
+    lambda s: s.learn_company("g", "a", {"value": "Jordan"}),
     lambda s: s.learn_question(field(), AUTH, {"yes": "yes"}, "ai"),
     lambda s: s.learn_question(field(), AUTH, {"yes": "Jordan", "no": "no"}, "ai"),
     lambda s: s.learn_question(field(), AUTH, MAP, "guess"),
-    lambda s: s.learn_question(field(), Meaning("unknown"), MAP, "ai"),
+    lambda s: s.learn_question(field(), AUTH, MAP, "rule"),
 ], ids=["extra site key", "extra locator key", "query in url", "query in host", "extra company key",
-        "not all options", "free text canonical", "who learned", "unknown meaning"])
+        "not all options", "free text canonical", "who learned", "rules are not saved"])
 def test_there_is_no_place_for_a_value(tmp_path, learn):
-    snap = cache.load(tmp_path, Log())
+    snap = load(tmp_path)
     with pytest.raises(cache.CacheError):
         learn(snap)
     assert snap.save("r", Log()) is None
@@ -105,36 +130,36 @@ def test_a_bad_file_is_refused_left_in_place_and_relearned(tmp_path, damage):
     text = damage if isinstance(damage, str) else json.dumps(damage(json.loads(path.read_text("utf-8"))))
     path.write_text(text, encoding="utf-8")
     log = Log()
-    snap = cache.load(tmp_path, log)
+    snap = load(tmp_path, log)
     assert snap.question(field()) is None and log.events[0][0] == "cache_refused"
     assert learned(tmp_path) == 2
     assert path.read_text("utf-8") == text
 
 
 def test_two_runs_at_once_both_keep_their_learning(tmp_path):
-    a, b = cache.load(tmp_path, Log()), cache.load(tmp_path, Log())
+    a, b = load(tmp_path), load(tmp_path)
     a.learn_question(field("first"), AUTH, MAP, "ai")
     b.learn_question(field("second"), SPONSOR, MAP, "ai")
     a.save("a", Log()), b.save("b", Log())
-    snap = cache.load(tmp_path, Log())
+    snap = load(tmp_path)
     assert snap.question(field("first")) and snap.question(field("second"))
 
 
 def test_two_runs_that_disagree_keep_neither(tmp_path):
-    a, b = cache.load(tmp_path, Log()), cache.load(tmp_path, Log())
+    a, b = load(tmp_path), load(tmp_path)
     a.learn_question(field(), AUTH, MAP, "ai")
     b.learn_question(field(), SPONSOR, MAP, "ai")
     a.save("a", Log())
     log = Log()
     b.save("b", log)
-    assert cache.load(tmp_path, Log()).question(field()) is None
+    assert load(tmp_path).question(field()) is None
     assert log.events[-1][1]["clashes"] == ["are you authorized"]
 
 
 def test_a_run_may_correct_what_it_loaded(tmp_path):
     learned(tmp_path)
     assert learned(tmp_path, SPONSOR) == 2
-    assert cache.load(tmp_path, Log()).question(field()).meaning == SPONSOR
+    assert load(tmp_path).question(field()).meaning == SPONSOR
 
 
 def test_a_held_lock_means_no_save(tmp_path, monkeypatch):
@@ -142,7 +167,7 @@ def test_a_held_lock_means_no_save(tmp_path, monkeypatch):
     os.makedirs(tmp_path, exist_ok=True)
     (tmp_path / ".lock").write_text("held")
     log = Log()
-    snap = cache.load(tmp_path, Log())
+    snap = load(tmp_path)
     snap.learn_question(field(), AUTH, MAP, "ai")
     assert snap.save("r", log) is None
     assert log.events[0][0] == "error" and not (tmp_path / "CURRENT").exists()
@@ -152,7 +177,7 @@ def test_rollback_points_back_and_deletes_nothing(tmp_path):
     learned(tmp_path)
     learned(tmp_path, SPONSOR)
     cache.rollback(tmp_path, 1)
-    assert cache.load(tmp_path, Log()).question(field()).meaning == AUTH
+    assert load(tmp_path).question(field()).meaning == AUTH
     assert (tmp_path / "versions" / "2.json").exists()
     assert learned(tmp_path, SPONSOR, field("new")) == 3
     for bad in (9, 0, -1):
