@@ -109,3 +109,32 @@ def test_answer_book_is_per_company(tmp_path):
     p = profile(tmp_path, answer_book={"have you used {company}|acme": "No"})
     assert p.book_answer("have you used {company}", "acme") == Answer("no", "No")
     assert p.book_answer("have you used {company}", "other") is None
+
+
+@pytest.mark.parametrize("facts,meaning", [
+    ({"at_least_18": True}, m("at_least_18", None, None, polarity=None)),
+    ({"citizenship": ["US"]}, m("citizenship", None, None)),
+    ({"first_name": ""}, Meaning("first_name")),
+    ({}, Meaning("first_name")),
+])
+def test_an_unusable_fact_is_missing(tmp_path, facts, meaning):
+    assert isinstance(profile(tmp_path, facts=facts).answer(meaning, JOB), MissingFact)
+
+
+@pytest.mark.parametrize("known,meaning", [
+    ({"authorized": True, "needs_sponsorship_future": False}, m("needs_sponsorship", when="now_or_future")),
+    ({"authorized": True}, m("needs_sponsorship")),
+    ({"needs_sponsorship_now": False}, m("authorized_without_sponsorship")),
+    ({}, m("work_authorized")),
+])
+def test_a_half_known_work_status_is_missing(tmp_path, known, meaning):
+    assert isinstance(profile(tmp_path, work_status={"US": known}).answer(meaning, JOB), MissingFact)
+
+
+@pytest.mark.parametrize("content", ["", "{}", "[1", None])
+def test_load_refuses_an_empty_broken_or_absent_file(tmp_path, content):
+    path = tmp_path / "p.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    with pytest.raises((ValueError, OSError)):
+        load(path)

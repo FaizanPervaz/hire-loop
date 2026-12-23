@@ -77,7 +77,7 @@ class Profile:
             # Authorization today says nothing about the future.
             value = authorized if meaning.when == "now" else None
         else:
-            value = None if authorized is None or None in needs else authorized and not any(needs)
+            value = None if None in needs else authorized and not any(needs)
         if value is None:
             return MissingFact(f"{meaning.meaning} for {country}")
         return _yes_no(value, meaning.polarity)

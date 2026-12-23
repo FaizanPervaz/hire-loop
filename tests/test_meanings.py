@@ -3,7 +3,7 @@
 import pytest
 
 from hireloop.meanings import KINDS, UNKNOWN, guard, normalise, understand
-from hireloop.types import Field, Meaning
+from hireloop.types import Field, Meaning, Option
 
 
 def field(label, **kw):
@@ -139,3 +139,25 @@ def test_guard_off_shows_what_the_guard_catches():
     f = field("Are you authorized to work?", help="Answer for Canada.")
     assert understand(f, "acme", guarded=False) == auth()
     assert understand(f, "acme") == UNKNOWN
+
+
+def test_guard_refuses_sponsorship_inside_an_authorization_question():
+    f = field("Are you authorized to work in the US with employer sponsorship?")
+    assert guard(f, sponsor("US")) == UNKNOWN
+
+
+def test_guard_refuses_a_yes_no_legal_answer_without_polarity():
+    options = (Option("Yes"), Option("No"))
+    f = field("Are you at least 18 years old?", options=options)
+    assert guard(f, Meaning("at_least_18")) == UNKNOWN
+    assert guard(f, Meaning("at_least_18", polarity="positive")).meaning == "at_least_18"
+
+
+def test_two_fitting_meanings_are_unknown(monkeypatch):
+    monkeypatch.setattr("hireloop.meanings.propose", lambda f, c: [Meaning("phone"), Meaning("email")])
+    assert read("Phone or email") == UNKNOWN
+
+
+def test_a_rule_that_reads_two_countries_proposes_nothing():
+    f = field("Are you authorized to work in the US without sponsorship in Canada?")
+    assert understand(f, "acme", guarded=False) == UNKNOWN
