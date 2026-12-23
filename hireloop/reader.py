@@ -21,7 +21,10 @@ _SCAN = r"""() => {
       || (e.labels && e.labels[0] && e.labels[0].textContent)
       || e.getAttribute('aria-label') || (nearby(e) || {}).textContent || e.getAttribute('placeholder'));
   const groupOf = e => e.closest('fieldset, [role=group], [role=radiogroup]');
-  const groupLabel = g => !g ? '' : clean((g.querySelector(':scope > legend') || {}).textContent
+  // A group's heading: its legend, or a label of its own that names no control.
+  const heading = g => g && (g.querySelector(':scope > legend')
+      || [...g.querySelectorAll(':scope > label')].find(l => !l.control));
+  const groupLabel = g => !g ? '' : clean((heading(g) || {}).textContent
       || textOf(g.getAttribute('aria-labelledby')) || g.getAttribute('aria-label'));
   const shown = e => {
     if (e.closest('[aria-hidden=true]') || e.disabled) return false;
@@ -75,6 +78,7 @@ _SCAN = r"""() => {
         : control === 'radio' || control === 'checkbox_group' ? members.map((m, n) => [labelOf(m), identify(m, n)]) : [];
     const required = e.required || e.getAttribute('aria-required') === 'true'
         || /required/i.test((nearby(e) || {}).className || '')
+        || /required/i.test((heading(group) || {}).className || '')
         || (!!group && group.getAttribute('aria-required') === 'true') || /[*✱]\s*$/.test(label);
     const help = clean((e.getAttribute('aria-describedby') || '').split(' ')
         .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' ')
