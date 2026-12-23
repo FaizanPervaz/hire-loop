@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "url": "https://jobs.ashbyhq.com/harvey/d00dc18e-862b-4391-a3f1-5cd49c07f8e7",
+  "site_type": "ashby",
+  "company": "harvey",
+  "job_id": "d00dc18e-862b-4391-a3f1-5cd49c07f8e7",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa2",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "Legal First and Last Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Preferred First Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Preferred Last Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Sample"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone Number",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Location",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Current or Most Recent Employer",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Northwind Example Labs"
+      ]
+    },
+    {
+      "label": "University or School Attended",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Pronouns",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Are you legally authorized to work in the country where this role is located, for any employer?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Will you now or will you in the future require employment visa sponsorship?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No, I do not require sponsorship to work in the country where this role is located"
+      ]
+    },
+    {
+      "label": "This role is tied to the office location listed in the job posting. Team members are expected to work from the office 3 days per week as part of Harvey’s hybrid work model. Are you currently based in the listed location and able to work in person 3 days per week?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "If you selected “Other,” please provide additional details.",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "LinkedIn",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Resume",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    }
+  ],
+  "appears_after": []
+}

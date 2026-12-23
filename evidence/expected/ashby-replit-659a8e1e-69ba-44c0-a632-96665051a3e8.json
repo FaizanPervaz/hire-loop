@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "url": "https://jobs.ashbyhq.com/replit/659a8e1e-69ba-44c0-a632-96665051a3e8",
+  "site_type": "ashby",
+  "company": "replit",
+  "job_id": "659a8e1e-69ba-44c0-a632-96665051a3e8",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa2",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "Full Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan Sample"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Phone Number",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Resume",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Replit Profile URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Linkedin Profile URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Portfolio URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://jordan-sample.example.com"
+      ]
+    },
+    {
+      "label": "Github Profile URL",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://github.example.com/jordan-sample"
+      ]
+    },
+    {
+      "label": "Location",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "What excites you about Replit?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "by_person",
+      "expected": []
+    },
+    {
+      "label": "If you want to share something you built with Replit please share below.",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "How many years of relevant professional experience do you have?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "3-5 years"
+      ]
+    },
+    {
+      "label": "What is your desired salary range?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Are you able to work from our Foster City, CA HQ 3 days per week?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "If not currently in the Bay Area, are you willing to relocate near our Foster City, CA Office?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "stop",
+      "expected": []
+    },
+    {
+      "label": "Are you at least 18 years of age?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Are you legally authorized to work in the United States?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Yes"
+      ]
+    },
+    {
+      "label": "Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "No"
+      ]
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Race",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline to self-identify"
+      ]
+    },
+    {
+      "label": "Veteran Status",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I decline to self-identify for protected veteran status"
+      ]
+    }
+  ],
+  "appears_after": []
+}
