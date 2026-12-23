@@ -1,0 +1,278 @@
+# System design
+
+How hire-loop works: modules, data formats, boundaries. Behaviour, success and the command line are in `spec.md`. Field names in the JSON examples are exact; the selectors and values in them are illustrations, not measured from a site.
+
+## 1. Package layout
+
+```
+hireloop/
+  types.py      Field, Locator, Option, Meaning, Job, Answer (dataclasses, no logic)
+  browser.py    start our own Chromium with a fresh profile; open a URL
+  controls.py   fill and read back each control type; the Submit guard
+  reader.py     page -> list[Field]; page state (errors, submit, captcha, account wall)
+  meanings.py   fixed meaning list, normalise(), rules, do-not-reuse guard
+  profile.py    load a profile; answer(meaning, job) -> Answer or MissingFact
+  ai.py         ask(): the only place that calls a model
+  runlog.py     RunLog writer, path hash, token totals
+  cache.py      load, look up, save a new version, roll back
+  agent.py      the learning agent (first run and repeat are the same code)
+  repair.py     fix one broken step
+  scoring.py    choose the method per step from raw logs
+  baseline.py   the AI-on-every-step agent
+  success.py    evaluate(): one definition for both agents
+  report.py     totals, from raw logs only
+  cli.py, __main__.py
+profiles/test.json    fictional applicant
+cache/                learned data, no applicant data
+runs/<run_id>.jsonl   raw logs, one per run; runs/<run_id>/*.png screenshots
+evidence/failures/    failure log
+tests/
+```
+
+Import rules:
+- `types` imports nothing of ours. `controls`, `reader`, `meanings`, `profile`, `ai`, `runlog`, `cache` and `success` may import `types`; `ai` may also import `runlog`. None of them imports another otherwise.
+- Only `agent`, `baseline`, `repair` and `cli` combine modules.
+- `cache` never imports `profile` or `Answer`.
+- `baseline` uses the same `browser`, `controls`, `reader`, `profile`, `ai`, `runlog` and `success` as `agent`, and never `cache`, `repair`, `scoring` or the rules in `meanings`.
+
+## 2. Field: what the reader produces
+
+A Field describes a question on the page. It never holds what is typed in it.
+
+```json
+{
+  "key": "are you legally authorized to work in the united states",
+  "label": "Are you legally authorized to work in the United States?*",
+  "help": "",
+  "section": "Application questions",
+  "context": null,
+  "control": "combobox",
+  "required": true,
+  "options": [{"label": "Yes", "dom_id": "1"}, {"label": "No", "dom_id": "0"}],
+  "options_complete": true,
+  "locators": [
+    {"by": "id", "value": "question_123"},
+    {"by": "label", "value": "Are you legally authorized to work in the United States?"},
+    {"by": "role", "value": "combobox", "name": "Are you legally authorized to work in the United States?"}
+  ],
+  "frame": ["iframe#grnhse_iframe"],
+  "page": {"index": 0, "id": "application"},
+  "accept": null,
+  "max_length": null,
+  "occurrence": 0
+}
+```
+
+- `control`: `text`, `textarea`, `select` (native), `combobox` (custom dropdown), `multiselect`, `radio`, `checkbox` (single), `checkbox_group`, `typeahead` (options come from typing), `date`, `file`, `unsupported`.
+- `locators`: tried in order; `by` is `id`, `name`, `test_id`, `label`, `role` or `css`. A locator must match exactly one visible element. `test_id` includes Workday's `data-automation-id`.
+- `frame`: CSS path of iframes from the main page inwards; `[]` is the main page.
+- `options_complete` is false when the list could not be read in full (`typeahead`).
+- `context`: set when the label refers to another question ("if yes, please explain", "the locations you selected"); it holds that question's `key`. Otherwise null.
+- `occurrence`: 0 for the first field with this key on the page, 1 for the next.
+- Radio buttons and grouped checkboxes are one Field with options, not one per button.
+- Hidden elements are never returned, so trap fields are never filled.
+
+`key` = `meanings.normalise(label, company)`: decode HTML entities, Unicode NFKC, lowercase, replace the company name with `{company}`, drop required markers and punctuation, collapse spaces.
+
+## 3. Meaning
+
+```json
+{"meaning": "needs_sponsorship", "country": "JOB", "when": "now_or_future", "polarity": "positive", "employer": "this"}
+```
+
+| Part | Values |
+|---|---|
+| `meaning` | one name from the list below, or `unknown` |
+| `country` | ISO 3166 two-letter code; `JOB` (the job's country, also used when a legal question names none); `SELECTED` (chosen in the `context` question); null when it does not apply |
+| `when` | `now`, `future`, `now_or_future`, `past`, null |
+| `polarity` | `positive`: "yes" affirms the meaning. `negative`: "yes" denies it. null when not yes/no |
+| `employer` | `this` (the company applied to), `other`, `any`, null |
+
+Two questions are the same only if all five parts are equal.
+
+### Fixed list
+
+The kind decides what happens when the profile has no fact (`spec.md` §3).
+
+| Kind | Meanings |
+|---|---|
+| contact | `first_name` `last_name` `full_name` `preferred_name` `email` `phone` `phone_country` `address` `city` `state` `postal_code` `current_location` `country_of_residence` `linkedin` `github` `website` `other_links` `contact_preference` |
+| document | `resume` `cover_letter` |
+| work | `current_company` `current_title` `years_experience` `languages` `skills` `education` |
+| logistics | `start_date` `notice_period` `salary_expectation` `willing_to_relocate` `willing_onsite` `work_location` `preferred_office` `how_heard` `referral` `prior_employment` `prior_interview` `product_user` `additional_info` |
+| legal | `work_authorized` `needs_sponsorship` `authorized_without_sponsorship` `authorized_countries` `visa_type` `visa_expiry` `sponsorship_type` `legal_name` `at_least_18` `noncompete` `government_official` `government_official_relative` `government_employment` `conflict_of_interest` `export_control` `sanctioned_country` `citizenship` `permanent_residency` `criminal_record` |
+| consent | `privacy_ack` `truth_certification` `arbitration_agreement` `ai_policy_ack` `role_terms_ack` `marketing_opt_in` `talent_pool_opt_in` `message_opt_in` |
+| demographic | `gender` `pronouns` `race_ethnicity` `veteran_status` `disability_status` `accommodation` |
+| essay | `why_company` `why_role` `experience_story` |
+| open | `custom` (understood, but particular to this company) |
+
+- `legal_name` asks whether a different legal name exists. A label such as "legal first name" is `first_name`, kind contact.
+- `authorized_without_sponsorship` is one question that combines authorization and sponsorship. It is never treated as `work_authorized`.
+- Adding a meaning is a code change to this table and `meanings.py`, never something the AI does.
+
+### Do-not-reuse guard
+
+The guard checks every proposed meaning, whether it came from the cache, a rule or the AI. It refuses, giving `unknown`, when:
+- the text mentions sponsorship or a visa and the meaning is `work_authorized`, or mentions neither and the meaning is `needs_sponsorship`;
+- the text names a country other than the one in the record;
+- the text contains a negation and the record's polarity is `positive`, or the reverse;
+- a legal meaning lacks `country`, `when` or `polarity` where its question needs one;
+- two meanings fit.
+
+## 4. Profile and answers
+
+`profiles/test.json` is fictional. `answer()` is computed at run time and is never cached.
+
+```json
+{
+  "schema": 1,
+  "id": "test",
+  "fictional": true,
+  "facts": {"first_name": "Jordan", "email": "jordan.sample@example.com", "phone": "+1 415 555 0132", "at_least_18": true},
+  "work_status": {"US": {"authorized": true, "needs_sponsorship_now": false, "needs_sponsorship_future": false}},
+  "consents": {"privacy_ack": true, "marketing_opt_in": false},
+  "answer_book": {"have you used {company}|acme": "No"}
+}
+```
+
+- `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
+- `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
+- `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
+
+## 5. Cache
+
+One snapshot file per version holds all four levels, so one number names everything the agent knew.
+
+```
+cache/CURRENT            the text "12"
+cache/versions/12.json   never edited after it is written
+```
+
+```json
+{
+  "schema": 1,
+  "version": 12,
+  "parent": 11,
+  "created": "2026-01-05T10:00:00.000Z",
+  "created_by_run": "20260105T095800Z-greenhouse-acme-3f2a",
+  "site_types": {
+    "greenhouse": {
+      "recognise": {"hosts": ["job-boards.greenhouse.io"], "markers": [{"by": "css", "value": "form#application-form"}]},
+      "form_url": "https://boards.greenhouse.io/embed/job_app?for={company}&token={job_id}",
+      "pages": [{"id": "application", "marker": {"by": "css", "value": "form#application-form"}, "next": null}],
+      "submit": [{"by": "role", "value": "button", "name": "Submit application"}],
+      "standard": {"first_name": {"meaning": "first_name", "country": null, "when": null, "polarity": null, "employer": null}},
+      "ignore": [{"by": "css", "value": ".autofill-from-resume"}],
+      "policy": {"fill:combobox": {"method": "type_then_pick", "reason": "20/20, lower bound 0.84"}}
+    }
+  },
+  "companies": {
+    "greenhouse/acme": {"name": "Acme", "hosts": ["careers.acme.example"], "form_url": null, "locators": {}, "policy": {}}
+  },
+  "jobs": {
+    "greenhouse/acme/123": {"form_fingerprint": "sha256:9c1e", "field_keys": ["first name", "are you legally authorized to work in the united states"]}
+  },
+  "questions": {
+    "are you legally authorized to work in the united states": [
+      {
+        "context": null,
+        "options_fingerprint": null,
+        "meaning": {"meaning": "work_authorized", "country": "US", "when": "now", "polarity": "positive", "employer": null},
+        "options": {"yes": "yes", "no": "no"},
+        "learned_by": "ai"
+      }
+    ]
+  }
+}
+```
+
+**Levels.** A lookup goes job, company, site type, question, and the first level that has the thing wins.
+
+| Level | Key | Answers |
+|---|---|---|
+| job | `<site>/<company>/<job_id>` | has this form changed since last time? |
+| company | `<site>/<company>` | where is the form; which locators or methods differ here? |
+| site type | `<site>` | how to recognise, page through, fill and stop |
+| question | Field `key` | what does this wording mean, at any company |
+
+- `standard` maps a control's `name` or `id` to a meaning. `locators` at company level maps a Field `key` to a replacement locator list.
+- A question entry matches when `context` is equal and `options_fingerprint` is null or equal. The fingerprint (sha256 of the sorted normalised option labels) is set when the label alone does not settle the meaning, for example "Work authorization".
+- `options` maps every offered option's normalised label to its canonical answer. All offered options are saved together, never only the one picked: saving only the pick would reveal the applicant's answer.
+- `learned_by`: `rule`, `ai` or `person`.
+- `policy` and `next` name methods and locators that exist in `controls.py`. The cache holds no code.
+- Methods for filling, by control: `set_value`; `select_option`; `type_then_pick`, `open_then_pick`; `check`; `set_file`.
+
+**No place for a value.** Every object has a closed set of fields; an extra field is refused on save and on load. No field is meant for an answer, name, contact detail, essay, password, cookie or screenshot. The only page text stored is label and option wording, read before anything is filled. `form_url` and `hosts` keep no query beyond `{company}` and `{job_id}`. The marker test fills a form with unique marker data and finds none of it under `cache/`.
+
+**Reading.** A run loads one version at the start and uses only that version to the end. A missing cache is an empty cache. Bad JSON, an unknown `schema` or an extra field is refused: the run logs `cache_refused`, starts empty, and leaves the bad file in place.
+
+**Saving.** Once, at the end of a run: only entries whose step passed readback, and nothing from a failed repair. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
+
+**Rollback** points `CURRENT` at an older version. No version file is deleted.
+
+## 6. Run log
+
+`runs/<run_id>.jsonl`: one JSON object per line, flushed as it happens, never edited. `run_id` is `<UTC start>-<site or "unknown">-<company or "unknown">-<4 hex>`.
+
+Every line has `ts` (UTC, milliseconds), `run_id`, `seq` (from 0, no gaps) and `event`: `run_start`, `step`, `ai_call`, `human_help`, `error`, `cache_refused`, `cache_saved`, `run_end`.
+
+```json
+{"ts": "2026-01-05T09:58:00.120Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 0, "event": "run_start", "agent": "learn", "url": "https://job-boards.greenhouse.io/acme/jobs/123", "job": {"url": "https://job-boards.greenhouse.io/acme/jobs/123", "site_type": "greenhouse", "company": "acme", "job_id": "123", "country": "US"}, "cache_version": 12, "site_known": true, "profile_id": "test", "profile_sha256": "sha256:77aa", "git_sha": "13ea205", "model": "claude-opus-5-6", "host": "container"}
+{"ts": "2026-01-05T09:58:04.310Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 9, "event": "step", "kind": "understand", "page": 0, "target": "are you legally authorized to work in the united states", "method": "cache", "level": "question", "detail": {"meaning": "work_authorized", "country": "US", "when": "now", "polarity": "positive", "employer": null}, "ok": true, "ms": 1}
+{"ts": "2026-01-05T09:58:04.900Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 10, "event": "step", "kind": "fill", "page": 0, "target": "are you legally authorized to work in the united states", "method": "type_then_pick", "level": "site_type", "detail": {"locator": "label", "expected": "Yes", "actual": "Yes"}, "ok": true, "ms": 410}
+{"ts": "2026-01-05T09:58:09.050Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 31, "event": "ai_call", "call_id": "c1", "purpose": "understand", "attempt": 1, "route": "cli", "model": "claude-opus-5-6", "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "tokens_known": true, "list_cost_usd": 0.01662, "latency_ms": 3846, "ok": true, "error": null, "system": "You map form questions to meanings.", "prompt": "full text sent", "reply": "full text received"}
+{"ts": "2026-01-05T09:58:21.700Z", "run_id": "20260105T095800Z-greenhouse-acme-3f2a", "seq": 58, "event": "run_end", "outcome": "ready", "reason": null, "success": {"ok": true, "required_filled": true, "readback_equal": true, "no_visible_errors": true, "submit_reached": true, "submit_not_pressed": true}, "ai_calls": 1, "input_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 989, "output_tokens": 435, "total_tokens": 1426, "tokens_known": true, "list_cost_usd": 0.01662, "duration_ms": 21580, "human_help": 0, "path_hash": "sha256:51d0"}
+```
+
+- `agent`: `learn` or `baseline`.
+- Step `kind`: `open`, `recognise`, `read`, `understand`, `answer`, `fill`, `next_page`, `rescan`, `repair`, `stop`. A `fill` step always includes its readback.
+- Step `method` for `understand`: `standard`, `cache`, `rule`, `ai`, `person`. For `answer`: `profile`, `answer_book`, `ai`, `person`, `skip`. For `fill`: a method from §5. Other kinds: `cache`, `rule`, `ai`, `person`.
+- `level`: the cache level that supplied it, or null.
+- `total_tokens` is the sum of all four token types. A call that dies before reporting usage has null tokens and `tokens_known: false`; totals containing one are shown as "at least".
+- `list_cost_usd` is the list-price equivalent, not money billed.
+- A run without a `run_end` line crashed. It counts as a failure and stays in the report.
+- Logs contain the fictional profile's answers. Credentials are never logged.
+
+## 7. Path hash
+
+sha256 of the compact JSON list, in run order, of `[kind, page, target, method, level]` for every `step` line.
+
+```json
+[["recognise", 0, "greenhouse", "cache", "site_type"], ["understand", 0, "first name", "standard", "site_type"], ["fill", 0, "first name", "set_value", "site_type"]]
+```
+
+- It leaves out times, tokens, ids, element ids and answers.
+- Same job page, profile, cache version and code give the same hash. A first run and its repeat differ, because the method differs; so do two jobs with different questions.
+- Fields are handled in page order, never in the order an AI reply or a dictionary gives.
+
+## 8. The AI call
+
+```python
+def ask(*, purpose: str, system: str, prompt: str, schema: dict,
+        log: RunLog, attempt: int = 1, timeout_s: float = 60) -> dict:
+    """One model call, one ai_call log line. Returns JSON valid against schema, or raises AIError."""
+```
+
+```python
+reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, log=log,
+            prompt='{"questions": [{"n": 0, "label": "Do you have the legal right to work in the United States?", "options": ["Yes", "No"]}]}')
+# {"answers": [{"n": 0, "meaning": {"meaning": "work_authorized", "country": "US", "when": "now",
+#   "polarity": "positive", "employer": null}, "options": {"Yes": "yes", "No": "no"}}]}
+```
+
+- `purpose`: `understand`, `layout`, `repair`, `essay`, `custom`, `baseline_step`.
+- `AIError.kind`: `not_installed`, `logged_out`, `rate_limited`, `timeout`, `bad_json`, `empty`, `schema`, `other`. The log line is written before the error is raised.
+- One call to `ask` is one attempt. A caller may try once more with `attempt=2`, which writes its own line. After that the step fails.
+- `MODEL` is one constant used by both agents and both routes: `claude-opus-5-6`.
+- Routes, chosen by `HIRELOOP_AI_ROUTE`: `cli` (default) runs `claude -p --model MODEL --output-format json --tools "" --strict-mcp-config --setting-sources "" --system-prompt SYSTEM` with the prompt on stdin; `api` uses `ANTHROPIC_API_KEY`. If the CLI reports several models, the tokens and cost of all of them are added.
+- Page text goes in the prompt as JSON data. A reply can only choose from the schema: a listed meaning, a listed method, a Field on the page. It can never supply a URL, a script or a click on Submit.
+- `understand` prompts contain labels and options only, never profile data. `essay` and `custom` prompts contain the profile facts they need.
+
+## 9. Submit guard
+
+`controls.py` owns every click and key press. It refuses, by raising `SubmitRefused`:
+- a click on an element matching the site's `submit` locators, or whose name reads as submitting or sending the application;
+- a click on a form's submit-type button, unless its name is a plain "next" or "continue" and no `submit` locator matches;
+- Enter, except inside an open dropdown list, because Enter in a text box can submit a form.
+
+An unclear button is refused. On the page that holds Submit, a page script also cancels any submit event, as a second barrier. There is no flag that turns the guard off.
