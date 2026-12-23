@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.pytest_cache/
+
+# Browser profiles
+profiles/
+browser-profiles/
+*-profile/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+secrets/
+credentials.json
+storage_state*.json
+
+# Run logs are evidence and are deliberately not ignored.
