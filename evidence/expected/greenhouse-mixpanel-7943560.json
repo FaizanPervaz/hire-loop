@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "url": "https://job-boards.greenhouse.io/embed/job_app?for=mixpanel&token=7943560",
+  "site_type": "greenhouse",
+  "company": "mixpanel",
+  "job_id": "7943560",
+  "job_country": "US",
+  "profile_id": "test",
+  "written_by": "qa2",
+  "written_before_any_run": true,
+  "questions": [
+    {
+      "label": "First Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Last Name",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Sample"
+      ]
+    },
+    {
+      "label": "Email",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "jordan.sample@example.com"
+      ]
+    },
+    {
+      "label": "Country",
+      "context": "Phone",
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "United States +1",
+        "United States"
+      ]
+    },
+    {
+      "label": "Phone",
+      "context": "Phone",
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "+1 415 555 0132"
+      ]
+    },
+    {
+      "label": "Location (City)",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "one_of",
+      "expected": [
+        "San Francisco, California, United States",
+        "San Francisco, California",
+        "San Francisco, CA"
+      ]
+    },
+    {
+      "label": "Resume/CV",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "file",
+      "expected": [
+        "resume.pdf"
+      ]
+    },
+    {
+      "label": "Cover Letter",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "School",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Degree",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Discipline",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "LinkedIn Profile",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://www.linkedin.example.com/in/jordan-sample"
+      ]
+    },
+    {
+      "label": "Website",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "https://jordan-sample.example.com"
+      ]
+    },
+    {
+      "label": "How did you hear about Mixpanel as an Employer?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "LinkedIn"
+      ]
+    },
+    {
+      "label": "Are you currently authorized to work in the country outlined for this job (e.g. H-1B status)?",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I am authorized to work for any employer in the country outlined in this role (ie: citizen, permanent resident, etc.)"
+      ]
+    },
+    {
+      "label": "Name (the name you go by)",
+      "context": null,
+      "required": false,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "Jordan"
+      ]
+    },
+    {
+      "label": "Pronouns (the pronouns you use)",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Please acknowledge that you've read and understand Mixpanel's Recruitment Privacy Policy",
+      "context": null,
+      "required": true,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Acknowledge/Confirm"
+      ]
+    },
+    {
+      "label": "Have you interviewed with Mixpanel in the past six months to a year?",
+      "context": null,
+      "required": true,
+      "legal": false,
+      "check": "equals",
+      "expected": [
+        "No, I have not interviewed with Mixpanel within the last year"
+      ]
+    },
+    {
+      "label": "Do you consider yourself a member of the Lesbian, Gay, Bisexual, Transgender, Queer/Questioning Community?",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    },
+    {
+      "label": "Gender",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline To Self Identify"
+      ]
+    },
+    {
+      "label": "Are you Hispanic/Latino?",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "Decline To Self Identify"
+      ]
+    },
+    {
+      "label": "Veteran Status",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "equals",
+      "expected": [
+        "I don't wish to answer"
+      ]
+    },
+    {
+      "label": "By checking this box, I consent to Mixpanel collecting, storing, and processing my responses to the demographic data surveys above.",
+      "context": null,
+      "required": false,
+      "legal": true,
+      "check": "blank",
+      "expected": []
+    }
+  ],
+  "appears_after": []
+}
