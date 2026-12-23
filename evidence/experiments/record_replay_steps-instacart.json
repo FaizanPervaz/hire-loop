@@ -1,0 +1,291 @@
+{
+ "url": "https://boards.greenhouse.io/embed/job_app?for=instacart&token=7778693",
+ "outcome": "needs_person",
+ "steps": [
+  {
+   "key": "first name",
+   "label": "First Name*",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "first_name",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "First Name*",
+     "name": null
+    }
+   ],
+   "slot": "first_name",
+   "value": null
+  },
+  {
+   "key": "last name",
+   "label": "Last Name*",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "last_name",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Last Name*",
+     "name": null
+    }
+   ],
+   "slot": "last_name",
+   "value": null
+  },
+  {
+   "key": "email",
+   "label": "Email*",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "email",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Email*",
+     "name": null
+    }
+   ],
+   "slot": "email",
+   "value": null
+  },
+  {
+   "key": "country",
+   "label": "Country*",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "country",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Country*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "United States +1"
+  },
+  {
+   "key": "phone",
+   "label": "Phone*",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "phone",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Phone*",
+     "name": null
+    }
+   ],
+   "slot": "phone",
+   "value": null
+  },
+  {
+   "key": "location city",
+   "label": "Location (City)*",
+   "control": "typeahead",
+   "locators": [
+    {
+     "by": "id",
+     "value": "candidate-location",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Location (City)*",
+     "name": null
+    }
+   ],
+   "slot": "current_location",
+   "value": null
+  },
+  {
+   "key": "resume cv",
+   "label": "Resume/CV",
+   "control": "file",
+   "locators": [
+    {
+     "by": "id",
+     "value": "resume",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Resume/CV",
+     "name": null
+    }
+   ],
+   "slot": "resume",
+   "value": null
+  },
+  {
+   "key": "are you authorized to work in the united states",
+   "label": "Are you authorized to work in the United States?*",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202324",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Are you authorized to work in the United States?*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "Yes"
+  },
+  {
+   "key": "do you now or in the future require sponsorship to work in the united states",
+   "label": "Do you, now or in the future, require sponsorship to work in the United States?*",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202325",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Do you, now or in the future, require sponsorship to work in the United States?*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "No"
+  },
+  {
+   "key": "are you currently or have you previously worked at {company}",
+   "label": "Are you currently, or have you previously, worked at Instacart?*",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202326",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Are you currently, or have you previously, worked at Instacart?*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "No"
+  },
+  {
+   "key": "how did you hear about this job",
+   "label": "How did you hear about this job?*",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202327",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "How did you hear about this job?*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "LinkedIn"
+  },
+  {
+   "key": "linkedin profile",
+   "label": "LinkedIn Profile:*",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202328",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "LinkedIn Profile:*",
+     "name": null
+    }
+   ],
+   "slot": "linkedin",
+   "value": null
+  },
+  {
+   "key": "website s",
+   "label": "Website(s)",
+   "control": "text",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202329",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Website(s)",
+     "name": null
+    }
+   ],
+   "slot": "website",
+   "value": null
+  },
+  {
+   "key": "which state or province do you currently live in",
+   "label": "Which state or province do you currently live in?*",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "question_65202330",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Which state or province do you currently live in?*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "(US) California"
+  },
+  {
+   "key": "disability status",
+   "label": "Disability Status*",
+   "control": "combobox",
+   "locators": [
+    {
+     "by": "id",
+     "value": "1213",
+     "name": null
+    },
+    {
+     "by": "label",
+     "value": "Disability Status*",
+     "name": null
+    }
+   ],
+   "slot": null,
+   "value": "I don't wish to answer"
+  }
+ ]
+}

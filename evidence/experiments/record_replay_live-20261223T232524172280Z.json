@@ -1,0 +1,160 @@
+{
+ "experiment": "record_replay_live",
+ "at": "20261223T232524172280Z",
+ "git_sha": "3ecca7d28f771e49f271a683fb4079df523e54e4dba4c9c1cf66341e697747c2",
+ "uncommitted_changes": false,
+ "inputs": {
+  "record_replay_steps-instacart.json": "eefdbf8711c8526b1b85080d89667afe5304811cdb7a801f13fce1a5979c90e8",
+  "test.json": "295624285735b3cfdc4b7332e80086633eaf616aab393826cae8eeff640af2bf"
+ },
+ "url": "https://boards.greenhouse.io/embed/job_app?for=pinterest&token=7437356",
+ "run_id": "20261223T232512Z-experiment-record-replay-d410",
+ "completed": false,
+ "steps": [
+  {
+   "step": 0,
+   "label": "First Name*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 1,
+   "label": "Last Name*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 2,
+   "label": "Email*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 3,
+   "label": "Country*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 4,
+   "label": "Phone*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 5,
+   "label": "Location (City)*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 6,
+   "label": "Resume/CV",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 7,
+   "label": "Are you authorized to work in the United States?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 8,
+   "label": "Do you, now or in the future, require sponsorship to work in the United States?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 9,
+   "label": "Are you currently, or have you previously, worked at Instacart?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 10,
+   "label": "How did you hear about this job?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 11,
+   "label": "LinkedIn Profile:*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 12,
+   "label": "Website(s)",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 13,
+   "label": "Which state or province do you currently live in?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 14,
+   "label": "Disability Status*",
+   "ok": false,
+   "error": "ControlError"
+  }
+ ],
+ "required": 13,
+ "holds": [
+  [
+   "First Name*",
+   "Jordan"
+  ],
+  [
+   "Last Name*",
+   "Sample"
+  ],
+  [
+   "Email*",
+   "jordan.sample@example.com"
+  ],
+  [
+   "Phone*",
+   "+1 415 555 0132"
+  ],
+  [
+   "What U.S State do you currently reside in? *",
+   ""
+  ],
+  [
+   "Are you currently authorized to work for Pinterest in the country in which you are applying for a position? *",
+   ""
+  ],
+  [
+   "Will you require our assistance with work authorization now or in the future?*",
+   ""
+  ],
+  [
+   "Are you legally authorized to work in the country in which you are applying for a position?*",
+   ""
+  ],
+  [
+   "Will you now or in the future require employer sponsorship or other employer assistance to obtain, extend, or maintain authorization to work in the country in which you are applying for a position?*",
+   ""
+  ],
+  [
+   "Gender*",
+   ""
+  ],
+  [
+   "Race/Ethnicity*",
+   ""
+  ],
+  [
+   "Veteran Status*",
+   ""
+  ],
+  [
+   "By checking this box, I consent to Pinterest collecting, storing, and processing my responses to the demographic data surveys above.*",
+   false
+  ]
+ ]
+}

@@ -1,0 +1,172 @@
+{
+ "experiment": "record_replay_live",
+ "at": "20261223T232543551021Z",
+ "git_sha": "3ecca7d28f771e49f271a683fb4079df523e54e4dba4c9c1cf66341e697747c2",
+ "uncommitted_changes": false,
+ "inputs": {
+  "record_replay_steps-instacart.json": "eefdbf8711c8526b1b85080d89667afe5304811cdb7a801f13fce1a5979c90e8",
+  "test.json": "295624285735b3cfdc4b7332e80086633eaf616aab393826cae8eeff640af2bf"
+ },
+ "url": "https://boards.greenhouse.io/embed/job_app?for=reddit&token=6469397",
+ "run_id": "20261223T232531Z-experiment-record-replay-ae85",
+ "completed": false,
+ "steps": [
+  {
+   "step": 0,
+   "label": "First Name*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 1,
+   "label": "Last Name*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 2,
+   "label": "Email*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 3,
+   "label": "Country*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 4,
+   "label": "Phone*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 5,
+   "label": "Location (City)*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 6,
+   "label": "Resume/CV",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 7,
+   "label": "Are you authorized to work in the United States?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 8,
+   "label": "Do you, now or in the future, require sponsorship to work in the United States?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 9,
+   "label": "Are you currently, or have you previously, worked at Instacart?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 10,
+   "label": "How did you hear about this job?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 11,
+   "label": "LinkedIn Profile:*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 12,
+   "label": "Website(s)",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 13,
+   "label": "Which state or province do you currently live in?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 14,
+   "label": "Disability Status*",
+   "ok": false,
+   "error": "ControlError"
+  }
+ ],
+ "required": 16,
+ "holds": [
+  [
+   "First Name*",
+   "Jordan"
+  ],
+  [
+   "Last Name*",
+   "Sample"
+  ],
+  [
+   "Email*",
+   "jordan.sample@example.com"
+  ],
+  [
+   "Phone*",
+   "+1 415 555 0132"
+  ],
+  [
+   "How did you hear about this job?*",
+   ""
+  ],
+  [
+   "Are you currently authorized to work in the U.S.?*",
+   ""
+  ],
+  [
+   "Do you now, or will you in the future, require immigration sponsorship to work at Reddit?*",
+   ""
+  ],
+  [
+   "By selecting \"I agree,\" I understand that the information I have provided as part of this job application will be processed in accordance with Reddit's Candidate Privacy Policy. *",
+   ""
+  ],
+  [
+   "Please provide the name of your current (or most recent) company*",
+   ""
+  ],
+  [
+   "What gender identity do you most closely identify with? *",
+   ""
+  ],
+  [
+   "Are you a person of transgender experience? *",
+   ""
+  ],
+  [
+   "What sexual orientation do you most closely identify with? *",
+   ""
+  ],
+  [
+   "Do you live with a disability (as outlined by the ADA)?*",
+   ""
+  ],
+  [
+   "Are you a veteran/have you served in the military? *",
+   ""
+  ],
+  [
+   "Please select up to 2 ethnicities that you most closely identify with.*",
+   ""
+  ],
+  [
+   "By checking this box, I consent to Reddit collecting, storing, and processing my responses to the demographic data surveys above.*",
+   false
+  ]
+ ]
+}
