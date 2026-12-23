@@ -480,7 +480,8 @@ _AT_JOB = (r"(?: to (?:legally )?work)?"
 _CLAIMS = [
     (r"no restrictions?", lambda ok, now, later: ok and not now and not later),
     (rf"(?:and )?(?:i )?(?:do not and will not|do not|will not) {_NEED} {_SPONSORSHIP}(?: now or in the future)?"
-     rf"{_AT_JOB}|without {_SPONSORSHIP}", lambda ok, now, later: not now and not later),
+     rf"{_AT_JOB}", lambda ok, now, later: not now and not later),
+    (rf"without {_SPONSORSHIP}", lambda ok, now, later: ok and not now and not later),  # says they may work
     # The present tense means now; only "will" speaks of later.
     (rf"(?:but |and )?(?:i (?:will )?{_NEED} (?:visa )?sponsorship now|i {_NEED} (?:visa )?sponsorship"
      r"|with (?:visa )?sponsorship)", lambda ok, now, later: now),
