@@ -9,6 +9,8 @@ is not saved.
 import json
 import os
 import re
+import sys
+import time
 from pathlib import Path
 
 from hireloop.meanings import KINDS
@@ -52,6 +54,37 @@ def _wording_may_be_saved(field: Field) -> bool:
     return not (_NEVER_SAVED.search(text) or refers_back(field.label))
 
 
+# The agent's reasons, said plainly. First match wins.
+_PLAIN_WHY = (
+    ("work-status", "This is about your right to work, so please answer it yourself"),
+    ("required legal", "This is a legal question, so only you can answer"),
+    ("required consent", "This asks for your agreement, so only you can give it"),
+    ("required demographic", "This is a personal question, so only you can answer"),
+    ("no matching option", "None of the choices matches your profile"),
+    ("no answer", "I could not find this in your profile"),
+    ("could not fill", "I could not fill this in myself"),
+    ("follow-up", "The form asks for this only after certain answers, and I am not sure it applies"),
+)
+
+
+def plain_why(why: str) -> str:
+    return next((plain for word, plain in _PLAIN_WHY if word in why), why)
+
+
+def at_terminal(stream) -> bool:
+    """Whether someone can type: on Windows NUL says it is a terminal and is not a console."""
+    if not stream.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    import msvcrt
+
+    mode = ctypes.c_ulong()
+    handle = ctypes.c_void_p(msvcrt.get_osfhandle(stream.fileno()))
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+
+
 class Person:
     """Asks on the terminal. ``ask_line`` and ``say`` are ``input`` and ``print``."""
 
@@ -61,6 +94,7 @@ class Person:
         self.path = profile_path.with_name(f"{profile_path.stem}.answers.json")
         self.ask_line, self.say = ask_line, say
         self.answers = self._load()
+        self.job = ""  # "title at company, place", shown once above the first question
 
     def _load(self) -> dict:
         """The saved answers; a damaged file or another profile's is refused and left as it is."""
@@ -105,10 +139,33 @@ class Person:
         try:
             return self.ask_line(prompt).strip()
         except EOFError:
+            time.sleep(0.1)  # on Windows Ctrl+C ends input() first; the interrupt arrives here
             return ""  # nobody is typing: the question stays open
+
+    def about(self, job: str) -> None:
+        self.job = job
+
+    def _header(self) -> None:
+        if self.job:
+            self.say(f"\nThe job: {_clean(self.job)}")
+            self.job = ""
+
+    def confirm_saved(self, reused: list[tuple[str, str]]) -> set[int]:
+        """Show the answers saved last time; returns the positions the person wants to change."""
+        self._header()
+        self.say("\nI will use these answers again:")
+        for number, (label, value) in enumerate(reused, 1):
+            self.say(f"  {number}. {_clean(label)}: {_clean(value)} (saved from last time)")
+        while True:
+            typed = self._line("Numbers to change, or Enter to keep all: ")
+            picked = typed.replace(",", " ").split()
+            if all(n.isdecimal() and 1 <= int(n) <= len(reused) for n in picked):
+                return {int(n) - 1 for n in picked}
+            self.say("  That is not one of the numbers.")
 
     def ask(self, questions: list[Question]) -> list:
         """One reply per question: an Option, a text, IN_BROWSER, or None for left open."""
+        self._header()
         replies = []
         for number, question in enumerate(questions, 1):
             replies.append(self._one(number, len(questions), question))
@@ -119,7 +176,7 @@ class Person:
         self.say(f"\n[{number}/{total}] {_clean(field.label)}")
         if field.help:
             self.say(f"  {_clean(field.help)}")
-        self.say(f"  Why you are asked: {_clean(question.why)}")
+        self.say(f"  Why you are asked: {_clean(plain_why(question.why))}")
         for fact in question.facts:
             self.say(f"  Your profile: {_clean(fact)}")
         numbered = field.options if field.options_complete else ()
