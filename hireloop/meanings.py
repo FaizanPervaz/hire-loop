@@ -16,7 +16,8 @@ _LIST = {
                "postal_code current_location country_of_residence linkedin github website other_links contact_preference",
     "document": "resume cover_letter",
     "work": "current_company current_title years_experience languages skills education school degree field_of_study "
-            "graduation_year skill_experience skill_years",
+            "graduation_year skill_experience skill_years education_start_month education_start_year "
+            "education_end_month education_end_year",
     "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location "
                  "preferred_office how_heard referral prior_employment prior_interview product_user additional_info",
     "legal": "work_authorized needs_sponsorship authorized_without_sponsorship authorized_countries visa_type "
@@ -221,6 +222,29 @@ def _legal_candidates(text: str) -> list[Meaning]:
     return found
 
 
+# Exact labels of an education entry's fields.
+_SCHOOL_LABELS = {"school": "school", "degree": "degree", "discipline": "field_of_study",
+                  "field of study": "field_of_study", "major": "field_of_study",
+                  "graduation year": "graduation_year", "year of graduation": "graduation_year"}
+_EDUCATION_DATE = re.compile(r"(start|end) date (month|year)")
+# Greenhouse ids of the education section; a job entry's dates are named differently.
+_EDUCATION_ID = re.compile(r"(?:start|end)-(?:month|year)--\d+")
+_LIVE_OR_MOVE = re.compile(
+    r"(?:are you|do you) (?:currently )?(?:live|living|reside|residing|based|located) (?:in )?"
+    r"(?:(?!not\b)\w+ ){1,8}?or (?:are you |would you be |do you plan to be )?(?:willing|open|able) (?:and able )?"
+    r"to relocat\w+(?: (?:to |for )?(?:(?!expense|assistance|cost|without|not\b)\w+ ){0,6}(?!expense|assistance|cost)\w+)?")
+
+
+def _education(field: Field, text: str) -> list[Meaning]:
+    """School fields by exact label; dates only inside an education entry."""
+    if name := _SCHOOL_LABELS.get(text):
+        return [Meaning(name)]
+    dated = _EDUCATION_DATE.fullmatch(text)
+    in_education = "education" in field.section.lower() or any(
+        _EDUCATION_ID.fullmatch(at.value) for at in field.locators)
+    return [Meaning(f"education_{dated[1]}_{dated[2]}")] if dated and in_education else []
+
+
 def propose(field: Field, company: str) -> list[Meaning]:
     """Every meaning a rule reads in the label. Unchecked: see `guard`."""
     text = _rule_text(field.label, company)
@@ -229,6 +253,11 @@ def propose(field: Field, company: str) -> list[Meaning]:
         found.append(Meaning("prior_employment", None, "past", "positive", "this"))
     if resides := _RESIDES.fullmatch(text):
         found.append(Meaning("country_of_residence", resides[1].upper(), None, "positive", None))
+    found += _education(field, text)
+    if _LIVE_OR_MOVE.fullmatch(text):
+        places = {code[2:].upper() for code in re.findall(r"\bxx[a-z]{2}\b", text)}
+        if len(places) <= 1:
+            found.append(Meaning("willing_to_relocate", places.pop() if places else None, None, "positive", None))
     if asked := skills.question(field.label):
         found.append(Meaning(asked[0], polarity="positive" if asked[0] == "skill_experience" else None))
     return found + _legal_candidates(text)

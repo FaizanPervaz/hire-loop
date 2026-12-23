@@ -3,7 +3,7 @@
 import pytest
 
 from hireloop import meanings, profile, skills
-from hireloop.types import Field, Job, Meaning, Option
+from hireloop.types import Field, Job, Locator, Meaning, Option
 
 PROFILE = profile.load("profiles/test.json")
 JOB = Job("u", "greenhouse", "acme", "1", "US", "Acme")
@@ -106,3 +106,48 @@ def test_citizenship_of_an_unnamed_country_has_no_answer():
 def test_the_guard_refuses_clearance_eligibility(label, ok):
     proposed = Meaning("security_clearance", polarity="positive")
     assert (meanings.guard(field(label, "Yes", "No"), proposed) == proposed) is ok
+
+
+def education(label, ident, section=""):
+    at = (Locator("id", ident),)
+    return Field(key="k", label=label, control="text", section=section, required=True, options=(),
+                 options_complete=True, locators=at, frame=())
+
+
+@pytest.mark.parametrize("label, ident, section, expected", [
+    ("Start date month*", "start-month--0", "", "September"), ("Start date year", "start-year--0", "", "2017"),
+    ("End date month", "x", "Education", "June"), ("End date year", "end-year--1", "", "2021"),
+    ("School", "school--0", "", "Example State University"), ("Degree", "degree--0", "", "Bachelor's Degree"),
+    ("Discipline", "discipline--0", "", "Computer Science"),
+])
+def test_education_fields_are_answered(label, ident, section, expected):
+    f = education(label, ident, section)
+    assert PROFILE.answer(meanings.understand(f, "Acme"), JOB, label).text == expected
+
+
+def test_a_job_entrys_dates_are_not_taken_for_education():
+    f = education("Start date month", "start-date-month-0", "Employment")
+    assert meanings.understand(f, "Acme") == meanings.UNKNOWN
+
+
+@pytest.mark.parametrize("options, expected", [
+    (("He/him", "She/her", "They/them"), "They/them"), (("They/Them/Theirs", "Other"), "They/Them/Theirs"),
+    (("He/him", "She/her"), None),
+])
+def test_pronouns(options, expected):
+    found = PROFILE.answer(Meaning("pronouns"), JOB, "Pronouns", options)
+    assert getattr(found, "text", None) == expected
+
+
+@pytest.mark.parametrize("label, expected", [
+    ("Do you currently live in San Francisco or are you willing to relocate?", "yes"),
+    ("Are you currently based in New York or willing to relocate to New York?", "yes"),
+    ("Do you live in the US or are you open to relocating?", "yes"),
+    ("Are you currently located in Dublin, Ireland or willing to relocate?", None),
+    ("Do you live in Austin or are you willing to relocate at your own expense?", None),
+    ("Do you not live in Austin or are you willing to relocate?", None),
+])
+def test_live_in_or_relocate(label, expected):
+    found = meanings.understand(field(label, "Yes", "No"), "Acme")
+    answered = None if found == meanings.UNKNOWN else PROFILE.answer(found, JOB, label, ("Yes", "No"))
+    assert getattr(answered, "canonical", None) == expected

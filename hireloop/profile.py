@@ -56,6 +56,15 @@ class Profile:
             return self._skill(meaning, label, options)
         if name == "how_heard":
             return self._first_offered(self.facts.get(name), options, ("other",))
+        if name == "pronouns":
+            return self._first_offered(self.facts.get(name), options, ())
+        if name == "willing_to_relocate" and meaning.country is not None and meaning.country not in self.work_status:
+            return MissingFact(f"relocation to {meaning.country}")  # no right to work there is on file
+        if name == "willing_to_relocate" and meaning.country is not None:
+            value = self.facts.get(name)
+            if not isinstance(value, bool) or meaning.polarity not in ("positive", "negative"):
+                return MissingFact(name)
+            return _yes_no(value, meaning.polarity)
         if name == "school":
             return self._first_offered(self.facts.get(name), options, _NOT_LISTED)
         if name == "citizenship" and meaning.country is not None:
