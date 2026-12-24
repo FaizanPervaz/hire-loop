@@ -78,6 +78,12 @@ def sent(database: Path | str, job: str) -> dict | None:
     return dict(row) if row else None
 
 
+def sent_any(database: Path | str, jobs: list[str]) -> dict | None:
+    """What is known under any of one application's keys; a seen "sent" before any other."""
+    found = [row for row in (sent(database, job) for job in jobs) if row]
+    return min(found, key=lambda row: (row["state"] != "sent", row["said_by"] != "seen"), default=None)
+
+
 def mark_sent(database: Path | str, job: str, state: str, said_by: str) -> None:
     """``said_by`` is "seen" or "you": the person's word is never recorded as seen."""
     at = datetime.now(timezone.utc).isoformat(timespec="seconds")

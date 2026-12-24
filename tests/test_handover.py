@@ -287,6 +287,7 @@ def test_the_sites_own_question_is_not_answered_for_the_person(site, tmp_path):
     site["page"] = form(script="document.forms[0].onsubmit = e => { if (!confirm('Really submit?')) e.preventDefault() }")
 
     def act(page):
+        page.set_default_timeout(10000)  # a question nobody answers stands for ever: fail, never hang
         page.on("dialog", lambda dialog: dialog.accept())  # the person says yes
         mouse(page)
 
@@ -324,3 +325,14 @@ def test_a_run_that_sends_stands_in_no_table_as_a_repeat(tmp_path):
     assert start["agent"] == "learn-send"
     store.record(tmp_path / "h.db", path)
     assert store.open_db(tmp_path / "h.db").execute("SELECT count(*) FROM applications").fetchone()[0] == 0
+
+
+def test_a_job_is_known_under_the_key_of_its_number_and_of_its_address(tmp_path):
+    database = tmp_path / "h.db"
+    link = "https://jobs.acme.test/careers/12"
+    first = handover.job_keys(link, {"site_type": "jobs.acme.test", "company": None, "job_id": None})
+    later = handover.job_keys(link, {"site_type": "greenhouse", "company": "acme", "job_id": "12"})
+    assert len(later) == 2
+    for key in first:
+        store.mark_sent(database, key, "sent", "seen")
+    assert store.sent_any(database, later)["state"] == "sent" and store.sent_any(database, ["other"]) is None

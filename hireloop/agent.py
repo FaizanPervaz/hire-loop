@@ -2135,19 +2135,19 @@ def send_from(page, args, end: dict, token: str, private: bool, stand_in=None) -
     database = Path(args.home) / "hireloop.db" if getattr(args, "home", None) else None
     lines = read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
     start = next((x for x in lines if x.get("event") == "run_start"), {})
-    key = handover.job_key(args.url, start.get("job"))
-    before = store.sent(database, key) if database else None
+    keys = handover.job_keys(args.url, start.get("job"))
+    before = {key: store.sent(database, key) for key in keys} if database else {}
     if database:  # written before the button can send: a killed app must not forget that it may have (H15)
-        store.mark_sent(database, key, handover.CANNOT_TELL, "seen")
+        for key in keys:
+            store.mark_sent(database, key, handover.CANNOT_TELL, "seen")
     state = handover.hand_over(page, token, handover.Record(args.runs, end["run_id"]),
                                lambda url: handover.may_release(url, args.profile, private),
                                (start.get("job") or {}).get("site_type"), stand_in)
-    if database and state == handover.NOT_SENT:
-        store.restore_sent(database, key, before)
-    elif database and state == handover.PRESSED:
-        store.restore_sent(database, key, before)
-    elif database:
-        store.mark_sent(database, key, state, "seen")
+    for key in keys if database else ():
+        if state in (handover.NOT_SENT, handover.PRESSED):  # nothing left: what was known before stands
+            store.restore_sent(database, key, before[key])
+        else:
+            store.mark_sent(database, key, state, "seen")
     print(state)
 
 

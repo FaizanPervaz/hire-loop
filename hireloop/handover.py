@@ -47,6 +47,12 @@ def job_key(url: str, job: dict | None = None) -> str:
     return f"{parts.hostname}{path}" + (f"?{urlencode(kept)}" if kept else "")
 
 
+def job_keys(url: str, job: dict | None = None) -> list[str]:
+    """Every key this application is known by. The system's name can change between two runs (an address of
+    a company's own is recognised only once its page marks are known), so both are written and both asked."""
+    return list(dict.fromkeys([job_key(url, job), job_key(url)]))
+
+
 def may_release(url: str, profile_path, private: bool) -> bool:
     """Only a real person's own profile, or a form on this PC (H12). Anything unknown refuses."""
     host = urlsplit(url or "").hostname
