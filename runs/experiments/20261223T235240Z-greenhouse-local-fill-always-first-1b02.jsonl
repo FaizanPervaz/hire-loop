@@ -1,0 +1,1 @@
+{"ts": "2026-12-23T23:52:40.139Z", "run_id": "20261223T235240Z-greenhouse-local-fill-always-first-1b02", "seq": 0, "event": "run_start", "agent": "train", "experiment": "bandit_compare", "policy": "always_first", "seed": 0, "ways": ["type_then_pick", "open_then_pick"], "local_copy": true, "change": null, "change_at": null}

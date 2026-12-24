@@ -79,7 +79,7 @@ Not shown: a change in the middle of a run, a renamed Next button, or any live s
 
 Real runs never experiment: methods are tried in a fixed order, and knowledge changes only between runs. Each run records a fingerprint of its path. Same job again, AI switched off: [B] of 8 ended as before, [B] with the same fingerprint.
 
-**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. *(`evidence/experiments/bandit_local-20261224T000704924212Z.json`)*
+**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. *(`evidence/experiments/bandit_local-20261224T000704924212Z.json`; not yet checked by a second person)*
 
 ## 6. What exists, what we reuse, what we build
 
@@ -121,7 +121,7 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 **Dropped 1: accept a match by similarity score.** On the 370 unseen questions shared words gave 122 right and 4 wrong, one of them legal; our rules 101 right and 0 wrong. More matches, but our limit was no wrong legal one. *(`evidence/experiments/similarity-20261223T192021268378Z.json`)*
 
-**Dropped 2: record and replay.** Recorded once and played back without AI, it was perfect on the *same* job. At four other companies it completed none and got 26 of 64 required fields right; our agent, also without AI, completed none and got 45. *(`evidence/experiments/record_replay_local-*.json`)*
+**Dropped 2: record and replay.** Recorded once and played back without AI, it was perfect on the *same* job. At four other companies it completed none and got 26 of 64 required fields right; our agent, also without AI, completed none and got 45. *(`evidence/experiments/record_replay_local-20261223T233146640332Z.json`; not yet checked by a second person)*
 
 **Dropped 3: a small trained model.** The AI labelled 760 wordings from 100 other companies; a free model on our PC learned from them. Of 156 questions the rules did not know it answered 13, 2 of them wrongly. *(`evidence/experiments/apprentice-20261223T195233661499Z.json`)*
 
