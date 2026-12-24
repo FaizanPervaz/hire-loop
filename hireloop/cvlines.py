@@ -79,7 +79,7 @@ def stored(folder: Path | str) -> list[dict]:
     return []
 
 
-def lines(folder: Path | str, log) -> list[dict]:
+def lines(folder: Path | str, log, person: dict | None = None) -> list[dict]:
     """``[{"n", "text", "kind", "not_done"}]`` for the CV in ``folder``; [] when there is none.
 
     One AI call the first time for a CV, none after. Raises ``ai.AIError`` when that call fails, and
@@ -93,10 +93,12 @@ def lines(folder: Path | str, log) -> list[dict]:
     if made:
         return made
     sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
-    try:
-        profile = json.loads((folder / "profile.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        profile = {}
+    profile = person  # at upload no profile is saved yet: what the CV reading found stands in for it
+    if profile is None:
+        try:
+            profile = json.loads((folder / "profile.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            profile = {}
     texts = without_details(cut(cv.text(pdf)), profile)
     if not texts:
         return []

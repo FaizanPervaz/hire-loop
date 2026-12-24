@@ -237,8 +237,8 @@ const USUAL = { "consents.privacy_ack": true, "consents.role_terms_ack": true, "
 
 // The sentences made from the CV, shown once in the list at the start: each can be changed or struck out, and is
 // saved at once. What the person typed is theirs and is kept when the CV is read again.
-function sentencesPart(found) {
-  if (!found.length) return null;
+function sentencesPart(first) {
+  if (!first.sentences.length && !first.making) return null;
   const list = el("div");
   const put = async change => { show(( await api("PUT", "sentences", change)).sentences); };
   const show = sentences => list.replaceChildren(...sentences.map(s => {
@@ -248,8 +248,16 @@ function sentencesPart(found) {
       s.yours ? el("span", { class: "note", textContent: "Your words " }) : null,
       el("button", { class: "plain", type: "button", textContent: s.struck ? "Put back" : "Strike out", onclick: () => put({ line: s.line, struck: !s.struck }) }));
   }));
-  show(found);
-  return el("section", {}, el("h2", { textContent: "Sentences made from your CV" }),
+  const coming = el("p", { class: "note", textContent: "Your sentences are still being made…", hidden: !first.making });
+  const watch = async () => {  // only this screen, and only until they are there
+    if (screen !== "profile" || !coming.isConnected) return;
+    const now = await api("GET", "sentences");
+    if (now.making) return setTimeout(watch, 1000);
+    coming.hidden = true; show(now.sentences);
+  };
+  if (first.making) setTimeout(watch, 1000);
+  show(first.sentences);
+  return el("section", {}, el("h2", { textContent: "Sentences made from your CV" }), coming,
     el("p", { class: "note", textContent: "A question about your work is answered with these, as they stand. Change or strike out any of them." }), list);
 }
 
@@ -367,7 +375,7 @@ async function profileScreen(countries) {
     el("p", { class: "note", textContent: "A form of several pages sends what is written to the site when Next is pressed, before you have read it. It is not an application until you submit it yourself." }));
   ask.addEventListener("input", moved); ask.addEventListener("change", moved);
   const optional = sections.map(s => block(s, all.filter(e => e.section === s && !answered(e) && place(e) < 0)));
-  const made = sentencesPart((await api("GET", "sentences")).sentences);
+  const made = sentencesPart(await api("GET", "sentences"));
   const parts = [el("h1", { textContent: "Your details" }),
     el("p", { textContent: "Check what we have, then answer what is missing. Anything left as “Not answered” is never sent as “no”." }),
     found.length ? el("h2", { textContent: `What we have (${found.length})` }) : null,

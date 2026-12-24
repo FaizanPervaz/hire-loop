@@ -43,6 +43,7 @@ STOPPED_EARLY = "This run stopped before it finished. Nothing was submitted. Sta
 class Jobs:
     def __init__(self, folder: Path, start=None):
         self.folder, self.items = folder, []
+        self.hold = lambda: False  # no run starts while this says so
         self.start = start or self._process
         self.processes: dict = {}  # job id -> its run, working or waiting for the person
         self._local = threading.local()  # the job a thread is starting
@@ -160,7 +161,7 @@ class Jobs:
         host of a company page not opened before is not known until it is.
         """
         states = [j["state"] for j in self.items]
-        if "working" in states or states.count("needs_you") >= MAX_WAITING:
+        if self.hold() or "working" in states or states.count("needs_you") >= MAX_WAITING:
             return None
         forms = {j["host"]: j["form_host"] for j in self.items if j.get("form_host")}  # link host -> form host
         busy = {host for j in self.items if j["state"] == "needs_you" for host in (j["host"], j.get("form_host"))}
