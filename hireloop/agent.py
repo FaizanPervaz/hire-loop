@@ -22,6 +22,7 @@ import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
+from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -329,6 +330,7 @@ class Run:
     def __init__(self, page, url: str, snap, profile, profile_path: Path, log, no_ai: bool, person=None):
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
+        self.no_rules = False  # experiments only: the harmless wording rules off
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
@@ -521,7 +523,8 @@ class Run:
             if meanings.guard(field, entry.meaning) != meanings.UNKNOWN:
                 return entry.meaning, "cache", "question", entry.options
         proposals = meanings.propose(field, job.wording_name)
-        if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN:
+        if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN \
+                and (not self.no_rules or meanings.KINDS.get(proposals[0].meaning) in ("legal", "consent")):
             return proposals[0], "rule", None, {}
         if entry:  # this wording was sent before: whatever came of it, it is not sent again
             return meanings.UNKNOWN, "cache", "question", {}
@@ -688,10 +691,12 @@ class Run:
         return {normalise(label, ""): found[1].lower() if found else normalise(label, "")
                 for label, found in leading.items()}
 
-    def is_number_box(self, field) -> bool:
+    def is_number_box(self, field, keypad: bool = False) -> bool:
+        """Whether the box takes one figure only; with ``keypad`` also one that merely asks for the number keys."""
         try:
             box = self.controls.find(self.spec(field), self.frame)
-            return box.get_attribute("type") == "number" or box.get_attribute("inputmode") in ("numeric", "decimal")
+            return box.get_attribute("type") == "number" \
+                or keypad and box.get_attribute("inputmode") in ("numeric", "decimal")
         except Exception:
             return False
 
@@ -802,6 +807,8 @@ class Run:
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
             return str(expected).replace(" ", "").endswith(actual), actual
+        if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
+            return True, actual  # the site's own spelling of the same place ("CA, USA")
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
         if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
@@ -1503,7 +1510,7 @@ class Run:
                     self.leave_open(field, meaning, "this box takes one number")
                 return
             answer = Answer(figure, figure)
-        elif meaning.meaning == "salary_expectation" and self.is_number_box(field):
+        elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
             figure = profiles.salary_number(self.profile.facts.get("salary_range"),
                                             self.profile.facts.get("salary_single"),
                                             f"{field.label} {field.help}", job.country)
@@ -1585,7 +1592,7 @@ CLOSED = "you closed the window"
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
-        lent: bool = False) -> dict:
+        lent: bool = False, no_rules: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -1601,6 +1608,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
+        agent.no_rules = no_rules
         log.doing("opening the page")
         agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
         agent.lent = lent
@@ -1626,7 +1634,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
-        log.write("run_start", agent="learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+        # Another name keeps these runs out of every table of the product's own runs.
+        log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
@@ -1746,7 +1755,7 @@ def command(args) -> int:
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
-                  lent=bool(getattr(args, "lent", False)))
+                  lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

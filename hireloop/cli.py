@@ -43,11 +43,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--lent", action="store_true", help="the app lent this application answers of its own")
     run.add_argument("--allow-host", action="append", default=[], metavar="HOST",
                      help="another site the form may be on, after the person agreed (repeatable)")
+    run.add_argument("--no-rules", action="store_true",
+                     help="experiments only: no hand-written wording rules; legal and consent rules stay")
     run.add_argument("--assist", action="store_true",
                      help="show the browser, ask you what it cannot answer, leave the form open")
 
     baseline = commands.add_parser("baseline", help="AI on every step, no cache")
     baseline.add_argument("url")
+    baseline.add_argument("--home", metavar="DIR", help="private folder with profile.json and runs")
+    baseline.add_argument("--lent", action="store_true", help="the app lent this application answers of its own")
 
     for command in (run, baseline):
         command.add_argument("--profile", default="profiles/test.json", metavar="FILE")
