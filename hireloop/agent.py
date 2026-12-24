@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import drafts, pages, prepared
+from hireloop import cv, cvlines, drafts, pages, prepared
 from hireloop.restricted import restriction
 from hireloop.browser import open_page
 from hireloop.places import is_address, same_address, same_place
@@ -1093,10 +1093,8 @@ class Run:
         if not written:
             return
         try:
-            from hireloop import cvlines
-
             lines = cvlines.lines(self.drafting, self.log)
-        except (ImportError, ai.AIError) as failure:
+        except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             return
         asked = [{"q": q, "question": question.field.label, "limit": self.room_in(question.field)}

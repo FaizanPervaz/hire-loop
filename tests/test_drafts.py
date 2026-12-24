@@ -1,13 +1,13 @@
 """Written answers drafted from the CV and the job page, true only (ini-51r.46 point 6, arch D1-D9)."""
 
 import json
-import sys
-import types
+import re
+import shutil
+from pathlib import Path
 
 import pytest
 
-import hireloop
-from hireloop import agent, ai, drafts
+from hireloop import agent, ai, cvlines, drafts
 from hireloop.app import home
 from hireloop.browser import open_page
 
@@ -127,10 +127,7 @@ def apply(tmp_path, monkeypatch, private=True, book=None):
             {"text": "and at that job the Python feed served the traders.", "lines": [1], "job": []}]}]}
 
     monkeypatch.setattr(agent.ai, "ask", ask)
-    module = types.ModuleType("hireloop.cvlines")
-    module.lines = lambda folder, log: LINES
-    monkeypatch.setitem(sys.modules, "hireloop.cvlines", module)
-    monkeypatch.setattr(hireloop, "cvlines", module, raising=False)
+    monkeypatch.setattr(agent.cvlines, "lines", lambda folder, log: LINES)
     person = home.new_profile(True)
     person["facts"] = person.get("facts", {}) | {"first_name": "Robin"}
     home.save_profile(tmp_path, person | ({"answer_book": book} if book else {}))
@@ -165,3 +162,27 @@ def test_the_text_the_person_kept_is_used_again_for_nothing(tmp_path, monkeypatc
     assert start["answer_key"] == "127.0.0.1|acme"
     end, held, _, calls = apply(tmp_path / "b", monkeypatch, book={f"{key}|{start['answer_key']}": mine})
     assert held == mine and end["outcome"] == "ready" and "essay" not in calls, end["reason"]
+
+
+def test_with_the_real_lines_of_an_invented_cv(tmp_path, monkeypatch):
+    """eng3's cvlines on a sample PDF; only the AI is stood in. No name or contact reaches a prompt."""
+    shutil.copy(Path(__file__).parent / "data" / "cvs" / "cv-a-complete.pdf", tmp_path / "cv.pdf")
+    truth = json.loads((Path(__file__).parent / "data" / "cvs" / "cv-a-complete.json").read_text(encoding="utf-8"))
+    prompts = []
+
+    def ask(**call):
+        prompts.append(call["prompt"])
+        if call["purpose"] == "cv":
+            return {"lines": [{"n": n, "kind": "job", "not_done": False} for n, _ in json.loads(call["prompt"])]}
+        if '"claim"' in call["prompt"]:
+            return {"ok": [True] * call["prompt"].count('"claim"')}
+        lines = json.loads(call["prompt"])["cv_lines"]
+        longest = max(lines, key=lambda line: len(line["text"]))
+        return {"drafts": [{"q": 0, "sentences": [{"text": longest["text"], "lines": [longest["n"]], "job": []}] * 2}]}
+
+    monkeypatch.setattr(ai, "ask", ask)
+    made = cvlines.lines(tmp_path, Log())
+    assert made and drafts.write(made, JOB, ASKED, Log())[0]["lines"]
+    said = json.dumps(truth)
+    emails = set(re.findall(r"[\w.+-]+@example\.com", said))
+    assert emails and not any(email in prompt for prompt in prompts for email in emails)
