@@ -111,7 +111,7 @@ RECORD = ('<script type="application/ld+json">{"@context":"https://schema.org","
 
 def greenhouse(job):
     extra = field("Why this team?", "why", "textarea") if job == 2 else ""
-    return page(RECORD + field("First Name", "first") + field("Last Name", "last") + field("Preferred Name", "preferred") + MAIL + PHONE + CV
+    return page(RECORD + "<h1>Software Engineer</h1>" + field("First Name", "first") + field("Last Name", "last") + field("Preferred Name", "preferred") + MAIL + PHONE + CV
                 + select("Which U.S. State or Canadian Province do you reside in?", "state", ())
                 + field("Twitter", "twitter", required=False)
                 + select("Pronouns", "pronouns", ("He/him", "She/her", "They/them", "I prefer not to say"))
