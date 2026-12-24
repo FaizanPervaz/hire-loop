@@ -235,6 +235,10 @@ A yes or no from the profile passes `limits.judge()` last. It can only take a Ye
 - There is no list of risky wordings: a wording nobody thought of is left over, not let through.
 - Such an answer is kept for this company, never for all.
 
+### The lines of the CV
+
+`cvlines.py` cuts the text of `cv.pdf` into lines and bullets on this PC and takes out name, e-mail, phone, street, links and anything like an address or number. One AI call per CV says of each line what it is about (job, project, skills, education, other) and whether it is a wish or a denial; a line it says nothing about proves nothing. The result is `cv.lines.json` beside the profile, tied to the file's sha256: a new CV is read again. It is deleted and moved with the person's data and is never written to a log or to `shared/`. It is made the first time it is needed, from the CV already there.
+
 ## 5. Cache
 
 One snapshot file per version holds all four levels, so one number names everything the agent knew.
@@ -499,6 +503,10 @@ A saved answer is used only for the same wording at the same company, and only i
 - every GET or HEAD whose address contains the applicant's name, e-mail, phone number or street address.
 
 An address refused once stays refused when the agent's turn comes back, or a page that tries again would send then. A refused request is logged by host and method only. A search box that needs POST does not work during the person's turn, and the terminal says so.
+
+### Worked out for the person (`drafts.py`)
+
+In the app's own runs only (never in counted runs). When a required box is still open after the details, the CV and saved answers, all open boxes of the page go into one call: choices, short answers and written ones (an optional written box rides along). In: the CV's lines, an allowlist of the person's details (no name, contact, legal or voluntary), the job page as data. Each answer names its sources or says nothing, and each source carries its owner: the job page says nothing about the person, so a choice, a short answer or a sentence about them needs a CV line or a detail (only why this company or role may rest on the page alone, and there one sentence of interest may open "What interests me is": every word of substance after it stands on the page and nothing of the person is in it). Code drops a choice the form does not offer, a source that is not there, a number or name the sources lack, and a "No" without a statement that closes a list or a detail that says no; a second small call drops what the sources do not say and what turns out to be a legal, health or consent question; any doubt means empty. The person's own short texts (how they use AI, what they are proud of, what they look for) are written from first. Where nothing answers and they have said that what is not in their CV they do not have, one honest sentence says so and adds what is true and near. Else the box stays empty and is named; a required choice gets only "prefer not to say" where the form offers it. "Did you use AI" is answered Yes by code when anything was worked out. Never in the call: permission to work, consent, legal, criminal, health, voluntary, a check for humans. Nothing waits for the person: the end screen lists these on top with their sources; a change is saved like a typed answer. No text or prompt is logged.
 
 ## 14. The app
 

@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages, pause, prepared
+from hireloop import cv, cvlines, drafts, pages, pause, prepared
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.channel import Channel, own_input
@@ -28,7 +28,7 @@ from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back
+from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back, wording_may_be_saved
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -151,6 +151,17 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
         if site_type_of(frame.url) in SITE_HOSTS.values() or (urlsplit(frame.url).hostname or "").lower() in allowed:
             found = frame.url
     return found
+
+
+_ESSAYS = ("why_company", "why_role", "experience_story")
+_ONE_OF = ("select", "radio", "combobox")
+# What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
+# nothing legal or voluntary.
+_TOLD = ("years_experience", "skills", "languages", "current_title", "current_company", "education", "degree",
+         "school", "field_of_study", "graduation_year", "salary_expectation", "notice_period", "start_date",
+         "work_modes", "onsite_days_per_week_max", "willing_onsite", "willing_to_relocate", "relocation_places",
+         "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company",
+         "how_i_use_ai", "proud_of", "looking_for", "cv_is_complete")
 
 
 def job_of(url: str) -> Job:
@@ -450,6 +461,9 @@ class Run:
         self.country_asked = False
         self.queries: dict = {}  # (key, occurrence) -> what the person typed into that search box
         self.history: list[tuple[str, str]] = []  # (label, what was filled), in order; never written out
+        self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
+        self.job_text = ""  # what the job page says, for a draft
+        self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
         self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
@@ -588,6 +602,7 @@ class Run:
         if posted and posted["places"]:  # the posting's own words name the place
             place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
+        self.job_text = " ".join(" ".join(texts).split())
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
@@ -1158,8 +1173,92 @@ class Run:
                 for index in later:
                     meaning, how, level, saved = found[index]
                     self.one_field(job, fields[index], meaning or meanings.UNKNOWN, how or "skip", level, saved)
+            self.draft_written(job)
             self.page.wait_for_timeout(500)
             self.picture()
+
+    def draft_written(self, job: Job) -> None:
+        """Written questions still open get a true draft from the CV. Nothing waits for it to be read.
+
+        Optional ones only when a required one is asked anyway, in the same call. The end screen lists the
+        drafts on top. No text goes into the log: it is kept beside it, in the person's folder.
+        """
+        if not self.drafting:
+            return
+        open_now = {}
+        for question in self.waiting:
+            field = question.field
+            meaning = self.read_as.get((field.key, field.occurrence))
+            if self.may_work_out(field, meaning):
+                open_now[len(open_now)] = field
+        if not any(field.required for field in open_now.values()):
+            return
+        try:
+            lines = cvlines.lines(self.drafting, self.log)
+        except (ai.AIError, cv.CvError, OSError) as failure:
+            self.log.write("error", message=f"no drafts: {type(failure).__name__}")
+            lines = []
+        for field in self.optional_written:  # free in the same call
+            open_now[len(open_now)] = field
+        self.optional_written = []
+        asked = []
+        for q, field in open_now.items():
+            meaning = self.read_as.get((field.key, field.occurrence))
+            asked.append({"q": q, "question": field.label, "required": field.required, "limit": self.room_in(field),
+                          "options": [o.label for o in field.options] if field.control in _ONE_OF else [],
+                          "short": field.control == "text" and meaning not in _ESSAYS,
+                          "about_company": meaning in ("why_company", "why_role")})
+        about = {"company": job.company_name, "text": self.job_text}
+        kept = {}
+        details = {name: self.profile.facts[name] for name in _TOLD if self.profile.facts.get(name) not in (None, "", [])}
+        found = drafts.write(lines, about, asked, self.log, details)
+        if found:  # "did you use AI" is then true, and code says so
+            for question in self.waiting:
+                yes = [o.label for o in question.field.options if canonical_of(o.label) == "yes"]
+                if drafts.USED_AI.search(question.field.label) and question.field.control in _ONE_OF and len(yes) == 1:
+                    open_now[len(open_now)] = question.field
+                    found[len(open_now) - 1] = {"text": yes[0], "lines": ["hireloop worked out answers on this form"]}
+        for q, draft in found.items():
+            field = open_now[q]
+            if not self.may_write(field):
+                continue
+            answer = Answer(draft["text"], draft["text"])
+            option = next((o for o in field.options if o.label == draft["text"]), None) if field.control in _ONE_OF else None
+            try:
+                ok, _, expected, _ = self.fill(field, answer, option)
+            except Exception as failure:
+                self.log.write("error", message=f"draft not filled: {field.key}: {type(failure).__name__}")
+                continue
+            self.readbacks.append(ok)
+            if not ok:
+                continue
+            self.waiting = [question for question in self.waiting if question.field is not field]
+            self.untouched.pop((field.key, field.occurrence), None)
+            self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
+            self.step("fill", field.key, "draft", field=field, detail={"draft": True})
+            kept[field.key] = draft | {"options": [o.label for o in field.options] if option else []}
+        if kept:
+            path = self.log.path.with_suffix("") / "drafts.json"
+            before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
+
+    def may_work_out(self, field, meaning: str | None) -> bool:
+        """Never permission to work, consent, legal, health, voluntary or a file; a choice only of one."""
+        kind = meanings.KINDS.get(meaning, "unknown")
+        return (kind in ("work", "logistics", "essay", "open", "unknown")
+                and (field.control in ("text", "textarea")
+                     or field.control in _ONE_OF and bool(field.options)
+                     and (field.control != "combobox" or field.options_complete))
+                and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help)
+                and not SENSITIVE.search(decode(field.label)))
+
+    def room_in(self, field) -> int | None:
+        """How many characters the box takes, when it says."""
+        try:
+            limit = self.controls.find(self.spec(field), self.frame).get_attribute("maxlength")
+            return int(limit) if limit and int(limit) > 0 else None
+        except Exception:
+            return None
 
     # the person
 
@@ -2115,6 +2214,9 @@ class Run:
             return
         if answer is None or (self.needs_options(field) and option is None):
             self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            if not field.required and field.control == "textarea" and meaning.meaning in (*_ESSAYS, "custom", "unknown") \
+                    and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help):
+                self.optional_written.append(field)
             offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
                 self.leave_open(field, meaning, "question text not read" + offered)
@@ -2276,6 +2378,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 if agent.real_person:
                     page.context.add_init_script("window.__hireloopMayPost = true")
                 # The private folder keeps one file per portal and shape; otherwise it goes with the run's own files.
+                agent.drafting = profile_path.parent if private else None
                 agent.pages_dir = Path(runs_dir).parent / "structures" if private else log.path.with_suffix("") / "structures"
                 job, frame = agent.open()
                 agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
