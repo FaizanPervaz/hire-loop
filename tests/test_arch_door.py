@@ -109,3 +109,11 @@ def test_after_the_window_a_site_value_is_never_taken_out():
     assert isinstance(after.body[-1], ast.Return)
     empties = [c.lineno for c in calls(body) if name(c) == "empty"]
     assert empties and min(empties) > after.end_lineno
+
+
+# The second list (ini-51r.42 H11): once the window is the person's to send from, no writer acts at all.
+def test_every_writer_is_held_back_after_the_hand_over():
+    from hireloop.controls import Controls
+
+    open_ones = {name for name in writers() if not getattr(getattr(Controls, name), "changes_the_page", False)}
+    assert not open_ones, f"changes the page and does not refuse after the hand-over: {sorted(open_ones)}"

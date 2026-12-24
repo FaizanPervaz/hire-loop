@@ -416,6 +416,7 @@ class Controls:
         """Pick from a native select."""
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
 
+    @_changes
     def _pick(self, box: Locator, option: str, frame: list[str] | None, place: bool = False) -> str:
         """Click the option of box's open list whose label is exactly option, and return that label.
 
