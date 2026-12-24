@@ -18,8 +18,12 @@ _SCAN = r"""() => {
     }
     return null;
   };
+  // Text as a person sees it: what stands inside an icon for old browsers is not part of the label.
+  const words = n => { const copy = n.cloneNode(true); copy.querySelectorAll('svg').forEach(s => s.remove()); return copy.textContent; };
+  // A box drawn over the real one: the wrapper that says it is a box is what a person sees and clicks.
+  const drawn = e => (e.type === 'checkbox' || e.type === 'radio') && e.closest('[role=checkbox], [role=radio]');
   const labelOf = e => clean(textOf(e.getAttribute('aria-labelledby'))
-      || (e.labels && e.labels[0] && e.labels[0].textContent)
+      || (e.labels && e.labels[0] && words(e.labels[0]))
       || e.getAttribute('aria-label') || (nearby(e) || {}).textContent || e.getAttribute('placeholder'));
   const groupOf = e => e.closest('fieldset, [role=group], [role=radiogroup]');
   // A group's heading: its legend, or a label of its own that names no control.
@@ -38,6 +42,8 @@ _SCAN = r"""() => {
   const visible = e => {
     if (e.type === 'file') return !e.closest('[aria-hidden=true]') && !!e.parentElement
         && (groupOf(e) || e.parentElement).checkVisibility({visibilityProperty: true});
+    const box = drawn(e);
+    if (box && !e.disabled && shown(box) && clear(box)) return true;
     if (e.type === 'radio' || e.type === 'checkbox')
       return shown(e) && (clear(e) || [...(e.labels || [])].some(clear));
     return shown(e) && clear(e);
@@ -134,6 +140,7 @@ _SCAN = r"""() => {
         ? [...e.options].filter(o => o.value !== '').map(o => [clean(o.textContent), o.value])
         : control === 'radio' || control === 'checkbox_group' ? members.map((m, n) => [labelOf(m), identify(m, n)]) : [];
     const required = members.some(m => m.required) || e.getAttribute('aria-required') === 'true'
+        || (!!drawn(e) && drawn(e).getAttribute('aria-required') === 'true')
         || /required/i.test((nearby(e) || {}).className || '')
         || /required/i.test((heading(group) || {}).className || '')
         || (!!group && group.getAttribute('aria-required') === 'true') || ENDS.test(label)
