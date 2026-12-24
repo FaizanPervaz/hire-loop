@@ -154,3 +154,11 @@ def test_nothing_known_is_not_asked_again_at_the_next_job_unless_about_the_compa
     assert later.recall("plain?", []) == {} and later.recall("why us?", []) is None
     elsewhere = worked.Memory(tmp_path, LINES, CLOSED, "page:beta/4", "page:beta/4", "page four")
     assert elsewhere.recall("plain?", []) == {} and elsewhere.recall("why us?", []) is None
+
+
+def test_an_entry_kept_in_the_older_form_is_asked_again_not_a_crash(tmp_path):
+    """arch W1: a folder used with H4 holds "nothing" with "near" and no "all"; recall ended in a KeyError."""
+    old = worked.Memory(tmp_path, LINES, CLOSED, "page:acme/1", "page:acme/1", "page one")
+    old.new[worked._key("q?", [], "*")] = {"nothing": "x", "near": CV[0]}
+    old.save()
+    assert worked.Memory(tmp_path, LINES, CLOSED, "page:acme/1", "page:acme/1", "page one").recall("q?", []) is None
