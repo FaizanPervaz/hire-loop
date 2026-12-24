@@ -387,6 +387,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.company_known = False  # a form of this very company was learned before
+        self.opening: list = []  # loads made while opening, written once run_start is in the log
         self.pages_dir: Path | None = None
         self.uploaded: set[str] = set()  # file boxes that already have the file
         self.lent = False  # this application was lent answers ("|*run" keys in the profile)
@@ -522,14 +523,12 @@ class Run:
         location = frame.locator(".job__location")
         listed, description, record = listed_job(self.page, job)
         if job.site_type == "greenhouse":  # a load like any other: counted runs count it
-            self.log.write("step", kind="job_record", page=0, target="job record", method="rule", level=None,
-                           detail={"found": bool(record)}, ok=bool(record), ms=0)
+            self.opening.append(("job_record", "job record", bool(record)))
         place = location.first.inner_text() if location.count() else listed
         job_page, form_page = posted, posting.read(frame)
         if not (job_page or form_page or record):  # one more load, only while the company has no name
             job_page = job_page_posting(self.page, self.url, posting.headings(frame))
-            self.log.write("step", kind="job_page", page=0, target="job page", method="rule", level=None,
-                           detail={"found": bool(job_page)}, ok=bool(job_page), ms=0)
+            self.opening.append(("job_page", "job page", bool(job_page)))
         country = sure_country(job_page, form_page, place)
         posted = job_page or form_page
         if posted and posted["places"]:  # the posting's own words name the place
@@ -544,6 +543,12 @@ class Run:
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
                        answer_key=answer_key(self.url, *said)), frame
+
+    def log_opening(self) -> None:
+        for kind, target, found in self.opening:
+            self.log.write("step", kind=kind, page=0, target=target, method="rule", level=None,
+                           detail={"found": found}, ok=found, ms=0)
+        self.opening = []
 
     def check_wall(self) -> None:
         if self.controls.captcha_shown():
@@ -1779,6 +1784,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                   git_sha=_git_sha(), model=ai.MODEL,
                   answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
                   host="container" if Path("/.dockerenv").exists() else "local")
+        agent.log_opening()
         agent.step("recognise", job.site_type, "cache" if known else "rule",
                    detail={"by": "page marks"} if system else None,
                    level="site_type" if known else None)
