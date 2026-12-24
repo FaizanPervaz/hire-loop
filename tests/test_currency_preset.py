@@ -10,7 +10,7 @@ from tests.test_app import app  # noqa: F401  (fixtures)
 def screen(page, app):
     page.goto(f"{app.url}/#{app.token}")
     page.get_by_role("button", name="2. Your details").click()
-    money = page.locator(".money")
+    money = page.locator(".money").first
     money.wait_for()
     currency, period = money.locator("select").nth(0), money.locator("select").nth(1)
     country = page.locator(".row").filter(has_text="two letters, for example Pakistan").locator("input")

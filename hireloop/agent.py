@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import cv, cvlines, drafts, pages, pause, prepared, proof
+from hireloop import cv, cvlines, drafts, pages, pause, prepared, proof, salary
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
@@ -131,6 +131,7 @@ _CHECK_MARKS = """e => {
 }"""
 UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in yourself on the site."
 NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the first screen."
+_PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|pay|ctc)\b")
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -172,7 +173,7 @@ _ONE_OF = ("select", "radio", "combobox")
 # What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
 # nothing legal or voluntary.
 _TOLD = ("years_experience", "skills", "languages", "current_title", "current_company", "education", "degree",
-         "school", "field_of_study", "graduation_year", "salary_expectation", "notice_period", "start_date",
+         "school", "field_of_study", "graduation_year", "notice_period", "start_date",
          "work_modes", "onsite_days_per_week_max", "willing_onsite", "willing_to_relocate", "relocation_places",
          "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company",
          "how_i_use_ai", "proud_of", "looking_for", "cv_is_complete")
@@ -919,6 +920,12 @@ class Run:
             return None, "skip"
         if meaning.meaning in tiny.SPLIT:
             return self.proven(field, meaning)
+        if meaning.meaning in WORK_STATUS and field.options:
+            country = job.country if meaning.country == "JOB" else meaning.country
+            stands = meanings.standing_option(field, country, self.profile.status_in(country),
+                                              self.profile.facts.get("citizenship"))
+            if stands:
+                return Answer(stands.label, stands.label), "profile"
         if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
             return None, "skip"  # no right to work there is on file: the person says
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
@@ -1338,7 +1345,11 @@ class Run:
             path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
 
     def may_work_out(self, field, meaning: str | None) -> bool:
-        """Never permission to work, consent, legal, health, voluntary or a file; a choice only of one."""
+        """Never permission to work, consent, legal, health, voluntary, salary or a file; a choice only of one.
+
+        A salary worked out would be a conversion by another name."""
+        if meaning == "salary_expectation" or _PAY.search(decode(f"{field.label} {field.help}")):
+            return False
         kind = meanings.KINDS.get(meaning, "unknown")
         return (kind in ("work", "logistics", "essay", "open", "unknown")
                 and (field.control in ("text", "textarea")
@@ -2351,14 +2362,19 @@ class Run:
                 return
             answer = Answer(figure, figure)
         elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
-            figure = profiles.salary_number(self.profile.facts.get("salary_range"),
-                                            self.profile.facts.get("salary_single"),
-                                            f"{field.label} {field.help}", job.country)
-            if figure is None:  # currency, period or the person's choice is not certain
+            asked = " ".join([field.label, field.help, *(o.label for o in field.options)])
+            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country)
+            if found is None:  # currency, period or the person's choice is not certain
                 if field.required:
-                    self.leave_open(field, meaning, "a single salary figure is for you to give")
+                    self.leave_open(field, meaning, salary.missing(self.profile.facts, asked, job.country))
                 return
-            answer = Answer(figure, figure)
+            answer = Answer(found[0], found[0])
+            if found[1]:
+                self.because[field.key] = found[1]
+        elif meaning.meaning == "salary_expectation" and how == "profile" and not field.options:
+            line = salary.line_for(self.profile.facts, f"{field.label} {field.help}", job.country, figure=False)
+            if line:  # a text box says the currency and the period itself
+                answer = Answer(salary.said(line), salary.said(line))
         started = time.monotonic()
         if self.kept_after_window(field, meaning):
             return

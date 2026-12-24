@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from hireloop import meanings
 from hireloop import skills as skill_list
+from hireloop import salary as pay
 from hireloop.countries import country as country_of, country_name
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
@@ -426,39 +427,16 @@ _LIST_FACTS = ("relocation_places", "how_heard", "pronouns", "work_location", "p
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 
 
-_CURRENCIES = {"USD": r"\busd\b|us ?\$|\bus dollars?\b", "EUR": r"\beur\b|\u20ac|\beuros?\b",
-               "GBP": r"\bgbp\b|\u00a3|\bpounds? sterling\b", "INR": r"\binr\b|\u20b9|\brupees?\b|\blpa\b|\blakhs?\b",
-               "CAD": r"\bcad\b|\bc\$", "AUD": r"\baud\b|\ba\$", "CHF": r"\bchf\b", "SGD": r"\bsgd\b"}
-_USED_IN = {"USD": {"US"}, "GBP": {"GB"}, "INR": {"IN"}, "CAD": {"CA"}, "AUD": {"AU"}, "CHF": {"CH"}, "SGD": {"SG"},
-            "EUR": {"DE", "FR", "NL", "ES", "IT", "IE", "AT", "BE", "FI", "PT", "GR"}}
-_PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\.?)(?!\w)",
-            "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b"}
-
-
 # Marks an answer lent to one application. A company name is normalised and can never hold "*".
 LENT = "*run"
 
 
 def salary_number(salary, choice, question: str, job_country: str | None) -> str | None:
-    """The one figure for a number box, or None: then the person answers. Nothing is ever converted.
-
-    The figure is the end of the range the person chose. The currency must be the person's, named by the
-    question or used where the job is; the period must be stated by the question and be the person's.
-    """
+    """The one figure for a number box from one salary line, or None (``salary.figure``)."""
     if not isinstance(salary, dict):
         return None
-    currency, period = str(salary.get("currency", "")).upper(), str(salary.get("period", "")).lower()
-    named = {code for code, words in _CURRENCIES.items() if re.search(words, question, re.I)}
-    if not named and "$" in question:  # a bare dollar sign means the dollar of the job's country
-        named = {"USD"} if job_country == "US" else {"?"}
-    if named != ({currency} if named else set()) or (not named and job_country not in _USED_IN.get(currency, set())):
-        return None
-    if {name for name, words in _PERIODS.items() if re.search(words, question, re.I)} != {period}:
-        return None
-    low, high = salary.get("min"), salary.get("max")
-    figures = {"lower": low, "middle": None if low is None or high is None else (low + high) // 2, "upper": high}
-    figure = choice if isinstance(choice, int) and not isinstance(choice, bool) else figures.get(str(choice))
-    return None if figure is None else str(int(figure))
+    found = pay.figure({"salary_range": salary}, choice, question, job_country)
+    return found[0] if found else None
 
 
 def load_real(path: Path | str) -> Profile:
@@ -475,10 +453,12 @@ def load_real(path: Path | str) -> Profile:
     for name, value in list(facts.items()):
         if isinstance(value, list) and name not in _LIST_FACTS:
             facts[name] = ", ".join(value)
-    salary = facts.get("salary_expectation")
-    if isinstance(salary, dict):
-        facts["salary_range"] = salary
-        facts["salary_expectation"] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
+    for name, line in (("salary_expectation", "salary_range"), ("salary_abroad", "salary_abroad_range"),
+                       ("salary_other", "salary_other_range")):
+        salary = facts.get(name)
+        if isinstance(salary, dict):
+            facts[line] = salary
+            facts[name] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
     if facts.get("decline_voluntary"):
         # Declining is for what the person has not answered: a value they gave always wins.
         facts |= {name: "decline" for name in _VOLUNTARY if not facts.get(name)}

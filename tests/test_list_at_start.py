@@ -50,7 +50,7 @@ def test_the_list_is_open_in_one_place_nothing_preset_and_one_click_takes_the_us
         ask.wait_for()
         said = ask.inner_text()
         order = ["Allowed to work there now", "Companies where a relative", "Decline all voluntary",
-                 "Tick plain privacy notices", "How you usually hear", "City", "Willing to move", "Salary you expect",
+                 "Tick plain privacy notices", "How you usually hear", "City", "Willing to move", "Salary where you live",
                  "Notice period", "LinkedIn", "How you use AI"]
         places = [said.find(label) for label in order]
         assert -1 not in places and places == sorted(places), dict(zip(order, places))

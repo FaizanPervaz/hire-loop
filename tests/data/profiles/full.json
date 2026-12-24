@@ -3,6 +3,8 @@
  "id": "full",
  "fictional": true,
  "facts": {
+  "salary_abroad": {"min": 60000, "max": 70000, "currency": "USD", "period": "year"},
+  "salary_other": {"min": 55000, "max": 65000, "currency": "EUR", "period": "year"},
   "cv_is_complete": false, "sponsorship_elsewhere": false,
   "how_i_use_ai": "I use it to check my own code.", "proud_of": "A payments service I rebuilt.",
   "looking_for": "A backend team that ships weekly.",

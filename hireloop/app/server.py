@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import countries, cvlines, fields, pages, store
+from hireloop import salary, countries, cvlines, fields, pages, store
 from hireloop.app import home, jobs, view, valid
 from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
@@ -488,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
                 proven = {code: countries.country_name(code) for code in home.values(profile).get("facts.citizenship", [])
                           if code not in profile.get("work_status", {})}
                 return self._json({"values": home.values(profile), "origin": profile.get("origin", {}),
-                                   "proven": proven})
+                                   "proven": proven, "money": {"codes": salary.CODES, "currencyOf": salary.CURRENCY_OF}})
             case ("PUT", "profile"):
                 return self._json(app.put_profile(self._data().get("changes")))
             case ("POST", "ahead"):

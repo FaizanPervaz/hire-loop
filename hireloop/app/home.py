@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-from hireloop import countries, fields
+from hireloop import countries, fields, salary
 from hireloop.profile import LENT
 from hireloop.app import valid
 
@@ -214,9 +214,9 @@ _SCALES = {"": 1, "k": 10 ** 3, "thousand": 10 ** 3, "m": 10 ** 6, "million": 10
 
 
 # A code or sign typed with an amount, and the currencies it may stand for. app.js has the same rule.
-_SIGNS = {"$": ("USD", "CAD", "AUD", "SGD"), "€": ("EUR",), "£": ("GBP",), "₹": ("INR",), "rs": ("PKR", "INR")}
-_SIGNS |= {code.lower(): (code,) for code in ("USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD",
-                                              "CHF")}
+_SIGNS = {"$": ("USD", "CAD", "AUD", "SGD"), "€": ("EUR",), "£": ("GBP",), "₹": ("INR",),
+          "rs": ("PKR", "INR", "NPR", "LKR")}
+_SIGNS |= {code.lower(): (code,) for code in salary.CODES}
 _SIGN = "|".join(re.escape(sign) for sign in sorted(_SIGNS, key=len, reverse=True))
 
 

@@ -60,7 +60,7 @@ def test_the_screen_asks_what_you_want_and_takes_what_is_typed(app):
     with open_page() as page:
         page.goto(f"{app.url}/#{app.token}")
         page.get_by_role("button", name="2. Your details").click()
-        money = page.locator(".money")
+        money = page.locator(".money").first
         money.wait_for()
         assert money.is_visible(), "not inside the closed fold"
         assert money.locator("select").first.input_value() == "PKR"
@@ -131,7 +131,7 @@ def test_the_screen_reads_as_the_server_does_and_says_what_it_understood(app):
     with open_page() as page:
         page.goto(f"{app.url}/#{app.token}")
         page.get_by_role("button", name="2. Your details").click()
-        money = page.locator(".money")
+        money = page.locator(".money").first
         money.wait_for()
         for typed, currency, figure in AMOUNTS:
             assert page.evaluate("([t, c]) => amount(t, c)", [typed, currency]) == figure, (typed, currency)

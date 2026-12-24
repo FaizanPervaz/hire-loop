@@ -30,8 +30,8 @@ def test_the_figure_is_the_one_the_person_chose(choice, figure):
     ("Expected yearly salary", "IN", None),
     ("Expected yearly salary", None, None),
     ("Expected yearly salary ($)", "CA", None),
-    ("Expected monthly salary (USD)", "US", None),
-    ("Salary Expectations (USD)", "US", None),
+    ("Expected monthly salary (USD)", "US", "13750"),  # arch: a month is a year through twelve, said so
+    ("Salary Expectations (USD)", "US", "165000"),  # arch: a yearly line goes where no period is named
     ("Expected yearly salary in USD or EUR", "US", None),
 ])
 def test_anything_uncertain_is_left_for_the_person(question, country, figure):

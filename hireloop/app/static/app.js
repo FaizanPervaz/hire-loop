@@ -61,14 +61,18 @@ async function cvScreen() {
 
 // ---- 2. details
 let lives = "";  // the country of residence, which picks the currency first shown
-const CURRENCY_OF = { PK: "PKR", IN: "INR", GB: "GBP", US: "USD", CA: "CAD", AU: "AUD", AE: "AED", SG: "SGD", CH: "CHF", SA: "SAR" };
-const EURO = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
+// The currencies come from the server (hireloop/salary.py): one list for the screen and for forms.
+let CODES = [], CURRENCY_OF = {};
 const SCALES = { "": 1, k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, cr: 1e7 };
 
 // The server's rule (app/home.py), so that what is shown is what is saved. null: it could be misread.
-const SIGNS = { "$": ["USD", "CAD", "AUD", "SGD"], "€": ["EUR"], "£": ["GBP"], "₹": ["INR"], rs: ["PKR", "INR"] };
-for (const code of ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"]) SIGNS[code.toLowerCase()] = [code];
-const SIGN = Object.keys(SIGNS).sort((a, b) => b.length - a.length).map(s => s.replace("$", "\\$")).join("|");
+const SIGNS = { "$": ["USD", "CAD", "AUD", "SGD"], "€": ["EUR"], "£": ["GBP"], "₹": ["INR"], rs: ["PKR", "INR", "NPR", "LKR"] };
+let SIGN = "";
+function setMoney(money) {
+  CODES = money.codes; CURRENCY_OF = money.currencyOf;
+  for (const code of CODES) SIGNS[code.toLowerCase()] = [code];
+  SIGN = Object.keys(SIGNS).sort((a, b) => b.length - a.length).map(s => s.replace("$", "\\$")).join("|");
+}
 
 function amount(typed, currency) {
   let text = typed.trim().toLowerCase(), sign = "";
@@ -91,7 +95,7 @@ function amount(typed, currency) {
   return Math.abs(number - Math.round(number)) < 1e-6 && number < 1e11 ? Math.round(number) : null;
 }
 
-const currencyOf = code => CURRENCY_OF[code] || (EURO.includes(code) ? "EUR" : "");
+const currencyOf = code => CURRENCY_OF[code] || "";
 let followCountry = () => {};  // set by the salary row while it is on the screen
 
 // The country typed on this screen picks the currency before anything is saved.
@@ -107,11 +111,11 @@ function watchCountry(box) {
   });
 }
 
-function salaryControl(value) {
+function salaryControl(value, preset) {
   // Nothing is chosen for a person whose country we do not know, and year or month is always theirs to say.
-  const first = value ? value.currency : currencyOf(lives);
+  const first = value ? value.currency : preset ? currencyOf(lives) : "";
   let chosen = !!value;  // a currency the person chose, now or at an earlier save, is never changed
-  const known = ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"];
+  const known = CODES;
   const currency = el("select", {}, el("option", { value: "", textContent: "Which currency?" }),
     ...(!first || known.includes(first) ? known : [first, ...known]).map(v => el("option", { value: v, textContent: v })));
   const period = el("select", {}, el("option", { value: "", textContent: "Per year or month?" }),
@@ -149,7 +153,7 @@ function salaryControl(value) {
   }
   currency.addEventListener("change", () => { chosen = true; fit(); });
   period.addEventListener("change", fit); fit();
-  followCountry = code => { if (!chosen) { currency.value = currencyOf(code); fit(); } };
+  if (preset) followCountry = code => { if (!chosen) { currency.value = currencyOf(code); fit(); } };
   const [low, high] = ends;
   return [el("div", { class: "money" }, el("div", {}, "From ", low.box, " ", low.bar), el("div", {}, "To ", high.box, " ", high.bar), currency, " ", period, understood),
     () => low.box.value.trim() || high.box.value.trim()
@@ -187,7 +191,8 @@ function control(entry, value) {
     const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "e.g. Pakistani, British (or one per line)" : "One per line" });
     return [box, () => { const all = box.value.split("\n").map(v => v.trim()).filter(Boolean); return all.length ? all : null; }];
   }
-  if (c === "slider_range") return salaryControl(value);
+  // only the line for where the person lives takes its currency from the country; abroad is theirs to choose
+  if (c === "slider_range") return salaryControl(value, entry.path === "facts.salary_expectation");
   const box = c === "long_text" ? el("textarea", { value: value || "" })
     : el("input", { type: "text", inputMode: c === "number" ? "numeric" : "text", value: value ?? "" });
   if (c === "number") box.className = "number";
@@ -204,6 +209,7 @@ const ASKED = ["work_status", "facts.citizenship", "facts.sponsorship_elsewhere"
   "consents.marketing_opt_in", "consents.talent_pool_opt_in", "consents.message_opt_in", "facts.how_heard",
   "facts.country_of_residence", "facts.city", "facts.state", "facts.willing_to_relocate", "facts.relocation_places",
   "facts.willing_onsite", "facts.onsite_days_per_week_max", "facts.work_modes", "facts.salary_expectation",
+  "facts.salary_abroad", "facts.salary_other",
   "facts.start_date", "facts.notice_period", "facts.first_name", "facts.last_name", "facts.email", "facts.phone",
   "facts.linkedin", "facts.github", "facts.website", "facts.how_i_use_ai", "facts.proud_of", "facts.looking_for",
   "facts.cv_is_complete"];
@@ -215,6 +221,7 @@ const USUAL = { "consents.privacy_ack": true, "consents.role_terms_ack": true, "
 async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
+  setMoney(profile.money);
   followCountry = () => {};
   const proven = profile.proven || {};
   countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1]),
@@ -254,7 +261,7 @@ async function profileScreen(countries) {
   lives = values["facts.country_of_residence"] || "";
   const answered = e => e.path in values;
   all.forEach((e, i) => { if (e.path.endsWith("_complete") && i) e.label = `${all[i - 1].label}: that list is complete`; });
-  const salaryFirst = list => [...list].sort((a, b) => (b.path === "facts.salary_expectation") - (a.path === "facts.salary_expectation"));
+  const salaryFirst = list => [...list].sort((a, b) => b.path.startsWith("facts.salary_") - a.path.startsWith("facts.salary_"));
   const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...salaryFirst(list).map(row)) : null;
   const sections = [...new Set(all.map(e => e.section))];
 
