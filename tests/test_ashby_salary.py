@@ -10,6 +10,9 @@ from hireloop.browser import open_page
 from hireloop.reader import read_fields
 
 ROOT = Path(__file__).resolve().parents[1]
+NAMED = ('<title>Join us</title><h1>Join us</h1>'
+         '<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Join us",'
+         '"hiringOrganization":{"@type":"Organization","name":"Acme Robotics"}}</script>')
 YEARLY = {"min": 150000, "max": 180000, "currency": "USD", "period": "year"}
 
 
@@ -76,14 +79,32 @@ def test_the_number_the_person_typed_goes_into_a_number_box(tmp_path, monkeypatc
         {"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}} for q in json.loads(kw["prompt"])["questions"]]})
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
     data["facts"] |= {"salary_expectation": YEARLY}
-    data["answer_book"] = {f"{label.casefold()}|acme": typed}
+    data["answer_book"] = {f"{label.casefold()}|boards.greenhouse.io|acme robotics": typed}  # sure company
     person = tmp_path / "profile.json"
     person.write_text(json.dumps(data), encoding="utf-8")
-    form = (f'<form><label for="s">{label}*</label><p id="h">Please specify in GBP</p>'
-            '<input id="s" type="number" aria-describedby="h" required><button>Submit application</button></form>')
+    form = NAMED + (f'<form><label for="s">{label}*</label><p id="h">Please specify in GBP</p>'
+                    '<input id="s" type="number" aria-describedby="h" required><button>Submit application</button></form>')
     with open_page() as page:
         page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
         end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
                         runs_dir=tmp_path / "r", profile_path=person)
         assert page.locator("#s").input_value() == held
     assert (end["outcome"] == "ready") is bool(held), end["reason"]
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["sure company", "no company named"])
+def test_an_answer_under_the_old_company_word_is_never_typed(tmp_path, monkeypatch, named):
+    monkeypatch.setattr(agent.ai, "ask", lambda **kw: {"answers": [
+        {"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}} for q in json.loads(kw["prompt"])["questions"]]})
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["answer_book"] = {"how many zorps a year|acme": "165000"}
+    person = tmp_path / "profile.json"
+    person.write_text(json.dumps(data), encoding="utf-8")
+    form = (NAMED if named else "") + ('<form><label for="s">How many zorps a year*</label>'
+                                      '<input id="s" type="number" required><button>Submit application</button></form>')
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
+        end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
+                        runs_dir=tmp_path / "r", profile_path=person)
+        assert page.locator("#s").input_value() == ""
+    assert end["outcome"] != "ready"
