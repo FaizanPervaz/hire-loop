@@ -890,7 +890,9 @@ class Run:
         if missed:
             self.log.write("error", message=f"could not read on page {self.page_number + 1}: {'; '.join(missed)}"[:300])
         gaps = self.empty_required()
-        self.readbacks.extend(self.check_kept().values())
+        kept = self.check_kept()
+        self.readbacks.extend(kept.values())
+        boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
         before = [f.key for f in self.read(job)]
         shown = self.controls.scope(self.frame)
@@ -944,11 +946,11 @@ class Run:
         self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
         if not moved:
             return False
-        boxes, held = self.file_boxes({})
+        complete = bool(not gaps and not missed and here["required_filled"] and here["nothing_unread"]
+                        and here["no_visible_errors"])
+        self.earlier.append(complete)
         self.left_boxes += boxes
-        self.left_held = self.left_held or held
-        self.earlier.append(not gaps and not missed and here["required_filled"] and here["nothing_unread"]
-                            and here["no_visible_errors"])
+        self.left_held = self.left_held or held and complete  # a CV counts from a page that was left complete
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
         self.listed.clear()
