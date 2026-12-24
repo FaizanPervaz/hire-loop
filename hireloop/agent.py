@@ -1171,6 +1171,10 @@ class Run:
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
         self.listed.clear()
+        # The person never had the window on the page that comes: it is treated as in any run.
+        self.handed_over = False
+        for places in (self.window_places, self.emptied, self.unsure):
+            places.clear()
         self.next_name = name
         self.page_number += 1
         return True
@@ -1608,6 +1612,8 @@ class Run:
         empty and that no hand touched. An emptied box was emptied by someone. Unreadable counts as full."""
         if not self.handed_over:
             return True
+        if (field.key, field.occurrence) in self.window_places | self.emptied:  # theirs from an earlier window
+            return False
         try:
             return not self.stands(field) and not self.hand_touched(field)
         except Exception:
