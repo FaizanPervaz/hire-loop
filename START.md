@@ -6,7 +6,7 @@
 
 **3. Answer.** Check the filled-in details. Answer only the questions the app asks you. Anything you leave out stays "not answered".
 
-**4. Paste a job link.** Copy the link of a job application and paste it into the app. Watch it work. The application is never submitted: the app does not press Submit, you do. Be aware that the job site can already receive your CV, and sometimes some of your answers, while the form is being filled, before you press Submit yourself.
+**4. Paste a job link.** Copy the link of a job application and paste it into the app. Watch it work. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled.
 
 **5. A second link.** Paste another link. A job site the app has seen before is filled faster.
 
