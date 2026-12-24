@@ -314,6 +314,13 @@ class Controls:
             found.append((name, handle))
         return found
 
+    def offers(self, name: str) -> bool:
+        """Whether a control of this name is there to be pressed."""
+        try:
+            return any(found == name for found, _ in self._openers())
+        except Exception:  # the page is still changing
+            return False
+
     def open_form(self, known: str | None = None, choose=None) -> str | None:
         """Click one control that leads to the application, when no form shows yet. Returns its name.
 

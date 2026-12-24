@@ -39,6 +39,13 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
+# Resolves once nothing on the page has changed for `still` ms, or after `most` ms.
+_QUIET = """([still, most]) => new Promise(done => {
+  let timer; const end = () => { watch.disconnect(); done(); };
+  const watch = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(end, still); });
+  watch.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  timer = setTimeout(end, still); setTimeout(end, most);
+})"""
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 # The words that make a question one about who a person is, and those that make it no voluntary matter.
 _CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military"
@@ -398,12 +405,43 @@ class Run:
             return None
         return reply.get("n")
 
+    def known_opener(self):
+        """The saved way to the form on this kind of site, if it was ever needed."""
+        return self.snap.method(job_of(self.url), "open") if self.snap else None
+
+    def arrive(self) -> None:
+        """Wait for what is needed from a new page, never longer than before.
+
+        Where the form was behind a button last time, that button (or a form) is the thing waited for: a form
+        cannot come before the press. Then the page is left to finish: loaded, and unchanged for a moment.
+        """
+        known = self.known_opener()
+        if not known:
+            try:
+                self.page.wait_for_selector("input, iframe", state="attached", timeout=15000)
+            except PlaywrightTimeout:  # a job page with no form on it yet
+                pass
+            self.page.wait_for_timeout(2000)
+            return
+        for _ in range(60):
+            if self.controls.has_form() or self.controls.offers(known[0]):
+                break
+            self.page.wait_for_timeout(250)
+        started = time.monotonic()
+        try:
+            self.page.wait_for_load_state("load", timeout=2000)
+            left = 2000 - round((time.monotonic() - started) * 1000)
+            self.page.evaluate(_QUIET, [750, max(left, 0)])
+        except Exception:  # still loading, or gone elsewhere: the old full wait
+            self.page.wait_for_timeout(max(0, 2000 - round((time.monotonic() - started) * 1000)))
+
     def reach_form(self) -> None:
         """A job page without a form: open it, the way that worked here before if there was one."""
-        if self.wait_for_form(6):
+        known = self.known_opener()
+        pressable = known and not self.controls.has_form() and self.controls.offers(known[0])
+        if not pressable and self.wait_for_form(6):
             return
         here = job_of(self.url)
-        known = self.snap.method(here, "open") if self.snap else None
         name = self.controls.open_form(known[0] if known else None, self.choose_opener)
         if name is None:
             return
@@ -415,17 +453,18 @@ class Run:
 
     def open(self) -> tuple[Job, object]:
         self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
-        try:
-            self.page.wait_for_selector("input, iframe", state="attached", timeout=15000)
-        except PlaywrightTimeout:  # a job page with no form on it yet
-            pass
-        self.page.wait_for_timeout(2000)
+        self.arrive()
         banner = cookies.dismiss(self.page, self.controls)
         if banner:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
         self.reach_form()
+        if not banner:  # one that came after the first look would cover the form
+            banner = cookies.dismiss(self.page, self.controls)
+            if banner:
+                self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
+                               detail={"result": banner}, ok=banner != "left", ms=0)
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
                   and "job_app" in f.url]
