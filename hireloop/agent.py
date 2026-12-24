@@ -39,6 +39,7 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
+_LINK_START = re.compile(r"^https?://", re.I)
 # Resolves once nothing on the page has changed for `still` ms, or after `most` ms.
 _QUIET = """([still, most]) => new Promise(done => {
   let timer; const end = () => { watch.disconnect(); done(); };
@@ -858,6 +859,9 @@ class Run:
             return str(expected).replace(" ", "").endswith(actual), actual
         if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
             return True, actual  # the site's own spelling of the same place ("CA, USA")
+        if isinstance(actual, str) and isinstance(expected, str) and "." in expected \
+                and _LINK_START.sub("", actual.strip()).rstrip("/") == _LINK_START.sub("", expected.strip()).rstrip("/"):
+            return True, actual  # the same link, with or without the https:// a site puts in front
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
         if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
@@ -1596,6 +1600,9 @@ class Run:
         if how == "emptied":  # nothing wrong stands there: the question is simply open
             if field.required:
                 self.leave_open(field, meaning, "this box does not take the answer as it is")
+            else:  # nobody is asked, so the end list is where it is said
+                note = f"Left empty: the box does not take the answer as it is: {field.label.strip(' *✱')[:90]}"
+                self.step("read", field.key, "rule", detail={"note": note})
         elif not ok and self.person and field.required:
             self.leave_open(field, meaning, "could not fill")
         else:
