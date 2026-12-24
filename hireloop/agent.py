@@ -19,7 +19,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
+from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, prepared
 from hireloop.restricted import restriction
 from hireloop.browser import open_page
@@ -641,6 +641,10 @@ class Run:
 
     def lookup(self, job: Job, field) -> tuple[Meaning | None, str, str | None, dict]:
         """(meaning, method, cache level, saved options) from the first method the guard accepts."""
+        codes = [o.label for o in field.options if o.label.strip().lower() not in ("", "select", "select...")]
+        if len(codes) > 1 and all(re.search(r"\+\d{1,4}\)?\s*$", label) for label in codes):
+            # Every choice ends in a dial code: it is the phone's country, whatever its label says.
+            return Meaning("phone_country"), "rule", None, {}
         entry = self.snap.question(field)
         standard = self.snap.standard(job.site_type, field)
         if standard and meanings.guard(field, standard) != meanings.UNKNOWN:
@@ -818,6 +822,9 @@ class Run:
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
             hits = [o for o in field.options if normalise(o.label, "") in COUNTRY_LABELS[answer.canonical]]
+            option = hits[0] if len(hits) == 1 else None
+        if option is None and meaning.meaning == "country_of_residence" and (code := countries.country(answer.text)):
+            hits = [o for o in field.options if countries.country(o.label) == code]  # "PK" is "Pakistan"
             option = hits[0] if len(hits) == 1 else None
         return option or self.ordinary_wording(job, field, meaning, answer, method)
 

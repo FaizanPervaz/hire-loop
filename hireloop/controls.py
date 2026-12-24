@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
-from hireloop.places import is_address, queries, same_address, same_place
+from hireloop.places import fitting, is_address, queries, same_address, same_place
 
 _CAPTCHA = ('iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"], '
             'iframe[src*="captcha-delivery.com/captcha"]')
@@ -408,10 +408,13 @@ class Controls:
             options = self._offered(box, scope)
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
-            longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
+            # A city alone is never enough: "Lahore" is not proof of "Lahore, Virginia".
+            longer = [i for i, t in enumerate(labels) if place and "," in wanted and t.startswith(wanted + ",")]
             elsewhere = [] if not place or exact or longer else [
                 i for i, text in enumerate(options.all_inner_texts())
                 if (same_address if is_address(option) else same_place)(text.strip(), option)]
+            if place and not (exact or longer or elsewhere) and not is_address(option):
+                elsewhere = fitting([text.strip() for text in options.all_inner_texts()], option)
             hits = exact or longer or elsewhere
             if len(hits) == 1:
                 chosen = options.nth(hits[0])
