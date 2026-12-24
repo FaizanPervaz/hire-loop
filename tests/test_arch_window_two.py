@@ -100,3 +100,31 @@ def test_a_follow_up_the_agent_could_answer_itself_keeps_the_persons_words(page,
     end = go(page, tmp_path, MORE, lambda: (choose(page), typed(page, "#w", "https://www.linkedin.example.com/in/other-page")), script=script)
     assert page.input_value("#w") == "https://www.linkedin.example.com/in/other-page"
     assert end["outcome"] == "ready", end["reason"]
+
+
+PHONE = '<label for="ph">Phone</label><input id="ph">'
+
+
+def test_a_value_of_ours_the_person_takes_out_stays_out(page, calls, tmp_path):
+    """The last look fills what a page dropped once more; what a hand took out was not dropped."""
+    def clear():
+        assert page.input_value("#ph"), "the agent had filled it"
+        page.click("#ph")
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Delete")
+        page.keyboard.press("Tab")
+
+    end = go(page, tmp_path, PHONE, clear)
+    assert page.input_value("#ph") == "" and end["outcome"] == "ready", (page.input_value("#ph"), end["reason"])
+
+
+def test_a_value_of_ours_the_person_corrects_may_be_ready(page, calls, tmp_path):
+    end = go(page, tmp_path, PHONE, lambda: typed(page, "#ph", "+1 415 555 0199"))
+    assert page.input_value("#ph") == "+1 415 555 0199" and end["outcome"] == "ready", end["reason"]
+
+
+def test_an_empty_box_that_appears_and_nobody_touched_is_filled(page, calls, tmp_path):
+    """arch's ruling: empty and untouched holds nothing of the person's, so the agent answers what it knows."""
+    script = reveal("*", "required", "").replace("Why this blorp?", "LinkedIn profile")
+    end = go(page, tmp_path, MORE, lambda: choose(page), script=script)
+    assert "jordan-sample" in page.input_value("#w") and end["outcome"] == "ready", end["reason"]
