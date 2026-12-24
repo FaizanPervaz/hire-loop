@@ -48,3 +48,14 @@ def test_the_dropdown_is_picked_and_the_place_box_never_counts_typed_text(page, 
     assert end["outcome"] != "ready" and end["success"]["submit_not_pressed"]
     where = next((page.locator(s) for s in ("#location-search",) if page.locator(s).count()), None)
     assert where is None or where.input_value() == ""
+
+
+def test_a_field_hidden_from_the_reader_on_purpose_makes_the_run_not_ready(page, portal, tmp_path, monkeypatch):
+    monkeypatch.setattr(agent.ai, "ask", unknown)
+    real = agent.read_fields
+    monkeypatch.setattr(agent, "read_fields",
+                        lambda *a, **k: [f for f in real(*a, **k) if not f.label.startswith("I have read")])
+    end = agent.run(page, f"{portal}/jobs/backend", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                    profile_path=ROOT / "profiles" / "test.json")
+    assert end["outcome"] != "ready" and not end["success"]["nothing_unread"]
+    assert "could not read" in end["reason"] and "privacy notice" in end["reason"]

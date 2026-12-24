@@ -1,0 +1,32 @@
+<!-- "How did you hear" as read from a public Teamtailor form (tibber), classes and icons removed. The script
+     copies what the page does: the button opens a role=menu of role=menuitemradio; a pick shows in the button. -->
+<form>
+<fieldset id="id_23925216">
+  <legend id="id_23925216_label"><span>How did you hear about Tibber?<sup data-asterisk="true" aria-hidden="true">*</sup><span class="sr-only">Required</span></span></legend>
+  <div data-controller="common--dropdown">
+    <div><input class="sr-only" required tabindex="-1" aria-hidden="true"></div>
+    <button type="button" role="button" id="trigger-dropdown-c0ba8e66" aria-required="true" aria-label="Select an option" aria-haspopup="menu" aria-expanded="false" aria-controls="dropdown-c0ba8e66" aria-labelledby="id_23925216_label id_23925216_selected">
+      <span class="sr-only">Select an option</span>
+      <div><div id="id_23925216_selected" class="truncate"></div><span id="prompt">Select an option</span></div>
+    </button>
+    <div id="dropdown-c0ba8e66" role="menu" hidden>
+      <button type="button" role="menuitemradio">Referred by a friend or colleague</button>
+      <button type="button" role="menuitemradio">Social Media (LinkedIn, Facebook etc)</button>
+      <button type="button" role="menuitemradio">Tibber Website</button>
+    </div>
+  </div>
+</fieldset>
+<input type="submit" name="commit" value="Submit application">
+</form>
+<style>.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }</style>
+<script>
+  const opener = document.querySelector('[aria-haspopup=menu]'), menu = document.getElementById('dropdown-c0ba8e66');
+  const show = on => { menu.hidden = !on; opener.setAttribute('aria-expanded', on); };
+  opener.addEventListener('click', () => show(menu.hidden));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+  for (const item of menu.children) item.addEventListener('click', () => {
+    document.getElementById('id_23925216_selected').textContent = item.textContent;
+    document.getElementById('prompt').hidden = true;
+    show(false);
+  });
+</script>

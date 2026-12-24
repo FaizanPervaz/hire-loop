@@ -77,3 +77,16 @@ def test_boxes_under_one_heading_are_one_question(page):
 def test_boxes_that_are_not_one_question_stay_apart(page, html):
     page.set_content(html)
     assert [f.control for f in read_fields(page, "acme")] == ["checkbox", "checkbox"]
+
+
+def test_a_menu_beside_a_hidden_proxy_input_is_a_dropdown(page):
+    page.set_content((Path(__file__).parent / "fixtures" / "menu_dropdown.html").read_text(encoding="utf-8"))
+    (field,) = read_fields(page, "tibber")
+    assert field.control == "combobox" and field.required and field.label.startswith("How did you hear")
+    controls, pick = Controls(page, timeout_ms=2000), "Social Media (LinkedIn, Facebook etc)"
+    assert controls.read("combobox", spec(field)) == ""
+    assert controls.list_options(spec(field)) == [
+        "Referred by a friend or colleague", pick, "Tibber Website"]
+    assert controls.open_then_pick(spec(field), pick) == pick
+    assert controls.read("combobox", spec(field)) == pick, "the button's permanent words are not the value"
+    assert controls.find([{"by": "css", "value": "button[type=submit], input[type=submit]"}]).count() == 1
