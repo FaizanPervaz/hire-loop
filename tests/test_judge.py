@@ -4,11 +4,14 @@ Invented questions and logs only.
 """
 
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
 from experiments import judge, pair_row, score
-from tests.test_counted_runs import ONE, TWO, filled, log, pair
+from tests.test_counted_runs import ONE, ROOT, TWO, filled, log, pair
 
 SHEET = {"url": ONE, "site_type": "greenhouse", "company": "acme", "job_id": "1"}
 
@@ -367,3 +370,69 @@ def test_a_pair_that_never_pays_is_counted_in_the_summary(tmp_path):
     assert (all_["never"], all_["pairs"]) == (1, 2)
     assert all_["said"] == "cheaper from some application on in 1 of 2 pairs, never in 1"
     assert all_["usd"]["applications"] == 4 and all_["comparison_on_first_jobs"] == {"measured": 2}
+
+
+@pytest.mark.parametrize("baseline", [False, True])
+def test_a_question_that_names_the_company_is_matched_to_the_sheet(baseline):
+    """Our log's first step of a box carries its key, "{company}" and all, and no label."""
+    label = "Have you worked at Acme before?"
+    key = "have you worked at {company} before"
+    read = {"event": "step", "kind": "understand", "target": key, "method": "ai", "ok": True, "detail": {}}
+    if baseline:
+        lines = theirs(label, "Yes", "radio")
+        lines[-1]["target"] = key
+    else:
+        lines = [read, ours(label, "Yes", "radio")[0] | {"target": key}]
+    boxes = judge.baseline_boxes(lines, "Acme") if baseline else judge.agent_boxes(lines, {})
+    found = judge.job(dict(SHEET, questions=[asks(label, "equals", ["No"])]), boxes, "Acme", True)
+    assert found["result"] == "not completed: wrong: " + label and not found["not_on_sheet"]
+
+
+def test_a_box_we_only_read_is_matched_by_its_key():
+    read = {"event": "step", "kind": "understand", "target": "why {company}", "method": "ai", "ok": True, "detail": {}}
+    found = judge.job(dict(SHEET, questions=[asks("Why Acme?", "written")]), judge.agent_boxes([read], {}), "Acme", True)
+    assert found["rows"][0]["verdict"] == "empty" and not found["not_on_sheet"]
+
+
+def test_a_new_written_answer_about_the_company_is_not_one_used_again():
+    step = {"event": "step", "kind": "understand", "target": "why {company}", "method": "ai", "ok": True, "detail": {}}
+    draft = {"event": "step", "kind": "fill", "target": "why {company}", "method": "draft", "ok": True,
+             "detail": {"draft": True, "label": "Why Acme?", "occurrence": 0, "required": True}}
+    call = {"event": "ai_call", "purpose": "essay", "prompt": json.dumps({"questions": [{"q": 0, "question": "Why Acme?"}]})}
+    boxes = judge.agent_boxes([step, call, draft], {"why {company}|0": {"text": "Because."}})
+    assert boxes[0]["again"] is False
+
+
+def test_two_testers_may_rule_on_a_box_that_was_never_there():
+    """A follow-up that only appears after another answer: rightly not there."""
+    sheet = dict(SHEET, questions=[asks("If yes, where?", "written")])
+    assert judge.job(sheet, [], "Acme", True)["result"] == "filled to the end, 1 to be judged"
+    said = {"If yes, where?": ["right", "right"]}
+    assert judge.job(sheet, [], "Acme", True, said)["result"] == "completed, 0 worked out"
+
+
+@pytest.mark.parametrize("reason", ["I could not read this page in time. Try again.",
+                                    "this company asks applicants not to use AI or automation: please do not",
+                                    "your answers did not arrive, so nothing was filled. Run it again.",
+                                    "this site shows a restriction, so I stopped: x", "the form is on another site: a.b",
+                                    "this portal wants a human all the way", "several pages: tested up to page 2"])
+def test_a_stop_before_the_end_is_not_to_the_end_even_with_submit_seen(reason):
+    end = {"event": "run_end", "outcome": "needs_person", "reason": reason, "success": {"submit_reached": True}}
+    assert judge.to_the_end([end]) is False
+
+
+def test_a_row_saved_to_a_file_is_read_back_whatever_the_labels(tmp_path):
+    """Step 6 of COUNTED_RUNS.md, as a shell does it: a label with signs no code page has."""
+    given = pair(tmp_path, steps=filled("Name", "Robin") + filled("Où habitez-vous ✱ 空", "x"))
+    run = [sys.executable, "-m", "experiments.pair_row"]
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    saved = tmp_path / "row1.txt"
+    with saved.open("wb") as out:
+        assert subprocess.run([*run, str(given["folder"]), "--sheets", str(given["sheet_dir"]), "--baseline2",
+                               str(given["baseline2"]), "--repeat", str(given["repeat"]), "--baseline1",
+                               str(given["baseline1"])], stdout=out, env=env, cwd=ROOT).returncode == 0
+    wide = tmp_path / "row2.txt"  # Windows PowerShell's ">" writes UTF-16
+    wide.write_text(saved.read_text(encoding="utf-8"), encoding="utf-16")
+    for path in (saved, wide):
+        done = subprocess.run([*run, "--all", str(path)], capture_output=True, env=env, cwd=ROOT)
+        assert done.returncode == 0 and json.loads(done.stdout)["all"]["applications"] == 2

@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import math
+import sys
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -113,7 +114,7 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
     sheet = _sheet_for(start, sheets)
     if sheet is None:
         raise Refused(f"no answer sheet for {path.name}: {start.get('url')}")
-    company = job.get("company_name") or sheet.get("company") or ""
+    company = job.get("wording_name") or job.get("company_name") or sheet.get("company") or ""
     outside = []
     if len(counted) > 1:
         outside.append(f"{len(counted)} rounds")
@@ -222,6 +223,8 @@ def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | N
     before = theirs if assumed else theirs_first
     out = {"why_not": None, "first_comparison": "assumed" if assumed else "measured"}
     cv = one["tokens"]["cv"] + two["tokens"]["cv"]
+    # Both readings are to be named (the lines and the upload): how many are in C is said beside it.
+    out["cv_readings"] = one["purposes"].get("cv", 0) + two["purposes"].get("cv", 0)
     money = [(run["list_cost_usd"], run["list_cost_cv_usd"]) for run in (one, two)]
     priced = all(None not in pair for pair in money) and None not in (before["list_cost_usd"], theirs["list_cost_usd"])
     measures = {"tokens": (cv, one["tokens"]["sum"] - one["tokens"]["cv"], two["tokens"]["sum"] - two["tokens"]["cv"],
@@ -402,7 +405,7 @@ def _show_even(even: dict) -> str:
         said.append(f"{name} after applications 1, 2: ours {ours[0]}, {ours[1]} (measured) against {theirs[0]} "
                     f"({even['first_comparison']}), {theirs[1]}: cheaper {when} ({found['basis']})"
                     + (", the first is dearer" if found["first_dearer"] else ""))
-    return "; ".join(said)
+    return "; ".join(said) + f"; CV: {even['cv_readings']} reading(s) in our sum"
 
 
 def _show(value) -> str:
@@ -458,6 +461,12 @@ def line(found: dict) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
+def _printed(path: Path) -> str:
+    """A row as a shell saved it: Windows PowerShell writes UTF-16."""
+    raw = path.read_bytes()
+    return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace")
+
+
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pair_row", description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path, nargs="?")
@@ -469,10 +478,12 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--cv-log", type=Path, action="append", default=[])
     parser.add_argument("--kind", choices=("S1", "S2"), help="as the sealed list names this pair")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # redirected, Windows would use a code page that lacks most signs
+        sys.stdout.reconfigure(encoding="utf-8")
     if args.all:
         # What a row printed ends with its JSON.
-        rows = [json.loads(p.read_text(encoding="utf-8-sig").strip().splitlines()[-1]) for p in args.all]
-        print(json.dumps(overall(rows), ensure_ascii=False))
+        rows = [json.loads(_printed(p).strip().splitlines()[-1]) for p in args.all]
+        print(json.dumps(overall(rows)))
         return 0
     if (args.folder is None) == (args.one is None):
         parser.error("give the app's folder of a pair, or --one with a run's log")
@@ -490,7 +501,7 @@ def main(argv: list | None = None) -> int:
     except Refused as why:
         print(f"refused: {why}")
         return 1
-    print(json.dumps(found, ensure_ascii=False))
+    print(json.dumps(found))  # ASCII: it survives whatever a shell does to it
     return 0
 
 

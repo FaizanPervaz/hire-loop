@@ -64,5 +64,6 @@ The sheet decides, for both agents by the same rules; "ready" and "done" decide 
 ## The testers' verdicts
 
 Boxes marked `testers` (written answers above all) are decided by two people who do not see each other's judgement.
-Give the script `--testers V.json`: `{"RUN_ID": {"KEY|0": ["right", "right"]}}`, the place as the row's JSON names it
+A box of the sheet that was never on the page (`not_reached`, such as a follow-up that did not appear) is ruled on
+the same way, under its label. Give the script `--testers V.json`: `{"RUN_ID": {"KEY|0": ["right", "right"]}}`, the place as the row's JSON names it
 (`at`). Only two that agree change a verdict.
