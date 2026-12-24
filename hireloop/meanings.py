@@ -287,7 +287,14 @@ _TRUTH_CLAUSES = [
 # Options that add nothing to what the question says.
 _PLAIN_OPTIONS = {"yes", "no", "i agree", "agree", "i acknowledge", "acknowledge", "i accept", "accept", "confirm",
                   "i confirm", "i consent", "acknowledge confirm", "select", ""}
-_CONSENT_CLAUSES = {"privacy_ack": _PRIVACY_CLAUSES, "truth_certification": _TRUTH_CLAUSES}
+# The terms of the application page or its site, and nothing else: a job's or an offer's terms are not these.
+_SITE = r"(?:application|application page|job board|careers? (?:page|site)|website|site)"
+_TERMS = (rf"(?:(?:the|our|this|{_CO}(?: s)?) )*(?:{_SITE} )?"
+          rf"(?:terms (?:of (?:use|service)|and conditions)(?: (?:of|for) (?:this|the) {_SITE})?"
+          rf"|terms (?:of|for) (?:this|the) {_SITE})")
+_TERMS_CLAUSES = [rf"{_LEAD}(?:read and )?{_VERB}(?: (?:and )?{_VERB})*(?: (?:to|with))? {_TERMS}"]
+_CONSENT_CLAUSES = {"privacy_ack": _PRIVACY_CLAUSES, "truth_certification": _TRUTH_CLAUSES,
+                    "role_terms_ack": _TERMS_CLAUSES}
 
 
 def _company_in(field: Field) -> str:
@@ -309,7 +316,9 @@ def consent_understood(field: Field, name: str) -> bool:
     if wanted is None or _CONSENT_REFUSED.search(
             decode("\n".join([field.label, field.help, *(o.label for o in field.options)]))):
         return False
-    every = "|".join(f"(?:{clause})" for clauses in _CONSENT_CLAUSES.values() for clause in clauses)
+    # A box about the terms says nothing else, and no other yes reaches a box that speaks of terms.
+    kinds = ("role_terms_ack",) if name == "role_terms_ack" else ("privacy_ack", "truth_certification")
+    every = "|".join(f"(?:{clause})" for kind in kinds for clause in _CONSENT_CLAUSES[kind])
     company = _company_in(field)
     options = [o.label for o in field.options if normalise(o.label, "") not in _PLAIN_OPTIONS]
     texts = [_rule_text(text, company) for text in (field.label, field.help, *options) if text.strip()]
