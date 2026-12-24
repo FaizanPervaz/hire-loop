@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     baseline.add_argument("--lent", action="store_true", help="the app lent this application answers of its own")
 
     for command in (run, baseline):
+        command.add_argument("--answers", metavar="FILE", help="experiments only: an invented person's prepared answers")
         command.add_argument("--profile", default="profiles/test.json", metavar="FILE")
         command.add_argument("--headed", action="store_true")
         command.add_argument("--runs", default="runs", metavar="DIR")

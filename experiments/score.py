@@ -109,7 +109,7 @@ def score_run(path: Path | str, sheets: list[dict]) -> dict:
             verdict = "stopped_correctly"
         elif key not in seen and key not in fills:
             verdict = "not_checked"  # never reached, or the page words it differently
-        elif check == "blank":
+        elif check == "blank" or "" in expected:  # the sheet says it may stay empty
             verdict = "right"
         else:
             verdict = "left_blank"

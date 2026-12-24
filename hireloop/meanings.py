@@ -562,6 +562,7 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     # "Which U.S. state or Canadian province do you reside in?": the countries say what the list holds.
     # The profile answers only when the person lives in one of them.
     if proposed.meaning == "state" and proposed.country is None \
+            and re.search(r"\byou(?:r)?\b", text, re.I) \
             and re.search(r"\b(?:reside|residing|live|living|located|based)\b", text, re.I):
         countries = set()
     if len(countries) > 1 or (countries and proposed.country not in countries):
