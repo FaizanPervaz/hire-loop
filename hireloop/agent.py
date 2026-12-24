@@ -130,6 +130,16 @@ def site_type_of(url: str) -> str:
                  if host == suffix or host.endswith("." + suffix)), host)
 
 
+def frame_of_a_system(frames, allowed: set) -> str | None:
+    """The address of a form set into a company's page (arch G13): only of a known system or a host the
+    person allowed. Its cookies go on to the hidden browser with those of the wall and the job link."""
+    found = None
+    for frame in frames:
+        if site_type_of(frame.url) in SITE_HOSTS.values() or (urlsplit(frame.url).hostname or "").lower() in allowed:
+            found = frame.url
+    return found
+
+
 def job_of(url: str) -> Job:
     """What the form's address says about the job. The country is read from the page later."""
     parts = urlsplit(url)
@@ -2219,10 +2229,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                     raise
                 if attempt == 2:  # one round: asking again would be wearing the check down
                     raise Stop("needs_person", "this portal wants a human all the way") from wall
+                form = frame_of_a_system(page.frames, agent.allowed_hosts)
                 browser = page.context.browser
                 page.context.close()  # nothing of the application stands anywhere while the person looks
                 try:
-                    state = pause.help_window(browser, wall.url, channel, log, wall.reason, at_window)
+                    state = pause.help_window(browser, wall.url, channel, log, wall.reason, at_window, job_urls=[url, form])
                 except BaseException as said:  # also a run that is stopped while it waits has its record
                     record()
                     if not isinstance(said, pause.Restricted):

@@ -271,3 +271,28 @@ def test_the_hidden_browser_lets_no_check_post(pages):
         passes(page)
         page.wait_for_timeout(500)
     assert posts == []
+
+
+def test_only_the_cookies_of_the_wall_and_the_job_leave_the_window(pages):
+    """arch G13: what the window met elsewhere is not carried into the hidden browser."""
+    base, served, _ = pages
+    served["/c"] = (CHECK_SCRIPT, FORM)
+
+    def act(shown):
+        shown.context.add_cookies([{"name": "elsewhere", "value": "1", "url": "https://other.example/"}])
+        passes(shown)
+
+    assert cookies(window(base + "/c", act)) == ["person"]
+
+
+@pytest.mark.parametrize("frames, allowed, expected", [
+    (["https://careers.acme.test/j", "https://boards.greenhouse.io/embed/job_app"], set(),
+     "https://boards.greenhouse.io/embed/job_app"),
+    (["https://careers.acme.test/j", "https://forms.other.test/f"], {"forms.other.test"}, "https://forms.other.test/f"),
+    (["https://careers.acme.test/j", "https://www.google.com/recaptcha/api2/bframe", "about:blank"], set(), None),
+    ([], set(), None),
+])
+def test_only_a_frame_of_a_known_or_allowed_system_lends_its_cookies(frames, allowed, expected):
+    from types import SimpleNamespace
+
+    assert agent.frame_of_a_system([SimpleNamespace(url=url) for url in frames], allowed) == expected

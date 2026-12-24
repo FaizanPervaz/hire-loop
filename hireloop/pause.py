@@ -7,6 +7,7 @@ cookies go to a new hidden browser and the window is closed.
 """
 
 import time
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 
@@ -53,7 +54,18 @@ def _loaded(page) -> bool:
         return False
 
 
-def help_window(browser, url: str, channel, log, why: str, at_window=None) -> dict | None:
+def _kept(context, urls) -> dict:
+    """What goes on to the hidden browser: the cookies these addresses would get, and their own storage.
+
+    Never those of other sites the window met, the check maker's included (arch G13).
+    """
+    urls = [url for url in urls if url]
+    origins = {f"{parts.scheme}://{parts.netloc}" for parts in map(urlsplit, urls)}
+    return {"cookies": context.cookies(urls),
+            "origins": [o for o in context.storage_state()["origins"] if o["origin"] in origins]}
+
+
+def help_window(browser, url: str, channel, log, why: str, at_window=None, job_urls=()) -> dict | None:
     """Wait for the person, then show them the page at ``url``, where the check stood.
 
     Returns the cookies and site storage, or None if they did not come or closed the window. A check counts
@@ -96,7 +108,7 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None) -> di
             until = time.monotonic() + WAIT_S
             while time.monotonic() < until and not page.is_closed():
                 if channel.expect("go_on", 1):
-                    return context.storage_state()
+                    return _kept(context, [url, *job_urls])
                 page.wait_for_timeout(200)
                 said = restriction(page, last.get("response"))
                 if said:
@@ -107,7 +119,7 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None) -> di
                 elif seen and kind and _loaded(page):
                     clear_since = clear_since or time.monotonic()
                     if time.monotonic() - clear_since >= CLEAR_S:
-                        return context.storage_state()
+                        return _kept(context, [url, *job_urls])
                 else:
                     clear_since = None
             return None
