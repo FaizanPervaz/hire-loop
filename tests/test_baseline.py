@@ -201,3 +201,46 @@ def test_it_gets_the_cv_lines_and_the_job_text_our_agent_gets(page, tmp_path, mo
     assert start["given"]["cv_lines"] == 1 and start["given"]["cv_chars"] == len(lines[0]["text"])
     assert start["given"]["job_chars"] == len(job_text) and start["given"]["details"] >= 1
     assert "booking site" not in json.dumps(start) and job_text[:30] not in json.dumps(start)
+
+
+def test_nothing_in_its_instructions_or_inputs_favours_our_side(page, tmp_path, monkeypatch):
+    """arch on 15b9b70: it stopped at the first gap, could tick no agreement, read internal names and a longer job text."""
+    from hireloop import drafts, fields
+    from hireloop.app import home
+
+    folder = tmp_path / "home"
+    folder.mkdir()
+    person = json.loads(Path("profiles/test.json").read_text(encoding="utf-8"))
+    person["facts"] |= {"cv_is_complete": True, "prior_employers": ["Northwind"], "prior_employers_complete": True,
+                        "relative_companies_complete": True}
+    person["facts"].pop("relative_companies", None)
+    person["consents"] = {"privacy_ack": True, "marketing_opt_in": False}
+    person["work_status"] = {"US": {"authorized": True}}
+    (folder / "profile.json").write_text(json.dumps(person), encoding="utf-8")
+    sent, told = [], []
+    monkeypatch.delenv("HIRELOOP_AI_ROUTE", raising=False)
+    monkeypatch.setattr(drafts, "_JOB_CHARS", 12)
+    monkeypatch.setattr(ai, "_ask_cli", lambda system, prompt, timeout_s, lean=True: (
+        told.append(system), sent.append(json.loads(prompt)),
+        ai._Result(None, dict(TOKENS), 0.01, json.dumps({"actions": [{"do": "stop", "reason": "seen"}]})))[2])
+    server = make_server((), port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        baseline.run(page, f"http://127.0.0.1:{server.server_port}{PATH}", profile_path=folder / "profile.json",
+                     runs_dir=tmp_path / "runs")
+    finally:
+        server.shutdown()
+        server.server_close()
+    who = sent[0]["profile"]
+    said = lambda path: home.entry_for(path).label
+    assert who["facts"][said("facts.cv_is_complete")] == "Yes" and "cv_is_complete" not in json.dumps(who)
+    assert who["facts"]["These are all the companies I have ever worked for: Northwind."] == "Yes"
+    assert who["facts"]["I have no relative or close friend at any company."] == "Yes"
+    from hireloop.countries import country_name
+    assert who["work_status"][f"I am allowed to work in {country_name('US')} today."] == "Yes"
+    agreed = who["consents"][said("consents.privacy_ack")]
+    assert agreed["answer"] == "Yes" and agreed["means"] == home.entry_for("consents.privacy_ack").help
+    assert who["consents"][said("consents.marketing_opt_in")]["answer"] == "No"
+    assert len(sent[0]["task"]["job_page"]) == 12  # no longer than our agent's call gets
+    assert "stop." not in told[0].split("If a required one has no fact")[1].split(".")[0]
+    assert "leave it empty and fill the others" in told[0] and "profile.consents" in told[0]
