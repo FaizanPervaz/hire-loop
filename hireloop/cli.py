@@ -91,13 +91,12 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_FAILED
     from hireloop.person import Person, at_terminal
 
-    if getattr(args, "assist", False) and at_terminal(sys.stdin):  # nobody to ask without a terminal
-
-        args.person = Person(args.profile)
     if getattr(args, "home", None):
         home = Path(args.home).resolve()
         if any((folder / ".git").exists() for folder in (home, *home.parents)) or "onedrive" in str(home).casefold():
             print("hireloop: --home must be a private folder, outside git and OneDrive", file=sys.stderr)
             return EXIT_USAGE
         args.profile, args.cache, args.runs = str(home / "profile.json"), str(home / "cache"), str(home / "runs")
+    if getattr(args, "assist", False) and at_terminal(sys.stdin):  # nobody to ask without a terminal
+        args.person = Person(args.profile)  # after --home: the saved answers stand beside that profile
     return module.command(args)
