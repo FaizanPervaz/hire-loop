@@ -25,7 +25,7 @@ from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, re
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
 from hireloop.channel import Channel, own_input
-from hireloop.places import is_address, same_address, same_place
+from hireloop.places import is_address, job_places, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -232,10 +232,8 @@ def _country_of_place(place: str) -> str | None:
 
 
 def country_of(location: str) -> str | None:
-    """US when every listed place is in the US; anything else means not stated."""
-    places = [p.strip() for p in re.split(r"[;|]| or ", location) if p.strip()]
-    found = {_country_of_place(place) for place in places}
-    return "US" if found == {"US"} else None
+    """US when every place a location names is in the US; anything else means not stated."""
+    return "US" if job_places(location, _US_CITIES) == {"US"} else None
 
 
 # A box that asks for more only after certain answers to the question before it.
@@ -299,15 +297,13 @@ def job_countries(postings: list[dict], shown: str) -> tuple:
     """Every country the job is in, from the posting's places, else from the location shown. () when any place
     is not known: a guess about where a job is would be a false legal statement (arch F)."""
     places = [p for data in postings if data for p in data.get("places") or []]
-    said = [(p.get("country") or "", p.get("text") or "") for p in places] or \
-        [("", part) for part in re.split(r"[;|]| or ", shown) if part.strip()]
     found = set()
-    for country, text in said:
-        code = countries.country(country) if country else \
-            _country_of_place(text.strip()) or countries.country(text.split(",")[-1].strip())
-        if not code:
+    for text in [p.get("country") or p.get("text") or "" for p in places] or [shown]:
+        one = job_places(text.strip(), _US_CITIES) if len(text.strip()) != 2 else \
+            ({countries.country(text.strip())} if places and countries.country(text.strip()) else None)
+        if not one:
             return ()
-        found.add(code)
+        found |= one
     return tuple(sorted(found))
 
 
@@ -2402,8 +2398,10 @@ class Run:
                 why = f"{why} for required {kind} question"
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
                     # The true reason, in arch's words: it is the page that does not say, or the countries differ.
-                    why += ("; it differs between the countries this job is in" if job.countries
-                            else "; this page does not say in which country the job is")
+                    silent = [code for code in job.countries if self.profile.status_in(code) is None]
+                    why += ("; this page does not say in which country the job is" if not job.countries else
+                            f"; you have not said whether you may work in {countries.country_name(silent[0])}" if silent
+                            else "; it differs between the countries this job is in")
                 self.leave_open(field, meaning, why + offered)
             elif not gone:  # never left in silently
                 self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")

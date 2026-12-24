@@ -61,6 +61,20 @@ def has_skill(detail: dict, label: str, skills, lines: list[dict]) -> list | Non
     return list(dict.fromkeys(shown))
 
 
+# Words that turn a group round or narrow it: the group's name alone is then not what is asked.
+_TURNS = re.compile(r"(?i)\b(?:not|except|excluding|outside|but|other than)\b|n['\u2019]t\b")
+
+
+def _in_group(name: str, label: str, home: str) -> bool | None:
+    """``groups.inside``, only when the question asks about the group as it is: any word right before its name
+    other than a plain link ("Western", "Southeast", "Central") leaves it open (arch D1)."""
+    found = re.search(rf"(?i)(?<!\w){re.escape(name)}(?!\w)", label)
+    if found is None or _TURNS.search(label) \
+            or not re.search(r"(?i)(?:^|[/,(]|\b(?:in|the|within|or|and))\s*$", label[: found.start()]):
+        return None
+    return groups.inside(name, home)
+
+
 def located(detail: dict, label: str, facts: dict) -> str | None:
     """"yes", "no" or None for "are you located in one of these places"."""
     places, label = detail.get("places"), decode(label)
@@ -75,7 +89,7 @@ def located(detail: dict, label: str, facts: dict) -> str | None:
         if home and country_of(place["name"]) == home:
             return "yes"
     # Each place by itself: a country by its code, a group by the table. "no" only when every one is surely no.
-    said = [groups.inside(p["name"], home or "") if not (country_of(p["name"]) or p.get("country"))
+    said = [_in_group(p["name"], label, home or "") if not (country_of(p["name"]) or p.get("country"))
             else (country_of(p["name"]) or p.get("country")) == home if home else None for p in places]
     if home and any(inside is True for inside, p in zip(said, places) if not (country_of(p["name"]) or p.get("country"))):
         return "yes"

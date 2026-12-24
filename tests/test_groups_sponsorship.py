@@ -93,3 +93,36 @@ def test_the_whole_way_from_the_posting(tmp_path, places, held, said):
     assert value == held, end["reason"]
     if said:
         assert said in (tmp_path / "r" / f"{end['run_id']}.jsonl").read_text(encoding="utf-8")
+
+
+# arch W1 to W3 (the place of a job) and D1 (a narrowed group). An empty answer is safe; a wrong country is not.
+@pytest.mark.parametrize("shown, expected", [
+    ("US, Canada", ("CA", "US")), ("Germany, France", ("DE", "FR")), ("Remote, US, Canada", ("CA", "US")),
+    ("United States, United Kingdom, Germany", ("DE", "GB", "US")), ("Germany / France", ("DE", "FR")),
+    ("San Francisco, CA", ("US",)), ("Atlanta, Georgia", ("US",)), ("Portland, OR", ("US",)), ("London, ON", ("CA",)),
+    ("London, Ontario", ("CA",)), ("Paris, TX", ("US",)), ("New York, NY | London, UK", ("GB", "US")),
+    ("Remote, Germany", ("DE",)), ("Remote (Germany)", ("DE",)), ("Remote - US", ("US",)),
+    ("Chennai, IN", ()), ("Bogota, CO", ()), ("Tel Aviv, IL", ()), ("Buenos Aires, AR", ()), ("Wilmington, DE", ()),
+    ("Tbilisi, Georgia", ()), ("Remote, not US", ()), ("Anywhere except US", ()), ("Remote (Europe)", ()),
+    ("Remote - EMEA", ()), ("Hyderabad", ()), ("London; Berlin; Remote", ()),
+])
+def test_where_a_job_is_never_names_a_wrong_country(shown, expected):
+    assert agent.job_countries([], shown) == expected
+    assert agent.country_of(shown) == ("US" if expected == ("US",) else None)
+
+
+@pytest.mark.parametrize("label, group, home", [
+    ("Are you based in Europe excluding the UK?", "Europe", "GB"), ("Are you based in Europe but outside the EU?", "Europe", "DE"),
+    ("Are you based in Western Europe?", "Europe", "PL"), ("Are you based in Southeast Asia?", "Asia", "PK"),
+    ("Are you based in Central Asia?", "Asia", "PK"), ("Are you based outside Europe?", "Europe", "PK"),
+    ("Are you not based in Europe?", "Europe", "PK"), ("Are you based in Europe outside Germany?", "Europe", "DE"),
+])
+def test_a_narrowed_or_turned_group_stays_open(label, group, home):
+    detail = {"places": [{"name": group, "country": None}]}
+    assert proof.located(detail, label, {"country_of_residence": home}) is None
+
+
+def test_saying_nothing_about_a_country_is_said_as_that(tmp_path):
+    person(tmp_path, sponsorship_elsewhere=False)
+    job = Job("u", "g", "c", "1", None, "C", countries=("PK", "DE"))
+    assert person(tmp_path, sponsorship_elsewhere=False).status_in("DE") is None and job.countries

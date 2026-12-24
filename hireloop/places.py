@@ -5,7 +5,10 @@ for word; only the country's usual names and a US state's postal code are taken 
 else is another place: never the nearest one.
 """
 
+import re
+
 from hireloop.countries import country
+from hireloop import countries
 from hireloop.text import normalise
 
 _US = {"us", "usa", "u s", "u s a", "united states", "united states of america"}
@@ -120,3 +123,80 @@ def same_address(offered: str, wanted: str) -> bool:
     if code and code == their_code:
         return True
     return bool(town) and any(town in (" ".join(_words(part)), _town(part)[0]) for part in their_rest)
+
+
+# Where a job is, from the words of its location (arch W1 to W3). A wrong country makes a false legal statement,
+# so anything in doubt is "not known": None.
+_CA_CODES = frozenset("AB BC MB NB NL NS NT NU ON PE QC SK YT".split())
+_CA_NAMES = frozenset(("alberta", "british columbia", "manitoba", "new brunswick", "newfoundland", "nova scotia",
+                       "ontario", "prince edward island", "quebec", "saskatchewan"))
+_US_CODES = frozenset(code.upper() for code in _STATES.values())
+# Two letters that are a state and also a country ("IN", "DE", "CA"): from the lists, not by hand.
+_BOTH = (_US_CODES | _CA_CODES) & countries.CODES
+_NO_PLACE = frozenset(("remote", "fully remote", "hybrid", "onsite", "on site", "in office", "office", "flexible"))
+_TURNED = re.compile(r"\b(?:not|except|excluding|outside|but|other than|anywhere)\b|n['\u2019]t\b", re.I)
+
+
+def _part(part: str, cities) -> tuple[str, str]:
+    low = " ".join(part.casefold().replace(".", "").split())
+    if len(low) == 2 and low.isalpha():
+        code = low.upper()
+        if code == "UK":
+            return "country", "GB"
+        if code in _BOTH:
+            return "both", "US" if code in _US_CODES else "CA"
+        if code in _US_CODES or code in _CA_CODES:
+            return "state", "US" if code in _US_CODES else "CA"
+        return ("country", code) if code in countries.CODES else ("place", "")
+    if low in _STATES:
+        return ("both", "US") if countries.country(low) else ("state", "US")
+    if low in _CA_NAMES:
+        return "state", "CA"
+    code = countries.country(part)
+    if code:
+        return "country", code
+    return ("city", "US") if low in cities else ("place", "")
+
+
+def _alternative(text: str, cities) -> set | None:
+    """The countries one stretch of a location names; empty when it names no place at all; None when unsure."""
+    whole = countries.country(text) if len(text.strip()) > 2 else None
+    if whole and text.strip().casefold() not in _STATES:
+        return {whole}
+    parts = [p.strip() for p in re.split(r"[,()]|\s[-\u2013\u2014]\s", text) if p.strip()]
+    parts = [re.sub(r"(?i)^remote\s+", "", p) for p in parts if p.casefold() not in _NO_PLACE]
+    read = [_part(p, cities) for p in parts]
+    found, waiting = set(), False  # waiting: a place that no country has followed yet
+    for n, (kind, code) in enumerate(read):
+        if kind in ("country", "state"):
+            found.add(code)
+            waiting = False
+        elif kind == "city":
+            if not any(k in ("country", "state", "both") for k, _ in read[n + 1:]):
+                found.add(code)
+                waiting = False
+        elif kind == "both":
+            known = n and read[n - 1][0] in ("city", "state") and read[n - 1][1] == code
+            said = any(k == "country" and c == code for k, c in read[n + 1:])
+            if not (known or said):
+                return None
+            found.add(code)
+            waiting = False
+        else:
+            waiting = True
+    return None if waiting else found
+
+
+def job_places(text: str, cities=()) -> frozenset | None:
+    """Every country a location names, or None when any of it is not known for sure."""
+    if _TURNED.search(text):
+        return None
+    found = set()
+    for chunk in re.split(r"[;|/]|\s+(?:or|and|&)\s+", text):
+        if not chunk.strip():
+            continue
+        one = _alternative(chunk.strip(), cities)
+        if one is None:
+            return None
+        found |= one
+    return frozenset(found) or None
