@@ -9,7 +9,7 @@ from hireloop.profile import MissingFact, Profile
 from hireloop.types import Job, Meaning
 from tests.test_app import app  # noqa: F401  (fixtures)
 
-NEW = ("facts.skills_complete", "facts.sponsorship_elsewhere", "facts.ai_use", "facts.proud_of", "facts.looking_for",
+NEW = ("facts.cv_is_complete", "facts.sponsorship_elsewhere", "facts.how_i_use_ai", "facts.proud_of", "facts.looking_for",
        "consents.role_terms_ack")
 
 
@@ -59,7 +59,7 @@ def test_the_list_is_open_in_one_place_nothing_preset_and_one_click_takes_the_us
         assert "before you have read it" in page.locator("main").inner_text()
         bar = page.locator("progress")
         before = int(bar.get_attribute("value"))
-        page.get_by_role("button", name="None of these apply to me").click()
+        page.get_by_role("button", name="None of these are true for me").click()
         page.get_by_role("button", name="Take the usual agreements").click()
         assert int(bar.get_attribute("value")) > before
         assert select(page, "Tick plain privacy notices").input_value() == "0"
@@ -71,4 +71,4 @@ def test_the_list_is_open_in_one_place_nothing_preset_and_one_click_takes_the_us
     assert kept["facts.relative_companies_complete"] is True and kept["facts.prior_employers_complete"] is True
     assert kept["consents.privacy_ack"] is True and kept["consents.role_terms_ack"] is True
     assert kept["consents.marketing_opt_in"] is False and "consents.truth_certification" not in kept
-    assert "facts.skills_complete" not in kept and "facts.sponsorship_elsewhere" not in kept
+    assert "facts.cv_is_complete" not in kept and "facts.sponsorship_elsewhere" not in kept

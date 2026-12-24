@@ -133,6 +133,13 @@ class Profile:
     def _work(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         country = job.country if meaning.country == "JOB" else meaning.country
         status = self.work_status.get(country)
+        if status is None and self.facts.get("sponsorship_elsewhere") is True and country \
+                and country not in ("JOB", "SELECTED") and meaning.polarity in ("positive", "negative"):
+            # The person's own statement about every country they did not list. It says nothing about "may work".
+            if meaning.meaning == "needs_sponsorship":
+                return _yes_no(True, meaning.polarity)
+            if meaning.meaning == "authorized_without_sponsorship":
+                return _yes_no(False, meaning.polarity)
         if status is None or meaning.polarity not in ("positive", "negative"):
             return MissingFact(f"work status for {country}")
         times = {"now": ("now",), "future": ("future",), "now_or_future": ("now", "future")}.get(meaning.when)
