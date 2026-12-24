@@ -204,11 +204,16 @@ function q_link(job) {
   return /^https?:/.test(job.link) ? el("p", {}, el("a", { href: job.link, target: "_blank", rel: "noreferrer noopener", textContent: "Open the job page" })) : null;
 }
 
+// Said only as far as it is true for this application.
+const reached = contact => contact === "sent"
+  ? "The application was not submitted. The site may already have received your CV and some answers."
+  : contact === "none" ? "Nothing was opened, nothing was sent." : "The application was not submitted.";
+
 // Pictures and text only: nothing here can send anything to the job site.
 async function filledForm(run, into) {
   const data = await api("GET", `runs/${run}/pages`);
   const warning = () => el("div", {},
-    el("p", {}, el("b", { textContent: "This is a picture. The application was not submitted. The site may already have received your CV and some answers. To apply, go to the job site and enter your answers there." })),
+    el("p", {}, el("b", { textContent: `This is a picture. ${reached(data.contact)} To apply, go to the job site and enter your answers there.` })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
   const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
     el("td", {}, f.value === "True" ? null : el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
@@ -258,6 +263,7 @@ function draw(job, card) {
         el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
     done && job.other_site ? el("div", {}, el("p", { textContent: `The form is on ${job.other_site}, not the site of your link. Your details and your CV would go there. Go on?` }),
       el("button", { class: "primary", textContent: "Yes, go on", onclick: () => api("POST", `jobs/${job.id}/allow`) })) : null,
+    ...(done ? job.notes : []).map(note => el("p", {}, el("b", { textContent: note }))),
     done && job.more_pages ? el("p", { textContent: "This form has several pages; there may be more questions after these." }) : null,
     done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
       q_link(job),
@@ -266,7 +272,7 @@ function draw(job, card) {
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
-    done ? el("p", { textContent: "The application was not submitted. The site may already have received your CV and some answers. Check the picture, then apply on the site yourself." }) : null,
+    done ? el("p", { textContent: `${reached(job.contact)}${job.contact === "none" ? "" : " Check the picture, then apply on the site yourself."}` }) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
     card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })

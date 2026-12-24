@@ -59,6 +59,8 @@ class App:
         if self.cv["state"] == "reading":
             raise Problem(409, "Your CV is still being read.")
         (self.folder / "cv.pdf").write_bytes(data)
+        with self.lock:
+            home.use_cv(self.folder)  # in use at once, also when the details were saved before it
         self.cv = self.cv | {"state": "reading", "message": "Reading your CV", "found": [], "dropped": 0}
         threading.Thread(target=self._read_cv, daemon=True).start()
 
@@ -274,7 +276,7 @@ class App:
         shown = view.summary(lines)
         start = next((x for x in lines if x.get("event") == "run_start"), {})
         return {"pages": [p is not None for p in jobs.page_pictures(self.folder, run_id, lines)],
-                "filled": shown["filled"], "link": start.get("url", "")}
+                "filled": shown["filled"], "link": start.get("url", ""), "contact": shown["contact"]}
 
     def page_picture(self, run_id: str, number: str) -> Path:
         pictures = jobs.page_pictures(self.folder, run_id, self.run_lines(run_id))

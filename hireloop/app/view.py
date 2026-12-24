@@ -74,6 +74,17 @@ _LISTS = {"facts.prior_employers": "companies you have worked for",
           "facts.relative_companies": "companies where a relative or close contact works"}
 
 
+def contact(lines: list[dict]) -> str:
+    """What may have reached the site in this run: "sent", "opened" (nothing was put in) or "none"."""
+    if any(x.get("event") == "step" and x.get("kind") in ("fill", "next_page") for x in lines):
+        return "sent"  # a failed fill may still have typed
+    reason = next((x.get("reason") or "" for x in lines if x.get("event") == "run_end"), "")
+    started = any(x.get("event") in ("run_start", "step") for x in lines)
+    if not lines or not started and re.search(r"Page\.goto|net::ERR|invalid URL", reason):
+        return "none"
+    return "opened"
+
+
 def summary(lines: list[dict]) -> dict:
     """What the screen shows of one run: what it does now, the events, what was filled and what is open."""
     out = {"company": None, "site": None, "host": None, "now": "Opening the page", "state": "working",
@@ -150,6 +161,10 @@ def summary(lines: list[dict]) -> dict:
     if moved:
         out["state"], out["now"] = "open", f"The form is on {moved[1]}."
     out["more_pages"] = (end.get("success") or {}).get("last_page") is False
+    # Things a person must know even when the run is ready, such as a form with no place for a CV.
+    out["notes"] = [line["detail"]["note"] for line in lines
+                    if line.get("event") == "step" and (line.get("detail") or {}).get("note")]
+    out["contact"] = contact(lines)
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
     return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],

@@ -177,3 +177,28 @@ def test_a_city_changed_before_the_answer_still_forgets_the_pick(app, monkeypatc
     app.answers(job["id"], [{"question": "q0", "value": "Blue"}])
     app.jobs._forget_stale(job)
     assert "where|run" not in job["once"]["answer_book"] and job["once"]["answer_book"]["q|run"] == "Blue"
+
+
+def test_a_ready_run_still_says_that_the_form_had_no_place_for_a_cv():
+    note = "This form has no place for a CV"
+    shown = view.summary([{"event": "step", "kind": "read", "target": "cv", "method": "rule", "ok": True,
+                           "detail": {"note": note}}, {"event": "run_end", "outcome": "ready"}])
+    assert shown["state"] == "ready" and shown["notes"] == [note]
+
+
+def test_the_site_may_have_something_only_when_something_was_put_in():
+    fill = {"event": "step", "kind": "fill", "target": "cv", "method": "set_file", "ok": True, "detail": {}}
+    end = {"event": "run_end", "outcome": "needs_person", "reason": "x"}
+    assert view.summary([{"event": "run_start", "job": {}}, fill, end])["contact"] == "sent"
+    assert view.summary([{"event": "run_start", "job": {}}, end])["contact"] == "opened"
+
+
+def test_a_link_that_never_opened_says_nothing_was_sent():
+    dead = {"event": "run_end", "outcome": "failed", "reason": "Error: Page.goto: net::ERR_NAME_NOT_RESOLVED"}
+    assert view.summary([dead])["contact"] == "none" and view.summary([])["contact"] == "none"
+    from pathlib import Path
+
+    from hireloop.app import server
+
+    script = (Path(server.__file__).with_name("static") / "app.js").read_text(encoding="utf-8")
+    assert '"Nothing was opened, nothing was sent."' in script and script.count("may already have received") == 1
