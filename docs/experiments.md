@@ -47,16 +47,20 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 **How often we visit.** Every page load of a system counts, by whatever way: the form, the job page read for the company's name, a job board's own record.
 - At most 3 loads for one company and 10 for one system a day, one at a time, at least 2 minutes apart, spread over the day, written down before each.
 - A run is one load of the form, because nothing is asked during it; on some systems one more load finds the company's name. So the runs of one company fall on several days: first job, second job, baseline, repeat. About 55 loads on 4 days, and 1 day in reserve.
-- The first run starts after a full day without any load, the test suite included.
+- The first run on a system starts after a full day without any load there, the test suite included.
+- **The product's owner uses the same connection for real applications, at any time, and that comes first.** To a portal their visits and ours are one visitor. So every form they open counts like one of ours, for that company and that system. A system they have used waits until a full day has passed without a load there. We learn only the name of the system, by asking; their folder, their logs and what they applied for are not looked at and are in no result. If we do not know which system it was, all of them wait.
+- If a portal restricts the connection or shows a check for humans while the owner uses it, that ends the system in this plan as if it had happened to us.
+- The runs use folders made for them, never the owner's, and nothing learned there goes to them or comes from them.
 - **If a system shows a restriction or a check for humans, it is over for that system in this whole plan.** Its open runs are listed as "not run: restricted". Nothing is replaced, repeated or tried from somewhere else.
 - SmartRecruiters is out from the start: it restricted our network on the day of building ("unusual activity"), after we had tested too often.
 - The structure of the form is saved at each load. If it differs between the days, the row says so.
 
-**This plan was changed four times on 24 December 2026, each time before any counted run existed.**
+**This plan was changed five times on 24 and 25 December 2026, each time before any counted run existed.**
 1. Pairs were added and put first, because the goal was stated more exactly: on any job site, the second application uses at least 95% fewer tokens than the first.
 2. The product is now an app. The agent no longer waits in an open browser (`--assist`); it lists what is open, the person answers, and the form is filled again.
 3. A job system restricted our network. 72 runs became 33. Dropped: the chain of five Greenhouse companies (A), the separate Lever and Ashby rounds (F), the baseline on first jobs, half of the live repeats, two of ten unseen links. From the sealed job list fell the SmartRecruiters pair and its second-company job, and a Teamtailor pair, because one of its two jobs was closed. Nothing was put in their place: a list filled up afterwards is worth less than a short one.
 4. **The product was changed by its owner after his first use of it: it asks everything once, at the start, and never during an application.** What the details and the CV do not prove is worked out by the AI from the CV, checked by a second call, and marked; what nothing speaks of stays empty and is named. So a second job is no longer "free because the person was asked": what is new now costs AI. Changed with it: what counts as completed, what is shown of the tokens, what the baseline is given, and the expectation. The earlier text stands in the history of this file; its expectation is repeated below beside the new one. The jobs, the number of runs, the visits and the pass mark of 95% did not change.
+5. The owner began to use the product for real applications from the same connection. Their visits count into our limits, and a system they used waits a full day. This can move runs to a later day or leave some undone; which ones, and why, is listed.
 
 **What this costs in strength:** fewer runs, no answer to how much the order of companies matters, and a comparison with the baseline on second jobs only; the pairs stay few, so they show what happens, not how often it happens everywhere.
 
