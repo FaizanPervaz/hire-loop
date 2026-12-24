@@ -1375,6 +1375,9 @@ class Run:
                     return "", True
                 return "ticked", self.controls.empty("checkbox", self.spec(field), self.frame)
             held = self.controls.held(field.control, self.spec(field), self.frame)
+            # A page sets the country code from the number typed into it: that one is the person's, not a guess.
+            if field.control in ("select", "combobox") and self.profile.fits_number(held):
+                return "", True
             return held, not held or self.controls.empty(field.control, self.spec(field), self.frame)
         except Exception as failure:
             self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")

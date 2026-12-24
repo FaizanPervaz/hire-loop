@@ -175,6 +175,12 @@ class Profile:
                     return _text(url)
         return MissingFact(f"no link to {' or '.join(sorted(services))}")
 
+    def fits_number(self, shown: str) -> bool:
+        """Whether this is a country code that the person's own number starts with: then it is theirs."""
+        number = str(self.facts.get("phone", "")).strip()
+        code = re.search(r"\+(\d{1,4})\)?\s*$", shown)
+        return bool(code and number.startswith("+") and re.sub(r"\D", "", number).startswith(code[1]))
+
     def _dial_code(self, options: tuple) -> Answer | None:
         """The one offered country code that the person's own number starts with."""
         number = str(self.facts.get("phone", "")).strip()
