@@ -62,14 +62,16 @@ A question about work status (`systemdesign.md` §3) that only the AI could read
 
 ## 5. Success
 
-`success.evaluate()` judges the learning agent and the baseline the same way, from the page itself. A run succeeds only when all five are true at the end:
+`success.evaluate()` judges the learning agent and the baseline the same way, from the page itself. A run succeeds only when all of these are true at the end, on the last page:
 
 | Check | True when |
 |---|---|
 | `required_filled` | every visible required field, on every page visited, has a value |
+| `nothing_unread` | every label the page marks as required belongs to a field the agent knows; a mark without such a field means something was not read |
+| `last_page` | no Next or Continue is left on the page |
 | `readback_equal` | every field that was filled reads back as what was meant |
 | `no_visible_errors` | the page shows no validation error |
-| `submit_reached` | the final Submit button is visible |
+| `submit_reached` | a final button is really there; a Next button is not one |
 | `submit_not_pressed` | no submit happened |
 
 A check that cannot be made is false. Success says the form is complete, not that it was accepted: some errors only show after Submit, which is never pressed.
