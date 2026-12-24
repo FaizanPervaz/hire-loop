@@ -164,8 +164,8 @@ class App:
     def show(self, job: dict, after: int = -1) -> dict:
         """One application as its card tells it: its saving against the first application on that site."""
         shown = self.jobs.show(job, after)
-        texts = {line["n"]: line["text"] for line in cvlines.stored(self.folder)} if shown["filled"] else {}
-        for filled in shown["filled"]:  # the log holds line numbers; the words stay in the person's folder
+        texts = {line["n"]: line["text"] for line in cvlines.stored(self.folder)} if shown.get("filled") else {}
+        for filled in shown.get("filled", []):  # the log holds line numbers; the words stay in the person's folder
             if quoted := [texts[n] for n in filled.pop("cv_lines", []) if n in texts]:
                 filled["source"] = "Your CV: " + " / ".join(f"“{text}”" for text in quoted)
         if shown["state"] in ("waiting", "working", "needs_you") or not shown["run_id"]:

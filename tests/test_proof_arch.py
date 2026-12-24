@@ -47,3 +47,12 @@ def test_a_word_in_other_letters_or_a_first_word_nobody_listed_proves_nothing(pa
 ])
 def test_the_skill_itself_still_proves(part, text, listed):
     assert has(part, text, listed)
+
+
+def test_the_one_skill_rule_keeps_the_capitals_the_question_wrote():
+    """arch: "experience with Excel" asked for "excel" and was proven by "excel at teamwork"."""
+    from hireloop import skills
+
+    label = "Do you have experience with Excel?"
+    assert skills.question(label)[1] == "excel"  # what the rule gives: the code has to take the written form
+    assert has("Excel", "I excel at teamwork") is None and has("Excel", "Reports built in Excel")

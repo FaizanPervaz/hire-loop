@@ -900,7 +900,8 @@ class Run:
         if isinstance(found, profiles.MissingFact):
             # One skill the list does not hold may still stand in a line of the CV.
             if meaning.meaning == "skill_experience" and (asked := skills.question(field.label)):
-                split = {"parts": [asked[1]], "need": "any", "degree": "none", "more": []}
+                as_written = re.search(re.escape(asked[1]), decode(field.label), re.I)  # "Excel", not "excel"
+                split = {"parts": [as_written[0] if as_written else asked[1]], "need": "any", "degree": "none", "more": []}
                 return self.proven(field, replace(meaning, meaning="has_skill", detail=json.dumps(split)))
             return None, "skip"
         if found.canonical in ("yes", "no"):  # a figure in the question must agree with the person's own
