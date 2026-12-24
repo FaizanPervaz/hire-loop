@@ -136,3 +136,11 @@ def test_saying_nothing_about_a_country_is_said_as_that(tmp_path):
 ])
 def test_a_city_settles_only_itself_and_a_state_only_the_place_before_it(shown, expected):
     assert agent.job_countries([], shown) == expected
+
+
+@pytest.mark.parametrize("place, expected", [
+    ({"country": "", "text": "CA"}, ()), ({"country": "", "text": "IN"}, ()), ({"country": "", "text": "DE"}, ()),
+    ({"country": "CA", "text": "Toronto"}, ("CA",)), ({"country": "IN", "text": ""}, ("IN",)),
+])
+def test_two_letters_are_a_country_only_in_the_country_field(place, expected):
+    assert agent.job_countries([{"places": [place]}], "") == expected
