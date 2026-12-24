@@ -90,3 +90,11 @@ ALL = "Cuba, Iran, North Korea or Syria"
 ])
 def test_a_citizen_is_not_taken_for_a_resident(tmp_path, facts, question, said):
     assert answered(tmp_path, question, **facts) == said
+
+
+def test_the_first_save_after_a_cv_keeps_what_was_just_stated(app):
+    """qa1 on cb0b072: every value from the CV counted as a change, and both statements were thrown away."""
+    app.cv = app.cv | {"found": [{"path": "facts.prior_employers", "value": ["Acme"], "quote": "Acme"}]}
+    app.put_profile({"facts.prior_employers": ["Acme"], "facts.prior_employers_complete": True,
+                     "facts.cv_is_complete": True})
+    assert saved(app)["facts.cv_is_complete"] is True and saved(app)["facts.prior_employers_complete"] is True

@@ -195,15 +195,16 @@ def test_every_part_the_posting_states_must_be_in_the_opened_address(opened, sta
                         "Careers")["company"] == "Other Corp"
 
 
-# Only the US is ever named; anything else, and any disagreement, is no country.
+# One country is named, whichever it is (arch C1); any disagreement is no single country.
 @pytest.mark.parametrize("countries,expected", [
-    (("US", "DE", ""), None), (("US", "US", ""), "US"), ((None, "DE", ""), None),
-    ((None, "US", "San Francisco, CA, US"), "US"), ((None, None, "San Francisco, CA, US"), "US"),
+    (("US", "DE", ""), ("DE", "US")), (("US", "US", ""), ("US",)), ((None, "DE", ""), ("DE",)),
+    ((None, "US", "San Francisco, CA, US"), ("US",)), ((None, None, "San Francisco, CA, US"), ("US",)),
+    (("DE", None, "San Francisco, CA, US"), ("DE", "US")),
 ])
-def test_pages_that_disagree_about_the_country_give_none(countries, expected):
+def test_pages_that_disagree_about_the_country_give_no_single_one(countries, expected):
     job_page, form_page, shown = countries
     data = [{"places": [{"country": c, "text": ""}]} if c else None for c in (job_page, form_page)]
-    assert agent.sure_country(data[0], data[1], shown) == expected
+    assert agent.job_countries(data, shown) == expected
 
 
 @pytest.mark.parametrize("name", ["Confidential", "Anonymous", "Company", "n/a", "Confidential Company"])
