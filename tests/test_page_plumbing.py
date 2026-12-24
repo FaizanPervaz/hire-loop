@@ -44,3 +44,10 @@ def test_anything_after_the_start_counts_even_a_bare_form(page):
     assert controls.set_plumbing_apart() == []
     page.evaluate("document.getElementById('9bbb0bf3').submit()")
     assert controls.blocked_submits() == 1
+
+
+@pytest.mark.parametrize("inner", ["<button>Send</button>", '<input type="submit">', '<input type="file" name="cv">',
+                                   '<input type="image" src="x.png">'])
+def test_a_form_that_could_be_the_application_is_never_set_apart(page, inner):
+    controls = load(page, f"const f = document.getElementById('9bbb0bf3'); f.innerHTML = '{inner}'; f.submit();")
+    assert controls.set_plumbing_apart() == [] and controls.blocked_submits() == 1
