@@ -1,30 +1,38 @@
-"""No test reaches a real site.
+"""No test reaches anything but this PC (hireloop/netguard.py).
 
-``page.route`` stands in for a page the browser loads, but not for a request the agent makes itself
-(``page.request``): a test with a real-looking address would call the real job board. Those requests
-are refused here for every host that is not this PC, the same as a board that does not answer.
+A test that tries fails at its end, naming the host, also when the code swallowed the refusal. A test
+that tries on purpose says so: ``@pytest.mark.tries("127.0.0.2")``.
 """
 
-from urllib.parse import urlsplit
+import os
+import tempfile
+from pathlib import Path
 
 import pytest
-from playwright.sync_api import APIRequestContext
 
-_LOCAL = ("127.0.0.1", "localhost")
+_LOG = Path(tempfile.mkdtemp(prefix="netguard-")) / "children.log"
+os.environ["HIRELOOP_NO_OUTSIDE"] = "1"  # before hireloop is imported; child processes inherit it
+os.environ["HIRELOOP_NETGUARD_LOG"] = str(_LOG)
+os.environ["HIRELOOP_NETGUARD_PARENT"] = str(os.getpid())
+
+from hireloop import netguard  # noqa: E402
 
 
-@pytest.fixture(autouse=True, scope="session")
-def no_real_requests():
-    patch = pytest.MonkeyPatch()
-    for name in ("get", "fetch", "post", "head", "put", "delete", "patch"):
-        real = getattr(APIRequestContext, name)
+def pytest_configure(config):
+    config.addinivalue_line("markers", "tries(host, ...): this test tries these outside hosts on purpose")
 
-        def only_local(self, url_or_request, *args, _real=real, **kwargs):
-            address = url_or_request if isinstance(url_or_request, str) else url_or_request.url
-            if urlsplit(address).hostname not in _LOCAL:
-                raise ConnectionError("a test tried to reach a real site")
-            return _real(self, url_or_request, *args, **kwargs)
 
-        patch.setattr(APIRequestContext, name, only_local)
+def _log() -> str:
+    return _LOG.read_text(encoding="utf-8") if _LOG.exists() else ""
+
+
+@pytest.fixture(autouse=True)
+def nothing_left_this_pc(request):
+    netguard.tried.clear()
+    before = len(_log())
     yield
-    patch.undo()
+    declared = {host for mark in request.node.iter_markers("tries") for host in mark.args}
+    hosts = sorted((set(netguard.tried) | set(_log()[before:].split("\n"))) - declared - {""})
+    netguard.tried.clear()
+    if hosts:
+        pytest.fail(f"this test tried to reach: {', '.join(hosts)}")
