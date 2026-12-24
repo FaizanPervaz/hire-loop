@@ -60,7 +60,8 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
-        if name == "phone_country" and options and not self.facts.get(name) and (found := self._dial_code(options)):
+        # A number with a country code settles the list of codes, over a stored choice that may be stale or wrong.
+        if name == "phone_country" and options and (found := self._dial_code(options)):
             return found
         if name == "current_location" and (where := self._where()):
             return _text(where)
