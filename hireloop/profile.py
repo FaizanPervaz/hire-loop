@@ -238,7 +238,7 @@ class Profile:
 # The meaning about one employer, and the list of companies it is looked up in.
 _COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
                   "conflict_of_interest": "relative_companies"}
-_LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
+LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
 
 
 def _named_in_brackets(wanted, options: tuple) -> list:
@@ -274,7 +274,7 @@ def about_one_company(name: str) -> bool:
 
 
 def company_words(name: str) -> str:
-    return " ".join(re.sub(_LEGAL_FORMS, " ", normalise(name, "")).split())
+    return " ".join(re.sub(LEGAL_FORMS, " ", normalise(name, "")).split())
 
 
 def _name_part(label: str) -> str:

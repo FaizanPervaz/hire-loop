@@ -196,6 +196,7 @@ def test_answers_saved_under_the_name_with_its_legal_form_are_still_found():
     ("Have you ever worked for Beta Health, an Acme company?", True),
     ("Have you ever worked for Acme Health?", True),
     ("Have you ever worked for Acme?", False), ("Have you been employed by this company?", False),
+    ("Have you ever worked for Acme Inc.?", False), ("Have you worked for Acme Inc Health?", True),
     ("Have you worked here before?", False), ("Are you a former Acme employee?", False),
 ])
 def test_this_company_counts_only_as_what_the_work_verb_points_at(question, open_):

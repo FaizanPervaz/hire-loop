@@ -721,7 +721,9 @@ class Run:
             return False
         if meaning.meaning.split("_")[0] in ("referred", "referral") and not re.search(r"\b(?:at|for|with|of|by)\b", _SOMEONE.sub(" ", label), re.I):
             return False  # "Who referred you?" names no company at all
-        return not _THIS_COMPANY.search(normalise(label, _bare_name(company)))
+        said = normalise(label, _bare_name(company))
+        said = re.sub(r"\{company\} " + profiles.LEGAL_FORMS, "{company}", said, count=1)  # "Acme Inc." is Acme
+        return not _THIS_COMPANY.search(said)
 
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
