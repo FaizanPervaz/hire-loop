@@ -67,3 +67,48 @@ def test_a_lock_older_than_any_save_is_taken_over(tmp_path):
     old = time.time() - cache.STALE_S - 5
     os.utime(tmp_path / ".lock", (old, old))
     assert save(tmp_path)[0] == 1
+
+
+# Item 7: two runs that see the same dead lock. A is slow between judging it and removing it; B is in the middle of
+# its own save by then. Neither may lose what it learned.
+TWO = """
+import sys, time
+from pathlib import Path
+from hireloop import cache
+class Log:
+    def write(self, *a, **k): pass
+folder, name = Path(sys.argv[1]), sys.argv[2]
+snap = cache.load(folder, Log(), "v")
+snap.learn_site(name, {"submit": [{"by": "css", "value": "button"}]})
+judged, loaded = cache.process_started, cache._load_data
+def slow_judge(pid):
+    found = judged(pid)
+    if name == "slow" and pid == 999999999:
+        print("judged", flush=True)
+        time.sleep(2)
+    return found
+def slow_load(directory):
+    found = loaded(directory)
+    if name == "other":
+        time.sleep(3)
+    return found
+cache.process_started, cache._load_data = slow_judge, slow_load
+print(snap.save(name, Log()), flush=True)
+"""
+
+
+def test_two_runs_that_see_one_dead_lock_both_keep_what_they_learned(tmp_path):
+    (tmp_path / ".lock").write_text(json.dumps({"pid": 999999999, "started": 1}), encoding="utf-8")
+
+    def start(name):
+        return subprocess.Popen([sys.executable, "-c", TWO, str(tmp_path), name], stdout=subprocess.PIPE, text=True,
+                                cwd=ROOT)
+
+    slow = start("slow")
+    assert slow.stdout.readline().strip() == "judged"
+    other = start("other")
+    for child in (slow, other):
+        child.communicate(timeout=60)
+        assert child.returncode == 0
+    version, data, refused = cache._load_data(tmp_path)
+    assert refused is None and sorted(data["site_types"]) == ["other", "slow"]

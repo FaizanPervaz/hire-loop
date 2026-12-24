@@ -1,5 +1,6 @@
 """What the agent learned, as versioned snapshots (systemdesign §5). No field holds an applicant's value."""
 
+import contextlib
 import copy
 import hashlib
 import json
@@ -61,8 +62,43 @@ def process_started(pid: int) -> int | None:
     return 0
 
 
+@contextlib.contextmanager
+def _one_at_a_time(path: Path):
+    """Held by one process, and let go by the system when that process ends. Gives False when another has it."""
+    with open(path, "a+b") as handle:
+        handle.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            if os.name == "nt":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def _take_over(lock: Path) -> None:
-    """Remove a lock nobody holds any more: its owner is gone, or it is older than any save."""
+    """Remove a lock nobody holds any more: its owner is gone, or it is older than any save.
+
+    One process at a time judges and removes: two that saw the same dead lock would else remove it twice, the
+    second time taking away the living lock of the first.
+    """
+    with _one_at_a_time(lock.with_name(".lock.take")) as mine:
+        if mine:
+            _remove_if_left(lock)
+
+
+def _remove_if_left(lock: Path) -> None:
     try:
         left, age = lock.read_text(encoding="utf-8"), time.time() - lock.stat().st_mtime
     except OSError:
