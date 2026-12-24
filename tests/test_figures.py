@@ -96,6 +96,12 @@ def test_travel_needs_proof_and_any_count_day_or_month_is_asked(meaning, text):
     assert judge(meaning, text) is None
 
 
+@pytest.mark.parametrize("text", ["Will you require sponsorship (i.e. H-1B visa) now or in the future?",
+                                  "Do you need sponsorship to complete Form I-9 and join our 401(k)?"])
+def test_the_names_of_visas_and_forms_are_no_figures(text):
+    assert judge("needs_sponsorship", text) == "yes"
+
+
 def test_plain_travel_and_permission_are_still_answered():
     assert judge("willing_to_travel", "Are you willing to travel occasionally?") == "yes"
     assert judge("work_authorized", "May we ask: are you authorized to work in the US?") == "yes"

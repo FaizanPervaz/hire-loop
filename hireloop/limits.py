@@ -23,8 +23,11 @@ _FIGURE = re.compile(
     rf"|[$€£₹]\s?\d|(?<![\w-])\d+\s*\+|\b{_NUM}\s+or\s+(?:more|older|above)\b"
     rf"|\b{_MONTH}\s+\d{{1,4}}\b|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}\b", re.I)
 # Any count at all, in digits or words.
-_ANY_NUMBER = re.compile(rf"(?<![\w-])(?:{_NUM}|thirteen|fourteen|sixteen|seventeen|eighteen|nineteen|thirty|forty|"
-                         r"fifty|hundred|decades?|dozen|half|quarter|once|twice|thrice)(?![a-z])|\d", re.I)
+_ANY_NUMBER = re.compile(r"(?<![\w-])(?:" + "|".join(_WORDS) + r"|fifteen|twenty|thirteen|fourteen|sixteen|seventeen|"
+                         r"eighteen|nineteen|thirty|forty|fifty|hundred|decades?|dozen|half|quarter|once|twice|thrice)"
+                         r"(?![a-z])"
+                         # Digits, but not those inside a name: "H-1B", "I-9", "W2", "401(k)".
+                         r"|(?<![a-z]-)(?<![a-z\d])(?!401\s?\(?k\b)\d", re.I)
 _SPAN = re.compile(rf"\b(?:within|in|over|during)?\s*(?:the )?(?:next )?{_NUM}\s+(?:years?|months?|weeks?)\b", re.I)
 # A day or a month named: a time today's fact may say nothing about. "may" is a month only where it dates something.
 _WHEN = re.compile(r"\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|june|july|august|"
