@@ -2,7 +2,9 @@
 
 One call writes all drafts of a form: sentences, each with the CV lines or the words of the job page it rests
 on. Code drops every sentence without a source, and one that holds a number or a name its sources do not. A
-second small call asks whether the sources say it. Anything unclear: no draft, the person is asked.
+second small call asks whether the sources say it. Nothing waits for the person to read a draft, so this is
+the only lock before a page is sent: what fails is taken out. A required question left with nothing gets a
+line of the CV quoted as it stands, which is never a claim of ours.
 Nothing here holds a name or contact data; ``ai.ask`` refuses a prompt that does.
 """
 
@@ -84,8 +86,32 @@ def _sourced(sentence: dict, lines: dict, job: dict, question: str) -> dict | No
     return {"text": text, "sources": sources, "lines": [lines[n] for n in sentence.get("lines") or []]}
 
 
+def quoted(cv_lines: list[dict], about: str, limit: int | None) -> dict | None:
+    """The line of work or project closest to ``about`` that fits the box, quoted; None when there is none."""
+    wanted = _words(about)
+    fitting = [line["text"] for line in cv_lines if line.get("kind") in ("job", "project")
+               and line.get("not_done") is False and (not limit or len(line["text"]) + 14 <= limit)]
+    if not fitting:
+        return None
+    best = max(fitting, key=lambda text: len(_words(text) & wanted))
+    return {"text": f"From my CV: {best}", "lines": [best]}
+
+
 def write(cv_lines: list[dict], job: dict, asked: list[dict], log) -> dict:
-    """``asked``: [{"q", "question", "limit"}] -> {q: {"text", "lines"}} for those a true draft could be made of."""
+    """``asked``: [{"q", "question", "limit", "required"}] -> {q: {"text", "lines"}}.
+
+    A true draft where one can be made; for a required question otherwise a quoted line of the CV.
+    """
+    found = _written(cv_lines, job, asked, log)
+    for entry in asked:
+        if entry["q"] not in found and entry.get("required"):
+            line = quoted(cv_lines, f'{entry["question"]} {job.get("text", "")}', entry.get("limit"))
+            if line:
+                found[entry["q"]] = line
+    return found
+
+
+def _written(cv_lines: list[dict], job: dict, asked: list[dict], log) -> dict:
     lines = {line["n"]: line["text"] for line in cv_lines
              if line.get("kind") in _PROVES and line.get("not_done") is False}
     if not lines or not asked:

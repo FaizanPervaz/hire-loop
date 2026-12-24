@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from hireloop import agent, ai, cvlines, drafts
-from hireloop.app import home
+from hireloop.app import home, view
 from hireloop.browser import open_page
 
 LINES = [
@@ -140,9 +140,11 @@ def apply(tmp_path, monkeypatch, private=True, book=None):
     return end, held, log, calls
 
 
-def test_the_draft_stands_in_the_box_and_waits_to_be_read(tmp_path, monkeypatch):
+def test_the_draft_stands_in_the_box_and_nothing_waits(tmp_path, monkeypatch):
     end, held, log, calls = apply(tmp_path, monkeypatch)
-    assert held == TEXT and end["outcome"] == "needs_person" and agent.DRAFTED in end["reason"]
+    assert held == TEXT and end["outcome"] == "ready", end["reason"]
+    shown = view.summary([json.loads(line) for line in log.splitlines()])
+    assert [w["label"] for w in shown["written"]] and not shown["open"]
     kept = json.loads((tmp_path / "runs" / end["run_id"] / "drafts.json").read_text(encoding="utf-8"))
     assert [d["text"] for d in kept.values()] == [TEXT] and calls.count("essay") == 2
     assert "WebSocket" not in log  # neither the text nor a line of the CV
@@ -186,3 +188,25 @@ def test_with_the_real_lines_of_an_invented_cv(tmp_path, monkeypatch):
     said = json.dumps(truth)
     emails = set(re.findall(r"[\w.+-]+@example\.com", said))
     assert emails and not any(email in prompt for prompt in prompts for email in emails)
+
+
+# No press: the check is the only lock, and a required question never gets a claim.
+REQUIRED = [ASKED[0] | {"required": True}]
+
+
+@pytest.mark.parametrize("sentences, verdicts", [
+    ([good("I led the team.", lines=())], None), ([good(), SECOND], [False, False]),
+], ids=["no source", "checker says no"])
+def test_a_required_question_with_nothing_left_gets_a_quoted_line(monkeypatch, sentences, verdicts):
+    standin(monkeypatch, sentences, verdicts=verdicts)
+    found = drafts.write(LINES, JOB, REQUIRED, Log())
+    assert found[0] == {"text": "From my CV: " + LINES[0]["text"], "lines": [LINES[0]["text"]]}
+
+
+def test_an_ai_that_fails_still_never_claims(monkeypatch):
+    def fail(**call):
+        raise ai.AIError("timeout")
+
+    monkeypatch.setattr(drafts.ai, "ask", fail)
+    assert drafts.write(LINES, JOB, REQUIRED, Log())[0]["text"] == "From my CV: " + LINES[0]["text"]
+    assert drafts.write(LINES[1:], JOB, REQUIRED, Log()) == {}  # no line of work or project: it stays empty

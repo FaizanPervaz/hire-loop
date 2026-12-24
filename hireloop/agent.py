@@ -119,7 +119,6 @@ def site_type_of(url: str) -> str:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
-DRAFTED = "written for you, please read"
 
 
 def job_of(url: str) -> Job:
@@ -421,6 +420,7 @@ class Run:
         self.history: list[tuple[str, str]] = []  # (label, what was filled), in order; never written out
         self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
         self.job_text = ""  # what the job page says, for a draft
+        self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
         self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
         self.readbacks: list[bool] = []
@@ -1075,10 +1075,10 @@ class Run:
             self.picture()
 
     def draft_written(self, job: Job) -> None:
-        """Required written questions still open get a true draft from the CV, filled in and left to be read.
+        """Written questions still open get a true draft from the CV. Nothing waits for it to be read.
 
-        It stays in the open list, so the run is not ready and no Next is pressed until the person has read it.
-        Nothing of the text goes into the log: it is kept beside it, in the person's folder.
+        Optional ones only when a required one is asked anyway, in the same call. The end screen lists the
+        drafts on top. No text goes into the log: it is kept beside it, in the person's folder.
         """
         if not self.drafting:
             return
@@ -1086,23 +1086,31 @@ class Run:
         for question in self.waiting:
             field = question.field
             meaning = self.read_as.get((field.key, field.occurrence))
-            if field.required and (meaning in _ESSAYS and field.control in ("text", "textarea")
-                                   or meaning in ("custom", "unknown") and field.control == "textarea") \
+            if (meaning in _ESSAYS and field.control in ("text", "textarea")
+                    or meaning in ("custom", "unknown") and field.control == "textarea") \
                     and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help):
                 written[len(written)] = question
-        if not written:
+        optional = [(field, self.read_as.get((field.key, field.occurrence))) for field in self.optional_written]
+        if not any(question.field.required for question in written.values()) and not optional:
             return
         try:
             lines = cvlines.lines(self.drafting, self.log)
         except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             return
-        asked = [{"q": q, "question": question.field.label, "limit": self.room_in(question.field)}
-                 for q, question in written.items()]
+        fields = {q: question.field for q, question in written.items()}
+        if any(field.required for field in fields.values()):
+            for field, _ in optional:
+                fields[len(fields)] = field
+        asked = [{"q": q, "question": field.label, "limit": self.room_in(field), "required": field.required}
+                 for q, field in fields.items()]
+        self.optional_written = []
+        if not any(entry["required"] for entry in asked):
+            return
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
         for q, draft in drafts.write(lines, about, asked, self.log).items():
-            question, field = written[q], written[q].field
+            field = fields[q]
             if not self.may_write(field):
                 continue
             answer = Answer(draft["text"], draft["text"])
@@ -1111,12 +1119,13 @@ class Run:
             except Exception as failure:
                 self.log.write("error", message=f"draft not filled: {field.key}: {type(failure).__name__}")
                 continue
+            self.readbacks.append(ok)
             if not ok:
                 continue
-            self.waiting.remove(question)
+            self.waiting = [question for question in self.waiting if question.field is not field]
+            self.untouched.pop((field.key, field.occurrence), None)
             self.filled[(field.key, field.occurrence)] = (field, answer, None, expected, None)
-            self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": DRAFTED, "options": []})
-            self.left.append(Question(field, DRAFTED, False, ()))
+            self.step("fill", field.key, "draft", field=field, detail={"draft": True})
             kept[field.key] = draft
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
@@ -2068,6 +2077,9 @@ class Run:
             return
         if answer is None or (self.needs_options(field) and option is None):
             self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            if not field.required and field.control == "textarea" and meaning.meaning in (*_ESSAYS, "custom", "unknown") \
+                    and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help):
+                self.optional_written.append(field)
             offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
                 self.leave_open(field, meaning, "question text not read" + offered)

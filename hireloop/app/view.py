@@ -95,7 +95,7 @@ def contact(lines: list[dict]) -> str:
 def summary(lines: list[dict]) -> dict:
     """What the screen shows of one run: what it does now, the events, what was filled and what is open."""
     out = {"company": None, "site": None, "host": None, "now": "Opening the page", "state": "working",
-           "filled": [], "open": [], "events": [], "saving": None}
+           "filled": [], "open": [], "written": [], "events": [], "saving": None}
     understood, questions = {}, {}
 
     places: list = []  # the box of each entry of out["filled"]
@@ -122,6 +122,10 @@ def summary(lines: list[dict]) -> dict:
         elif name == "step" and kind == "understand":
             understood[line["target"]] = (detail.get("meaning", "unknown"), line.get("method"), detail.get("country"),
                                           detail.get("polarity"))
+        elif name == "step" and kind == "fill" and detail.get("draft"):  # the text itself is in no log
+            questions.pop((line["target"], detail.get("occurrence", 0)), None)
+            out["written"].append({"question": f"w{len(out['written'])}", "key": line["target"], "label": label})
+            event(line, "filling", f"Wrote for you: {label}")
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
             value = f"agreed by you on {detail['agreed']}" if detail.get("agreed") else str(detail.get("actual", ""))
@@ -178,6 +182,10 @@ def summary(lines: list[dict]) -> dict:
         out["now"] = said[0].upper() + said[1:]
     # Whose answer it is: without a sure company key nothing may be kept for "this company".
     out["answer_key"] = next((x.get("answer_key") for x in lines if x.get("event") == "run_start"), None)
+    for entry in out["written"]:  # changed by the person, it is saved like any answer they typed
+        where, path = keeps(entry["label"], entry["key"], understood.get(entry["key"]), [])
+        entry |= {"keeps": where if out["answer_key"] else "nothing", "path": path, "options": [],
+                  "polarity": None, "help": ""}
     for question in out["open"]:
         if not out["answer_key"] and question["keeps"] == "company":
             question["keeps"] = "nothing"

@@ -506,7 +506,7 @@ An address refused once stays refused when the agent's turn comes back, or a pag
 
 ### Written answers (`drafts.py`)
 
-In the app's own runs only (never in counted runs). A required written question still open is drafted from the CV's lines and the job page in one call: sentences, each with its sources. Code drops a sentence without a source or with a number or name its sources lack; a second small call drops what the sources do not say; any doubt means no draft. The box is filled, marked "written for you, please read", and the run is not ready and presses no Next until the person has read it. What they keep is saved for that company and reused for nothing. No name, contact or legal fact is sent; no text or prompt is logged.
+In the app's own runs only (never in counted runs). A written question still open (an optional one only in a call made anyway) is drafted from the CV's lines and the job page in one call: sentences, each with its sources. Code drops a sentence without a source or with a number or name its sources lack; a second small call drops what the sources do not say. A required question left with nothing gets one line of work or project of the CV, quoted. Nothing waits for the person: the run goes on, also over Next, and the end screen shows the drafts on top with their lines; a change is saved for that company and reused for nothing. No name, contact or legal fact is sent; no text or prompt is logged.
 
 ## 14. The app
 

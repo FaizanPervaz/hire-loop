@@ -271,12 +271,6 @@ function draw(job, card) {
       const box = el("input", { type: "checkbox" });
       node = el("label", { class: "choice" }, box, " I agree");
       read = () => box.checked ? "yes" : null;
-    } else if (q.draft) {
-      // Written for the person: already in the box on the page, shown here to be read and changed.
-      const text = el("textarea", { value: q.draft, rows: 6 });
-      node = el("div", {}, el("p", {}, el("b", { textContent: "Written for you, please read" })), text,
-        el("details", {}, el("summary", { textContent: "From these lines of your CV" }), ...q.lines.map(line => el("p", { class: "note", textContent: line }))));
-      read = () => text.value.trim() || null;
     } else {
       [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
     }
@@ -295,6 +289,7 @@ function draw(job, card) {
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
       : done && job.first_unfinished ? el("p", { textContent: "The first application on this site was not finished, so no saving is counted." }) : null,
+    done && job.written.length ? writtenPart(job) : null,
     job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
       el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
         el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
@@ -304,7 +299,7 @@ function draw(job, card) {
     done && job.more_pages ? el("p", { textContent: "This form has several pages; there may be more questions after these." }) : null,
     done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
       q_link(job),
-      el("button", { class: "primary", textContent: job.open.some(q => q.draft) ? "I have read them, carry on" : "Answer and carry on", onclick: async () => {
+      el("button", { class: "primary", textContent: "Answer and carry on", onclick: async () => {
         const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
@@ -315,6 +310,21 @@ function draw(job, card) {
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
       : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) })];
   card.body.replaceChildren(...parts.filter(Boolean));
+}
+
+// The texts written for the person, on top of what was filled. Nothing waits for them; a change is one press.
+function writtenPart(job) {
+  const boxes = job.written.map(w => [w, el("textarea", { value: w.text || "", rows: 6 })]);
+  return el("div", {}, el("h2", { textContent: "Written for you" }),
+    ...boxes.map(([w, box]) => el("div", {}, el("p", {}, el("b", { textContent: w.label })), box,
+      el("details", {}, el("summary", { textContent: "From these lines of your CV" }),
+        ...(w.lines || []).map(line => el("p", { class: "note", textContent: line }))))),
+    el("button", { class: "plain", textContent: "Use my changes", onclick: async () => {
+      const answers = boxes.filter(([w, box]) => box.value.trim() && box.value !== w.text)
+        .map(([w, box]) => ({ question: w.question, value: box.value.trim() }));
+      if (!answers.length) return say("Change a text first.");
+      await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
+    } }));
 }
 
 async function applyScreen() {
