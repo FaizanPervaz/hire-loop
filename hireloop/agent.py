@@ -19,11 +19,11 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
+from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, prepared
 from hireloop.restricted import restriction
 from hireloop.browser import open_page
-from hireloop.places import same_place
+from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -347,6 +347,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.place = ""  # where the job is, as the page or the board says
         self.uploaded: set[str] = set()  # file boxes that already have the file
         self.lent = False  # this application was lent answers ("|*run" keys in the profile)
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
@@ -493,6 +494,7 @@ class Run:
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
+        self.place = place.strip()
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         said = ((job_page or {}).get("company"), (form_page or {}).get("company"))
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
@@ -699,7 +701,16 @@ class Run:
         if meaning.meaning == "why_company" and not isinstance(found, profiles.MissingFact) \
                 and self.names_a_company(found.text):
             return None, "skip"
-        return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
+        if isinstance(found, profiles.MissingFact):
+            return None, "skip"
+        if found.canonical in ("yes", "no"):  # a figure in the question must agree with the person's own
+            said = "\n".join([field.label, field.help, *(o.label for o in field.options)])
+            judged = limits.judge(meaning, decode(said), found.canonical, self.profile.facts, self.place)
+            if judged is None:
+                return None, "skip"
+            if judged != found.canonical:
+                found = Answer(judged, judged.title())
+        return found, "profile"
 
     def may_relocate(self, job: Job, label: str, meaning: Meaning) -> bool:
         """Only where the profile has a work status; a place we cannot put in a country is not one."""
@@ -870,6 +881,9 @@ class Run:
             return str(expected).replace(" ", "").endswith(actual), actual
         if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
             return True, actual  # the site's own spelling of the same place ("CA, USA")
+        if isinstance(actual, str) and isinstance(expected, str) and is_address(expected) \
+                and same_address(actual, expected):
+            return True, actual  # and of the same street address: number, town, state and country all agree
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
         if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
