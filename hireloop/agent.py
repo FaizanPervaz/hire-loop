@@ -2511,7 +2511,7 @@ class Run:
                 why = f"{why} for required {kind} question"
                 if (field.key, field.occurrence) in self.not_read and not answer:
                     why = "question not read"
-                elif kind == "unknown" and not answer and SENSITIVE.search(decode("\n".join(
+                elif kind in ("unknown", "open") and not answer and SENSITIVE.search(decode("\n".join(
                         [field.label, field.help, *(o.label for o in field.options)]))):
                     why = "sensitive question"  # read or not understood, it is never "not in your profile"
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
