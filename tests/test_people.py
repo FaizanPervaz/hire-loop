@@ -336,3 +336,11 @@ def test_on_the_screen_a_person_is_added_and_two_of_one_name_can_be_told_apart(d
         page.get_by_role("button", name="number 2").wait_for()
         page.get_by_role("button", name="number 1").click()
         page.get_by_text("Upload your CV").wait_for()
+
+
+def test_a_folder_that_is_not_on_the_list_is_nobodys(root):
+    two(root)
+    stray = "p-ffffffffffff"
+    (root / people.PEOPLE / stray).mkdir()
+    with pytest.raises(people.PeopleError):
+        people.folder(root, stray)

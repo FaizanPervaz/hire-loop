@@ -31,7 +31,7 @@ def person(root, marker=None):
     return folder
 
 
-def apply(root, folder, company, monkeypatch):
+def apply(root, folder, company, monkeypatch, form=FORM):
     """One run; returns everything it sent, asked the AI, logged and would show."""
     sent, asked = [], []
 
@@ -48,7 +48,7 @@ def apply(root, folder, company, monkeypatch):
     with open_page() as page:
         page.on("request", lambda request: sent.append(f"{request.url} {request.post_data or ''}"))
         page.context.route("**/*", lambda route: route.fulfill(
-            body=FORM.replace("COMPANY", company), content_type="text/html"))
+            body=form.replace("COMPANY", company), content_type="text/html"))
         agent.run(page, url, cache_dir=folder / "cache", profile_path=folder / "profile.json",
                   runs_dir=folder / "runs", shared_dir=root / people.SHARED)
     [log] = set((folder / "runs").glob("*.jsonl")) - before
@@ -88,3 +88,16 @@ def test_a_failure_of_sharing_is_not_said_as_lost_learning(tmp_path, monkeypatch
     said = json.dumps(view.summary(lines))
     assert "I could not save" not in said
     assert any("nothing shared with other people" in x.get("message", "") for x in lines)
+
+
+def test_the_guard_on_what_is_learned_holds_for_an_invented_person_too(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    root = people.resolve_root(str(tmp_path / "root"))
+    first = person(root, A)
+    # Not required, so that the run reads the whole form and records its keys.
+    form = FORM.replace("Marsh bird corner*", f"{A[0]}, your marsh bird corner").replace('name="question_1" required', 'name="question_1"')
+    apply(root, first, "Acme", monkeypatch, form)
+    listed = list(first.rglob("questions.json"))  # what the portal asked, kept beside the run
+    learned = " ".join(p.read_text(encoding="utf-8") for p in [*(first / "cache").rglob("*.json"), *listed]).lower()
+    assert listed and "full name" in learned, "nothing was learned, so this proves nothing"
+    assert A[0].lower() not in learned

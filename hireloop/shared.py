@@ -267,8 +267,8 @@ def _add_system(kept: dict, name: str, found: dict, private: Private, names: set
     for kind, values in (found.get("marks") or {}).items():
         if kind not in _KINDS_OF_MARK:
             continue
-        if kind == "assets":  # Workday's hosts are named after the company
-            values = [] if name == "workday" else [v for v in values if v in hosts]
+        if kind == "assets":  # a company's own host (Workday names them so) is not on the list
+            values = [v for v in values if v in hosts]
         elif kind == "form":  # the words of the address hold the company and the job
             values = [v for v in values if not v.startswith("path ")]
         values = [v for v in values if fine(v)]
