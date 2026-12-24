@@ -78,3 +78,8 @@ def test_the_word_on_its_own_or_in_brackets_is_a_mark(page, html):
     page.set_content(f"<form>{html}</form>")
     assert read_fields(page, "acme")[0].required
     assert len(success.unread_labels(page, [])) == 1
+
+
+def test_a_page_that_states_its_star_rule_makes_an_unstarred_labelled_field_optional(page):
+    fields = read(page, '<p>Fields marked * are required.</p><label for="w">Why this role?</label><textarea id="w"></textarea>')
+    assert not fields["Why this role?"].required and not fields["Why this role?"].unsure

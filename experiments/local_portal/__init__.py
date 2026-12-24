@@ -170,7 +170,7 @@ def changed(changes):
     if unknown:
         raise ValueError(f"unknown change: {sorted(unknown)}")
     if "rename" in changes:  # the same question in other words
-        fields["start_date"]["label"] = "What is your earliest possible start date?"
+        fields["start_date"]["label"] = "How soon are you able to join us?"
     if "control" in changes:  # radio buttons become a dropdown
         fields["start_date"]["type"] = "dropdown"
     if "legal-reword" in changes:  # same field and name, a different legal question

@@ -243,12 +243,13 @@ _SCAN = r"""() => {
   }
   // Never "optional" for want of a sign: where nothing is marked, or where the page marks and a field has
   // no words a mark could sit on, it is unknown, and treated as required.
-  const note = /[*✱∗＊]\s*(=|:|indicates|denotes|marks|means)?\s*(an? )?(required|mandatory)/i
+  const note = /[*✱∗＊]\s*(=|:|indicates|denotes|marks|means|are|is)?\s*(an? )?(required|mandatory)/i
       .test(document.body.innerText);
   const any = out.some(f => f.required);
   const marks = note || any;
   for (const f of out) {
-    f.unsure = !f.required && (!any || (marks && !f.placed));
+    // A page that says what its star means has placed every labelled field, marked or not.
+    f.unsure = !f.required && ((!any && !note) || (marks && !f.placed));
     f.required = f.required || f.unsure;
   }
   return out;
