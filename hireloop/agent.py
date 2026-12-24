@@ -653,8 +653,7 @@ class Run:
                 expected = [expected]
         elif control == "typeahead":
             try:
-                expected = controls.type_then_pick(spec, answer.text, frame, query=answer.text.split(",")[0],
-                                                   place=True)
+                expected = controls.type_then_pick_place(spec, answer.text, frame)
             except Exception:
                 try:
                     controls.set_value(spec, "", frame)  # typed words with nothing picked are not an answer

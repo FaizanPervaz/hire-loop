@@ -36,8 +36,11 @@ _EMPTY_REQUIRED = """() => {
 # Read as the reader reads a label: without the fallback text of its icons, or what stands in a control inside it.
 _MARKED = r"""() => [...document.querySelectorAll('label, legend')].filter(e => e.checkVisibility())
   .map(e => { const copy = e.cloneNode(true); copy.querySelectorAll('svg, textarea, select, [contenteditable]').forEach(s => s.remove());
-              return copy.textContent.replace(/\s+/g, ' ').trim(); })
-  .filter(t => /(^\s*[*✱∗＊])|([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$/i.test(t))"""
+              const alone = [...copy.querySelectorAll('*')].some(n => !n.children.length && /^\s*required\s*$/i.test(n.textContent));
+              return {text: copy.textContent.replace(/\s+/g, ' ').trim(), alone}; })
+  // The word counts on its own or in brackets beside a label, never inside an option or a sentence.
+  .filter(t => t.alone || /(^\s*[*✱∗＊])|([*✱∗＊]\s*(required)?|\(required\)|\[required\])\s*[:.]?\s*$/i.test(t.text))
+  .map(t => t.text)"""
 
 _BUTTONS = """() => [...document.querySelectorAll('button, input[type=submit], input[type=button], [role=button]')]
   .filter(e => e.checkVisibility() && !e.disabled)

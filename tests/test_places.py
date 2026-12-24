@@ -27,3 +27,25 @@ def test_anything_else_is_another_place(offered):
 ])
 def test_the_usual_spellings(offered, wanted):
     assert same_place(offered, wanted)
+
+
+def test_the_queries_narrow_from_the_city_to_the_region():
+    from hireloop.places import queries
+
+    assert queries("San Francisco, California, United States") == [
+        "San Francisco", "San Francisco, CA", "San Francisco, California, United States"]
+    assert queries("San Francisco, CA, USA") == ["San Francisco", "San Francisco, CA", "San Francisco, CA, USA"]
+    assert queries("Berlin, Germany") == ["Berlin", "Berlin, Germany"]
+    assert queries("Remote") == ["Remote"]
+
+
+def test_what_was_picked_in_the_first_round_is_carried_to_the_next():
+    from hireloop.app.view import picked
+
+    lines = [{"event": "step", "kind": "fill", "ok": True, "method": "type_then_pick", "target": "current location",
+              "detail": {"actual": "San Francisco, CA, USA"}},
+             {"event": "step", "kind": "fill", "ok": False, "method": "type_then_pick", "target": "school",
+              "detail": {"actual": ""}},
+             {"event": "step", "kind": "fill", "ok": True, "method": "set_value", "target": "name",
+              "detail": {"actual": "Jordan"}}]
+    assert picked(lines) == {"current location": "San Francisco, CA, USA"}

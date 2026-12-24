@@ -59,3 +59,31 @@ def test_a_field_hidden_from_the_reader_on_purpose_makes_the_run_not_ready(page,
                     profile_path=ROOT / "profiles" / "test.json")
     assert end["outcome"] != "ready" and not end["success"]["nothing_unread"]
     assert "could not read" in end["reason"] and "privacy notice" in end["reason"]
+
+
+def test_the_place_picked_in_the_first_round_is_still_there_in_the_second(page, portal, tmp_path, monkeypatch):
+    from hireloop.app.view import picked
+
+    def reads_the_place(**kwargs):
+        reply = unknown(**kwargs)
+        if kwargs["purpose"] != "layout":
+            for answer, question in zip(reply["answers"], json.loads(kwargs["prompt"])["questions"]):
+                if question["label"].startswith("Where do you live"):
+                    answer["meaning"] = {"meaning": "current_location"}
+        return reply
+
+    monkeypatch.setattr(agent.ai, "ask", reads_the_place)
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"]["current_location"] = "Seattle, Washington, United States"
+    data["facts"]["resume"] = str(ROOT / data["facts"]["resume"])
+    profile = tmp_path / "profile.json"
+    ends, places = [], []
+    for round_number in (1, 2):
+        profile.write_text(json.dumps(data), encoding="utf-8")
+        end = agent.run(page, f"{portal}/jobs/backend", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                        profile_path=profile)
+        lines = read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0]
+        found = picked(lines)
+        places.append(found.get("where do you live now"))
+        data["answer_book"] = {f"{key}|jobs": value for key, value in found.items()}  # as the app carries it on
+    assert places == ["Seattle, Washington, United States"] * 2

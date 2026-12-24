@@ -4,6 +4,7 @@ Run ``python -m experiments.local_portal``. It serves on 127.0.0.1 only and writ
 every request that sends data to a log file. Nothing is handed to anyone.
 """
 
+import copy
 import html
 import json
 import threading
@@ -61,8 +62,8 @@ FIELDS = {
 }
 
 
-def _field_html(key, role):
-    field = FIELDS[key]
+def _field_html(key, role, fields=None):
+    field = (fields or FIELDS)[key]
     star = " *" if field["required"] else ""
     name = f"{key}"
     req = " required" if field["required"] else ""
@@ -158,23 +159,45 @@ def job_page(key):
     return _page(role["title"], body)
 
 
-def form_page(key, number):
-    role = ROLES[key]
-    keys = role["pages"][number]
-    fields = "".join(_field_html(k, key) for k in keys)
+# Switches that change the form on purpose (experiments of self-repair). Nothing else differs.
+CHANGES = ("rename", "move", "control", "extra-page", "legal-reword")
+
+
+def changed(changes):
+    """The roles and fields with these switches on."""
+    roles, fields = copy.deepcopy(ROLES), copy.deepcopy(FIELDS)
+    unknown = set(changes) - set(CHANGES)
+    if unknown:
+        raise ValueError(f"unknown change: {sorted(unknown)}")
+    if "rename" in changes:  # the same question in other words
+        fields["start_date"]["label"] = "How soon are you able to join us?"
+    if "control" in changes:  # radio buttons become a dropdown
+        fields["start_date"]["type"] = "dropdown"
+    if "legal-reword" in changes:  # same field and name, a different legal question
+        fields["work_permit"]["label"] = "Will you need a visa to work in the United States?"
+    for role in roles.values():
+        if "move" in changes:  # the first page's questions in another order
+            role["pages"][1] = role["pages"][1][::-1]
+        if "extra-page" in changes:  # the last question of page 2 gets a page of its own
+            role["pages"][3] = [role["pages"][2].pop()]
+    return roles, fields
+
+
+def form_page(key, number, roles=None, fields=None):
+    role = (roles or ROLES)[key]
+    total = len(role["pages"])
+    body = "".join(_field_html(k, key, fields) for k in role["pages"][number])
     note = '<p class="note">Fields marked * are required.</p>'
-    if number == 1:
-        action = f"/apply/{key}/1"
+    if number < total:
+        action = f"/apply/{key}/{number}"
         button = '<button class="btn" type="submit" name="next" value="1">Next</button>'
-        extra = ""
     else:
         action = f"/apply/{key}/submit"
         button = '<button class="btn" type="submit">Hand in</button>'
-        extra = ""
-    return _page(f"{role['title']}, page {number} of 2",
-                 f"<h1>{html.escape(role['title'])} &ndash; page {number} of 2</h1>{note}"
+    return _page(f"{role['title']}, page {number} of {total}",
+                 f"<h1>{html.escape(role['title'])} &ndash; page {number} of {total}</h1>{note}"
                  f'<form method="post" action="{action}" enctype="multipart/form-data">'
-                 f"{fields}{extra}{button}</form>")
+                 f"{body}{button}</form>")
 
 
 def done_page(key):
@@ -186,8 +209,9 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-def make_server(port: int = PORT, log_path: str = LOG) -> Server:
+def make_server(port: int = PORT, log_path: str = LOG, changes=()) -> Server:
     lock = threading.Lock()
+    roles, fields = changed(changes)
 
     def record(entry):
         with lock, open(log_path, "a", encoding="utf-8") as f:
@@ -215,8 +239,9 @@ def make_server(port: int = PORT, log_path: str = LOG) -> Server:
                 return self._send(200, start_page())
             if len(parts) == 2 and parts[0] == "jobs" and parts[1] in ROLES:
                 return self._send(200, job_page(parts[1]))
-            if len(parts) == 3 and parts[0] == "apply" and parts[1] in ROLES and parts[2] in ("1", "2"):
-                return self._send(200, form_page(parts[1], int(parts[2])))
+            if (len(parts) == 3 and parts[0] == "apply" and parts[1] in roles and parts[2].isdigit()
+                    and int(parts[2]) in roles[parts[1]]["pages"]):
+                return self._send(200, form_page(parts[1], int(parts[2]), roles, fields))
             self._send(404, _page("Not found", "<h1>Not found</h1>"))
 
         def do_POST(self):
@@ -225,9 +250,9 @@ def make_server(port: int = PORT, log_path: str = LOG) -> Server:
             self._log(length)
             parts = [p for p in urlsplit(self.path).path.split("/") if p]
             if len(parts) == 3 and parts[0] == "apply" and parts[1] in ROLES:
-                if parts[2] == "1":  # Next on page 1
+                if parts[2].isdigit():  # Next
                     self.send_response(303)
-                    self.send_header("location", f"/apply/{parts[1]}/2")
+                    self.send_header("location", f"/apply/{parts[1]}/{int(parts[2]) + 1}")
                     self.send_header("content-length", "0")
                     self.end_headers()
                     return
@@ -246,7 +271,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="experiments.local_portal")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--log", default=LOG)
+    parser.add_argument("--change", action="append", default=[], choices=CHANGES)
     args = parser.parse_args()
-    server = make_server(args.port, args.log)
+    server = make_server(args.port, args.log, args.change)
     print(f"practice portal at http://127.0.0.1:{args.port}/  (log: {args.log})", flush=True)
     server.serve_forever()

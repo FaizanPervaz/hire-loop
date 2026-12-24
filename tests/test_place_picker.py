@@ -48,3 +48,17 @@ def test_the_same_city_written_short_is_picked_and_no_other(page):
     assert picked == "San Francisco, CA, USA"
     assert fresh.locator("#selected-location").input_value() == picked
     fresh.close()
+
+
+def test_a_list_that_shows_other_countries_for_the_city_alone_is_asked_again_with_the_region(page):
+    fresh = page.context.browser.new_page()
+    fresh.set_content("""<input id="location-input"><div id="list"></div><script>
+      const box = document.getElementById('location-input'), list = document.getElementById('list');
+      box.addEventListener('input', () => { list.innerHTML = '';
+        const places = box.value.includes(', CA') ? ['San Francisco, CA, USA'] : ['San Francisco, Campeche, MEX'];
+        for (const p of box.value.length > 3 ? places : []) { const d = document.createElement('div'); d.textContent = p;
+          d.addEventListener('click', () => { box.value = p; list.innerHTML = ''; }); list.append(d); } });
+    </script>""")
+    picked = Controls(fresh, timeout_ms=1500).type_then_pick_place(BOX, "San Francisco, California, United States")
+    assert picked == "San Francisco, CA, USA" and fresh.locator("#location-input").input_value() == picked
+    fresh.close()

@@ -22,6 +22,13 @@ _AGREEMENT = re.compile(r"\b(?:i )?(?:consent|agree|acknowledge|accept|certify|c
 _PRIVACY = re.compile(r"\bprivacy\b|\bprocessing of my (?:personal )?data\b", re.I)
 
 
+def picked(lines: list) -> dict:
+    """Field key -> the suggestion this run picked and read back: the next round picks the same one."""
+    return {line["target"]: line["detail"]["actual"] for line in lines
+            if line.get("event") == "step" and line.get("kind") == "fill" and line.get("ok")
+            and line.get("method") == "type_then_pick" and line.get("detail", {}).get("actual")}
+
+
 def keeps(label: str, key: str, understood: tuple | None, options: list | None = None) -> tuple[str, str | None]:
     """Where an answer typed at the end goes: ``("profile", path)``, ``("company", None)`` or ``("nothing", None)``."""
     # A privacy notice offered as Yes and No is a consent too. Only one that says it is about privacy or

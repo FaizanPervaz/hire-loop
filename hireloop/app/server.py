@@ -157,6 +157,7 @@ class App:
         if not isinstance(given, list) or not start:
             raise Problem(400, "Nothing to save.")
         company, saved, once = start["job"]["company"], [], {}
+        once |= {f"{key}|{company}": value for key, value in view.picked(lines).items()}
         shown = start["job"].get("company_name") or company
         for item in given:
             question = open_questions.get(item.get("question") if isinstance(item, dict) else None)

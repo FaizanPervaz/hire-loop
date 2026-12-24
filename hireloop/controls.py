@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
-from hireloop.places import same_place
+from hireloop.places import queries, same_place
 
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
@@ -430,6 +430,17 @@ class Controls:
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
         return self._pick(box, option, frame, place)
 
+    def type_then_pick_place(self, locators: list[dict], place: str, frame: list[str] | None = None) -> str:
+        """Pick this place from a search box, typing more of it if the first words offer only other places."""
+        attempts = queries(place)
+        for number, query in enumerate(attempts, 1):
+            try:
+                return self.type_then_pick(locators, place, frame, query=query, place=True)
+            except ControlError:
+                self.find(locators, frame).fill("")
+                if number == len(attempts):
+                    raise
+
     def search_options(self, locators: list[dict], typed: str, frame: list[str] | None = None) -> list[str]:
         """Type into a search box, read the offered matches once they hold still, and clear the box."""
         box = self.find(locators, frame)
@@ -486,4 +497,5 @@ class Controls:
             return field.evaluate(_READ_COMBOBOX)
         if control == "select":
             return field.evaluate("e => e.selectedOptions[0] ? e.selectedOptions[0].label : ''")
-        return field.input_value()
+        # An editable box has no value: what it holds is its text.
+        return field.evaluate("e => 'value' in e ? e.value : e.innerText.trim()")
