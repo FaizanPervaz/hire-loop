@@ -191,9 +191,9 @@ function q_link(job) {
 async function filledForm(run, into) {
   const data = await api("GET", `runs/${run}/pages`);
   const warning = () => el("div", {},
-    el("p", {}, el("b", { textContent: "This is a picture. Nothing was submitted. To apply, go to the job site and enter your answers there." })),
+    el("p", {}, el("b", { textContent: "This is a picture. The application was not submitted. The site may already have received your CV and some answers. To apply, go to the job site and enter your answers there." })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
-  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value }),
+  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
     el("td", {}, el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
   const pages = [];
   for (let n = 1; n <= data.pages.length; n++) {
@@ -249,7 +249,7 @@ function draw(job, card) {
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
-    done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
+    done ? el("p", { textContent: "The application was not submitted. The site may already have received your CV and some answers. Check the picture, then apply on the site yourself." }) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
     card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
