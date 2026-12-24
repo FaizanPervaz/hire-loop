@@ -232,7 +232,8 @@ def _named_in_brackets(wanted, options: tuple) -> list:
 
 
 def _about_one_company(name: str) -> bool:
-    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" or "referr" in name
+    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" \
+        or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
 
 def _company_words(name: str) -> str:
