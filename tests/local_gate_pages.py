@@ -34,8 +34,8 @@ MAIL = field("Email", "email", extra='type="email" ')
 PHONE = field("Phone", "phone", extra='type="tel" ')
 
 
-def page(body, script=""):
-    return (f"<!doctype html><meta charset=utf-8><form onsubmit='return false'><h2>Apply for this job</h2>{body}"
+def page(body, script="", title="Apply for this job"):
+    return (f"<!doctype html><meta charset=utf-8><title>{title}</title><form onsubmit='return false'><h2>Apply for this job</h2>{body}"
             f"<button type=submit id=send>Submit application</button></form><script>{script}</script>")
 
 
@@ -104,20 +104,25 @@ LATE = """const s = document.getElementById("state");
 setTimeout(() => { for (const t of ["Alabama", "California", "Colorado"]) s.add(new Option(t)); }, 1500);"""
 
 
+# The job's own posting data. On the real board the name comes from the board's record; a local page can only say it here.
+RECORD = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Software Engineer",'
+          '"hiringOrganization":{"@type":"Organization","name":"Affirm"}}</script>')
+
+
 def greenhouse(job):
     extra = field("Why this team?", "why", "textarea") if job == 2 else ""
-    return page(field("First Name", "first") + field("Last Name", "last") + field("Preferred Name", "preferred") + MAIL + PHONE + CV
+    return page(RECORD + field("First Name", "first") + field("Last Name", "last") + field("Preferred Name", "preferred") + MAIL + PHONE + CV
                 + select("Which U.S. State or Canadian Province do you reside in?", "state", ())
                 + field("Twitter", "twitter", required=False)
                 + select("Pronouns", "pronouns", ("He/him", "She/her", "They/them", "I prefer not to say"))
                 + select("Have you previously been employed at Affirm for any length of time?", "employed",
                          ("I have not previously been employed at Affirm", "I have been employed at Affirm as a full-time employee"))
                 + select("Do you require immigration sponsorship to work in the United States?", "sponsor", ("Yes", "No"))
-                + extra, LATE)
+                + extra, LATE, "Job Application for Software Engineer at Affirm")
 
 
 # Teamtailor: a cookie banner over the CV box; a "how did you hear" drawn as a button; an address list that
-# writes its own form of the address a moment after the pick; a required gender question with a decline.
+# writes the picked address into the box only a moment after the pick; a required gender question with a decline.
 TT_JS = """
 document.getElementById("decline").onclick = () => document.getElementById("banner").remove();
 document.getElementById("accept").onclick = () => { window.accepted = true; document.getElementById("banner").remove(); };
@@ -128,7 +133,7 @@ hear.onclick = () => { menu.innerHTML = ""; hear.setAttribute("aria-expanded", "
     menu.append(li); } };
 const a = document.getElementById("address"), list = document.getElementById("places");
 a.addEventListener("input", () => { list.innerHTML = '<li role="option">100 Example Street, San Francisco CA 94105, United States</li>';
-  list.firstChild.onclick = () => { list.innerHTML = ""; setTimeout(() => { a.value = "100 Example St, San Francisco CA 94105-1234, United States"; }, 900); }; });
+  list.firstChild.onclick = () => { list.innerHTML = ""; setTimeout(() => { a.value = "100 Example Street, San Francisco CA 94105, United States"; }, 900); }; });
 """
 
 
