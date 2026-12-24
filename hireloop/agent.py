@@ -1614,7 +1614,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame,
                                   read=agent.labels, earlier_pages=agent.earlier)
-        if not (keys or agent.labels or agent.earlier) and not agent.controls.has_form():  # no form at all
+        no_form = not (keys or agent.labels or agent.earlier) and not agent.controls.has_form()
+        if no_form:  # nothing about it succeeded
             judged = {name: False for name in judged}
         unmatched = []
         if not judged.get("nothing_unread", True):  # say which, so that the log explains itself
@@ -1637,7 +1638,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         boxes, held = agent.file_boxes(kept)
         boxes, held = [*agent.left_boxes, *boxes], held or agent.left_held
         has_cv = bool(agent.profile.facts.get("resume"))
-        judged["cv_in"] = held or not (has_cv and boxes)
+        judged["cv_in"] = not no_form and (held or not (has_cv and boxes))  # nothing is true of a form that is not there
         if has_cv and not held and not boxes and keys:
             agent.step("read", "cv", "rule", detail={"note": "This form has no place for a CV"})
         elif boxes and not has_cv and keys:  # ready as far as it can be: the person is told what is missing
@@ -1657,7 +1658,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 reason = f"lost after filling: {lost}"[:300]
         if missed and reason:
             reason = f"could not read: {'; '.join(missed)}. {reason}"[:300]
-        if not judged["cv_in"]:
+        if boxes and not judged["cv_in"]:
             sentence = f"this form has a place for a file that I left empty: {'; '.join(boxes)}"
             if all(value for name, value in judged.items() if name not in ("ok", "cv_in")):
                 outcome, reason = "needs_person", sentence[:300]
