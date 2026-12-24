@@ -583,8 +583,19 @@ function writeBetter(job, w, box) {
     try {
       const got = await api("POST", `jobs/${job.id}/better`, { question: w.question });
       const price = `${got.tokens.toLocaleString("en-US")} tokens`;
-      if (got.text) box.value = got.text;
-      told.textContent = got.text ? ` Written again for ${price}. Read it, then press “Use my changes”.` : ` Nothing better could be written (${price}); the text stays.`;
+      if (got.failed) {
+        told.textContent = " The AI did not answer. Try again.";
+        button.disabled = false;
+      } else if (!got.text) {
+        told.textContent = ` Nothing better could be written (${price}); the text stays.`;
+      } else if (box.value === (w.text || "")) {
+        box.value = got.text;
+        told.textContent = ` Written again for ${price}. Read it, then press “Use my changes”.`;
+      } else {  // the box holds their own words: they stay, and the new text waits below
+        told.replaceChildren(` Written again for ${price}. Your text stays unless you take the new one: `,
+          el("span", { textContent: got.text }), " ",
+          el("button", { class: "plain", type: "button", textContent: "Take this one", onclick: () => { box.value = got.text; told.textContent = " Read it, then press “Use my changes”."; } }));
+      }
     } catch (error) { button.disabled = false; told.textContent = ""; }  // the reason is said above
   } });
   return el("p", {}, button, told);

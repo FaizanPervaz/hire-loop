@@ -155,7 +155,7 @@ class App:
             self.writing = False
         better = found.get(asked["q"])
         return {"text": better["text"] if better else None, "lines": better["lines"] if better else [],
-                "tokens": totals(log.lines).get("total_tokens", 0)}
+                "tokens": totals(log.lines).get("total_tokens", 0), "failed": bool(failed) and better is None}
 
     def sentence(self, said: dict) -> dict:
         """The person's words for one sentence, or one struck out or put back."""
