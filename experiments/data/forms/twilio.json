@@ -1,0 +1,231 @@
+{
+ "source": "https://job-boards.greenhouse.io/twilio/jobs/7782805",
+ "company": "Twilio",
+ "title": "Staff Software Engineer (L4) Data Platform",
+ "location": "Remote - US",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "preferred_name",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_65251996",
+   "label": "LinkedIn Profile URL",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_65251997",
+   "label": "How did you hear about Twilio?",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Careers Website",
+    "LinkedIn",
+    "Twitter",
+    "Glassdoor",
+    "Indeed",
+    "Twilio Blog",
+    "Conference or Event",
+    "Content (e.g. videos, ads, billboards etc)",
+    "Other"
+   ],
+   "help": "Please click all that apply"
+  },
+  {
+   "id": "question_65251998",
+   "label": "Are you legally authorized to work in the United States?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_65251999",
+   "label": "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_65252000",
+   "label": "Please indicate whether you are either a citizen or resident of any of the following countries: Cuba, Iran, North Korea, Syria or Crimea Region of Ukraine.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_65252001",
+   "label": "By clicking the \"Acknowledge\" button, you acknowledge that Twilio processes data in accordance with the Twilio Applicant Privacy Policy.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Acknowledge"
+   ],
+   "help": "Twilio Applicant Privacy Policy"
+  },
+  {
+   "id": "question_65252002",
+   "label": "By checking this box, I confirm I have read, reviewed and understood the guidelines outlined in the Candidate AI Responsible Use Policy. I affirm that all the information and materials I submit throughout my application and candidacy will reflect my own work and experience.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Acknowledge"
+   ],
+   "help": "Candidate AI Responsible Use Policy"
+  },
+  {
+   "id": "1712",
+   "label": "Disability Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I have a disability, or have had one in the past",
+    "No, I do not have a disability and have not had one in the past",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1713",
+   "label": "Voluntary Self-Identification of Gender",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Male",
+    "Female",
+    "Transgender",
+    "Gender Nonconforming",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1714",
+   "label": "Voluntary Self-Identification of Race/Ethnicity",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Native American or Alaska Native ",
+    "Asian",
+    "Black or African American",
+    "Hispanic or Latino",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Two or More Races",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1715",
+   "label": "Protected Veteran Status",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I am not a protected veteran",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I identify as a veteran but not a protected veteran",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "1716",
+   "label": "Voluntary Self-Identification of Sexual Orientation",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Bisexual",
+    "Heterosexual",
+    "Homosexual",
+    "I don't wish to answer"
+   ],
+   "help": "",
+   "group": "demographic"
+  }
+ ]
+}

@@ -7,6 +7,10 @@ imports ``hireloop`` is closed too, however a test started it and whatever else 
 Closed: sockets and name lookups; every browser Playwright starts (no name resolves, and a proxy that
 is not there takes the rest, numbers included); Playwright's own requests (``page.request``,
 ``context.request``, ``route.fetch``), which leave from its driver process; and the ``claude`` command.
+
+A try is listed in ``tried`` so that the test fails. One kind is not: a lookup or a request of Playwright's
+for a known job board (made-up companies are asked about all the time) is answered here, nothing is sent,
+and nothing is listed.
 """
 
 import ipaddress
@@ -129,6 +133,17 @@ def _seen(request) -> None:
         note(host)
 
 
+def _web_socket(socket_) -> None:
+    """A refused web socket raises no failed request, so opening one to an outside host is the try."""
+    host = _name(urlsplit(socket_.url).hostname)
+    if host and host not in _LOCAL:
+        note(host)
+
+
+def _watch(page) -> None:
+    page.on("websocket", _web_socket)
+
+
 def _playwright() -> None:
     from playwright.sync_api import APIRequestContext, Browser, BrowserType, Route
 
@@ -144,11 +159,14 @@ def _playwright() -> None:
     def new_context(self, *args, **kwargs):
         context = real_context(self, *args, **kwargs)
         context.on("requestfailed", _seen)
+        context.on("page", _watch)
         return context
 
     def new_page(self, *args, **kwargs):
         page = real_page(self, *args, **kwargs)
         page.context.on("requestfailed", _seen)
+        page.context.on("page", _watch)
+        _watch(page)
         return page
 
     Browser.new_context, Browser.new_page = new_context, new_page

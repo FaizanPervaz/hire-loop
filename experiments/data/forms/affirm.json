@@ -1,0 +1,327 @@
+{
+ "source": "https://job-boards.greenhouse.io/affirm/jobs/7663434003",
+ "company": "Affirm",
+ "title": "Senior Software Engineer, Frontend (Consumer Engineering)",
+ "location": "Remote US",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_30047805003",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_30047806003",
+   "label": "Current Company",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_30047807003",
+   "label": "Preferred Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_30047808003",
+   "label": "Name Pronunciation",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_30047809003",
+   "label": "Pronouns",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "He/him/his",
+    "She/her/hers",
+    "They/them/theirs",
+    "My pronouns are not listed",
+    "I prefer not to say",
+    "I prefer to self describe"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30047810003",
+   "label": "Are you legally authorized to work in the United States?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30047811003",
+   "label": "Do you now or in the future require sponsorship for employment visa status (e.g., H-1B, TN, E-3, F-1 visa status)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30047812003",
+   "label": "Which U.S. State or Canadian Province do you reside in?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "District of Columbia",
+    "Delaware",
+    "Florida",
+    "Georgia",
+    "Hawaii",
+    "Idaho",
+    "Illinois",
+    "Indiana",
+    "Iowa",
+    "Kansas",
+    "Kentucky",
+    "Louisiana",
+    "Maine",
+    "Maryland",
+    "Massachusetts",
+    "Michigan",
+    "Minnesota",
+    "Mississippi",
+    "Missouri",
+    "Montana",
+    "Nebraska",
+    "Nevada",
+    "New Hampshire",
+    "New Jersey",
+    "New Mexico",
+    "New York",
+    "North Carolina",
+    "North Dakota",
+    "Ohio",
+    "Oklahoma",
+    "Oregon",
+    "Pennsylvania",
+    "Rhode Island",
+    "South Carolina",
+    "South Dakota",
+    "Tennessee",
+    "Texas",
+    "Utah",
+    "Vermont",
+    "Virginia",
+    "Washington",
+    "West Virginia",
+    "Wisconsin",
+    "Wyoming",
+    "Alberta",
+    "Ontario",
+    "British Columbia",
+    "Saskatchewan",
+    "Manitoba",
+    "Nova Scotia",
+    "New Brunswick",
+    "Newfoundland",
+    "Prince Edward Island",
+    "Quebec"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30047813003",
+   "label": "How did you first learn about Affirm as an employer?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Affirm blog",
+    "Affirm Recruiting Team reached out",
+    "Affirm’s Career Site",
+    "AfroTech",
+    "Alumni Forum",
+    "Built In",
+    "Facebook",
+    "Glassdoor",
+    "I have used Affirm as a product",
+    "I know someone that works at Affirm",
+    "Include.io",
+    "Indeed",
+    "Infoshare",
+    "Instagram",
+    "LinkedIn",
+    "Nextplay",
+    "POCIT",
+    "SheTO",
+    "The Muse",
+    "Twitter",
+    "Virtual Career Fair",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30047818003",
+   "label": "Have you previously been employed at Affirm for any length of time?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I have not previously been employed at Affirm",
+    "I have been employed at Affirm as a full-time employee",
+    "I have been employed at Affirm as a part-time employee",
+    "I have been employed at Affirm as an intern",
+    "I have been employed at Affirm as a contractor"
+   ],
+   "help": ""
+  },
+  {
+   "id": "4028768003",
+   "label": "How do you identify? (gender identity)",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Female",
+    "Male",
+    "Non-binary",
+    "I prefer not to say",
+    "I prefer to self describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028769003",
+   "label": "How do you identify? (race/ethnicity)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Black/African American",
+    "East Asian",
+    "Latinx",
+    "Middle Eastern",
+    "Multiracial/Multiethnic",
+    "Indigenous/Aboriginal (First Nations, Native American, Alaska Native, North American Indian, Metis, Inuit)",
+    "Pacific Islander",
+    "South Asian",
+    "Southeast Asian",
+    "White",
+    "I prefer not to say",
+    "I prefer to self describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "veteran_status",
+   "label": "VeteranStatus",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I don't wish to answer",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I am not a protected veteran"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "race",
+   "label": "Race",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Two or More Races",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Hispanic or Latino",
+    "Black or African American",
+    "Asian",
+    "American Indian or Alaskan Native"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "gender",
+   "label": "Gender",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Female",
+    "Male"
+   ],
+   "help": "",
+   "group": "compliance"
+  }
+ ]
+}

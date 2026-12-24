@@ -4,12 +4,12 @@
 
 **The idea.** Most of a job form is the same question in different words. We save what each question *means* and how each site works, never the applicant's answers. AI is asked only about what is new. It is an app on your own PC: upload a CV once, answer what it does not say, paste job links, watch the forms being filled. **It never presses Submit.**
 
-**The result in one line.** [P1, one sentence: in how many of 8 pairs the second application was completed with 0 AI calls, and how many answers the person gave.]
+**The result in one line.** [P1, one sentence: in how many of 6 pairs the second application was completed with 0 AI calls, and how many answers the person gave.]
 
 | Live pairs, jobs chosen before the first run | First job | Second job, same company (8) | Second company, same system (6) | AI on every step |
 |---|---|---|---|---|
 | Completed alone / with a person's answers | [P1] | [P1] | [P2] | [C] |
-| Completed with 0 AI calls | – | [P1] of 8 | [P2] of 6 | – |
+| Completed with 0 AI calls | – | [P1] of 6 | [P2] of 3 | – |
 | Tokens, completed jobs (lowest to highest) | [P1] | [P1] | [P2] | [C] |
 | New answers by the person, per job | [P1] | [P1] | [P2] | given beforehand |
 | Cost at list price, USD | [P1] | [P1] | [P2] | [C] |
@@ -46,7 +46,7 @@ On a new job the agent reads the form, looks up each question, works out the ans
 
 ## 3. How similar is similar enough?
 
-**Exact wording is not enough.** Of 267 custom questions from 25 companies, 57 (21%) had the same wording at another company, 43 of them profile links or "how did you hear about us". *(`evidence/experiments/reuse_count-20261223T191911781000Z.json`)* At the *same* company it is different: at 20 companies, 146 of 187 required questions (78%) of a second job had stood word for word on the first. This is a count on public question lists, not a run.
+**Exact wording is not enough.** Of 267 custom questions from 25 companies, 57 (21%) had the same wording at another company, 43 of them profile links or "how did you hear about us". *(`experiments/reuse_count.py`, `evidence/experiments/reuse_count-20261223T191911781000Z.json`)* At the *same* company it is different: at 20 companies the agent was built on, 146 of 187 required questions (78%) of a second job had stood word for word on the first; name, e-mail, phone and CV, the same everywhere, are left out. This is a count on public question lists, not a run. *(`experiments/second_job.py`, `evidence/experiments/second_job-20261224T052526437448Z.json`)*
 
 **So we match meaning, in five parts:** what is asked, which country, now or future, whether "yes" is the positive answer, and which employer. "Are you authorized to work in the US?" and "Do you have the legal right to work in the United States?" agree in all five. "Will you need sponsorship?" does not, although it looks alike.
 
@@ -79,7 +79,7 @@ Not shown: a change in the middle of a run, a renamed Next button, or any live s
 
 Real runs never experiment: methods are tried in a fixed order, and knowledge changes only between runs. Each run records a fingerprint of its path. Same job again, AI switched off: [B] of 4 ended as before, [B] with the same fingerprint.
 
-**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. *(`evidence/experiments/bandit_local-20261224T000704924212Z.json`; not yet checked by a second person)*
+**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. This is about finding a field: the ways of filling one never failed here, so they show no difference. *(`experiments/bandit_compare.py`, `evidence/experiments/bandit_local-20261224T000704924212Z.json`, logs in `runs/experiments/`)*
 
 ## 6. What exists, what we reuse, what we build
 
@@ -120,13 +120,13 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 ## 9. What failed
 
-**Dropped 1: accept a match by similarity score.** On the 370 unseen questions shared words gave 122 right and 4 wrong, one of them legal; our rules 101 right and 0 wrong. More matches, but our limit was no wrong legal one. *(`evidence/experiments/similarity-20261223T192021268378Z.json`)*
+**Dropped 1: accept a match by similarity score.** On the 370 unseen questions shared words gave 122 right and 4 wrong, one of them legal; our rules 101 right and 0 wrong. More matches, but our limit was no wrong legal one. *(`experiments/similarity.py`, `evidence/experiments/similarity-20261223T192021268378Z.json`)*
 
-**Dropped 2: record and replay.** Recorded once and played back without AI, it was perfect on the *same* job. At four other companies it completed none and got 26 of 64 required fields right; our agent, also without AI, completed none and got 45. *(`evidence/experiments/record_replay_local-20261223T233146640332Z.json`; not yet checked by a second person)*
+**Dropped 2: record and replay.** Recorded once and played back without AI, it completed the *same* job: 12 of 16 required fields right, none wrong, 4 voluntary questions about the person not judged. At four other companies it completed none and got 26 of 64 right; our agent, also without AI, completed none and got 45. At all 23 others: 136 of 347 against 235, with one wrong answer by our agent. *(`experiments/record_replay.py`, `evidence/experiments/record_replay_local-20261223T233146640332Z.json`, logs in `runs/experiments/`)*
 
-**Dropped 3: a small trained model.** The AI labelled 760 wordings from 100 other companies; a free model on our PC learned from them. Of 156 questions the rules did not know it answered 13, 2 of them wrongly. *(`evidence/experiments/apprentice-20261223T195233661499Z.json`)*
+**Dropped 3: a small trained model.** The AI labelled 760 wordings from 100 other companies; a free model on our PC learned from them. Of 156 questions the rules did not know it answered 13, 2 of them wrongly. *(`experiments/apprentice.py`, `evidence/experiments/apprentice-20261223T195233661499Z.json`; its training questions were not kept, so it cannot be repeated exactly)*
 
-**An idea of ours without effect: a do-not-reuse guard.** On 111 recorded AI readings it prevented none of 3 wrong answers and refused 5 right ones. It stays only as a second net. *(`evidence/experiments/guard_replay-20261223T230824330437Z.json`)*
+**An idea of ours without effect: a do-not-reuse guard.** On 111 recorded AI readings it prevented none of 3 wrong answers and refused 5 right ones. It stays only as a second net. *(`experiments/guard_replay.py`, `evidence/experiments/guard_replay-20261223T230824330437Z.json`)*
 
 **Three real failures** (screenshots or traces, causes and fixes: `evidence/failures/failures.md`)
 1. **A false "No, I never worked here"** (012). The page did not name its company, so we took "jobs" from the web address, did not find it among the former employers and ticked No, 6 of 6 times. Now such a question goes to the person.
@@ -135,10 +135,10 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 ## Limits and disclosure
 
-- **Small samples.** 8 of 8 pairs would only support "about 68% or more". One run for each job.
-- **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 16 jobs.
+- **Small samples.** 6 of 6 pairs would only support "about 61% or more"; three second companies are examples, not a rate. One run for each job.
+- **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 12 jobs.
 - **It will not always succeed.** CAPTCHAs, sign-ups and e-mail codes are never bypassed.
-- **We tested too often.** On the day of building, one job system, SmartRecruiters, restricted our network for unusual, automated activity. We stopped at once, did not try to get round it, left the system out, and set a limit for all others: at most 10 page loads per system and day. We also found that part of our automatic tests had reached Greenhouse's public job board, mostly asking for boards that do not exist, and closed that. The counted runs were cut from 72 to 44 for this reason: they show what happens, not how often it happens everywhere.
+- **We tested too often.** On the day of building, one job system, SmartRecruiters, restricted our network for unusual, automated activity. We stopped at once, did not try to get round it, left the system out, and set a limit for all others: at most 10 page loads per system and day. We also found that part of our automatic tests had reached Greenhouse's public job board, mostly asking for boards that do not exist, and closed that. The counted runs were cut from 72 to 33, mostly for this reason: they show what happens, not how often it happens everywhere.
 - **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit.
 - **Links nobody prepared for:** [G].
 - **Where the jobs came from:** by a rule fixed beforehand, from companies nobody had tuned on, not at random from LinkedIn. None was swapped for an easier one.
