@@ -22,6 +22,7 @@ import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
+from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -688,10 +689,12 @@ class Run:
         return {normalise(label, ""): found[1].lower() if found else normalise(label, "")
                 for label, found in leading.items()}
 
-    def is_number_box(self, field) -> bool:
+    def is_number_box(self, field, keypad: bool = False) -> bool:
+        """Whether the box takes one figure only; with ``keypad`` also one that merely asks for the number keys."""
         try:
             box = self.controls.find(self.spec(field), self.frame)
-            return box.get_attribute("type") == "number" or box.get_attribute("inputmode") in ("numeric", "decimal")
+            return box.get_attribute("type") == "number" \
+                or keypad and box.get_attribute("inputmode") in ("numeric", "decimal")
         except Exception:
             return False
 
@@ -802,6 +805,8 @@ class Run:
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
             return str(expected).replace(" ", "").endswith(actual), actual
+        if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
+            return True, actual  # the site's own spelling of the same place ("CA, USA")
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
         if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
@@ -1502,7 +1507,7 @@ class Run:
                     self.leave_open(field, meaning, "this box takes one number")
                 return
             answer = Answer(figure, figure)
-        elif meaning.meaning == "salary_expectation" and self.is_number_box(field):
+        elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
             figure = profiles.salary_number(self.profile.facts.get("salary_range"),
                                             self.profile.facts.get("salary_single"),
                                             f"{field.label} {field.help}", job.country)
