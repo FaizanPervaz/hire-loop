@@ -291,3 +291,14 @@ def test_a_partial_entry_is_refused_on_learning_too(tmp_path):
     snapshot = cache.load(tmp_path, SimpleNamespace(write=lambda *a, **k: None), "m1")
     with pytest.raises(cache.CacheError):
         snapshot.learn_company("greenhouse", "acme", {"policy": {"fill": {"method": "type"}}})
+
+
+def test_an_unknown_read_again_after_the_reading_changed_is_found_on_the_next_visit(tmp_path):
+    """Kept with its old version, it was bought again on every later visit."""
+    unknown = Meaning("unknown")
+    for version in ("m1", "m2"):
+        snap = load(tmp_path, version=version)
+        assert snap.question(field()) is None
+        snap.learn_question(field(), unknown, {}, "ai")
+        snap.save(f"run-{version}", Log())
+    assert load(tmp_path, version="m2").question(field()) is not None

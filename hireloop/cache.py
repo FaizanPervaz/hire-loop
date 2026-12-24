@@ -473,7 +473,10 @@ class Snapshot:
             # Another run learned something else meanwhile: neither is kept.
             clashes.append(key)
         else:
-            others.append(there if there and there["meaning"] == learned["meaning"] else learned)
+            # The same meaning read again keeps the entry there, unless the reading has changed since:
+            # an "unknown" left with its old version would be bought again on every later visit.
+            same = there and (there["meaning"], there["meanings_id"]) == (learned["meaning"], learned["meanings_id"])
+            others.append(there if same else learned)
         if others:
             data["questions"][key] = others
         else:
