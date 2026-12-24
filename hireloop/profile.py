@@ -64,6 +64,8 @@ class Profile:
         if name in _COMPANY_LISTS and (_COMPANY_LISTS[name] in self.facts
                                        or self.facts.get(f"{_COMPANY_LISTS[name]}_complete") is True):
             return self._at_company(meaning, job, _COMPANY_LISTS[name])
+        if name == "address" and not self.facts.get("address"):
+            return self._address()
         if name == "preferred_name":
             name = _name_part(label)
         if name in ("skill_experience", "skill_years"):
@@ -194,6 +196,16 @@ class Profile:
         if self.facts.get(f"{listed}_complete") is True and not near:
             return _yes_no(False, meaning.polarity)
         return MissingFact(f"whether {job.company_name} is on the list")
+
+    def _address(self) -> Answer | MissingFact:
+        """One line from the parts the person gave; without a street and a city there is no address."""
+        street, city = self.facts.get("street"), self.facts.get("city")
+        if not street or not city:
+            return MissingFact("address")
+        region = " ".join(str(self.facts[n]) for n in ("state", "postal_code") if self.facts.get(n))
+        country = self.facts.get("country_of_residence")
+        country = {"US": "United States"}.get(country, country)
+        return _text(", ".join(str(part) for part in (street, city, region, country) if part))
 
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""

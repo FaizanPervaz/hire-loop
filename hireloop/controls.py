@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
-from hireloop.places import queries, same_place
+from hireloop.places import is_address, queries, same_address, same_place
 
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
@@ -358,7 +358,8 @@ class Controls:
             exact = [i for i, t in enumerate(labels) if t == wanted]
             longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
             elsewhere = [] if not place or exact or longer else [
-                i for i, text in enumerate(options.all_inner_texts()) if same_place(text.strip(), option)]
+                i for i, text in enumerate(options.all_inner_texts())
+                if (same_address if is_address(option) else same_place)(text.strip(), option)]
             hits = exact or longer or elsewhere
             if len(hits) == 1:
                 chosen = options.nth(hits[0])
