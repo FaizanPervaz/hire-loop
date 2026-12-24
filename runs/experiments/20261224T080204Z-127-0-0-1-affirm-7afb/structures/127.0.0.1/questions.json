@@ -1,0 +1,283 @@
+[
+ {
+  "page": 0,
+  "label": "Are you legally authorized to work in the United States?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Current Company",
+  "required": false,
+  "options": [],
+  "meaning": "current_company"
+ },
+ {
+  "page": 0,
+  "label": "Do you now or in the future require sponsorship for employment visa status (e.g., H-1B, TN, E-3, F-1 visa status)?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Have you previously been employed at Affirm for any length of time?*",
+  "required": true,
+  "options": [
+   "I have not previously been employed at Affirm",
+   "I have been employed at Affirm as a full-time employee",
+   "I have been employed at Affirm as a part-time employee",
+   "I have been employed at Affirm as an intern",
+   "I have been employed at Affirm as a contractor"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "How did you first learn about Affirm as an employer?*",
+  "required": true,
+  "options": [
+   "Affirm blog",
+   "Affirm Recruiting Team reached out",
+   "Affirm’s Career Site",
+   "AfroTech",
+   "Alumni Forum",
+   "Built In",
+   "Facebook",
+   "Glassdoor",
+   "I have used Affirm as a product",
+   "I know someone that works at Affirm",
+   "Include.io",
+   "Indeed",
+   "Infoshare",
+   "Instagram",
+   "LinkedIn",
+   "Nextplay",
+   "POCIT",
+   "SheTO",
+   "The Muse",
+   "Twitter",
+   "Virtual Career Fair",
+   "Other"
+  ],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "How do you identify? (gender identity)",
+  "required": false,
+  "options": [
+   "Female",
+   "Male",
+   "Non-binary",
+   "I prefer not to say",
+   "I prefer to self describe"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "How do you identify? (race/ethnicity)",
+  "required": false,
+  "options": [
+   "Black/African American",
+   "East Asian",
+   "Latinx",
+   "Middle Eastern",
+   "Multiracial/Multiethnic",
+   "Indigenous/Aboriginal (First Nations, Native American, Alaska Native, North American Indian, Metis, Inuit)",
+   "Pacific Islander",
+   "South Asian",
+   "Southeast Asian",
+   "White",
+   "I prefer not to say",
+   "I prefer to self describe"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Name Pronunciation",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Preferred Name*",
+  "required": true,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Pronouns*",
+  "required": true,
+  "options": [
+   "He/him/his",
+   "She/her/hers",
+   "They/them/theirs",
+   "My pronouns are not listed",
+   "I prefer not to say",
+   "I prefer to self describe"
+  ],
+  "meaning": "pronouns"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Which U.S. State or Canadian Province do you reside in?*",
+  "required": true,
+  "options": [
+   "Alabama",
+   "Alaska",
+   "Arizona",
+   "Arkansas",
+   "California",
+   "Colorado",
+   "Connecticut",
+   "District of Columbia",
+   "Delaware",
+   "Florida",
+   "Georgia",
+   "Hawaii",
+   "Idaho",
+   "Illinois",
+   "Indiana",
+   "Iowa",
+   "Kansas",
+   "Kentucky",
+   "Louisiana",
+   "Maine",
+   "Maryland",
+   "Massachusetts",
+   "Michigan",
+   "Minnesota",
+   "Mississippi",
+   "Missouri",
+   "Montana",
+   "Nebraska",
+   "Nevada",
+   "New Hampshire",
+   "New Jersey",
+   "New Mexico",
+   "New York",
+   "North Carolina",
+   "North Dakota",
+   "Ohio",
+   "Oklahoma",
+   "Oregon",
+   "Pennsylvania",
+   "Rhode Island",
+   "South Carolina",
+   "South Dakota",
+   "Tennessee",
+   "Texas",
+   "Utah",
+   "Vermont",
+   "Virginia",
+   "Washington",
+   "West Virginia",
+   "Wisconsin"
+  ],
+  "meaning": "unknown"
+ }
+]

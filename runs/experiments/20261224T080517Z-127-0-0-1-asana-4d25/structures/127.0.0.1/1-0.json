@@ -1,0 +1,528 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:64076/asana",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:64076/asana",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236005",
+        "id": "question_67236005-label",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_67236005",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236006",
+        "id": "question_67236006-label",
+        "tag": "label",
+        "text": "Github Profile"
+       },
+       {
+        "id": "question_67236006",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236007",
+        "id": "question_67236007-label",
+        "tag": "label",
+        "text": "[Optional] Pronouns - how should we refer to you in the third person?"
+       },
+       {
+        "aria-labelledby": "question_67236007-label",
+        "autocomplete": "off",
+        "id": "question_67236007",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67236007-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236008",
+        "id": "question_67236008-label",
+        "tag": "label",
+        "text": "[Optional, if \"other\" is selected above] My pronouns are"
+       },
+       {
+        "id": "question_67236008",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236009",
+        "id": "question_67236009-label",
+        "tag": "label",
+        "text": "Do you now, or will you in the future, require immigration sponsorship for work authorization to work in this location?*"
+       },
+       {
+        "aria-labelledby": "question_67236009-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67236009",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67236009-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236010",
+        "id": "question_67236010-label",
+        "tag": "label",
+        "text": "Current Company*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_67236010",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236011",
+        "id": "question_67236011-label",
+        "tag": "label",
+        "text": "Current Title*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_67236011",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236012",
+        "id": "question_67236012-label",
+        "tag": "label",
+        "text": "Asana is seeking the below information for the exclusive and limited purpose of complying with U.S. export control laws given that the position for which you are applying may require access to technology subject to those laws. We will not use the information that you provide for any other purpose. A"
+       },
+       {
+        "aria-labelledby": "question_67236012-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67236012",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67236012-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236013",
+        "id": "question_67236013-label",
+        "tag": "label",
+        "text": "[Optional] Preferred Full Name (The name that you would like to be referred to as. Please input your legal name in the first and last name fields above.)"
+       },
+       {
+        "id": "question_67236013",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236014",
+        "id": "question_67236014-label",
+        "tag": "label",
+        "text": "Have you been employed, or otherwise engaged, by an Asana entity in the past? (Previous independent contractors, select \"Yes.\")*"
+       },
+       {
+        "aria-labelledby": "question_67236014-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67236014",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67236014-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236015",
+        "id": "question_67236015-label",
+        "tag": "label",
+        "text": "Do you currently work for or have you ever worked for a U.S. government entity, either as a contractor or employee?*"
+       },
+       {
+        "aria-labelledby": "question_67236015-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67236015",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67236015-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236016",
+        "id": "question_67236016-label",
+        "tag": "label",
+        "text": "If you answered “Yes,” please list the U.S. government entity you worked for. If not applicable, type 'N/A.'*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_67236016",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67236017",
+        "id": "question_67236017-label",
+        "tag": "label",
+        "text": "Personal Website"
+       },
+       {
+        "id": "question_67236017",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68361519",
+        "id": "question_68361519-label",
+        "tag": "label",
+        "text": "By agreeing here: (1) I certify that the information I provided to Asana in connection with my application for employment is accurate and truthful; and (2) I acknowledge and agree that I have carefully read the mutual Applicant Arbitration Agreement set out below and agree to be bound by it*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68361519-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68361519",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68361519-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please review the Applicant Arbitration Agreement here."
+     },
+     {
+      "kids": [
+       {
+        "for": "1478",
+        "id": "1478-label",
+        "tag": "label",
+        "text": "Please identify your sex.*"
+       },
+       {
+        "aria-labelledby": "1478-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1478",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1478-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1479",
+        "id": "1479-label",
+        "tag": "label",
+        "text": "Please identify your race.*"
+       },
+       {
+        "aria-labelledby": "1479-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1479",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1479-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "57037",
+        "id": "57037-label",
+        "tag": "label",
+        "text": "Please identify your ethnicity.*"
+       },
+       {
+        "aria-labelledby": "57037-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "57037",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "57037-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "57038",
+        "id": "57038-label",
+        "tag": "label",
+        "text": "Please identify your veteran status.*"
+       },
+       {
+        "aria-labelledby": "57038-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "57038",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "57038-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

@@ -1,0 +1,94 @@
+[
+ {
+  "page": 0,
+  "label": "Email *",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "Full name *",
+  "required": true,
+  "options": [],
+  "meaning": "full_name"
+ },
+ {
+  "page": 0,
+  "label": "I have read the privacy notice. *",
+  "required": true,
+  "options": [],
+  "meaning": "privacy_ack"
+ },
+ {
+  "page": 0,
+  "label": "Pronouns *",
+  "required": true,
+  "options": [
+   "she/her",
+   "he/him",
+   "they/them",
+   "I prefer not to say"
+  ],
+  "meaning": "pronouns"
+ },
+ {
+  "page": 0,
+  "label": "Upload your CV *",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "Where do you live now? *",
+  "required": true,
+  "options": [],
+  "meaning": "current_location"
+ },
+ {
+  "page": 0,
+  "label": "Will you now or in the future need visa sponsorship? *",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ },
+ {
+  "page": 1,
+  "label": "Are you legally authorized to work in the United States? *",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 1,
+  "label": "Salary expectation (USD per year)",
+  "required": false,
+  "options": [],
+  "meaning": "salary_expectation"
+ },
+ {
+  "page": 1,
+  "label": "When could you start? *",
+  "required": true,
+  "options": [
+   "In two weeks or less",
+   "In one month",
+   "Later than that"
+  ],
+  "meaning": "start_date"
+ },
+ {
+  "page": 1,
+  "label": "Why this role?",
+  "required": false,
+  "options": [],
+  "meaning": "why_role"
+ }
+]

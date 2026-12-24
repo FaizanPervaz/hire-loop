@@ -132,6 +132,25 @@ def is_next(name: str) -> bool:
     return bool(_NEXT.match(name))
 
 
+# Only a hand makes a trusted event; a site's script cannot. The note holds which box, never what is in it.
+# A click into a text box is not a choice, so clicks count only on things that are chosen by clicking.
+_WATCH = """e => {
+  e.__hireloopSeen = true;  // gone when the page replaces the box
+  if (window.__hireloop) return;
+  const w = window.__hireloop = {seen: new Set(), acted: false};
+  const note = t => { if (t) { w.seen.add(t); if (t.id) w.seen.add(t.id); } };
+  for (const type of ['input', 'change'])
+    window.addEventListener(type, v => { if (v.isTrusted) note(v.composedPath()[0]); }, true);
+  window.addEventListener('keydown', v => { if (v.isTrusted) w.acted = true; }, true);
+  window.addEventListener('click', v => {
+    if (!v.isTrusted) return;
+    w.acted = true;
+    note(v.composedPath()[0].closest?.('button, [role=button], [role=radio], [role=checkbox], '
+      + 'input[type=radio], input[type=checkbox]'));
+  }, true);
+}"""
+
+
 class SubmitRefused(Exception):
     """A click or key press that could submit the application."""
 
@@ -524,6 +543,17 @@ class Controls:
         self.press(box, "Escape")
         box.fill("", timeout=self.timeout_ms)
         return labels
+
+    def watch(self, locators: list[dict], frame: list[str] | None = None) -> None:
+        """Note from now on which boxes of this box's document a hand types in, chooses or clicks."""
+        self.find(locators, frame, hidden_ok=True).evaluate(_WATCH)
+
+    def touched(self, locators: list[dict], frame: list[str] | None = None) -> tuple[bool, bool, bool]:
+        """(a hand touched this box since ``watch``, a hand did anything at all, the note cannot be trusted:
+        the box was replaced or its document was never watched)."""
+        return tuple(self.find(locators, frame, hidden_ok=True).evaluate(
+            "e => { const w = window.__hireloop; if (!w) return [false, false, true];"
+            " return [w.seen.has(e) || !!e.id && w.seen.has(e.id), w.acted, !e.__hireloopSeen]; }"))
 
     def held(self, control: str, locators: list[dict], frame: list[str] | None = None) -> str:
         """What stands in a box now, in words; "" for nothing or a placeholder."""

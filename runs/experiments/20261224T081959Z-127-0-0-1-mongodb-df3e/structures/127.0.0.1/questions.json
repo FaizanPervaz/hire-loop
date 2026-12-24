@@ -1,0 +1,258 @@
+[
+ {
+  "page": 0,
+  "label": "Are you Hispanic/Latino?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you a current MongoDB employee?",
+  "required": false,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Disability Status*",
+  "required": true,
+  "options": [
+   "Yes, I have a disability, or have had one in the past",
+   "No, I do not have a disability and have not had one in the past",
+   "I don't wish to answer"
+  ],
+  "meaning": "disability_status"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender Identity*",
+  "required": true,
+  "options": [
+   "Woman",
+   "Man",
+   "Non Binary",
+   "I want to self describe",
+   "I don't wish to answer"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Gender*",
+  "required": true,
+  "options": [
+   "Male",
+   "Female",
+   "I don't wish to answer"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Github",
+  "required": false,
+  "options": [],
+  "meaning": "github"
+ },
+ {
+  "page": 0,
+  "label": "Have you ever worked at MongoDB before?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "How did you learn about this job?",
+  "required": false,
+  "options": [
+   "AfroTech / Blavity",
+   "Black is Tech",
+   "Built in Austin",
+   "College Careers Page / Event",
+   "ColorStack",
+   "The Diana Initiative",
+   "Glassdoor",
+   "Jumpstart",
+   "Lesbians Who Tech (LWT)",
+   "Life at MongoDB Blog",
+   "LinkedIn",
+   "Latinas in Tech (LiT)",
+   "Mogul",
+   "MongoDB Careers Page",
+   "MongoDB Employee (Current or Former)",
+   "MongoDB Event",
+   "MongoDB Podcast",
+   "MongoDB Social Media Channels",
+   "MongoDB Videos",
+   "MongoDB Talent Communities",
+   "MyGWork",
+   "National Sales Network (NSN)",
+   "Out 4 Undergrad (O4U)",
+   "PowertoFly",
+   "Rewriting the Code",
+   "Vault Profile",
+   "Women in Technology International (WITI)",
+   "Women in IT Summit",
+   "Other"
+  ],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Preferred Name*",
+  "required": true,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Race*",
+  "required": true,
+  "options": [
+   "Asian",
+   "Black or African American",
+   "Latinx or Hispanic",
+   "Native American or Alaska Native",
+   "Native Hawaiian or Pacific Islander",
+   "Two or more races",
+   "White",
+   "I don't wish to answer"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Receive alerts for similar jobs?",
+  "required": false,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "StackExchange",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Veteran Status*",
+  "required": true,
+  "options": [
+   "I am not a protected veteran",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I don't wish to answer"
+  ],
+  "meaning": "veteran_status"
+ },
+ {
+  "page": 0,
+  "label": "Website",
+  "required": false,
+  "options": [],
+  "meaning": "website"
+ },
+ {
+  "page": 0,
+  "label": "Will you now or in the future require employment sponsorship?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ },
+ {
+  "page": 0,
+  "label": "Would you like to stay up to date with MongoDB Culture and Careers content?",
+  "required": false,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ }
+]

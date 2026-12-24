@@ -1,0 +1,185 @@
+[
+ {
+  "page": 0,
+  "label": "Are you a close relative of a government official (i.e., child/step-child, spouse/partner, parent/guardian, aunt/uncle, first cousin, in-law)?*",
+  "required": true,
+  "options": [
+   "Yes, I am a relative of a government official.",
+   "No, I am not a relative of a government official."
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you a current government official or were you a government official in the last five years (e.g., employee of a government agency or a government owned/controlled company, holder of public office or a civil service position)?*",
+  "required": true,
+  "options": [
+   "No, I am not a current or former Government Official",
+   "Yes, I am a current Government Official",
+   "Yes, I am a former Government Official"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you at least 18 years of age?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "at_least_18"
+ },
+ {
+  "page": 0,
+  "label": "Are you legally authorized to work in the country where this position is located?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Have you previously been employed by Coinbase in any capacity?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about this job?*",
+  "required": true,
+  "options": [
+   "Career Page",
+   "LinkedIn",
+   "Indeed",
+   "BuiltIn",
+   "Job Board",
+   "PompCryptoJobs",
+   "Glassdoor",
+   "Coinbase Event",
+   "On Campus Recruiting",
+   "Conference",
+   "Referral",
+   "Family/Friend",
+   "Coinbase Blog",
+   "Twitter Ad",
+   "Farcaster"
+  ],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "I understand that Coinbase may use AI tools to assist in the application and interview process.*",
+  "required": true,
+  "options": [
+   "Yes"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "Linkedin Profile URL*",
+  "required": true,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Please confirm receipt of the above linked Global Data Privacy Notice and US Arbitration Agreement.*",
+  "required": true,
+  "options": [
+   "Confirmed"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "To your knowledge, do you or a close relative currently hold a role, have a significant financial interest in, or maintain a close personal relationship with a senior leader at a company connected to Coinbase that could create an actual or perceived conflict of interest?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "To your knowledge, were you referred to this position by a senior leader or decision‑maker at a current or prospective institutional client, business partner, or vendor of Coinbase?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Will you require sponsorship for employment visa status now or in the future?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ }
+]

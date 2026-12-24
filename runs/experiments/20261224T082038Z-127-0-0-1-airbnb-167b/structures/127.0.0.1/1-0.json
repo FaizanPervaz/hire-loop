@@ -1,0 +1,533 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51863/airbnb",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51863/airbnb",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321665",
+        "id": "question_68321665-label",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_68321665",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321666",
+        "id": "question_68321666-label",
+        "tag": "label",
+        "text": "How did you hear about this job?*"
+       },
+       {
+        "aria-labelledby": "question_68321666-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321666",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321666-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321667",
+        "id": "question_68321667-label",
+        "tag": "label",
+        "text": "U.S. Equal Opportunity Employment Information (Completion is voluntary)"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68321667-label",
+        "autocomplete": "off",
+        "id": "question_68321667",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321667-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Airbnb values diversity, inclusion & belonging for all, and is proud to be an Equal Employment Opportunity employer. It's important to us that our workplace empowers people of all backgrounds, identities, and experiences to feel respected, valued and able to contribute at the highest level. Self-ide"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321668",
+        "id": "question_68321668-label",
+        "tag": "label",
+        "text": "Gender:"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68321668-label",
+        "autocomplete": "off",
+        "id": "question_68321668",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321668-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please identify your gender."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321669",
+        "id": "question_68321669-label",
+        "tag": "label",
+        "text": "Race:"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68321669-label",
+        "autocomplete": "off",
+        "id": "question_68321669",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321669-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please identify your race. Race & Ethnicity Definitions: Hispanic or Latino: A person of Cuban, Mexican, Puerto Rican, South or Central American, or other Spanish culture or origin regardless of race. White (Not Hispanic or Latino): A person having origins in any of the original peoples of Europe, t"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321670",
+        "id": "question_68321670-label",
+        "tag": "label",
+        "text": "Veteran Status:"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68321670-label",
+        "autocomplete": "off",
+        "id": "question_68321670",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321670-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please identify your veteran status."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321671",
+        "id": "question_68321671-label",
+        "tag": "label",
+        "text": "Are you legally authorized to work in the country where the job is located?*"
+       },
+       {
+        "aria-labelledby": "question_68321671-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321671",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321671-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321672",
+        "id": "question_68321672-label",
+        "tag": "label",
+        "text": "Will you now or in the future require company sponsorship to retain or extend your work authorization in the country where the job is located?*"
+       },
+       {
+        "aria-labelledby": "question_68321672-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321672",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321672-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321673",
+        "id": "question_68321673-label",
+        "tag": "label",
+        "text": "Airbnb Candidate Privacy Policy*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68321673-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321673",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321673-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "I acknowledge that I have read and understood the Airbnb Candidate Privacy Policy."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321674",
+        "id": "question_68321674-label",
+        "tag": "label",
+        "text": "Are you currently subject to any non-compete or non-solicitation agreement that would impact your ability to work at Airbnb or prevent you from accepting a job offer from Airbnb?*"
+       },
+       {
+        "aria-labelledby": "question_68321674-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321674",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321674-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321675",
+        "id": "question_68321675-label",
+        "tag": "label",
+        "text": "Are you currently or have you ever worked for Airbnb in any capacity? This could include, but is not limited to, a full-time employee, intern, apprentice, or contingent worker.*"
+       },
+       {
+        "aria-labelledby": "question_68321675-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321675",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321675-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68321676",
+        "id": "question_68321676-label",
+        "tag": "label",
+        "text": "Candidate AI Usage Attestation:*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68321676-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_68321676",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68321676-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "By submitting this application, I agree and understand that the use of generative artificial intelligence (“AI”) tools, for example, ChatGPT, Gemini, and GitHub Copilot (“AI Tools”) is strictly prohibited during the interview process, unless Airbnb explicitly permits their use. I further attest that"
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

@@ -1,0 +1,237 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:8795/apply/backend/1",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "Backend Engineer – page 1 of 2"
+   },
+   {
+    "action": "127.0.0.1:8795/apply/backend/1",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "name",
+        "tag": "label",
+        "text": "Full name *"
+       },
+       {
+        "id": "name",
+        "name": "name",
+        "required": "",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "tag": "label",
+        "text": "Email *"
+       },
+       {
+        "id": "email",
+        "name": "email",
+        "required": "",
+        "tag": "input",
+        "type": "email"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "pronoun",
+        "tag": "label",
+        "text": "Pronouns *"
+       },
+       {
+        "kids": [
+         {
+          "id": "hireloop-list-6",
+          "tag": "button",
+          "text": "Select an option",
+          "type": "button"
+         },
+         {
+          "kids": [
+           {
+            "role": "option",
+            "tag": "li",
+            "text": "she/her",
+            "unseen": true
+           },
+           {
+            "role": "option",
+            "tag": "li",
+            "text": "he/him",
+            "unseen": true
+           },
+           {
+            "role": "option",
+            "tag": "li",
+            "text": "they/them",
+            "unseen": true
+           },
+           {
+            "role": "option",
+            "tag": "li",
+            "text": "I prefer not to say",
+            "unseen": true
+           }
+          ],
+          "role": "listbox",
+          "tag": "ul",
+          "unseen": true
+         },
+         {
+          "name": "pronoun",
+          "required": "",
+          "tag": "input",
+          "type": "hidden"
+         }
+        ],
+        "tag": "div"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "location",
+        "tag": "label",
+        "text": "Where do you live now? *"
+       },
+       {
+        "autocomplete": "off",
+        "id": "location-search",
+        "placeholder": "Start typing a city",
+        "tag": "input"
+       },
+       {
+        "kids": [
+         {
+          "role": "option",
+          "tag": "li",
+          "text": "Seattle, Washington, United States",
+          "unseen": true
+         },
+         {
+          "role": "option",
+          "tag": "li",
+          "text": "Seattle Center, Washington, United States",
+          "unseen": true
+         },
+         {
+          "role": "option",
+          "tag": "li",
+          "text": "Portland, Oregon, United States",
+          "unseen": true
+         },
+         {
+          "role": "option",
+          "tag": "li",
+          "text": "Austin, Texas, United States",
+          "unseen": true
+         }
+        ],
+        "role": "listbox",
+        "tag": "ul",
+        "unseen": true
+       },
+       {
+        "name": "location",
+        "required": "",
+        "tag": "input",
+        "type": "hidden"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "tag": "legend",
+        "text": "Will you now or in the future need visa sponsorship? *"
+       },
+       {
+        "kids": [
+         {
+          "id": "~",
+          "name": "sponsorship_now",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "Yes"
+       },
+       {
+        "kids": [
+         {
+          "id": "~",
+          "name": "sponsorship_now",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "No"
+       }
+      ],
+      "tag": "fieldset"
+     },
+     {
+      "kids": [
+       {
+        "for": "cv",
+        "tag": "label",
+        "text": "Upload your CV *"
+       },
+       {
+        "id": "cv",
+        "name": "cv",
+        "required": "",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "id": "privacy",
+        "name": "privacy",
+        "required": "",
+        "tag": "input",
+        "type": "checkbox"
+       }
+      ],
+      "tag": "label",
+      "text": "I have read the privacy notice. *"
+     },
+     {
+      "name": "next",
+      "tag": "button",
+      "text": "Next",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

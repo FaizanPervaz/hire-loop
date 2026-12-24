@@ -85,7 +85,7 @@ def test_a_question_without_a_usable_reply_stays_open(page, calls, tmp_path, rep
 def test_what_the_person_does_in_the_browser_counts(page, calls, tmp_path):
     serve(page, BODY)
     person = Person(lambda q: agent.IN_BROWSER if q.field.label.startswith("Favourite") else answers(q),
-                    during=lambda: page.select_option("#q2", "1"))
+                    during=lambda: page.locator("#q2").press("R"))  # a hand, not a script's select_option
     assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
 
 

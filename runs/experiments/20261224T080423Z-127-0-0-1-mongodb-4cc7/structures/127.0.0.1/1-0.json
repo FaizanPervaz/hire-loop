@@ -1,0 +1,539 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:63971/mongodb",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:63971/mongodb",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606681",
+        "id": "question_64606681-label",
+        "tag": "label",
+        "text": "Preferred Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_64606681",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606682",
+        "id": "question_64606682-label",
+        "tag": "label",
+        "text": "Website"
+       },
+       {
+        "id": "question_64606682",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606683",
+        "id": "question_64606683-label",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_64606683",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606684",
+        "id": "question_64606684-label",
+        "tag": "label",
+        "text": "Github"
+       },
+       {
+        "id": "question_64606684",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606685",
+        "id": "question_64606685-label",
+        "tag": "label",
+        "text": "StackExchange"
+       },
+       {
+        "id": "question_64606685",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606686",
+        "id": "question_64606686-label",
+        "tag": "label",
+        "text": "Would you like to stay up to date with MongoDB Culture and Careers content?"
+       },
+       {
+        "aria-labelledby": "question_64606686-label",
+        "autocomplete": "off",
+        "id": "question_64606686",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64606686-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606687",
+        "id": "question_64606687-label",
+        "tag": "label",
+        "text": "How did you learn about this job?"
+       },
+       {
+        "aria-labelledby": "question_64606687-label",
+        "autocomplete": "off",
+        "id": "question_64606687",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64606687-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606688",
+        "id": "question_64606688-label",
+        "tag": "label",
+        "text": "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:"
+       },
+       {
+        "id": "question_64606688",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606689",
+        "id": "question_64606689-label",
+        "tag": "label",
+        "text": "Receive alerts for similar jobs?"
+       },
+       {
+        "aria-labelledby": "question_64606689-label",
+        "autocomplete": "off",
+        "id": "question_64606689",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64606689-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606690",
+        "id": "question_64606690-label",
+        "tag": "label",
+        "text": "Will you now or in the future require employment sponsorship?*"
+       },
+       {
+        "aria-labelledby": "question_64606690-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64606690",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64606690-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64606691",
+        "id": "question_64606691-label",
+        "tag": "label",
+        "text": "Have you ever worked at MongoDB before?*"
+       },
+       {
+        "aria-labelledby": "question_64606691-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64606691",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64606691-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_68102048",
+        "id": "question_68102048-label",
+        "tag": "label",
+        "text": "Are you a current MongoDB employee?"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_68102048-label",
+        "autocomplete": "off",
+        "id": "question_68102048",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_68102048-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "If Yes, please proceed with the internal job board."
+     },
+     {
+      "kids": [
+       {
+        "for": "1653",
+        "id": "1653-label",
+        "tag": "label",
+        "text": "Gender*"
+       },
+       {
+        "aria-labelledby": "1653-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1653",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1653-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1654",
+        "id": "1654-label",
+        "tag": "label",
+        "text": "Gender Identity*"
+       },
+       {
+        "aria-labelledby": "1654-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1654",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1654-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1655",
+        "id": "1655-label",
+        "tag": "label",
+        "text": "Race*"
+       },
+       {
+        "aria-labelledby": "1655-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1655",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1655-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1656",
+        "id": "1656-label",
+        "tag": "label",
+        "text": "Are you Hispanic/Latino?*"
+       },
+       {
+        "aria-labelledby": "1656-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1656",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1656-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1657",
+        "id": "1657-label",
+        "tag": "label",
+        "text": "Veteran Status*"
+       },
+       {
+        "aria-labelledby": "1657-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1657",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1657-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1658",
+        "id": "1658-label",
+        "tag": "label",
+        "text": "Disability Status*"
+       },
+       {
+        "aria-labelledby": "1658-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1658",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1658-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}
