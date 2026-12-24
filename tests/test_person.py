@@ -166,3 +166,14 @@ def test_a_search_box_shows_matches_and_takes_a_number(tmp_path):
     assert p.ask([Question(f, "no answer", False)]) == [Option("University 1")]
     assert asked == ["zzz", "uni"] and "  Nothing matches." in said and "  10. University 9" in said
     assert not any("11." in line for line in said)
+
+
+def test_a_typed_answer_is_saved_for_an_ordinary_question_and_not_for_a_legal_one(tmp_path):
+    """The crash of person.py:91: the list of savable kinds had moved away from under it."""
+    p = person(tmp_path)
+    ordinary, legal = field("Which zorp shift do you like?"), field("Are you legally authorized to zorp?")
+    for question, meaning in ((ordinary, CUSTOM), (legal, Meaning("work_authorized", "US", "now", "positive"))):
+        if p.may_save(question, meaning):
+            p.save(question, "acme", "the early one")
+    again = person(tmp_path)
+    assert again.saved(ordinary, "acme") == "the early one" and again.saved(legal, "acme") is None

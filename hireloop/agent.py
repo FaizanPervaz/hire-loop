@@ -306,7 +306,7 @@ class Run:
                            prompt=json.dumps({"controls": [{"n": n, "name": name} for n, name in enumerate(names)]}))
         except ai.AIError:
             return None
-        return reply["n"]
+        return reply.get("n")
 
     def reach_form(self) -> None:
         """A job page without a form: open it, the way that worked here before if there was one."""
@@ -556,6 +556,12 @@ class Run:
         leading = {o.label: re.match(r"\s*(yes|no)\s*(?:,|\.|$)", o.label, re.I) for o in field.options}
         return {normalise(label, ""): found[1].lower() if found else normalise(label, "")
                 for label, found in leading.items()}
+
+    def is_number_box(self, field) -> bool:
+        try:
+            return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
+        except Exception:
+            return False
 
     def needs_options(self, field) -> bool:
         return field.control in ("select", "combobox", "multiselect", "radio", "checkbox_group")
@@ -1213,6 +1219,15 @@ class Run:
                 why = "no matching option" if answer else "no answer"
                 self.leave_open(field, meaning, f"{why} for required {kind} question")
             return
+        if meaning.meaning == "salary_expectation" and self.is_number_box(field):
+            figure = profiles.salary_number(self.profile.facts.get("salary_range"),
+                                            self.profile.facts.get("salary_single"),
+                                            f"{field.label} {field.help}", job.country)
+            if figure is None:  # currency, period or the person's choice is not certain
+                if field.required:
+                    self.leave_open(field, meaning, "a single salary figure is for you to give")
+                return
+            answer = Answer(figure, figure)
         started = time.monotonic()
         try:
             ok, how, expected, actual = self.fill(field, answer, option)
@@ -1349,7 +1364,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame,
                                   read=agent.labels, earlier_pages=agent.earlier)
-        if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
+        if not (keys or agent.labels or agent.earlier) and not agent.controls.has_form():  # no form at all
             judged = {name: False for name in judged}
         empty = agent.empty_required()
         judged["required_filled"] = judged["required_filled"] and not empty

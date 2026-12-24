@@ -68,6 +68,13 @@ SENSITIVE = re.compile(
     r"|city|sites?|teams?|listed|salary|pay|compensation|rate|wages?|bonus|equity|range)\b)"
     r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
 )
-_SAVABLE = ("custom", "unknown")
-_SEARCHABLE = ("typeahead", "combobox", "multiselect")
-_SHOWN = 10
+
+
+def wording_may_be_saved(label: str, help_text: str = "") -> bool:
+    """Whether a wording is ordinary: nothing about work, law, consent or the person, and it stands alone."""
+    return not (SENSITIVE.search(decode(f"{label}\n{help_text}")) or refers_back(label))
+
+
+def may_be_saved(label: str, help_text: str, meaning: str, kind: str | None) -> bool:
+    """The one rule for keeping a person's typed answer: an ordinary wording of an unlisted or essay question."""
+    return (meaning in ("custom", "unknown") or kind == "essay") and wording_may_be_saved(label, help_text)
