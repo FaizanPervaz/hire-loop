@@ -106,11 +106,11 @@ def test_work_status_keeps_its_times_and_loses_its_hours_and_a_no_stays():
     assert judge("willing_onsite", "Can you come to the office?\nYes, 3 days a week\nNo") == "no"
 
 
-@pytest.mark.parametrize("label,picked", [(NIUM, "No"), ("Can you come in up to 3 days a week?", None)])
+@pytest.mark.parametrize("label,picked", [("Can you be in the office 2 days a week?", "Yes"), (NIUM, "No"), ("Can you come in up to 3 days a week?", None)])
 def test_the_whole_run_never_says_yes_to_more_days_than_the_person_gave(tmp_path, monkeypatch, label, picked):
     """As seen on a public form: read as willing to work on site, the number was never compared."""
     monkeypatch.setattr(agent.ai, "ask", lambda **kw: {"answers": [
-        {"n": q["n"], "meaning": {"meaning": "willing_onsite"}, "options": {"Yes": "yes", "No": "no"}}
+        {"n": q["n"], "meaning": {"meaning": "willing_onsite", "polarity": "positive"}, "options": {"Yes": "yes", "No": "no"}}
         for q in json.loads(kw["prompt"])["questions"]]})
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
     data["facts"] |= FACTS

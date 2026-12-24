@@ -19,7 +19,9 @@ def apply(tmp_path, monkeypatch, meaning, box, facts):
     data["facts"] |= facts
     person = tmp_path / "profile.json"
     person.write_text(json.dumps(data), encoding="utf-8")
-    form = f'<form><label for="s">Zorp</label>{box}<button>Submit application</button></form>'
+    # A box counts as optional only on a form that marks what is required.
+    other = "" if "required" in box else '<label for="o">Other*</label><input id="o" required>'
+    form = f'<form><label for="s">Zorp</label>{box}{other}<button>Submit application</button></form>'
     with open_page() as page:
         page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
         end = agent.run(page, "https://jobs.example.test/apply", cache_dir=tmp_path / "c",
