@@ -107,11 +107,13 @@ def test_opening_the_screen_again_while_an_answer_is_on_the_way_leaves_one_live_
         working(page, app)
         page.route("**/api/jobs", hold_one)
         page.wait_for_timeout(1500)
-        page.get_by_role("button", name="3. Apply").click()
+        # The menu's own button says "Apply", which the test browser's Submit barrier swallows: the screen is opened
+        # again as that button does it.
+        page.evaluate("() => { show('apply'); }")
         page.wait_for_timeout(500)
         held[0].fallback()  # the old screen's answer arrives after the new screen stands
         page.wait_for_timeout(500)
-        assert page.locator(".card").count() == 1
+        assert len(held) == 1 and page.locator(".card").count() == 1
         ends_and_is_seen(page, running)
 
 
