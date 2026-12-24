@@ -339,6 +339,12 @@ function draw(job, card) {
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
       el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}${q.hint ? " " + q.hint : ""}` }));
   });
+  // At the end nothing is asked. What was worked out stands on top, then what is empty and why, then the rest.
+  const worked = done ? job.filled.filter(f => f.check) : [];
+  const plain = done ? job.filled.filter(f => !f.check) : job.filled;
+  const rows = list => el("table", {}, ...list.map(f => el("tr", {}, el("td", { textContent: f.label }),
+    el("td", { textContent: f.value === "True" ? "Ticked" : f.value }))));
+  const blank = done ? (job.blank || []) : [];
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
     job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
@@ -346,16 +352,21 @@ function draw(job, card) {
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
       : done && job.first_unfinished ? el("p", { textContent: "The first application on this site was not finished, so no saving is counted." }) : null,
-    job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
-      el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
-        el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
+    done && job.filled.length + job.open.length ? el("h2", { textContent: `Filled for you: ${job.filled.length} filled, ${worked.length} worked out, ${job.open.length} empty` }) : null,
+    worked.length ? el("div", {}, el("h2", { textContent: "Worked out for you, please read" }),
+      el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(worked)) : null,
+    done && job.open.length ? el("div", {}, el("h2", { textContent: "Left empty" }),
+      el("table", {}, ...job.open.map(q => el("tr", {}, el("td", { textContent: q.label }), el("td", { textContent: q.why }))))) : null,
+    blank.length ? el("details", {}, el("summary", { textContent: `Left blank, not required: ${blank.length}` }),
+      el("p", { textContent: blank.join("; ") })) : null,
+    plain.length ? el("details", {}, el("summary", { textContent: `Filled: ${plain.length}` }), rows(plain)) : null,
     done && job.other_site ? el("div", {}, el("p", { textContent: `The form is on ${job.other_site}, not the site of your link. Your details and your CV would go there. Go on?` }),
       el("button", { class: "primary", textContent: "Yes, go on", onclick: () => api("POST", `jobs/${job.id}/allow`) })) : null,
     ...(done ? job.notes : []).map(note => el("p", {}, el("b", { textContent: note }))),
     done && job.more_pages ? el("p", { textContent: "This form has several pages; there may be more questions after these." }) : null,
-    done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
+    done && open.length ? el("details", {}, el("summary", { textContent: "Add an answer, if you like" }), ...open,
       q_link(job),
-      el("button", { class: "primary", textContent: "Answer and carry on", onclick: async () => {
+      el("button", { class: "primary", textContent: "Save and run again", onclick: async () => {
         const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");

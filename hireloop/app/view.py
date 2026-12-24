@@ -126,7 +126,7 @@ def summary(lines: list[dict]) -> dict:
     """What the screen shows of one run: what it does now, the events, what was filled and what is open."""
     out = {"company": None, "site": None, "host": None, "now": "Opening the page", "state": "working",
            "filled": [], "open": [], "events": [], "saving": None}
-    understood, questions = {}, {}
+    understood, questions, blank = {}, {}, {}
 
     places: list = []  # the box of each entry of out["filled"]
 
@@ -159,6 +159,9 @@ def summary(lines: list[dict]) -> dict:
             out["filled"].append({"label": label, "value": value, "check": detail.get("control") != "file"
                                   and understood.get(line["target"], ("", ""))[1] == "ai"})
             event(line, "filling", f"Filled {label}")
+        elif name == "step" and kind == "answer" and not line.get("ok") and not detail.get("required") \
+                and line.get("method") != "person" and not detail.get("check"):
+            blank[(line["target"], detail.get("occurrence", 0))] = label  # optional, and nothing put in
         elif name == "step" and kind == "fill" and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "could not fill"})
             event(line, "open_question", f"Left for you: {label}")
@@ -201,6 +204,11 @@ def summary(lines: list[dict]) -> dict:
         out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
                             "options": detail.get("options", []), "why": plain_why(why), "keeps": where, "hint": hint,
                             "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
+    # One box stands in one list: what is still open is not also said to be filled, or left blank.
+    for at in [place for place in places if place in questions]:
+        index = places.index(at)
+        del places[index], out["filled"][index]
+    out["blank"] = [text for place, text in blank.items() if place not in questions and place not in places]
     if out["state"] == "open" and not out["open"]:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
     if out["state"] == "could_not" and out["open"] and out["filled"]:
