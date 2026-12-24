@@ -1171,10 +1171,6 @@ class Run:
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
         self.listed.clear()
-        # The person never had the window on the page that comes: it is treated as in any run.
-        self.handed_over = False
-        for places in (self.window_places, self.emptied, self.unsure):
-            places.clear()
         self.next_name = name
         self.page_number += 1
         return True

@@ -1,5 +1,5 @@
 """--assist after the release: a second window does not count the agent's own writing as the person's,
-and a page the person never had the window on is treated as in any run."""
+and a later page still empties nothing (the narrowing was taken out: it lost copies of their own words)."""
 
 from hireloop import agent
 from tests.test_agent import apply, calls, page, serve  # noqa: F401  (fixtures)
@@ -27,18 +27,42 @@ def test_what_the_agent_filled_between_two_windows_is_not_called_the_persons(pag
     assert list(about(groups, "LinkedIn Profile")) == ["FILLED"], groups
 
 
-def test_a_value_of_the_site_on_a_page_the_person_never_had_is_taken_out(page, calls, tmp_path):
-    two = (f'<form><div id="one"><p>Step 1 of 2</p><label for="fn">First Name*</label><input id="fn" required>{ASK}'
-           '<button type="button" id="next">Next</button></div><div id="two" hidden></div></form><template id="t">'
-           '<label for="e">Email*</label><input id="e" required><label for="h">Blorp town</label>'
-           '<input id="h" value="GuessTown"><button>Submit application</button></template><script>'
-           "document.querySelector('#next').addEventListener('click', () => { document.querySelector('#one').hidden = true;"
-           " const t = document.querySelector('#two'); t.append(document.querySelector('#t').content.cloneNode(true));"
-           " t.hidden = false; });</script>")
+def two_pages(second, script=""):
+    return (f'<form><div id="one"><p id="step">Step 1 of 2</p><label for="fn">First Name*</label><input id="fn" required>'
+            f'{ASK}<button type="button" id="next">Next</button></div><div id="two" hidden>'
+            '<button type="button" id="back">Back</button><label for="e">Email*</label><input id="e" required>'
+            f'{second}<button>Submit application</button></div></form><script>'
+            "const show = n => { document.querySelector('#one').hidden = n !== 1;"
+            " document.querySelector('#two').hidden = n !== 2; };"
+            "document.querySelector('#next').addEventListener('click', () => show(2));"
+            f"document.querySelector('#back').addEventListener('click', () => show(1));{script}</script>")
+
+
+def run_two(page, tmp_path, body_, act):
     page.unroute("**/*")
-    page.route("**/*", lambda route: route.fulfill(body=two, content_type="text/html"))
+    page.route("**/*", lambda route: route.fulfill(body=body_, content_type="text/html"))
     end = agent.run(page, "http://127.0.0.1:9/apply", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
-                    profile_path=ROOT / "profiles" / "test.json", person=window(page, lambda p: p.fill("#q9", "tea")))
+                    profile_path=ROOT / "profiles" / "test.json", person=window(page, act))
     steps = [x for x in read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0] if x["event"] == "step"]
-    assert page.input_value("#q9") == "tea" and page.input_value("#h") == "", summary.lines(steps)
-    assert end["outcome"] == "ready", end["reason"]
+    return end, summary.lines(steps)
+
+
+def test_a_page_the_person_turned_to_themselves_and_left_again_keeps_what_stands_there(page, calls, tmp_path):
+    """Condition a: they were on page 2 with the window and came back."""
+    def act(p):
+        p.fill("#q9", "tea")
+        p.click("#next")
+        p.click("#back")
+    end, text = run_two(page, tmp_path, two_pages('<label for="h">Blorp town</label><input id="h" value="GuessTown">'), act)
+    assert page.input_value("#h") == "GuessTown", text
+    assert end["outcome"] == "needs_person" and "Blorp town" in end["reason"], end["reason"]
+
+
+def test_a_copy_of_what_the_person_typed_on_a_later_page_is_not_lost(page, calls, tmp_path):
+    """Condition c: the site copies page 1 into page 2."""
+    body_ = two_pages('<label for="h">Blorp drink</label><input id="h">',
+                      "document.querySelector('#next').addEventListener('click', () => "
+                      "{ document.querySelector('#h').value = document.querySelector('#q9').value.toUpperCase(); });")
+    end, text = run_two(page, tmp_path, body_, lambda p: p.fill("#q9", "tea"))
+    assert page.input_value("#h") == "TEA", text
+    assert end["outcome"] == "needs_person" and "Blorp drink" in end["reason"], end["reason"]
