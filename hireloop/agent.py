@@ -245,6 +245,13 @@ class _OnTheirTurn:
         setattr(self.person, name, value)
 
 
+def one_number(text: str) -> str | None:
+    """The one whole number a person typed, without thousands marks; None for a range, "165k" or no number."""
+    joined = re.sub(r"(?<=\d)[ ,.\u00a0](?=\d{3}(?!\d))", "", text)
+    found = re.findall(r"\d+(?:[.,]\d+)?[a-z]?", joined, re.I)
+    return found[0] if len(found) == 1 and found[0].isdigit() else None
+
+
 def public_address(host: str) -> bool:
     """Whether a host is on the public internet: not this PC, not a private network."""
     if not host or host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
@@ -1337,7 +1344,14 @@ class Run:
                 why = "no matching option" if answer else "no answer"
                 self.leave_open(field, meaning, f"{why} for required {kind} question")
             return
-        if meaning.meaning == "salary_expectation" and self.is_number_box(field):
+        if how == "answer_book" and self.is_number_box(field):  # their own figure, as they gave it
+            figure = one_number(answer.text)
+            if figure is None:
+                if field.required:
+                    self.leave_open(field, meaning, "this box takes one number")
+                return
+            answer = Answer(figure, figure)
+        elif meaning.meaning == "salary_expectation" and self.is_number_box(field):
             figure = profiles.salary_number(self.profile.facts.get("salary_range"),
                                             self.profile.facts.get("salary_single"),
                                             f"{field.label} {field.help}", job.country)

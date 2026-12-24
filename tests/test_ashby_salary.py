@@ -64,3 +64,23 @@ def test_the_resume_autofill_box_is_not_a_field():
           <input type="file" style="position:absolute;width:1px;height:1px;opacity:0"><button>Upload file</button></div></div>
           <div><label class="_required_x" for="cv">CV</label><div><input type="file" id="cv" required></div></div>""")
         assert [f.label for f in read_fields(page, company="Acme")] == ["CV"]
+
+
+@pytest.mark.parametrize("typed,held", [("165000", "165000"), ("165,000", "165000"), ("165 000 GBP", "165000"),
+                                        ("165.000", "165000"), ("150000-180000", ""), ("165k", ""), ("a lot", "")])
+@pytest.mark.parametrize("label", ["Salary Expectations", "How many zorps a year"])
+def test_the_number_the_person_typed_goes_into_a_number_box(tmp_path, label, typed, held):
+    """qa2: the figure typed on the app's card never reached Ashby's box."""
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"] |= {"salary_expectation": YEARLY}
+    data["answer_book"] = {f"{label.casefold()}|acme": typed}
+    person = tmp_path / "profile.json"
+    person.write_text(json.dumps(data), encoding="utf-8")
+    form = (f'<form><label for="s">{label}*</label><p id="h">Please specify in GBP</p>'
+            '<input id="s" type="number" aria-describedby="h" required><button>Submit application</button></form>')
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
+        end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
+                        runs_dir=tmp_path / "r", profile_path=person, no_ai=True)
+        assert page.locator("#s").input_value() == held
+    assert (end["outcome"] == "ready") is bool(held), end["reason"]
