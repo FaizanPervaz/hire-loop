@@ -43,9 +43,11 @@ _COUNT = r"""listed => {
     }
     return own || e.getAttribute('name') || e.tagName.toLowerCase();
   };
+  // A list button in the page's own header, navigation or footer, outside any form: a language switcher.
+  const chrome = e => e.tagName === 'BUTTON' && !!e.closest('header, nav, footer') && !e.closest('form');
   const found = [];
   for (const e of all)
-    if (e.matches(FILLABLE) && !e.disabled && seen(e) && !accounted(e) && !standIn(e)) found.push(name(e));
+    if (e.matches(FILLABLE) && !e.disabled && seen(e) && !accounted(e) && !standIn(e) && !chrome(e)) found.push(name(e));
   // A required mark with nothing listed beside it: a question that is there and was not read.
   for (const tag of all.filter(e => e.matches('label,legend'))) {
     const text = clean(tag.textContent);

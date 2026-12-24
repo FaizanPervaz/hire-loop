@@ -54,3 +54,17 @@ def test_anything_fillable_or_marked_and_unlisted_is_counted(page, html, text):
 def test_a_stand_in_beside_a_listed_control_is_not_a_second_question(page):
     page.set_content((FIXTURES / "menu_dropdown.html").read_text(encoding="utf-8"))
     assert census.unlisted(page, read_fields(page, "tibber")) == []
+
+
+@pytest.mark.parametrize("html,counted", [
+    ('<header><div><button role="combobox" aria-label="Select language">English</button></div></header>', 0),
+    ('<nav><button aria-haspopup="listbox">Deutsch</button></nav>', 0),
+    ('<form><header><button role="combobox">English level</button></header></form>', 1),
+    ('<div><button role="combobox">English level</button></div>', 1),
+    ('<header><input type="text"></header>', 1),
+])
+def test_a_language_switcher_in_the_page_header_is_not_a_question(page, html, counted):
+    from hireloop.census import unlisted
+
+    page.set_content(html)
+    assert len(unlisted(page.main_frame, [])) == counted
