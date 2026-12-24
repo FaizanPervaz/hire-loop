@@ -9,6 +9,7 @@ import pytest
 
 from hireloop import cli, people, shared
 from hireloop.app import home, server
+from hireloop.browser import open_page
 
 LENT_KEYS = {"why|run": "x", "why|*run": "y", "why|host|Acme": "kept"}
 
@@ -305,3 +306,33 @@ def test_a_delete_refused_at_once_is_said_and_the_app_goes_on(door):
     people.shutil.rmtree(folder)
     assert call(door, "/api/everything", "DELETE", {"confirm": "delete"}, person=a)[0] == 409
     assert door.app is not None and not door.gone
+
+
+def test_a_run_of_the_app_has_nobody_at_the_terminal(root, monkeypatch):
+    """qa2: the id stood where the person at the terminal stands, so the first question would have crashed."""
+    (_, (b, _, _)) = two(root)
+    seen = {}
+    monkeypatch.setattr("hireloop.agent.command", lambda args: seen.update(vars(args)) or 0)
+    assert cli.main(["run", "https://x.test/j", "--home", str(root), "--person", b, "--lent"]) == 0
+    assert seen.get("person") is None and seen["person_id"] == b
+
+
+def test_a_person_without_a_folder_is_refused_not_passed_over(monkeypatch):
+    monkeypatch.setattr("hireloop.agent.command", lambda args: pytest.fail("a run started"))
+    assert cli.main(["run", "https://x.test/j", "--person", "p-000000000000"]) == 3
+
+
+def test_on_the_screen_a_person_is_added_and_two_of_one_name_can_be_told_apart(door):
+    with open_page() as page:
+        page.goto(f"{door.url}/#{door.token}")
+        page.get_by_placeholder("Name").fill("Sam")
+        page.get_by_role("button", name="Add a person").click()
+        page.get_by_text("Upload your CV").wait_for()
+    assert door.app is not None
+    people.add(door.root, "Sam")
+    door.app = None  # as after closing and starting again
+    with open_page() as page:
+        page.goto(f"{door.url}/#{door.token}")
+        page.get_by_role("button", name="number 2").wait_for()
+        page.get_by_role("button", name="number 1").click()
+        page.get_by_text("Upload your CV").wait_for()

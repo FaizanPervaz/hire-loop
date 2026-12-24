@@ -122,7 +122,7 @@ def with_job(app, port=0):
     app.app.jobs.add("http://127.0.0.1:{server.server_port}/x")
     return serve(app, port)
 server.serve = with_job
-server.command(argparse.Namespace(home={str(home)!r}, test_person=True, port=0, no_browser=True, person={person!r}))
+server.command(argparse.Namespace(home={str(home)!r}, test_person=True, port=0, no_browser=True, person_id={person!r}))
 """, encoding="utf-8")
     flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
     app = subprocess.Popen([sys.executable, str(script)], cwd=ROOT, stdout=subprocess.PIPE, text=True,

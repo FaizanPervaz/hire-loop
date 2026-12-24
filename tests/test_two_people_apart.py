@@ -73,3 +73,18 @@ def test_nothing_of_the_first_person_reaches_the_second(tmp_path, monkeypatch, c
     if company != "Acme":
         assert "acme" not in of_b.lower()
     assert home.load_profile(second)["id"] == second.name
+
+
+def test_a_failure_of_sharing_is_not_said_as_lost_learning(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    root = people.resolve_root(str(tmp_path / "root"))
+    first = person(root, A)
+
+    def fail(*args, **kwargs):
+        raise OSError("no room")
+
+    monkeypatch.setattr(shared, "publish", fail)
+    lines, _ = apply(root, first, "Acme", monkeypatch)
+    said = json.dumps(view.summary(lines))
+    assert "I could not save" not in said
+    assert any("nothing shared with other people" in x.get("message", "") for x in lines)

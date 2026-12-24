@@ -663,8 +663,8 @@ def command(args) -> int:
         if people.left_behind(root):
             print(f"hireloop app: a profile.json in {root} was saved by an older window after the data was moved. "
                   "It is not used and nothing was deleted.", file=sys.stderr)
-        if getattr(args, "person", None):
-            door.choose(args.person)
+        if getattr(args, "person_id", None):
+            door.choose(args.person_id)
         server = serve(door, args.port)
         address = f"http://127.0.0.1:{server.server_address[1]}/#{door.token}"
         print(f"Open this address (it works only on this PC): {address}", flush=True)
