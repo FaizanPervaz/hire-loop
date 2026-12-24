@@ -3,7 +3,7 @@
 from playwright.sync_api import Error
 
 _FIND = """() => {
-  const refuse = /^(reject|decline|deny|refuse)( all)?( (optional |non-essential )?cookies)?$|^(use |allow |accept )?(only )?(strictly )?(necessary|essential)( cookies)?( only)?$|^continue without accepting$|^(reject|decline) (optional|non-essential).*$/i;
+  const refuse = /^(reject|decline|deny|refuse)( all)?( (optional|unnecessary|non[- ]?(essential|necessary)))?( cookies)?$|^(use |allow |accept )?(only )?(strictly )?(necessary|essential)( cookies)?( only)?$|^continue without accepting$|^(reject|decline) (optional|non-essential).*$/i;
   const close = /^(close|dismiss|×|✕|x)$/i;
   const agrees = /^(accept|agree|allow|ok|got it|i understand|yes)\\b(?!.*(necessary|essential))/i;
   const banners = [...document.querySelectorAll('[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[role=dialog],[role=alertdialog],[aria-label*=cookie i]')]
