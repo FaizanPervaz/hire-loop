@@ -700,7 +700,8 @@ class Run:
     def lookup(self, job: Job, field) -> tuple[Meaning | None, str, str | None, dict]:
         """(meaning, method, cache level, saved options) from the first method the guard accepts."""
         codes = [o.label for o in field.options if o.label.strip().lower() not in ("", "select", "select...")]
-        if len(codes) > 1 and all(re.search(r"\+\d{1,4}\)?\s*$", label) for label in codes):
+        if len(codes) > 1 and all(re.search(r"\+\d{1,4}\)?\s*$", label) or re.search(r"\+\d{1,4}", label) and countries.country(
+                re.sub(r"\(?\+\d{1,4}\)?", " ", label).strip()) for label in codes):  # the code last, or first
             # Every choice ends in a dial code: it is the phone's country, whatever it was read as.
             return Meaning("phone_country"), "rule", None, {}
         marked = self.marked_check(field)  # before the cache and the AI: it is asked of nobody
