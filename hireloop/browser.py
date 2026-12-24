@@ -11,10 +11,16 @@ SUBMIT_BARRIER = """
   const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); };
   // A form of several pages posts itself to go on: only when the button that does it is plainly Next.
+  const goesOn = e => !!e.submitter && onward.test(
+      (e.submitter.getAttribute('aria-label') || e.submitter.innerText || e.submitter.value || '').trim());
+  window.addEventListener('submit', e => { if (!goesOn(e)) stop(e); }, true);
+  // A plain Next may post only from this PC or for a real person. Otherwise the page's own script still runs,
+  // and what it leaves to the browser to send is cancelled here.
   window.addEventListener('submit', e => {
-    const by = e.submitter;
-    if (!by || !onward.test((by.getAttribute('aria-label') || by.innerText || by.value || '').trim())) stop(e);
-  }, true);
+    if (e.defaultPrevented || location.hostname === '127.0.0.1' || window.__hireloopMayPost) return;
+    e.preventDefault();
+    window.__hireloopStoppedPages = (window.__hireloopStoppedPages || 0) + 1;
+  });
   // A button can also send by script, with no submit event: its clicks and keys are cancelled too.
   const sends = /submit|finish|complete|confirm|\\bsend\\b|\\bapply\\b|\\bhand in\\b/i, onward = /^\\s*(next|next step|continue|save and continue|save & continue|proceed)\\s*$/i;
   const submitLike = e => {
