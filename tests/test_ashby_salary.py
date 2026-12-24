@@ -69,8 +69,11 @@ def test_the_resume_autofill_box_is_not_a_field():
 @pytest.mark.parametrize("typed,held", [("165000", "165000"), ("165,000", "165000"), ("165 000 GBP", "165000"),
                                         ("165.000", "165000"), ("150000-180000", ""), ("165k", ""), ("a lot", "")])
 @pytest.mark.parametrize("label", ["Salary Expectations", "How many zorps a year"])
-def test_the_number_the_person_typed_goes_into_a_number_box(tmp_path, label, typed, held):
+def test_the_number_the_person_typed_goes_into_a_number_box(tmp_path, monkeypatch, label, typed, held):
     """qa2: the figure typed on the app's card never reached Ashby's box."""
+    # A label no rule reads is read once, as "unknown": the answer is the person's whatever the label means.
+    monkeypatch.setattr(agent.ai, "ask", lambda **kw: {"answers": [
+        {"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}} for q in json.loads(kw["prompt"])["questions"]]})
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
     data["facts"] |= {"salary_expectation": YEARLY}
     data["answer_book"] = {f"{label.casefold()}|acme": typed}
@@ -81,6 +84,6 @@ def test_the_number_the_person_typed_goes_into_a_number_box(tmp_path, label, typ
     with open_page() as page:
         page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
         end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
-                        runs_dir=tmp_path / "r", profile_path=person, no_ai=True)
+                        runs_dir=tmp_path / "r", profile_path=person)
         assert page.locator("#s").input_value() == held
     assert (end["outcome"] == "ready") is bool(held), end["reason"]
