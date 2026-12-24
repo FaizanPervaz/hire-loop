@@ -211,7 +211,8 @@ class App:
         """What the card says about sending this one."""
         earlier = job.get("earlier") or []
         differs = []
-        if job.get("send") and earlier and shown["state"] not in ("waiting", "working"):
+        filled_again = any(x.get("event") == "run_end" for x in self.jobs.lines(job))  # then the window opens
+        if job.get("send") and earlier and filled_again:
             was = {f["label"]: f["value"] for f in earlier[-1]["filled"]}
             now = {f["label"]: f["value"] for f in shown["filled"]}
             differs = [label for label in dict.fromkeys([*was, *now]) if was.get(label) != now.get(label)]

@@ -272,7 +272,8 @@ function draw(job, card) {
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
-    done ? el("p", { textContent: `${reached(job.contact)}${job.contact === "none" ? "" : " Check the picture, then apply on the site yourself."}` }) : null,
+    job.send.window ? el("div", {}, ...job.notes.map(note => el("p", {}, el("b", { textContent: note })))) : null,
+    done && !job.send.said && !job.send.before ? el("p", { textContent: `${reached(job.contact)}${job.contact === "none" ? "" : " Check the picture, then apply on the site yourself."}` }) : null,
     done ? sendPart(job) : null,
     job.send.window ? el("p", {}, el("b", { textContent: "The window opens when the form is filled. Check it there and press the button yourself; close the window when you are done." })) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,

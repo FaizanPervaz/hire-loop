@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from hireloop import handover, store
+from hireloop import agent, handover, store
 from hireloop.browser import SUBMIT_BARRIER, open_page, send_barrier
 from hireloop.controls import Controls, SubmitRefused
 
@@ -57,7 +57,7 @@ def window(site, tmp_path, act):
     token = handover.new_token()
     with open_page(barrier=send_barrier(token)) as page:
         page.goto(site["url"])
-        return handover.hand_over(page, site["url"], token, handover.Record(tmp_path, "r1"), at_window=act)
+        return handover.hand_over(page, token, handover.Record(tmp_path, "r1"), lambda url: True, at_window=act)
 
 
 def mouse(page):
@@ -164,3 +164,99 @@ def test_what_was_sent_is_kept_and_whose_word_it_is(tmp_path):
     assert key == handover.job_key("https://a.test/jobs/1/") and store.sent(database, key) is None
     store.mark_sent(database, key, "sent", "you")
     assert store.sent(database, key)["said_by"] == "you"
+
+
+def fetching(then="document.body.innerHTML = await answer.text()"):
+    """A form sent by script, as most portals do: no page is left, no submit is made."""
+    return form(script="document.forms[0].onsubmit = async e => { e.preventDefault(); "
+                       "const answer = await fetch('/posted', {method: 'POST', body: 'x'}); " + then + " }")
+
+
+def test_a_form_sent_by_script_is_seen(site, tmp_path):
+    site["page"] = fetching()
+    assert window(site, tmp_path, mouse) == handover.SENT and site["posts"] == 1
+
+
+def test_a_double_click_on_a_script_form_sends_once(site, tmp_path):
+    site["page"] = fetching()
+    window(site, tmp_path, lambda p: (p.locator("#go").dblclick(), p.wait_for_timeout(1500)))
+    assert site["posts"] == 1
+
+
+def test_a_script_form_that_was_refused_can_be_sent_again(site, tmp_path):
+    site["page"], site["status"] = fetching(then="0"), 422
+    said = window(site, tmp_path, lambda p: (mouse(p), p.wait_for_timeout(2500), mouse(p)))
+    assert site["posts"] == 2 and said == handover.CANNOT_TELL
+
+
+def test_a_window_closed_before_the_answer_is_cannot_tell(site, tmp_path):
+    """The request left; what became of it nobody saw. "not sent" here would send a person twice."""
+    site["page"] = fetching()
+
+    def act(page):
+        page.route("**/posted", lambda route: None)  # never answered
+        page.locator("#go").click()
+        page.wait_for_timeout(500)
+
+    assert window(site, tmp_path, act) == handover.CANNOT_TELL
+
+
+def test_a_form_inside_a_frame(site, tmp_path):
+    token = handover.new_token()
+    with open_page(barrier=send_barrier(token)) as page:
+        page.route("**/outer", lambda r: r.fulfill(body='<iframe src="/f" width="600" height="400"></iframe>',
+                                                   content_type="text/html"))
+        page.goto(site["url"].replace("/f", "/outer"))
+        page.frames[1].wait_for_selector("#go")
+
+        def act(shown):
+            shown.frames[1].locator("#go").click()
+            shown.wait_for_timeout(2000)
+
+        assert handover.hand_over(page, token, handover.Record(tmp_path, "r1"), lambda url: True,
+                                  at_window=act) == handover.SENT
+
+
+def test_a_form_at_an_address_that_may_not_be_armed_gets_no_button(site, tmp_path):
+    token = handover.new_token()
+    with open_page(barrier=send_barrier(token)) as page:
+        page.goto(site["url"])
+        said = handover.hand_over(page, token, handover.Record(tmp_path, "r1"), lambda url: False, at_window=mouse)
+    assert said == handover.NOT_SENT and site["posts"] == 0
+
+
+@pytest.mark.parametrize("reason", ["stopped by the person (Ctrl+C)", "you closed the window"])
+def test_a_run_the_person_stopped_opens_no_window(reason):
+    assert not handover.may_open_window("needs_person", reason)
+
+
+def test_two_jobs_on_one_page_of_a_system_are_two_jobs():
+    first = handover.job_key("https://boards.greenhouse.io/embed/job_app?for=acme&token=1")
+    assert first != handover.job_key("https://boards.greenhouse.io/embed/job_app?for=acme&token=2")
+    assert handover.job_key("https://a.test/j?gh_jid=7&utm_source=x") == handover.job_key("https://a.test/j?gh_jid=7")
+
+
+def test_a_later_doubt_never_takes_sent_back_and_nothing_pressed_leaves_no_mark(tmp_path):
+    database = tmp_path / "h.db"
+    store.mark_sent(database, "a", "cannot tell", "seen")  # written before the button can send
+    store.restore_sent(database, "a", None)
+    assert store.sent(database, "a") is None
+    store.mark_sent(database, "a", "sent", "seen")
+    store.mark_sent(database, "a", "cannot tell", "seen")
+    assert store.sent(database, "a")["state"] == "sent"
+
+
+def test_the_record_of_a_killed_window_stays(tmp_path, monkeypatch):
+    """H15: what stands in the database before arming is what a killed app finds again."""
+    from types import SimpleNamespace
+
+    def killed(*args, **kwargs):
+        raise SystemExit
+
+    monkeypatch.setattr(handover, "hand_over", killed)
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "r1.jsonl").write_text("", encoding="utf-8")
+    args = SimpleNamespace(home=str(tmp_path), url="http://127.0.0.1:1/j", runs=str(tmp_path / "runs"), profile="p")
+    with pytest.raises(SystemExit):
+        agent.send_from(None, args, {"run_id": "r1"}, "t", True)
+    assert store.sent(tmp_path / "hireloop.db", handover.job_key(args.url))["state"] == "cannot tell"

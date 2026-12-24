@@ -6,11 +6,12 @@ barrier lets a sending through only after a real hand (``browser.send_barrier``)
 """
 
 import json
+import re
 import secrets
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 
@@ -28,10 +29,14 @@ _LOCAL = ("127.0.0.1", "localhost")
 _STILL_A_FORM = "input[type=email], input[type=file], textarea, input[type=submit], button[type=submit]"
 
 
+_TRACKING = re.compile(r"utm_.*|src|source|ref|referrer|gh_src|lever-source|trk", re.I)
+
+
 def job_key(url: str) -> str:
-    """One application: the address without its query or fragment."""
+    """One application: the address with only tracking parameters removed (``?gh_jid=`` and tokens stay)."""
     parts = urlsplit(url)
-    return f"{parts.hostname}{parts.path.rstrip('/')}"
+    kept = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if not _TRACKING.fullmatch(k))
+    return f"{parts.hostname}{parts.path.rstrip('/')}" + (f"?{urlencode(kept)}" if kept else "")
 
 
 def may_release(url: str, profile_path, private: bool) -> bool:
@@ -81,7 +86,8 @@ class Record:
 def may_open_window(outcome: str, reason: str | None) -> bool:
     """A restriction, a check or a form that was not filled: no window (H5)."""
     reason = reason or ""
-    if any(word in reason for word in ("restriction", "captcha", "account wall")):
+    if any(word in reason for word in ("restriction", "captcha", "account wall", "stopped by the person",
+                                       "you closed the window")):
         return False
     return outcome != "failed" or reason.startswith(("checks failed", "lost after filling"))
 
@@ -89,11 +95,17 @@ def may_open_window(outcome: str, reason: str | None) -> bool:
 class Ear:
     """What can be heard after the hand-over. It never reads a body and keeps no address (H14)."""
 
-    def __init__(self, host: str, site_type: str | None = None):
-        self.hosts = (host, *SYSTEM_HOSTS.get(site_type or "", ()))
+    def __init__(self, hosts=(), site_type: str | None = None):
+        self.hosts = (*hosts, *SYSTEM_HOSTS.get(site_type or "", ()))
         self.hands, self.sends = 0, 0
-        self.after_hand: list[tuple[str, str, int]] = []  # (method, host, status) of what left after a hand
+        self.left = 0  # requests that carry something, after a hand
+        self.waiting = 0  # of those to the form's own hosts, not yet answered
+        self.answers: list[tuple[str, int]] = []  # (host, status) from the form's own hosts, after a hand
         self.navigated = False
+
+    def own(self, url: str) -> bool:
+        host = urlsplit(url).hostname or ""
+        return any(host == own or host.endswith("." + own) for own in self.hosts)
 
     def hand(self, what: str) -> None:
         if what == "sending":
@@ -101,23 +113,34 @@ class Ear:
         else:
             self.hands += 1
 
-    def heard(self, method: str, url: str, status: int, navigation: bool) -> None:
+    def leaves(self, method: str, url: str, navigation: bool) -> None:
         if method in ("GET", "HEAD", "OPTIONS"):
             return
         self.navigated = self.navigated or navigation
         if self.hands:
-            self.after_hand.append((method, urlsplit(url).hostname or "", status))
+            self.left += 1
+            self.waiting += self.own(url)
+
+    def heard(self, method: str, url: str, status: int | None) -> None:
+        """``status`` None: it failed on the way, which says nothing about whether it arrived."""
+        if method in ("GET", "HEAD", "OPTIONS") or not self.hands or not self.own(url):
+            return
+        self.waiting = max(0, self.waiting - 1)
+        if status is not None:
+            self.answers.append((urlsplit(url).hostname, status))
 
     def answered(self) -> bool:
         """Whether the form's host or its system took something sent after a hand."""
-        return any(status < 400 and any(host == own or host.endswith("." + own) for own in self.hosts)
-                   for _, host, status in self.after_hand)
+        return any(status < 400 for _, status in self.answers)
 
     def state(self, confirmed: bool) -> str:
-        """``confirmed``: the form is gone and the page says so in words this knows."""
+        """``confirmed``: the form is gone and the page says so in words this knows.
+
+        "not sent" only when nothing at all left after a hand: a request still out is "cannot tell".
+        """
         if self.answered() and confirmed:
             return SENT
-        if not self.after_hand and not self.sends and not self.navigated:
+        if not self.left and not self.sends and not self.navigated:
             return NOT_SENT
         return CANNOT_TELL
 
@@ -134,52 +157,91 @@ def confirmed(page) -> bool:
         return False
 
 
-def _in_every_frame(page, script: str, argument=None) -> None:
+def _in_every_frame(page, script: str) -> None:
     for frame in page.frames:
         try:
-            frame.evaluate(script, argument)
+            frame.evaluate(script)
         except PlaywrightError:  # a frame that is gone holds no button
             pass
 
 
-def hand_over(page, url: str, token: str, log, site_type: str | None = None, at_window=None) -> str:
+def form_frames(page) -> list:
+    """The frames that hold the form now."""
+    found = []
+    for frame in page.frames:
+        try:
+            if frame.locator(_STILL_A_FORM).count():
+                found.append(frame)
+        except PlaywrightError:
+            pass
+    return found
+
+
+def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_window=None) -> str:
     """Shut our own hand, open the button to the person's, and listen until they close the window.
 
-    ``at_window`` stands for the person in tests: it gets the page, and the call returns after it.
+    ``allowed(url)`` says whether a document at that address may be armed (``may_release``); it is asked for
+    every document, new ones too. ``at_window`` stands for the person in tests: it gets the page, and the
+    call returns after it.
     """
     Controls(page).shut()
-    ear = Ear(urlsplit(url).hostname or "", site_type)
+    frames = form_frames(page)
+    if not frames or not all(allowed(frame.url) for frame in frames):
+        log.write(state="no window")
+        return NOT_SENT
+    ear = Ear({urlsplit(frame.url).hostname or "" for frame in frames}, site_type)
     context = page.context
 
-    def on_response(response):
-        request = response.request
+    def told(method, url, status):
+        ear.heard(method, url, status)
+        if method not in ("GET", "HEAD", "OPTIONS"):
+            log.write(state="answered" if status else "failed on the way", method=method,
+                      host=urlsplit(url).hostname, status=status)
+
+    def on_request(request):
         if request.resource_type in ("document", "xhr", "fetch"):
-            ear.heard(request.method, request.url, response.status, request.is_navigation_request())
-            if request.method not in ("GET", "HEAD", "OPTIONS"):
-                log.write(state="answered", method=request.method,
-                          host=urlsplit(request.url).hostname, status=response.status)
+            ear.leaves(request.method, request.url, request.is_navigation_request())
+
+    def arm_all():
+        for frame in page.frames:
+            if urlsplit(frame.url).hostname and allowed(frame.url):
+                try:
+                    frame.evaluate("t => { if (window.__hireloopArm) window.__hireloopArm(t) }", token)
+                except PlaywrightError:  # a frame that is gone holds no button
+                    pass
 
     context.expose_binding("__hireloopHand", lambda source, what: ear.hand(what))
-    context.on("response", on_response)
-    arm = "t => { if (window.__hireloopArm) window.__hireloopArm(t) }"
-    page.on("domcontentloaded", lambda _: _in_every_frame(page, arm, token))  # a next page of the form
-    _in_every_frame(page, arm, token)
+    context.on("request", on_request)
+    context.on("response", lambda response: told(response.request.method, response.request.url, response.status))
+    context.on("requestfailed", lambda request: told(request.method, request.url, None))
+    page.on("domcontentloaded", lambda _: arm_all())  # a next page of the form
     log.write(state="handed over")
+    arm_all()
     said, heard, done = NOT_SENT, 0, False
+
+    def look():
+        nonlocal heard, done
+        if done:
+            return
+        if ear.waiting:  # a send is out: nothing more is pressed until it is answered (H10)
+            _in_every_frame(page, "() => window.__hireloopPending && window.__hireloopPending()")
+            return
+        done = ear.answered() and confirmed(page)  # looked at again and again: a page may say it late
+        if done:
+            _in_every_frame(page, "() => window.__hireloopShut && window.__hireloopShut()")
+        elif len(ear.answers) != heard:  # answered, the form still there: the person may correct and press
+            heard = len(ear.answers)
+            page.wait_for_timeout(1500)
+            if not (ear.answered() and confirmed(page)):
+                arm_all()
+
     try:
         if at_window:
             at_window(page)
         until = time.monotonic() + (0 if at_window else WAIT_S)
         while True:
-            page.wait_for_timeout(500)
-            if not done and len(ear.after_hand) != heard:
-                heard = len(ear.after_hand)
-                page.wait_for_timeout(1500)
-                done = ear.answered() and confirmed(page)
-                if done:
-                    _in_every_frame(page, "() => window.__hireloopShut && window.__hireloopShut()")
-                else:  # the form is still there: the person may correct it and press again (H10)
-                    _in_every_frame(page, arm, token)
+            page.wait_for_timeout(300)
+            look()
             said = ear.state(done)
             if time.monotonic() >= until or page.is_closed():
                 break

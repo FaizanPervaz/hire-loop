@@ -8,6 +8,8 @@
 
 **4. Paste a job link.** Copy the link of a job application and paste it into the app. On a site you have used before, the app may first ask for details that site wanted and you have not given; answer what you can, or choose "Fill without these". Watch it work. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. The app has no Submit button and no window to press it in: its browser goes offline and closes when it has finished. You get a picture of the filled form. Look at it before you trust it. The card also says whether your CV is in. To apply, go to the job site yourself and enter the answers there. If a site says it has restricted access, the app stops and does not try again by itself; wait before you try, or apply on the site.
 
+**5. Send it, if you want.** The app never presses Submit. If you want, it opens the filled form and you press it yourself. "Open to send it yourself" fills the form again, so the site gets your CV a second time.
+
 **5. A second link.** Paste another link. A job site the app has seen before is filled faster.
 
 **Before an update.** Close the app and copy the folder named below. The app does not make a copy by itself.

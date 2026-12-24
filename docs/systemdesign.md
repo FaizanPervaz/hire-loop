@@ -502,7 +502,7 @@ An address refused once stays refused when the agent's turn comes back, or a pag
 
 ## 14. The app
 
-`python -m hireloop app` starts a small web server on this PC and opens the browser. Four screens: your CV, your details, apply, results. While an application runs, nothing is asked. Submit is never pressed, and nothing can be sent from the agent's browser.
+`python -m hireloop app` starts a small web server on this PC and opens the browser. Four screens: your CV, your details, apply, results. While an application runs, nothing is asked. The app never presses Submit. If you want, it opens the filled form and you press it yourself. Nothing can be sent from a browser the agent fills in, except the one window the person asked for (section 9).
 
 ```
 hireloop/app/server.py   routes and safety; standard library only

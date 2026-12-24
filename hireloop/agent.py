@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import handover, pages, prepared
+from hireloop import handover, pages, prepared, store
 from hireloop.restricted import restriction
 from hireloop.browser import open_page, send_barrier
 from hireloop.places import is_address, same_address, same_place
@@ -2130,6 +2130,25 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     return end | {"given": dict(agent.given) if agent else {}}
 
 
+def send_from(page, args, end: dict, token: str, private: bool, stand_in=None) -> None:
+    """The hand-over of one filled form, with what is known about it kept also if this process is killed."""
+    database = Path(args.home) / "hireloop.db" if getattr(args, "home", None) else None
+    key = handover.job_key(args.url)
+    lines = read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
+    start = next((x for x in lines if x.get("event") == "run_start"), {})
+    before = store.sent(database, key) if database else None
+    if database:  # written before the button can send: a killed app must not forget that it may have (H15)
+        store.mark_sent(database, key, handover.CANNOT_TELL, "seen")
+    state = handover.hand_over(page, token, handover.Record(args.runs, end["run_id"]),
+                               lambda url: handover.may_release(url, args.profile, private),
+                               (start.get("job") or {}).get("site_type"), stand_in)
+    if database and state == handover.NOT_SENT:
+        store.restore_sent(database, key, before)
+    elif database:
+        store.mark_sent(database, key, state, "seen")
+    print(state)
+
+
 def command(args) -> int:
     """`hireloop run <url>`: exit 0 ready, 1 failed, 2 needs a person."""
     assist = getattr(args, "assist", False)
@@ -2143,7 +2162,8 @@ def command(args) -> int:
             return 2
         token, person = handover.new_token(), handover.Nobody()
         barrier = {"barrier": send_barrier(token)}
-    with open_page(headed=args.headed or assist or send, **barrier) as page:
+    stand_in = getattr(args, "at_window", None)  # tests only: stands for the person, so no window is shown
+    with open_page(headed=args.headed or assist or send and not stand_in, **barrier) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai or send, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
@@ -2154,9 +2174,7 @@ def command(args) -> int:
         print(counter_text(end, end["duration_ms"] / 1000))
         # A restriction, a check or a form that could not be filled: no window (H5).
         if send and handover.may_open_window(end["outcome"], end["reason"]):
-            record = handover.Record(args.runs, end["run_id"])
-            state = handover.hand_over(page, args.url, token, record, job_of(args.url).site_type)
-            print(state)
+            send_from(page, args, end, token, private, stand_in)
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
             page.context.set_offline(True)  # for good: the test profile's application can never leave
             steps = [line for line in read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]

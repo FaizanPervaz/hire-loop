@@ -79,8 +79,21 @@ def sent(database: Path | str, job: str) -> dict | None:
 def mark_sent(database: Path | str, job: str, state: str, said_by: str) -> None:
     """``said_by`` is "seen" or "you": the person's word is never recorded as seen."""
     at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    before = sent(database, job)
+    if before and before["state"] == "sent" and state != "sent":  # a later doubt never takes it back
+        return
     with closing(open_db(database)) as db, db:
         db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?)", (job, state, at, said_by))
+
+
+def restore_sent(database: Path | str, job: str, before: dict | None) -> None:
+    """Put back what was known before a window in which nothing was pressed."""
+    with closing(open_db(database)) as db, db:
+        if before is None:
+            db.execute("DELETE FROM sends WHERE job = ?", (job,))
+        else:
+            db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?)",
+                       (job, before["state"], before["at"], before["said_by"]))
 
 
 def record(database: Path | str, log_path: Path | str) -> None:

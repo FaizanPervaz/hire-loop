@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from hireloop import handover, store
+from hireloop import store
 from hireloop.app import child, home, view
 from hireloop.profile import LENT
 from hireloop.runlog import read_run
@@ -182,11 +182,6 @@ class Jobs:
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
-        if job.get("send"):
-            state = self.sending(job)
-            if state in (handover.SENT, handover.CANNOT_TELL, "handed over", "answered"):  # killed under way too
-                state = state if state == handover.SENT else handover.CANNOT_TELL
-                store.mark_sent(self.folder / "hireloop.db", handover.job_key(job["link"]), state, "seen")
         if job["stop"]:
             job["state"] = "stopped"
         elif job["run_id"] is None:

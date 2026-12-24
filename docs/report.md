@@ -16,7 +16,7 @@
 | Seconds, waiting for the person left out | [P1] | [P1] | [P2] | [C] |
 | Wrong answers, all jobs | [P1] | [P1] | [P2] | [C] |
 
-*Completed* means: every required field filled and read back, the CV in, no visible error, the last page reached, Submit found and **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A saving is given only where both jobs were completed.
+*Completed* means: every required field filled and read back, the CV in, no visible error, the last page reached, Submit found and **not pressed** by the agent. Some errors only appear after Submit, so completed does not mean accepted. A saving is given only where both jobs were completed.
 
 **Trials, not results.** While building, we ran 17 such pairs through the app at four companies on Workable, Lever, Ashby and Greenhouse. First jobs used 1,588 to 3,614 tokens. In all 17 the second job made no AI call. Both jobs were completed in 8 of the 17, with 0 to 10 answers by the test person for each job. We had tuned on these companies and repeated some until they worked, so this shows what is possible, not how often. **Completed does not mean correct:** in all 5 Lever pairs both jobs held the same wrong answer, among them 3 of the 8 completed pairs. "We require at least 3 days in the office, are you able to adhere to this?" was answered Yes, although the test person comes in at most 2 days a week. The agent did not compare the number in the question with the person's limit, and our testers overlooked it at first. At a second company we made 4 trials, at two companies, and completed none.
 
@@ -147,7 +147,7 @@ Our agent had one wrong answer in the first, none in the second. *(`experiments/
 - **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 12 jobs.
 - **It will not always succeed.** CAPTCHAs, sign-ups and e-mail codes are never bypassed.
 - **We tested too often.** On the day of building, one job system, SmartRecruiters, restricted our network for unusual, automated activity. We stopped at once, did not try to get round it, left the system out, and set a limit for all others: at most 10 page loads per system and day. We also found that part of our automatic tests had reached Greenhouse's public job board, mostly asking for boards that do not exist, and closed that. The counted runs were cut from 72 to 33, mostly for this reason: they show what happens, not how often it happens everywhere.
-- **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit.
+- **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit. The app never presses Submit. If you want, it opens the filled form and you press it yourself.
 - **Links nobody prepared for:** [G].
 - **Where the jobs came from:** by a rule fixed beforehand, from companies nobody had tuned on, not at random from LinkedIn. None was swapped for an easier one.
 - **How it was tested:** by AI agents acting as testers, on one Windows PC. The person who answered was a script with answers written beforehand.

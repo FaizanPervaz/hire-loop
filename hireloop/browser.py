@@ -32,6 +32,7 @@ SUBMIT_BARRIER = """
     }});
     document.addEventListener('DOMContentLoaded', () => { if (!armed && window === window.top) say('Still filling, please wait.'); });
     Object.defineProperty(window, '__hireloopShut', {value: () => { shut = true; }});  // it can only tighten
+    Object.defineProperty(window, '__hireloopPending', {value: () => { pending = Date.now(); }});  // likewise
     window.addEventListener('keydown', e => { if (e.isTrusted) lastKey = {key: e.key, on: e.composedPath()[0], at: Date.now()}; }, true);
   }
   const recentKey = () => lastKey && Date.now() - lastKey.at < 1000 ? lastKey : null;
@@ -98,8 +99,9 @@ SUBMIT_BARRIER = """
   window.addEventListener('click', e => {
     const el = e.composedPath().find(onButton);
     if (armed && el && e.isTrusted) {
-      if (open() && isHand(e, el)) { lastHand = Date.now(); tell('hand'); return; }
-      if (submitLike(e)) { stop(e); if (open()) say('Press the button to send.'); return; }
+      if (!open() || e.detail > 1) { stop(e); return; }  // a double click sends once; after "sent", nothing
+      if (isHand(e, el)) { lastHand = Date.now(); tell('hand'); return; }
+      if (submitLike(e)) { stop(e); say('Press the button to send.'); return; }
     }
     if (submitLike(e) && !opens(e)) stop(e);
   }, true);
