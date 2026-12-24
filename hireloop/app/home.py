@@ -150,7 +150,8 @@ def missing(profile: dict) -> list[str]:
             wanted += [entry.path.replace("{country}", country) for country in countries]
         elif entry.path != "facts.resume":
             wanted.append(entry.path)
-    return [path for path in wanted if path not in have]
+    # A company list the person confirmed complete is answered, also when it is empty.
+    return [path for path in wanted if path not in have and have.get(f"{path}_complete") is not True]
 
 
 def delete_everything(folder: Path) -> None:

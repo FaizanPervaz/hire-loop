@@ -213,3 +213,9 @@ def test_a_real_profile_is_refused_inside_a_coding_session(tmp_path, monkeypatch
     monkeypatch.setenv("CLAUDECODE", "1")
     with pytest.raises(ValueError):
         profile.load_real(path)
+
+
+def test_an_empty_company_list_confirmed_complete_is_answered():
+    profile = home.apply(home.new_profile(True), {"facts.prior_employers_complete": True})
+    wanted = home.missing(profile)
+    assert "facts.prior_employers" not in wanted and "facts.interviewed_companies" in wanted
