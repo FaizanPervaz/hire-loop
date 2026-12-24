@@ -2514,8 +2514,8 @@ class Run:
                 elif kind in ("unknown", "open") and not answer and LEGAL_OR_PERSONAL.search(decode("\n".join(
                         [field.label, field.help, *(o.label for o in field.options)]))):
                     why = "sensitive question"  # read or not understood, it is never "not in your profile"
-                elif kind == "unknown" and not answer:
-                    why = "not understood"  # nor is one nobody understood: the profile was never looked at
+                elif kind in ("unknown", "open") and not answer:
+                    why = "not answered"  # nor one the work-out call could not answer from the CV
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
                     # The true reason, in arch's words: it is the page that does not say, or the countries differ.
                     silent = [code for code in job.countries if self.profile.status_in(code) is None]

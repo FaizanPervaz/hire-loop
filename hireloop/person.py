@@ -32,7 +32,7 @@ def _wording_may_be_saved(field: Field) -> bool:
 _PLAIN_WHY = (
     ("question not read", "I did not read this question, so please answer it yourself"),
     ("sensitive question", "This may be a legal or personal question, so I leave it to you"),
-    ("not understood", "I was not sure what this asks"),
+    ("not answered", "I could not answer this from your CV and your details"),
     ("work-status", "This is about your right to work, so please answer it yourself"),
     ("required legal", "This is a legal question, so only you can answer"),
     ("required consent", "This asks for your agreement, so only you can give it"),
