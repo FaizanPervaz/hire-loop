@@ -74,9 +74,8 @@ BY_PAGE = {
     "style": "document.head.append(Object.assign(document.createElement('link'), {{rel: 'stylesheet', href: '{t}/style'}}))",
     "font": "new FontFace('x', 'url({t}/font)').load().catch(() => 0)",
     "frame": "document.body.append(Object.assign(document.createElement('iframe'), {{src: '{t}/frame'}}))",
-    "form": "(() => {{ const f = document.createElement('form'); f.action = '{t}/form'; f.target = '_blank';"
-            " document.body.append(f); const b = document.createElement('button'); b.textContent = 'Next'; f.append(b);"
-            " HTMLFormElement.prototype.submit.call(f); }})()",
+    "link": "(() => {{ const a = document.createElement('a'); a.href = '{t}/link'; a.target = '_blank';"
+            " document.body.append(a); a.click(); }})()",
     "socket": "new WebSocket('{t}/socket'.replace('http', 'ws'))",
     "worker": "new Worker(URL.createObjectURL(new Blob([\"fetch('{t}/worker', {{mode: 'no-cors'}})\"])))",
 }
