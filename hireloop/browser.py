@@ -11,7 +11,7 @@ SUBMIT_BARRIER = """
   const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); };
   // A form of several pages posts itself to go on: only when the button that does it is plainly Next.
-  const goesOn = e => !!e.submitter && onward.test(
+  const goesOn = e => !!window.__hireloopGo && !!e.submitter && onward.test(
       (e.submitter.getAttribute('aria-label') || e.submitter.innerText || e.submitter.value || '').trim());
   window.addEventListener('submit', e => { if (!goesOn(e)) stop(e); }, true);
   // A plain Next may post only from this PC or for a real person. Otherwise the page's own script still runs,

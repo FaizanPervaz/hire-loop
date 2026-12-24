@@ -19,7 +19,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary, portal, skills
 from hireloop import pages
 from hireloop.browser import open_page
-from hireloop.controls import ControlError, Controls
+from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
 from hireloop.text import SENSITIVE, decode, normalise, refers_back
@@ -759,7 +759,9 @@ class Run:
             moved = [f.key for f in self.read(job)] not in (before, [])
         except Stop:
             raise
-        except Exception as failure:  # a refused or broken button is where the form ends for us
+        except SubmitRefused as why:  # unclear: stop and show the page
+            raise Stop("needs_person", f"Next not pressed on page {self.page_number + 1}: {why}"[:300]) from why
+        except Exception as failure:  # a broken button is where the form ends for us
             self.log.write("error", message=f"next: {type(failure).__name__}")
             return False
         detail = {"posted": sent[0], "page": self.page_number + 1} if sent else {}
