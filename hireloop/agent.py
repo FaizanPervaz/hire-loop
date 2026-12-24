@@ -148,6 +148,27 @@ NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the firs
 _PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|ctc)\b|\bpay (?:expect\w*|desired|range|rate)\b"
                   r"|\b(?:expect\w*|desired) pay\b|\bpay\b.{0,30}\bexpect")
 _PAY_ALONE = re.compile(r"(?i)\bpay\b")  # in a long text "pay attention" or a product's name is no question of money
+TRUTH_YOURS = "This confirms that your answers are true. Some were written or worked out for you: read them, then tick it yourself."
+TRUTH_LATER = "This confirms that your answers are true. Another page follows: read them all, then tick it yourself."
+# A box that certifies what was given; and one that says the person wrote it themselves, which is never ticked.
+_CERTIFIES = re.compile(r"\b(?:certify|confirm|declare|attest)\b.{0,200}\b(?:true|truthful|accurate|correct)\b"
+                        r"|\b(?:information|answers|statements)\b.{0,80}\b(?:is|are)\b.{0,30}\b(?:true|truthful|accurate|correct)\b",
+                        re.I | re.S)
+_OWN_WORK = re.compile(r"\bwithout\b.{0,30}\b(?:ai|artificial intelligence|assistance)\b"
+                       r"|\b(?:written|wrote|authored|completed)\b.{0,30}\b(?:by me|myself)\b|\bmy own words\b", re.I | re.S)
+# A "no" to the sentence the person answered says nothing about a question that asks more than the sentence.
+_ASKS_MORE = {"noncompete": re.compile(r"\bnon.?solicit|\bconfidential|restrictive covenant|\brestriction"
+                                       r"|\b(?:other|another|any) (?:\w+ )?agreement|\bemployment agreement", re.I)}
+def certifies(label: str) -> bool:
+    return bool(_CERTIFIES.search(label))
+
+
+def own_work_box(label: str, control: str, meaning: str) -> bool:
+    """A box that ticks or certifies that the person did the work alone; never a plain question about them."""
+    confirms = control == "checkbox" or meanings.KINDS.get(meaning) == "consent" or certifies(label)
+    return meaning not in WORK_STATUS and confirms and bool(_OWN_WORK.search(label))
+
+
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -506,6 +527,8 @@ class Run:
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         self.not_taken: Path | None = None  # how often a site refused a saved answer: marks only, never words
         self.from_book: set = set()  # places answered from a saved answer in this run
+        self.written_count = 0  # boxes written or worked out for the person in this run
+        self.truth_boxes: list = []  # (field, answer, option) of boxes that certify: ticked last, or never
         self.counted: set = set()
         self.marks: dict = {}  # what the system's page is recognised by
         self.listed: dict = {}  # (key, occurrence) -> every field read on this page
@@ -1244,6 +1267,8 @@ class Run:
                 if self.person and self.waiting:
                     self.ask_person(job)
                     continue
+                # The page has settled: only now is it known whether anything was written for the person.
+                self.tick_truth(job)
                 if self.go_on(job):
                     handled, passes, self.uploaded = set(), 0, set()
                     continue
@@ -1383,10 +1408,34 @@ class Run:
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
             # By wording and place: two boxes can carry the same words (arch W3).
             kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
+        self.written_count += len(kept)
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
+
+    def tick_truth(self, job: Job) -> None:
+        """Tick what certifies the answers only where nothing was written or worked out and no page follows."""
+        boxes, self.truth_boxes = self.truth_boxes, []
+        for field, answer, option in boxes:
+            if not self.written_count and self.controls.next_button(self.frame) is None and self.may_write(field):
+                try:
+                    ok, how, expected, actual = self.fill(field, answer, option)
+                except Exception as failure:
+                    self.log.write("error", message=f"not ticked: {field.key}: {type(failure).__name__}")
+                    ok = False
+                if ok:
+                    self.readbacks.append(True)
+                    self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
+                    self.step("fill", field.key, how, field=field,
+                              detail={"agreed": self.agreed_on(job, field), "control": field.control,
+                                      "expected": expected, "actual": actual})
+                    continue
+            why = TRUTH_YOURS if self.written_count else TRUTH_LATER
+            self.step("answer", field.key, "skip", ok=False, field=field,
+                      detail={"why": why, "note": f"{field.label.strip(' *✱')[:90]}: {why}", "check": True, "yours": True})
+            if field.required:
+                self.left.append(Question(field, why, False, ()))
 
     def may_work_out(self, field, meaning: str | None) -> bool:
         """Never permission to work, consent, legal, health, voluntary, salary or a file; a choice only of one.
@@ -2344,6 +2393,9 @@ class Run:
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
+        wider = _ASKS_MORE.get(meaning.meaning)
+        if answer and how == "profile" and answer.canonical == "no" and wider and wider.search(f"{field.label} {field.help}"):
+            answer, how = None, "skip"
         if how == "answer_book":
             self.from_book.add((field.key, field.occurrence))
         if field.control == "file" and meaning.meaning == "resume" and not self.app_cv() \
@@ -2384,6 +2436,12 @@ class Run:
             self.seen.append((field, meaning))
             self.step("fill", field.key, "type_then_pick",
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
+            return
+        if answer and own_work_box(field.label, field.control, meaning.meaning):
+            answer, option = None, None  # "written by me, without AI" is not true of a form this app filled
+        yes = answer is not None and answer.canonical == "yes" and (option is not None or not self.needs_options(field))
+        if yes and (meaning.meaning == "truth_certification" or certifies(field.label)):
+            self.truth_boxes.append((field, answer, option))
             return
         if how == "answer_book" and self.needs_options(field) and option is None:
             self.note_not_taken(job, field)  # the site does not offer it

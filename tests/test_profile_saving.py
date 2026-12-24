@@ -113,7 +113,7 @@ def test_adding_a_country_uses_the_servers_list_and_keeps_what_was_typed(app, ty
             city.fill("Lahore")
             page.get_by_placeholder("Another country, e.g. Pakistan or PK").fill(typed)
             page.get_by_role("button", name="Add right to work for this country").click()
-            page.get_by_text(f"({code})").first.wait_for()
+            page.locator(f'.row[data-path="work_status.{code}.authorized"]').first.wait_for()
             assert city.input_value() == "Lahore"
             page.get_by_role("button", name="Save", exact=True).click()
             page.wait_for_timeout(800)

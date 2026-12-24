@@ -35,17 +35,18 @@ def _cv(section, name, label, control="text", meanings=None, **rest):
     return _fact(section, name, label, control, meanings, from_cv=True, **rest)
 
 
-def _status(name, label, meanings):
+def _status(name, label, meanings, help):
     return Entry(f"work_status.{{country}}.{name}", "Right to work", label, "yes_no", group="legal",
-                 meanings=meanings)
+                 meanings=meanings, help=help)
 
 
 def _legal(name, label, control="yes_no", meanings=None, help=""):
     return _fact("Standing answers", name, label, control, meanings, group="legal", help=help)
 
 
-def _agree(name, label):
-    return Entry(f"consents.{name}", "Agreements", label, "yes_no", group="consent", meanings=(name,))
+def _agree(name, label, help):
+    """A sentence about what the app does on application pages, and the line under it."""
+    return Entry(f"consents.{name}", "Agreements", label, "yes_no", group="consent", meanings=(name,), help=help)
 
 
 def _voluntary(name, label):
@@ -99,42 +100,65 @@ ENTRIES = (
     _fact("What you want", "notice_period", "Notice period"), _fact("What you want", "start_date", "Earliest start"),
     _fact("What you want", "preferred_office", "Preferred office"),
     _fact("What you want", "coding_language", "Preferred coding language", "text", ()),
-    _status("authorized", "Allowed to work there now", ("work_authorized", "authorized_countries",
-                                                         "authorized_without_sponsorship")),
-    _status("needs_sponsorship_now", "Need sponsorship now", ("needs_sponsorship",)),
-    _status("needs_sponsorship_future", "Will need sponsorship later", ("needs_sponsorship",)),
+    _status("authorized", "I am allowed to work in {country} today.", ("work_authorized", "authorized_countries",
+                                                                     "authorized_without_sponsorship"),
+            "The app answers this about {country} as you say."),
+    _status("needs_sponsorship_now", "I need an employer's help with a visa to work in {country} now.",
+            ("needs_sponsorship",), "The app answers visa questions about {country} as you say."),
+    _status("needs_sponsorship_future", "I will need that help later in {country}, even if not now.",
+            ("needs_sponsorship",), "The app answers questions about later visas as you say."),
     _fact("Right to work", "citizenship", "Citizenship", "countries", group="legal"),
-    # Closing statements: said once by the person, never preset, and only then is a "no" theirs to give.
-    _legal("cv_is_complete", "My CV and my skills are complete: what is not there, I do not have", meanings=()),
-    _legal("sponsorship_elsewhere", "I need sponsorship in every country I have not listed as allowed", meanings=(),
-           help="Countries you are a citizen of count as allowed."),
-    _legal("at_least_18", "18 or older"),
-    _legal("legal_name", "Used another legal name"),
-    _legal("noncompete", "Bound by a non-compete or another agreement"),
+    # Each statement is a whole sentence with what the app does under it; the sentence belongs to the field.
+    _legal("cv_is_complete", "My CV and my skills list show everything I can do and have done.", meanings=(),
+           help="Yes: if a form asks for something that is not there, the app answers No."),
+    _legal("sponsorship_elsewhere", "I need an employer's help to get a work visa in every country, except where I "
+           "am a citizen and the countries I have answered one by one.", meanings=(),
+           help="Yes: the app says you need sponsorship there."),
+    _legal("at_least_18", "I am 18 or older.", help="The app answers age questions with this."),
+    _legal("legal_name", "I have had a different legal name before.", help="The app answers this as you say."),
+    _legal("noncompete", "I have signed an agreement that stops me from working for another company (a non-compete).",
+           help="The app answers non-compete questions with this."),
     # Facts about one employer are lists, never one yes or no: "no" needs the person to say the list is complete.
     _cv("Work", "prior_employers", "Companies you have worked for", "list", ("prior_employment",)),
     _cv("Work", "employment_history", "Your jobs, with title and dates", "list", ()),
-    _fact("Work", "prior_employers_complete", "That list is complete", "yes_no", ()),
-    _fact("Work", "interviewed_companies", "Companies you have interviewed with", "list", ("prior_interview",)),
-    _fact("Work", "interviewed_companies_complete", "That list is complete", "yes_no", ()),
+    _fact("Work", "prior_employers_complete", "These are all the companies I have ever worked for: {list}.", "yes_no",
+          (), help="Yes: for any other company the app answers that you never worked there."),
+    _fact("Work", "interviewed_companies", "Companies where you had a job interview", "list", ("prior_interview",)),
+    _fact("Work", "interviewed_companies_complete",
+          "These are all the companies I have had an interview with: {list}.", "yes_no", (),
+          help="Yes: for any other company the app answers that you never interviewed there."),
     _legal("relative_companies", "Companies where a relative or close contact works", "list",
            ("conflict_of_interest",)),
-    _legal("relative_companies_complete", "That list is complete", meanings=()),
-    _legal("government_official", "Government official, now or in the last five years"),
-    _legal("government_official_relative", "Related to a government official"),
-    _legal("government_employment", "Worked for a government"),
-    _legal("sanctioned_country", "Ties to a sanctioned country"),
-    _legal("security_clearance", "Hold a security clearance"),
-    _legal("contact_current_employer", "May your current employer be contacted", meanings=()),
+    _legal("relative_companies_complete", "I have no relative or close friend at any company except: {list}.",
+           meanings=(), help="Yes: for any other company the app answers that you know nobody there."),
+    _legal("government_official", "I am a government official, or was one in the last five years.",
+           help="The app answers this as you say."),
+    _legal("government_official_relative", "A close relative of mine is a government official.",
+           help="The app answers this as you say."),
+    _legal("government_employment", "I work or have worked for a government body.", help="The app answers this as you say."),
+    _legal("sanctioned_country", "I am a citizen or resident of Cuba, Iran, North Korea or Syria.",
+           help="The app answers sanctions questions with this."),
+    _legal("security_clearance", "I hold a security clearance that is valid today.",
+           help="The app answers this as you say."),
+    _legal("contact_current_employer", "A company may ask my current employer about me.", meanings=(),
+           help="The app answers this as you say."),
     _legal("contact_preference", "How you prefer to be contacted", "text"),
-    _agree("privacy_ack", "Tick plain privacy notices that only say my data is used for this application"),
-    _agree("role_terms_ack", "Agree to the terms of an application page"),
-    _agree("truth_certification", "Confirm that what you give is true"),
-    _agree("marketing_opt_in", "Receive marketing messages"),
-    _agree("talent_pool_opt_in", "Be kept in a talent pool"),
-    _agree("message_opt_in", "Receive text messages"),
-    _fact("Voluntary questions", "decline_voluntary", "Decline all voluntary questions", "yes_no", (),
-          group="voluntary"),
+    _agree("privacy_ack", "On application pages, I agree to privacy notices that only say my data is used for this "
+           "application.", "The app ticks such a notice and no other."),
+    _agree("role_terms_ack", "On application pages, I agree to the page's terms of use.",
+           "Never contracts, arbitration, background checks or recordings: those stay open for you."),
+    _agree("truth_certification", "I confirm that my own details and my CV are true.",
+           "The app ticks 'my answers are true' only on a form where it has written or worked out nothing. "
+           "Otherwise that box is left for you."),
+    _agree("marketing_opt_in", "Companies may send me advertising.",
+           "The app ticks or leaves such a box as you say."),
+    _agree("talent_pool_opt_in", "Companies may keep my data for other jobs.",
+           "The app ticks or leaves such a box as you say."),
+    _agree("message_opt_in", "Companies may send me text messages.",
+           "The app ticks or leaves such a box as you say."),
+    _fact("Voluntary questions", "decline_voluntary",
+          "Do not answer voluntary questions (gender, origin, disability, military service).", "yes_no", (),
+          group="voluntary", help="The app picks 'I do not wish to answer' where a form offers it."),
     _voluntary("gender", "Gender"), _voluntary("race_ethnicity", "Race or ethnicity"),
     _voluntary("veteran_status", "Veteran status"), _voluntary("disability_status", "Disability"),
     _fact("Texts", "how_heard", "How you usually hear about jobs", "list"),
