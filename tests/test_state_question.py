@@ -33,6 +33,7 @@ def test_the_state_is_given_only_to_a_question_about_where_the_person_lives(resi
     assert (getattr(found, "text", None) == "California") is answered
 
 
-@pytest.mark.parametrize("label", ["Which U.S. state were you born in?", "Which U.S. states can you not travel to?"])
+@pytest.mark.parametrize("label", ["Which U.S. state were you born in?", "Which U.S. states can you not travel to?",
+                                   "In which U.S. state is this job based?"])
 def test_another_state_question_is_not_the_one_asked(label):
     assert meanings.guard(field(label), Meaning("state")).meaning == "unknown"
