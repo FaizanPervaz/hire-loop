@@ -128,3 +128,32 @@ def test_an_empty_box_that_appears_and_nobody_touched_is_filled(page, calls, tmp
     script = reveal("*", "required", "").replace("Why this blorp?", "LinkedIn profile")
     end = go(page, tmp_path, MORE, lambda: choose(page), script=script)
     assert "jordan-sample" in page.input_value("#w") and end["outcome"] == "ready", end["reason"]
+
+
+def shown(tmp_path, end):
+    """What the closing list and the card say, and every file of the run in one text."""
+    from hireloop import summary
+    from hireloop.app import view
+    from hireloop.runlog import read_run
+    lines = read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0]
+    listed = "\n".join(summary.lines([x for x in lines if x["event"] == "step"]))
+    files = b"\n".join(p.read_bytes() for p in tmp_path.rglob("*") if p.is_file() and p.suffix in (".json", ".jsonl", ".txt"))
+    return listed, str(view.summary(lines)["filled"]), files.decode("utf-8", "replace")
+
+
+@pytest.mark.parametrize("new", ["+1 415 555 0199", ""], ids=["corrected", "taken out"])
+def test_the_list_and_the_card_never_show_a_value_that_is_gone(page, calls, tmp_path, new):
+    """Read at the end: our old number is not said to be in the form. What the person typed is in no file."""
+    def change():
+        page.click("#ph")
+        page.keyboard.press("Control+A")
+        page.keyboard.type(new) if new else page.keyboard.press("Delete")
+        page.keyboard.press("Tab")
+
+    end = go(page, tmp_path, PHONE, change)
+    listed, card, files = shown(tmp_path, end)
+    assert page.input_value("#ph") == new
+    for where, text in (("closing list", listed), ("card", card)):
+        phone = [line for line in text.splitlines() if "Phone" in line] or [text]
+        assert not any("555 0132" in line for line in phone), f"{where} still shows the old number"
+    assert not new or "555 0199" not in files, "what the person typed was written to a file"
