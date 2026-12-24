@@ -71,7 +71,7 @@ class Profile:
         if name in ("skill_experience", "skill_years"):
             return self._skill(meaning, label, options)
         if name == "how_heard":
-            return self._first_offered(self.facts.get(name), options, ("other",))
+            return self._first_offered(_named_in_brackets(self.facts.get(name), options), options, ("other",))
         if name == "pronouns":
             return self._first_offered(self.facts.get(name), options, ())
         if name == "willing_to_relocate" and meaning.country is not None and meaning.country not in self.work_status:
@@ -217,6 +217,18 @@ class Profile:
 _COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
                   "conflict_of_interest": "relative_companies"}
 _LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
+
+
+def _named_in_brackets(wanted, options: tuple) -> list:
+    """`wanted`, each value followed by the one option that lists it: "Social Media (LinkedIn, Facebook etc)"."""
+    values = [wanted] if isinstance(wanted, str) else list(wanted or [])
+    listed = {label: {normalise(item, "") for inside in re.findall(r"\(([^)]*)\)", label)
+                      for item in re.split(r"[,/;]", inside)} for label in options}
+    found = []
+    for value in values:
+        holding = [label for label, items in listed.items() if normalise(value, "") in items]
+        found += [value, *holding] if len(holding) == 1 else [value]
+    return found
 
 
 def _about_one_company(name: str) -> bool:

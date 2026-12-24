@@ -430,7 +430,20 @@ class Controls:
         box.evaluate(_REMEMBER)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
-        return self._pick(box, option, frame, place)
+        label = self._pick(box, option, frame, place)
+        if place:
+            self._wait_for_value(box, label)
+        return label
+
+    def _wait_for_value(self, box: Locator, label: str) -> None:
+        """Some place lists write the chosen value only after looking it up: read back too soon, it is the typed text."""
+        for _ in range(int(self.timeout_ms / 100)):
+            try:
+                if _same(box.input_value(timeout=self.timeout_ms)) == _same(label):
+                    return
+            except Exception:  # not an input, or redrawn: the read-back judges it
+                return
+            self.page.wait_for_timeout(100)
 
     def type_then_pick_place(self, locators: list[dict], place: str, frame: list[str] | None = None) -> str:
         """Pick this place from a search box, typing more of it if the first words offer only other places."""
