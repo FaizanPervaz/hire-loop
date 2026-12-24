@@ -9,6 +9,8 @@ from pathlib import Path
 
 GROUPS = {
     "1": [
+        "tests/test_app.py",
+        "tests/test_cv.py",
         "tests/test_assist.py",
         "tests/test_pages_next.py",
         "tests/test_required_signs.py",
@@ -34,6 +36,9 @@ GROUPS = {
         "tests/test_cli_overhead.py",
     ],
     "3": [
+        "tests/test_portal_workable.py",
+        "tests/test_private.py",
+        "tests/test_full_profile.py",
         "tests/test_next_rule.py",
         "tests/test_open_form.py",
         "tests/test_ashby.py",
@@ -46,6 +51,9 @@ GROUPS = {
         "tests/test_runlog.py",
     ],
     "4": [
+        "tests/test_fields.py",
+        "tests/test_tiny.py",
+        "tests/test_ashby_salary.py",
         "tests/test_unread_labels.py",
         "tests/test_summary.py",
         "tests/test_barrier.py",
