@@ -10,8 +10,15 @@ from hireloop.types import Field
 _STATE = {"ready": "ready", "needs_person": "open", "failed": "could_not"}
 
 
+# What a person says about one company or one job is never made their answer for all of them.
+_ONE_COMPANY = ("why_company", "why_role", "how_heard", "referral", "cover_letter", "preferred_office",
+                "additional_info", "product_user")
+
+
 def _field_path(meaning: str) -> str | None:
     """The one profile field a meaning is answered from."""
+    if meaning in _ONE_COMPANY:
+        return None
     found = [e.path for e in fields.ENTRIES if meaning in e.meanings and "{country}" not in e.path]
     return found[0] if found else None
 
@@ -36,6 +43,11 @@ def keeps(label: str, key: str, understood: tuple | None, options: list | None =
     if _wording_may_be_saved(Field(key=key, label=label, control="text")):
         return "company", None
     return "nothing", None
+
+
+_LISTS = {"facts.prior_employers": "companies you have worked for",
+          "facts.interviewed_companies": "companies you have interviewed with",
+          "facts.relative_companies": "companies where a relative or close contact works"}
 
 
 def summary(lines: list[dict]) -> dict:
@@ -97,6 +109,17 @@ def summary(lines: list[dict]) -> dict:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
     if out["state"] == "could_not" and out["open"] and out["filled"]:
         out["state"], out["now"] = "open", "Filled, except for a short list"
+    # Whose answer it is: without a sure company key nothing may be kept for "this company".
+    out["answer_key"] = next((x.get("answer_key") for x in lines if x.get("event") == "run_start"), None)
+    for question in out["open"]:
+        if not out["answer_key"] and question["keeps"] == "company":
+            question["keeps"] = "nothing"
+        question["company_known"] = bool(out["answer_key"])
+        listed = _LISTS.get(question["path"] or "")
+        if listed and not (out["answer_key"] and out["company"]):
+            question["keeps"] = "nothing"  # nothing is added to a list about a company not known for sure
+        elif listed:  # the person sees it before it is saved
+            question["adds"] = f"If yes, “{out['company']}” is added to your list of {listed}."
     end = next((x for x in lines if x.get("event") == "run_end"), {})
     moved = re.fullmatch(r"the form is on another site: ([\w.-]{1,253})", end.get("reason") or "")
     out["other_site"] = moved[1] if moved else None

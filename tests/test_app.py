@@ -115,7 +115,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
     monkeypatch.setattr(cv, "read", read)
     monkeypatch.setattr(agent.ai, "ask", ask)
     monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
-    app.jobs.start = lambda link: Threaded(app, link)
+    app.jobs.start = lambda link, **told: Threaded(app, link)
     pdf = tmp_path / "cv.pdf"
     pdf.write_bytes(b"%PDF-1.4 invented")
     with open_page() as page:
@@ -189,7 +189,8 @@ def question(path, polarity="positive"):
 def test_a_typed_answer_states_no_more_than_was_said(app, path, polarity, value, saved):
     if path == "facts.prior_employers":
         app.put_profile({path: ["Old Co"]})
-    app._keep_in_profile(question(path, polarity), value, {"job": {"company_name": "Acme", "company": "acme"}})
+    app._keep_in_profile(question(path, polarity), value,
+                         {"job": {"company_name": "Acme", "company": "acme"}, "answer_key": "acme.test|acme"})
     assert home.values(app.profile()).get(path) == saved
 
 
@@ -282,15 +283,17 @@ def test_agreeing_once_ticks_the_same_text_and_not_a_changed_one(page, tmp_path,
     text = "I consent to the collection of my data by Acme for this application."
     path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "facts": {}, "work_status": {},
                                 "consents": {}, "answer_book": {},
-                                "agreed": {"i consent to the collection of my data by {company} for this application":
-                                           "2026-01-05"}}), encoding="utf-8")
+                                "agreed": {"i consent to the collection of my data by {company} for this application"
+                                           "|jobs.example.test|acme": "2026-01-05"}}), encoding="utf-8")
 
     def never(**kwargs):
         raise AssertionError("asked the AI")
 
     monkeypatch.setattr(agent.ai, "ask", never)
     for label, ticked in ((text, True), (text.replace("this application", "any application"), False)):
-        body = f"""<title>Job at Acme</title><form><label><input type="checkbox" id="c" required> {label}</label>
+        posted = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Job at Acme",'
+                  '"hiringOrganization":{"name":"Acme"}}</script>')  # the page names the company
+        body = f"""<title>Job at Acme</title>{posted}<form><label><input type="checkbox" id="c" required> {label}</label>
           <button type="submit">Submit application</button></form>"""
         page.unroute("**/*")
         page.route("**/*", lambda r, _request, b=body: r.fulfill(body=b, content_type="text/html"))
