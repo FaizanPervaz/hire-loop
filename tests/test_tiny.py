@@ -116,11 +116,12 @@ def test_an_empty_reply_raises(monkeypatch, log):
         tiny.read([field("What is your current employer?")], "Acme", log)
 
 
-def test_a_run_makes_the_call_once(monkeypatch, log):
+def test_a_later_page_has_its_questions_read_too(monkeypatch, log):
+    """One call for a page's unread questions: a second page is not left unread for the sake of one call a run."""
     seen = script(monkeypatch, lambda items: [0])
     tiny.read([field("What is your current employer?")], "Acme", log)
-    assert tiny.read([field("What is your current job title?")], "Acme", log) == [(meanings.UNKNOWN, "used")]
-    assert len(seen) == 1
+    assert tiny.read([field("What is your current job title?")], "Acme", log) == [(meanings.UNKNOWN, "none")]
+    assert len(seen) == 2
 
 
 def test_the_call_is_made_even_when_another_question_stays_open(monkeypatch, log):

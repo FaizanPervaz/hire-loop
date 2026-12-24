@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 from hireloop import agent
+from hireloop.app import view
 from hireloop.browser import open_page
+from hireloop.runlog import read_run
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,5 +32,9 @@ def test_the_location_the_site_wrote_its_own_way(tmp_path, monkeypatch, rewritte
         page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
         end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
                         runs_dir=tmp_path / "r", profile_path=person)
-        assert page.locator("#s").input_value() == rewritten  # never overwritten
+        # Our own place in the site's spelling stays. Another place the site wrote over ours is not left standing:
+        # picking the right one is tried, and with nothing to pick the box is emptied and named on the card.
+        assert page.locator("#s").input_value() == (rewritten if held else "")
     assert (end["outcome"] == "ready") is held, end["reason"]
+    card = view.summary(read_run(tmp_path / "r" / f"{end['run_id']}.jsonl")[0])
+    assert [q["label"] for q in card["open"]] == ([] if held else ["Current location*"])

@@ -90,10 +90,9 @@ def _reading(field: Field, key: str, name: str) -> Meaning:
 
 
 def read(fields: list[Field], company: str, log) -> list[tuple[Meaning, str]]:
-    """``(meaning, why)`` for each field, in order, from at most one AI call per run log.
+    """``(meaning, why)`` for each field, in order, from one AI call (none when nothing may be sent).
 
-    ``why``: "meaning", "special" (meaning ``custom``), "none", "optional", "refused",
-    or "used" (this run has made its call). Raises ``ai.AIError`` when the call fails.
+    ``why``: "meaning", "special" (meaning ``custom``), "none", "optional" or "refused". Raises ``ai.AIError`` when the call fails.
     """
     result = [(meanings.UNKNOWN, "optional")] * len(fields)
     required = [n for n, f in enumerate(fields) if f.required]
@@ -110,10 +109,6 @@ def read(fields: list[Field], company: str, log) -> list[tuple[Meaning, str]]:
         if choices:
             asked.append((n, key, choices))
     if not asked:
-        return result
-    if any(line.get("event") == "ai_call" and line.get("system") == SYSTEM for line in log.lines):
-        for n, _, _ in asked:
-            result[n] = (meanings.UNKNOWN, "used")
         return result
     prompt = json.dumps([[fields[n].label.strip()[:300], [c.replace("_", " ") for c in choices]]
                          for n, _, choices in asked], ensure_ascii=False, separators=(",", ":"))
