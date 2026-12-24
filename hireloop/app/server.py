@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import fields, store
+from hireloop import fields, pages, store
 from hireloop.app import home, jobs, view, valid
 from hireloop.runlog import RunLog, read_run, totals
 from hireloop.text import normalise
@@ -107,6 +107,27 @@ class App:
                 updated["facts"]["resume"] = str(self.folder / "cv.pdf")
             home.save_profile(self.folder, updated)
         return {"missing": home.missing(updated), "refused": wrong}
+
+    # before filling
+
+    def ahead(self, links) -> dict:
+        """What the sites of these links required before that the profile does not answer yet.
+
+        Only the profile's own fields are asked, in their own words: nothing about one company, no consent,
+        no voluntary question, and nothing that depends on the job's country.
+        """
+        if not isinstance(links, list) or len(links) > 20 or not all(isinstance(x, str) for x in links):
+            raise Problem(400, "Give between 1 and 20 links.")
+        profile = self.profile()
+        have = set(home.values(profile))
+        wanted = {row.get("meaning") for link in links
+                  for row in pages.known_questions(self.folder, link.strip()) if row.get("required")}
+        found = [vars(entry) for entry in fields.ENTRIES
+                 if entry.path not in have and "{country}" not in entry.path and entry.path != "facts.resume"
+                 and entry.group not in ("consent", "voluntary")
+                 and any(m in wanted and m not in view.ONE_COMPANY for m in entry.meanings)
+                 and entry.path in home.missing(profile)]
+        return {"fields": found}
 
     # jobs
 
@@ -404,6 +425,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"values": home.values(profile), "origin": profile.get("origin", {})})
             case ("PUT", "profile"):
                 return self._json(app.put_profile(self._data().get("changes")))
+            case ("POST", "ahead"):
+                return self._json(app.ahead(self._data().get("links")))
             case ("POST", "jobs"):
                 return self._json(app.add_jobs(self._data().get("links")))
             case ("GET", "jobs"):

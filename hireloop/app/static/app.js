@@ -289,13 +289,33 @@ async function applyScreen() {
     host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. This site may receive your details page by page.` : "";
   });
   const list = el("div");
+  const before = el("div");
+  const start = async all => {
+    const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = ""; before.replaceChildren();
+    say(reply.jobs.filter(j => j.id === null).map(j => `${j.problem} (${j.link}) Use “Run again” on its card.`).join(" "));
+  };
+  // A site seen before: what it required that your details do not answer is asked once, before filling.
+  const askFirst = (all, fields) => {
+    const inputs = fields.map(entry => { const [node, read] = control(entry, undefined); return { entry, node, read }; });
+    before.replaceChildren(el("h2", { textContent: "Asked here before, and not in your details yet" }),
+      el("p", { textContent: "Answer what you can. It is saved to your details. Other questions may still come at the end." }),
+      ...inputs.map(i => el("div", { class: "row" }, el("div", { textContent: i.entry.label }), el("div", {}, i.node))),
+      el("button", { class: "primary", textContent: "Save and fill", onclick: async () => {
+        const changes = {};
+        for (const { entry, read } of inputs) { const value = read(); if (value !== null && !(Array.isArray(value) && !value.length)) changes[entry.path] = value; }
+        if (Object.keys(changes).length) await api("PUT", "profile", { changes });
+        await start(all);
+      } }), " ",
+      el("button", { class: "plain", textContent: "Fill without these", onclick: () => start(all) }));
+  };
   main.append(el("section", {}, el("h1", { textContent: "Apply" }), links, host,
     el("button", { class: "primary", textContent: "Fill these applications", onclick: async () => {
       const all = links.value.split("\n").map(l => l.trim()).filter(Boolean);
       if (!all.length) return say("Paste at least one job link.");
-      const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = "";
-      say(reply.jobs.filter(j => j.id === null).map(j => `${j.problem} (${j.link}) Use “Run again” on its card.`).join(" "));
-    } })), list);
+      say("");
+      const { fields } = await api("POST", "ahead", { links: all });
+      if (fields.length) askFirst(all, fields); else await start(all);
+    } }), before), list);
   async function poll() {
     if (screen !== "apply") return;
     for (const job of await api("GET", "jobs")) {
