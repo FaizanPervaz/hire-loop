@@ -439,14 +439,15 @@ class Controls:
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
         label = self._pick(box, option, frame, place)
         if place:
-            self._wait_for_value(box, label)
+            self._wait_for_value(box, label, text)
         return label
 
-    def _wait_for_value(self, box: Locator, label: str) -> None:
+    def _wait_for_value(self, box: Locator, label: str, typed: str) -> None:
         """Some place lists write the chosen value only after looking it up: read back too soon, it is the typed text."""
         for _ in range(int(self.timeout_ms / 100)):
             try:
-                if _same(box.input_value(timeout=self.timeout_ms)) == _same(label):
+                held = box.input_value(timeout=self.timeout_ms)
+                if _same(held) == _same(label) or held != typed and (same_place(held, label) or same_address(held, label)):
                     return
             except Exception:  # not an input, or redrawn: the read-back judges it
                 return

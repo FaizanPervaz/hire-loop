@@ -86,3 +86,9 @@ Fix: d864188 (a link that breaks over two lines is read whole) and 498481c (link
 Found by qa1 at 96134f9 with portal 823e699, empty cache, both roles (qa1, 00:01): the run stopped on page 1 of 2 and reported ready. Next was never pressed, so the work permit, start date, travel, salary and why questions were never seen; a required Pronouns dropdown was not read at all.
 Cause: a page with a Next button was judged as the whole application, because the ready rule did not look for the pages after it.
 Fix: commit 82b6e5b ("Next, READY rule") is on main. A page with a Next button is not ready until the last page is filled.
+
+## 015 Our tests called a real service, and a job system restricted our network
+
+Found: the suite was found calling the real Greenhouse board API (`boards-api.greenhouse.io`) through the listed-job path, with no route stopping it. Separately, SmartRecruiters restricted our network for "unusual, automated activity". qa2 stopped at once when the page showed the restriction. The bead notes of 2026-12-24 around 05:13 to 05:21 record both.
+Cause: the tests reached outside services, and our loads of job systems were too frequent. Which test or run triggered the SmartRecruiters check is not shown in what is recorded; the cause is stated as ours.
+Fix: no live loads of any system except by the limit on the bead: at most 10 loads per system per day for the whole team, at least 2 minutes apart, one at a time, each written on the bead before it happens. A network guard for the tests (`tests/conftest.py`) is coming, not yet landed. The app is to stop by itself and say so when a page shows a restriction or a check (planned for the next release, not yet done).

@@ -77,7 +77,7 @@ Not shown: a change in the middle of a run, a renamed Next button, or any live s
 
 ## 5. The same path every time
 
-Real runs never experiment: methods are tried in a fixed order, and knowledge changes only between runs. Each run records a fingerprint of its path. Same job again, AI switched off: [B] of 8 ended as before, [B] with the same fingerprint.
+Real runs never experiment: methods are tried in a fixed order, and knowledge changes only between runs. Each run records a fingerprint of its path. Same job again, AI switched off: [B] of 4 ended as before, [B] with the same fingerprint.
 
 **Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. *(`evidence/experiments/bandit_local-20261224T000704924212Z.json`; not yet checked by a second person)*
 
@@ -110,6 +110,7 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 | When | What | The weakness it answers |
 |---|---|---|
+| Week 1 | Fewer visits: work from saved pages, slow down, stop at the first sign of a limit | One system restricted our network |
 | Week 1 | A pause for sign-ins, e-mail codes and human checks, done by the person, then the form is filled | These end a run today |
 | Week 1 | Finish jobs at a second company on a known system | 0 of 4 trials completed |
 | Month 1 | Portals that send each page as you go, tested with real applicants | Our invented applicant may not send a page to a company |
@@ -137,6 +138,7 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 - **Small samples.** 8 of 8 pairs would only support "about 68% or more". One run for each job.
 - **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 16 jobs.
 - **It will not always succeed.** CAPTCHAs, sign-ups and e-mail codes are never bypassed.
+- **We tested too often.** On the day of building, one job system, SmartRecruiters, restricted our network for unusual, automated activity. We stopped at once, did not try to get round it, left the system out, and set a limit for all others: at most 10 page loads per system and day. We also found that part of our automatic tests had reached Greenhouse's public job board, mostly asking for boards that do not exist, and closed that. The counted runs were cut from 72 to 44 for this reason: they show what happens, not how often it happens everywhere.
 - **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit.
 - **Links nobody prepared for:** [G].
 - **Where the jobs came from:** by a rule fixed beforehand, from companies nobody had tuned on, not at random from LinkedIn. None was swapped for an easier one.
