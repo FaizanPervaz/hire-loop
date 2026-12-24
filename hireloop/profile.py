@@ -328,6 +328,8 @@ def _site_name(host: str) -> str:
     parts = host.split(".")[:-1]
     if len(parts) > 1 and parts[-1] in ("co", "com"):  # linkedin.co.uk
         parts.pop()
+    if parts[:1] == ["scholar"] and parts[-1] == "google":  # scholar.google.com is Scholar, not Google's other pages
+        return "scholar"
     return parts[-1] if parts else ""
 
 
