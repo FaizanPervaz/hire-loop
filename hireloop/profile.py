@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from hireloop import meanings
 from hireloop import skills as skill_list
-from hireloop.countries import country_name
+from hireloop.countries import country as country_of, country_name
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
 
@@ -189,9 +189,8 @@ class Profile:
             return None
         fits = [label for label in options if (code := re.search(r"\+(\d{1,4})", label)) and digits.startswith(code[1])]
         if len(fits) > 1:  # +1 is many countries: the one the person lives in
-            home = str(self.facts.get("country_of_residence", ""))
-            names = {"US": "united states", "CA": "canada", "PK": "pakistan", "GB": "united kingdom"}
-            fits = [label for label in fits if names.get(home, "\0") in label.lower()]
+            home = country_of(str(self.facts.get("country_of_residence", "")))
+            fits = [label for label in fits if home and country_of(re.sub(r"\(?\+\d{1,4}\)?", " ", label).strip()) == home]
         return _text(fits[0]) if len(fits) == 1 else None
 
     def _first_offered(self, wanted, options: tuple, otherwise: tuple) -> Answer | MissingFact:

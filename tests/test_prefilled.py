@@ -137,3 +137,27 @@ def test_a_guess_seen_at_the_last_look_and_still_there_is_not_ready(page, tmp_pa
     end, _ = run(page, tmp_path, monkeypatch, NAME + FAR + SUBMIT + LATE)
     assert page.locator("#ref2").input_value() == "12 km"  # the page puts it back at once
     assert end["outcome"] == "needs_person"
+
+
+@pytest.mark.parametrize("label, value", [("When can you start?*", "2026-12-24"), ("Country of residence*", "Germany"),
+                                          ("How many years of experience do you have?*", "0")])
+def test_a_locked_box_with_a_question_to_the_person_is_shown_to_them(page, tmp_path, monkeypatch, label, value):
+    box = f'<label for="q">{label}</label><input id="q" value="{value}" readonly required>'
+    end, log = run(page, tmp_path, monkeypatch, NAME + box + SUBMIT)
+    assert page.locator("#q").input_value() == value and end["outcome"] == "needs_person", end["outcome"]
+    assert f"the site suggests: {value}" in log
+
+
+@pytest.mark.parametrize("number, home, right", [("+61 412 345 678", "AU", "Australia +61"),
+                                                 ("+39 312 345 6789", "IT", "Italy +39"),
+                                                 ("+44 7700 900123", "GB", "United Kingdom +44"),
+                                                 ("+1 415 555 0132", "US", "United States (+1)")])
+def test_a_code_several_countries_share_goes_by_the_persons_own(tmp_path, number, home, right):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "work_status": {}, "consents": {},
+                                "answer_book": {}, "facts": {"phone": number, "country_of_residence": home}}),
+                    encoding="utf-8")
+    offered = ("Australia +61", "Christmas Island +61", "Italy +39", "Vatican City +39", "United Kingdom +44",
+               "Guernsey +44", "United States (+1)", "Canada (+1)")
+    found = profile.load(path)._dial_code(offered)
+    assert found is not None and found.text == right

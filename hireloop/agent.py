@@ -1467,6 +1467,16 @@ class Run:
             self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
             return "", False
 
+    def shown_in(self, field) -> str:
+        """What stands in a box, in words; "" when nothing does or it cannot be read."""
+        try:
+            if field.control in ("radio", "checkbox_group"):
+                return ", ".join(o.label for o in field.options if o.dom_id
+                                 and self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame))
+            return self.controls.held(field.control, self.spec(field), self.frame)
+        except Exception:
+            return ""
+
     def sites_own(self, field) -> bool:
         """A box the person cannot change, or one the page fills with the job itself (arch B1)."""
         if field.control in ("file", "unsupported"):
@@ -1713,8 +1723,11 @@ class Run:
         if self.sites_own(field):
             self.step("read", field.key, "rule", field=field,
                       detail={"note": f"{field.label.strip(' *✱')[:60]} is set by the site: left as it is"})
-            if field.required and not self.holds_something(field):
-                self.leave_open(field, meaning, "this box is locked by the page and is empty")
+            # A required question to the person is theirs even when the page locks a guess into it.
+            if field.required and normalise(field.label.strip(" *✱"), "") not in _THE_JOB:
+                held = self.shown_in(field)
+                self.leave_open(field, meaning, "this box is locked by the page" +
+                                (f"; the site suggests: {held[:80]}" if held else " and is empty"))
             return
         suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
         if suggested:
