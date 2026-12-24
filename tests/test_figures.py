@@ -212,3 +212,20 @@ US = NO_LIMIT | {"country_of_residence": "United States"}
 ])
 def test_a_proven_place_is_answered(meaning, text, place):
     assert limits.judge(Meaning(meaning, polarity="positive"), text, "yes", US, place) == "yes"
+
+
+# arch: after a comma only a country belongs to the place before it.
+@pytest.mark.parametrize("text", ["Are you willing to relocate to Leeds, Sept?",
+                                  "Could you move to Berlin, Michaelmas?",
+                                  "Are you willing to relocate to Leeds, United Kingdom, H2?"])
+def test_a_name_after_a_comma_is_no_part_of_the_place(text):
+    assert limits.judge(Meaning("willing_to_relocate", polarity="positive"), text, "yes", NO_LIMIT) is None
+
+
+@pytest.mark.parametrize("meaning, text", [
+    ("willing_to_relocate", "Are you willing to relocate to Leeds, UK?"),
+    ("willing_to_relocate", "Could you move to Austin, United States?"),
+    ("willing_onsite", "Are you able to work on campus?"),
+])
+def test_a_country_after_the_comma_and_a_campus_are_answered(meaning, text):
+    assert limits.judge(Meaning(meaning, polarity="positive"), text, "yes", NO_LIMIT) == "yes"
