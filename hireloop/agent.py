@@ -23,7 +23,7 @@ from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, porta
 from hireloop import pages, pause, prepared
 from hireloop.restricted import restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
-from hireloop.channel import Channel
+from hireloop.channel import Channel, own_input
 from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
@@ -2114,7 +2114,7 @@ class Run:
 
 
 def _git_sha() -> str:
-    found = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+    found = subprocess.run(["git", "rev-parse", "HEAD"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            cwd=Path(__file__).parent)
     return found.stdout.strip() or "unknown"
 
@@ -2356,7 +2356,7 @@ def command(args) -> int:
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
     lent, ignored, channel = None, [], None
     if getattr(args, "lent", False) or getattr(args, "ask", False):
-        channel = Channel(sys.stdin.buffer)
+        channel = Channel(own_input())
         ignored = channel.ignored
     if getattr(args, "lent", False):  # one line from the app, before anything else
         lent = channel.expect("lent", 30) or MISSING

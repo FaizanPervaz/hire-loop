@@ -5,6 +5,7 @@ remembered by why it was ignored, never by what it held.
 """
 
 import json
+import os
 import queue
 import threading
 import time
@@ -26,6 +27,16 @@ KINDS = {
     "code": lambda m: isinstance(m.get("value"), str) and 0 < len(m["value"]) <= 64,
     "lent": lambda m: _lent_part(m.get("answer_book"), True) and _lent_part(m.get("agreed"), False),
 }
+
+
+def own_input():
+    """The app's pipe, taken away from the standard input: a child process that inherited it would hang on
+    Windows while our thread reads it, and could read what the person sent. Every child gets an empty input."""
+    mine = os.dup(0)  # not inheritable
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)  # on Windows this also sets the standard handle that children are given
+    os.close(empty)
+    return os.fdopen(mine, "rb")
 
 
 class Channel:
