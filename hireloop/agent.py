@@ -318,16 +318,22 @@ def posted_country(places: list[dict]) -> str | None:
 
 
 def job_countries(postings: list[dict], shown: str) -> tuple:
-    """Every country the job is in, from the posting's places, else from the location shown. () when any place
-    is not known: a guess about where a job is would be a false legal statement (arch F)."""
+    """Every country the job is in: the posting's places and the location the page shows. () when any place the
+    posting names is not known: a guess about where a job is would be a false legal statement (arch F)."""
     places = [p for data in postings if data for p in data.get("places") or []]
     found = set()
-    for text in [p.get("country") or p.get("text") or "" for p in places] or [shown]:
-        one = job_places(text.strip(), _US_CITIES) if len(text.strip()) != 2 else \
-            ({countries.country(text.strip())} if places and countries.country(text.strip()) else None)
+    for place in places:
+        text = (place.get("country") or place.get("text") or "").strip()
+        one = job_places(text, _US_CITIES) if len(text) != 2 else \
+            ({countries.country(text)} if countries.country(text) else None)
         if not one:
             return ()
         found |= one
+    seen = job_places(shown.strip(), _US_CITIES) if shown.strip() else None
+    if seen:  # a shown location that says another country makes the job one of several
+        found |= seen
+    elif not places:
+        return ()
     return tuple(sorted(found))
 
 
@@ -423,31 +429,6 @@ _NOBODY = {"confidential", "anonymous", "company", "client", "our client", "empl
 
 def _names_nobody(name: str) -> bool:
     return all(word in _NOBODY for word in normalise(name, "").split()) or normalise(name, "") in _NOBODY
-
-
-def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> str | None:
-    """The job's country when everything that says something agrees, else None."""
-    said = [posted_country(data["places"]) for data in (job_page, form_page) if data and data["places"]]
-    if said and any(country is None for country in said):
-        return None  # a posting of several countries: not one country
-    found = set(said) | ({country_of(shown)} - {None})
-    return found.pop() if len(found) == 1 else None
-
-
-# Words by which a question speaks of the company whose form it is, without naming it.
-# A question means this company only when it (or "us", "our company", "here") is what the work verb points at.
-# Named anywhere else it proves nothing: "worked for Beta, an Acme company?". In doubt the person is asked.
-# The words after it are listed because "Acme Health" is not Acme.
-_ITSELF = (r"(?:\{company\}|us\b|(?:this|our|the) (?:company|organi[sz]ation|firm)\b)"
-           r"(?=$|[^\w ]| (?:before|previously|in|or|and|as|either|company|for|at|on|during|since|within|including)\b)")
-_THIS_COMPANY = re.compile(
-    r"\b(?:work|works|worked|working|employed|employment|interned|applied|interviewed|use|used|using)"
-    r"(?: before| previously)?(?: here\b| (?:(?:for|at|by|with|to) )?" + _ITSELF + ")"
-    r"|\{company\} employee\b|\bemployee (?:of|at) " + _ITSELF +
-    r"|\breferred (?:to us )?by (?:(?:a|an) )?(?:(?:current|former) )?(?:(?:employee|someone|somebody|anyone) "
-    r"(?:at|from|of) )?" + _ITSELF)
-# A referrer who is described and not named: "by a current employee".
-_SOMEONE = re.compile(r"\bby (?:(?:a|an) )?(?:(?:current|former) )?(?:employee|someone|anyone|somebody)\b", re.I)
 
 
 def _bare_name(name: str) -> str:
@@ -671,7 +652,9 @@ class Run:
         if not (job_page or form_page or record):  # one more load, only while the company has no name
             job_page = job_page_posting(self.page, self.url, posting.headings(frame))
             self.opening.append(("job_page", "job page", bool(job_page)))
-        country = sure_country(job_page, form_page, place)
+        # One reading of the place for salary, permission to work and everything else (arch C1).
+        where = job_countries([job_page, form_page], place)
+        country = where[0] if len(where) == 1 else None
         posted = job_page or form_page
         if posted and posted["places"]:  # the posting's own words name the place
             place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
@@ -687,7 +670,6 @@ class Run:
         said = ((job_page or {}).get("company"), (form_page or {}).get("company"), record)
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
-        where = job_countries([job_page, form_page], location.first.inner_text() if location.count() else listed)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
                        answer_key=answer_key(self.url, *said), countries=where), frame
 
