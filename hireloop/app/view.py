@@ -140,9 +140,11 @@ def summary(lines: list[dict]) -> dict:
         label = full[:120]
         if name == "run_start":
             out["company"] = line["job"].get("company_name")
-            out["site"] = "known" if line.get("site_known") else "seen" if line.get("seen_before") else "first"
-            event(line, "opening", {"known": "Known site: reusing what was learned",
-                                    "seen": "Seen before, not learned yet",
+            here = line.get("known_from")  # learned by somebody on this PC: the system's shape, nothing personal
+            out["site"] = "known_here" if here else "known" if line.get("site_known") \
+                else "seen" if line.get("seen_before") else "first"
+            event(line, "opening", {"known_here": "Known on this PC: reusing what a system looks like",
+                                    "known": "Known site: reusing what was learned", "seen": "Seen before, not learned yet",
                                     "first": "First time on this site: learning"}[out["site"]])
         elif name == "ai_call":
             event(line, "asking_ai", "Asking the AI how to read this form")

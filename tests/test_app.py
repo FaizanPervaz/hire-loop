@@ -101,7 +101,19 @@ class Threaded:
         pass
 
 
-def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
+@pytest.fixture
+def screen(app):
+    """The address the screen is opened at: the same app behind the door, with its person chosen."""
+    door = server.Door(app.folder, True)
+    app.person, door.app, app.token = "p-000000000000", app, door.token
+    running = server.serve(door)
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{running.server_port}/#{door.token}"
+    running.shutdown()
+    running.server_close()
+
+
+def test_from_cv_to_a_filled_form_in_the_browser(app, screen, monkeypatch, tmp_path):
     def read(path, log, **kwargs):
         return {"found": [{"path": "facts.first_name", "value": "Robin", "quote": "Robin Example"},
                           {"path": "facts.email", "value": "robin@example.com", "quote": "robin@example.com"},
@@ -119,7 +131,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
     pdf = tmp_path / "cv.pdf"
     pdf.write_bytes(b"%PDF-1.4 invented")
     with open_page() as page:
-        page.goto(f"{app.url}/#{app.token}")
+        page.goto(screen)
         page.locator("input[type=file]").set_input_files(pdf)
         page.get_by_role("button", name="Read my CV").click()
         page.get_by_role("button", name="Next: check your details").click()

@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import countries, cvlines, fields, pages, store
+from hireloop import countries, cvlines, fields, pages, people, shared, store
 from hireloop.app import home, jobs, view, valid
 from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
@@ -41,16 +41,17 @@ class Problem(Exception):
 class App:
     """What the routes work on."""
 
-    def __init__(self, folder: Path, test_person: bool, start=None):
+    def __init__(self, folder: Path, test_person: bool, start=None, whose: tuple | None = None):
         self.folder, self.test_person = folder, test_person
-        self.jobs = jobs.Jobs(folder, start)
+        self.person = whose[1] if whose else None  # whose folder this is, when there are several people
+        self.jobs = jobs.Jobs(folder, start, whose)
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
         self.lock = self.jobs.lock
         home.forget_lent(folder)  # an older version lent through the profile and could leave entries behind
 
     def profile(self) -> dict:
-        return home.load_profile(self.folder) or home.new_profile(self.test_person)
+        return home.load_profile(self.folder) or home.new_profile(self.test_person, self.person or "me")
 
     # CV
 
@@ -302,6 +303,7 @@ class App:
             path = self.folder / "runs" / f"{row['run_id']}.jsonl"
             shown = view.summary(read_run(path)[0]) if path.exists() else {"state": "could_not", "open": []}
             row |= {"state": shown["state"], "waiting_for": len(shown["open"]),
+                    "known_on_pc": shown.get("site") == "known_here",
                     "asked": {question["label"] for question in shown["open"]}}
             last = next((r for r in reversed(found) if r["link"] == row["link"]), None)
             if last and last["state"] != "ready":
@@ -311,17 +313,21 @@ class App:
                 row["answered"] = (last["asked"] | last.get("answered", set())) - asked
                 for name in ("tokens", "cost_usd", "ai_calls", "seconds"):
                     row[name] = None if None in (row[name], last[name]) else row[name] + last[name]
-                row |= {"visit": last["visit"], "rounds": last["rounds"] + 1}
+                row |= {"visit": last["visit"], "rounds": last["rounds"] + 1, "known_on_pc": last["known_on_pc"]}
             else:
                 row["rounds"] = 1
             found.append(row)
         first: dict = {}
         for row in found:
             base = first.setdefault(row["portal_id"], row)
-            both = base is not row and base["state"] == row["state"] == "ready" and base["tokens"]
+            # A system first seen through somebody else's learning has no first run of this person's to save against.
+            alone = base is row or base["known_on_pc"]
+            both = not alone and base["state"] == row["state"] == "ready" and base["tokens"]
             row["saving"] = round(100 * (1 - row["tokens"] / base["tokens"]), 1) if both else None
-            row["first_tokens"], row["first_state"] = base["tokens"], None if base is row else base["state"]
-            row["compared_with"] = None if base is row else base["run_id"]
+            row["first_tokens"], row["first_state"] = base["tokens"], None if alone else base["state"]
+            row["compared_with"] = None if alone else base["run_id"]
+            if row["known_on_pc"]:
+                row["visit"] = "known on this PC"
         return found
 
     def run_lines(self, run_id: str) -> list[dict]:
@@ -370,6 +376,8 @@ def _pairs(rows: list[dict]) -> list[dict]:
         by_portal.setdefault(row["portal_id"], []).append(row)
     found = []
     for applications in by_portal.values():
+        if applications[0].get("known_on_pc"):
+            continue
         first = applications[0]
         later = [row for row in applications[1:] if row["link"] != first["link"]] or applications[1:]
         sides = [None if row is None else
@@ -391,8 +399,79 @@ def _averages(rows: list[dict], tokens: str, cost: str) -> dict | None:
             "seconds": round(sum(r["seconds"] or 0 for r in rows) / len(rows))}
 
 
+class Door:
+    """Several people, one of them per process, chosen at the start (systemdesign §14).
+
+    Nothing but the list, adding, moving and choosing is answered before somebody is chosen, and after
+    that every request names the same person. To change the person the app is closed and started again.
+    """
+
+    def __init__(self, root: Path, test_person: bool, start=None):
+        self.root, self.test_person, self.start = root, test_person, start
+        self.token = secrets.token_urlsafe(32)
+        self.app: App | None = None
+        self.gone = False  # the chosen person was deleted: this process has nothing left to do
+        self.lock = threading.Lock()
+
+    def people(self) -> dict:
+        return {"people": people.load(self.root), "chosen": self.app.person if self.app else None,
+                "move_needed": people.needs_move(self.root), "left_behind": people.left_behind(self.root)}
+
+    def add(self, name) -> dict:
+        with self.lock:
+            self._not_chosen_yet()
+            return self._choose(people.add(self.root, name)["id"])
+
+    def choose(self, ident) -> dict:
+        with self.lock:
+            if self.app and ident == self.app.person:
+                return {"person": ident}
+            self._not_chosen_yet()
+            return self._choose(ident)
+
+    def move(self, name, confirm) -> dict:
+        """The one person's data becomes the first person's, after the yes."""
+        with self.lock:
+            self._not_chosen_yet()
+            if confirm != "move" or not people.needs_move(self.root):
+                raise Problem(400, "Nothing was moved.")
+            common = self.root / people.SHARED
+
+            def share(target: Path) -> None:
+                if (target / "profile.json").exists():
+                    shared.from_cache(common, target / "profile.json", target / "runs", target / "cache")
+
+            return self._choose(people.move(self.root, name, share))
+
+    def delete(self) -> None:
+        with self.lock:
+            app = self.app
+            if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working", "needs_you") for j in app.jobs.items):
+                raise Problem(409, "Stop the running jobs and let your CV be read first.")
+            people.folder(self.root, app.person)  # a refusal is said, and the app goes on
+            self.app, self.gone = None, True  # first: no screen may hold a file open while it goes
+            people.delete(self.root, app.person)
+
+    def _not_chosen_yet(self) -> None:
+        if self.app or self.gone:
+            raise Problem(409, "To change the person, close hireloop and start it again.")
+
+    def _choose(self, ident) -> dict:
+        folder = people.folder(self.root, ident)
+        saved = home.load_profile(folder)
+        if saved and saved.get("id") != ident:
+            raise Problem(409, "The details in this folder belong to somebody else. Nothing was opened.")
+        test_person = bool(saved["fictional"]) if saved else self.test_person
+        if not test_person and os.environ.get("CLAUDECODE"):
+            raise Problem(403, "A real person's details are not used inside an AI coding session.")
+        self.app = App(folder, test_person, self.start, (self.root, ident))
+        self.app.token = self.token
+        return {"person": ident}
+
+
 class Handler(BaseHTTPRequestHandler):
-    app: App
+    app: App | None
+    door: Door | None = None
     timeout = 30
 
     def log_message(self, *args) -> None:  # route and status only, never a body
@@ -436,7 +515,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(403, "Not allowed.")
         path = urlsplit(self.path).path
         token = self.headers.get("X-Token", "").encode("utf-8", "replace")
-        if path.startswith("/api/") and not secrets.compare_digest(token, self.app.token.encode()):
+        if path.startswith("/api/") and not secrets.compare_digest(token, (self.door or self.app).token.encode()):
             raise Problem(403, "Open the app from the address it printed.")
         return path
 
@@ -445,6 +524,8 @@ class Handler(BaseHTTPRequestHandler):
             self._route(method, self._allowed())
         except Problem as problem:
             self._json({"error": str(problem), "field": problem.field}, problem.status)
+        except people.PeopleError as error:
+            self._json({"error": str(error), "field": None}, 409)
         except Exception as failure:
             print(f"app: {method} {urlsplit(self.path).path}: {type(failure).__name__}", file=sys.stderr)
             self._json({"error": "Something went wrong in the app.", "field": None}, 500)
@@ -461,6 +542,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self._handle("DELETE")
 
+    def _people_route(self, route: tuple) -> bool:
+        """The routes that need nobody chosen; every other one must name the chosen person."""
+        door = self.door
+        match route:
+            case ("GET", "people"):
+                self._json(door.people())
+            case ("POST", "people"):
+                self._json(door.add(self._data().get("name")))
+            case ("POST", "people", "choose"):
+                self._json(door.choose(self._data().get("id")))
+            case ("POST", "people", "move"):
+                data = self._data()
+                self._json(door.move(data.get("name"), data.get("confirm")))
+            case _:
+                if door.app is None or self.headers.get("X-Person") != door.app.person:
+                    raise Problem(403, "Choose who you are first.")
+                return False
+        return True
+
     def _route(self, method: str, path: str) -> None:
         app = self.app
         parts = path.strip("/").split("/")
@@ -470,6 +570,22 @@ class Handler(BaseHTTPRequestHandler):
         if parts[0] != "api":
             raise Problem(404, "Not found.")
         route = (method, *parts[1:])
+        if self.door:
+            if self._people_route(route):
+                return None
+            app = self.door.app
+            if route == ("DELETE", "everything"):
+                if self._data().get("confirm") != "delete":
+                    raise Problem(400, "Nothing was deleted.")
+                try:
+                    self.door.delete()
+                    self._json({"gone": True})
+                except OSError:
+                    raise Problem(500, "A file is in use. The deletion is finished when hireloop starts again.") from None
+                finally:
+                    if self.door.gone:
+                        threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return None
         match route:
             case ("GET", "state"):
                 return self._json(app.state())
@@ -542,32 +658,59 @@ class Handler(BaseHTTPRequestHandler):
         raise Problem(404, "Not found.")
 
 
-def serve(app: App, port: int = 0) -> ThreadingHTTPServer:
+def serve(app: App | Door, port: int = 0) -> ThreadingHTTPServer:
     """A server bound to this PC only; the caller runs ``serve_forever``."""
-    handler = type("Bound", (Handler,), {"app": app})
+    bound = {"app": None, "door": app} if isinstance(app, Door) else {"app": app}
+    handler = type("Bound", (Handler,), bound)
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
+
+
+def _saved_profiles(root: Path) -> list[dict | None]:
+    folders = [root, *(root / people.PEOPLE).glob("p-*")]
+    return [found for found in map(home.load_profile, folders) if found]
 
 
 def command(args) -> int:
     """`hireloop app`: serve until Ctrl+C."""
-    folder = home.resolve(args.home)
-    saved = home.load_profile(folder)
-    real = not args.test_person if saved is None else not saved.get("fictional")
+    root = people.resolve_root(args.home)
+    saved = _saved_profiles(root)
+    real = any(not profile.get("fictional") for profile in saved) or not (saved or args.test_person)
     if real and os.environ.get("CLAUDECODE"):
         print("hireloop app: a real person's details are not used inside an AI coding session. "
               "Start it in your own terminal, or add --test-person.", file=sys.stderr)
         return 1
-    app = App(folder, not real)
-    server = serve(app, args.port)
-    address = f"http://127.0.0.1:{server.server_address[1]}/#{app.token}"
-    print(f"Open this address (it works only on this PC): {address}", flush=True)
-    if not args.no_browser:
-        webbrowser.open(address)
+    door = None
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        lock = people.take(root)
+    except people.PeopleError as error:
+        print(f"hireloop app: {error}", file=sys.stderr)
+        return 1
+    try:
+        people.finish_delete(root)
+        for person in people.load(root):  # left by a run that the app did not see end
+            home.forget_lent(root / people.PEOPLE / person["id"])
+        door = Door(root, args.test_person)
+        if people.left_behind(root):
+            print(f"hireloop app: a profile.json in {root} was saved by an older window after the data was moved. "
+                  "It is not used and nothing was deleted.", file=sys.stderr)
+        if getattr(args, "person_id", None):
+            door.choose(args.person_id)
+        server = serve(door, args.port)
+        address = f"http://127.0.0.1:{server.server_address[1]}/#{door.token}"
+        print(f"Open this address (it works only on this PC): {address}", flush=True)
+        if not args.no_browser:
+            webbrowser.open(address)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if door.app:
+                door.app.jobs.close()
+            server.server_close()
+    except (people.PeopleError, Problem) as error:
+        print(f"hireloop app: {error}", file=sys.stderr)
+        return 1
     finally:
-        app.jobs.close()
-        server.server_close()
+        people.release(lock)
     return 0

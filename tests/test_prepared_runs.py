@@ -62,12 +62,13 @@ def test_one_command_makes_the_pair_folder_and_the_repeat(tmp_path, capsys):
     folder = tmp_path / "pair"
     assert pair_folder.main([str(folder), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
                              "--answers", str(answers(tmp_path, {"Q": "A"})), "--sheets", str(sheet)]) == 0
-    saved = json.loads((folder / "app" / "profile.json").read_text(encoding="utf-8"))
-    assert saved["facts"]["resume"] == str((folder / "app" / "cv.pdf").resolve())
+    mine = pair_folder.person_folder(folder)
+    saved = json.loads((mine / "profile.json").read_text(encoding="utf-8"))
+    assert saved["facts"]["resume"] == str((mine / "cv.pdf").resolve()) and saved["id"] == mine.name
     assert (folder / "sheets" / "backend.json").is_file() and (folder / "answers.json").is_file()
     for name in ("cache/x.json", "runs/r.jsonl", "hireloop.db"):
-        (folder / "app" / name).parent.mkdir(exist_ok=True)
-        (folder / "app" / name).write_text("x", encoding="utf-8")
+        (mine / name).parent.mkdir(exist_ok=True)
+        (mine / name).write_text("x", encoding="utf-8")
     assert pair_folder.main([str(folder), "--repeat"]) == 0
     assert (folder / "repeat" / "cache" / "x.json").is_file()
     assert not (folder / "repeat" / "runs").exists() and not (folder / "repeat" / "hireloop.db").exists()

@@ -3,7 +3,7 @@
 from hireloop import pages
 from hireloop.app import jobs
 from hireloop.browser import open_page
-from tests.test_app import app  # noqa: F401  (fixtures)
+from tests.test_app import app, screen  # noqa: F401  (fixtures)
 
 LINK = "https://jobs.example.test/acme/2"
 
@@ -23,7 +23,7 @@ def test_only_the_profiles_own_missing_fields_that_were_required_are_asked(app):
     assert app.ahead(["https://never.seen.test/1"]) == {"fields": []}
 
 
-def test_the_screen_asks_before_the_job_starts(app, monkeypatch):
+def test_the_screen_asks_before_the_job_starts(app, screen, monkeypatch):
     monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
 
     class Done:
@@ -37,7 +37,7 @@ def test_the_screen_asks_before_the_job_starts(app, monkeypatch):
     app.put_profile({"facts.first_name": "Robin"})
     seen(app, ("notice_period", True))
     with open_page() as page:
-        page.goto(f"{app.url}/#{app.token}")
+        page.goto(screen)
         page.get_by_placeholder("Paste job links, one per line").fill(LINK)
         page.get_by_role("button", name="Fill these applications").click()
         page.get_by_text("Asked here before, and not in your details yet").wait_for()

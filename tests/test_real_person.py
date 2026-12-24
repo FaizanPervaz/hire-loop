@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from hireloop import people
+
 from hireloop import agent
 from hireloop.browser import open_page
 
@@ -102,7 +104,8 @@ def test_when_the_app_ends_its_running_job_ends_too(tmp_path, how):
     data = json.loads((ROOT / "tests/data/profiles/full.json").read_text(encoding="utf-8"))
     home = tmp_path / "home"
     home.mkdir()
-    (home / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+    person = people.add(home, "Test")["id"]
+    (home / "people" / person / "profile.json").write_text(json.dumps(data | {"id": person}), encoding="utf-8")
     script = tmp_path / "app.py"
     script.write_text(f"""
 import argparse, subprocess, threading, time
@@ -116,10 +119,10 @@ def popen(command, *args, **kwargs):
 jobs.subprocess.Popen = popen
 serve = server.serve
 def with_job(app, port=0):
-    app.jobs.add("http://127.0.0.1:{server.server_port}/x")
+    app.app.jobs.add("http://127.0.0.1:{server.server_port}/x")
     return serve(app, port)
 server.serve = with_job
-server.command(argparse.Namespace(home={str(home)!r}, test_person=True, port=0, no_browser=True))
+server.command(argparse.Namespace(home={str(home)!r}, test_person=True, port=0, no_browser=True, person_id={person!r}))
 """, encoding="utf-8")
     flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
     app = subprocess.Popen([sys.executable, str(script)], cwd=ROOT, stdout=subprocess.PIPE, text=True,

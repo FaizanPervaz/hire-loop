@@ -18,8 +18,8 @@ OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 
-def resolve(chosen: str | None = None) -> Path:
-    """Create and return the folder. Refused inside a git working tree or OneDrive."""
+def private_path(chosen: str | None = None) -> Path:
+    """Where the private folder is. Refused inside a git working tree or OneDrive; nothing is made."""
     if chosen:
         folder = Path(chosen)
     elif os.name == "nt":
@@ -31,6 +31,12 @@ def resolve(chosen: str | None = None) -> Path:
         raise SystemExit("The private folder may not be under OneDrive. Choose another with --home.")
     if any((above / ".git").exists() for above in (folder, *folder.parents)):
         raise SystemExit("The private folder may not be inside a git folder. Choose another with --home.")
+    return folder
+
+
+def resolve(chosen: str | None = None) -> Path:
+    """Create and return the folder of one person."""
+    folder = private_path(chosen)
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     mark = folder / MARK
     if not mark.exists():
@@ -46,8 +52,8 @@ def load_profile(folder: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-def new_profile(test_person: bool) -> dict:
-    return {"schema": 1, "id": "me", "fictional": test_person, "facts": {}, "work_status": {}, "consents": {},
+def new_profile(test_person: bool, ident: str = "me") -> dict:
+    return {"schema": 1, "id": ident, "fictional": test_person, "facts": {}, "work_status": {}, "consents": {},
             "answer_book": {}, "skills": [], "origin": {}}
 
 

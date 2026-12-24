@@ -41,8 +41,9 @@ STOPPED_EARLY = "This run stopped before it finished. Nothing was submitted. Sta
 
 
 class Jobs:
-    def __init__(self, folder: Path, start=None):
+    def __init__(self, folder: Path, start=None, whose: tuple | None = None):
         self.folder, self.items = folder, []
+        self.whose = whose  # (root, person id) when the folder is one of several people's
         self.start = start or self._process
         self.processes: dict = {}  # job id -> its run, working or waiting for the person
         self._local = threading.local()  # the job a thread is starting
@@ -88,7 +89,8 @@ class Jobs:
         return next((j for j in self.items if j["id"] == ident), None)
 
     def _process(self, link: str, hosts: tuple = (), lent: dict | None = None) -> subprocess.Popen:
-        command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder), "--ask"]
+        where = ["--home", str(self.whose[0]), "--person", self.whose[1]] if self.whose else ["--home", str(self.folder)]
+        command = [sys.executable, "-m", "hireloop", "run", link, *where, "--ask"]
         if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
         for host in hosts:  # other sites the person said yes to
