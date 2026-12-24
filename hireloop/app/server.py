@@ -160,6 +160,12 @@ class App:
         shown = self.jobs.show(job, after)
         if shown["state"] in ("waiting", "working") or not shown["run_id"]:
             return shown
+        path = self.folder / "runs" / shown["run_id"] / "drafts.json"
+        if path.exists():  # the texts written for the person, beside the question they answer
+            written = json.loads(path.read_text(encoding="utf-8"))
+            for question in shown["open"]:
+                if question["key"] in written:
+                    question["draft"], question["lines"] = written[question["key"]]["text"], written[question["key"]]["lines"]
         if job.get("compared", (None,))[0] != shown["run_id"]:
             row = next((r for r in self._applications() if r["run_id"] == shown["run_id"]), None)
             job["compared"] = (shown["run_id"], row)

@@ -500,6 +500,10 @@ A saved answer is used only for the same wording at the same company, and only i
 
 An address refused once stays refused when the agent's turn comes back, or a page that tries again would send then. A refused request is logged by host and method only. A search box that needs POST does not work during the person's turn, and the terminal says so.
 
+### Written answers (`drafts.py`)
+
+In the app's own runs only (never in counted runs). A required written question still open is drafted from the CV's lines and the job page in one call: sentences, each with its sources. Code drops a sentence without a source or with a number or name its sources lack; a second small call drops what the sources do not say; any doubt means no draft. The box is filled, marked "written for you, please read", and the run is not ready and presses no Next until the person has read it. What they keep is saved for that company and reused for nothing. No name, contact or legal fact is sent; no text or prompt is logged.
+
 ## 14. The app
 
 `python -m hireloop app` starts a small web server on this PC and opens the browser. Four screens: your CV, your details, apply, results. While an application runs, nothing is asked. Submit is never pressed, and nothing can be sent from the agent's browser.

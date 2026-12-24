@@ -241,6 +241,12 @@ function draw(job, card) {
       const box = el("input", { type: "checkbox" });
       node = el("label", { class: "choice" }, box, " I agree");
       read = () => box.checked ? "yes" : null;
+    } else if (q.draft) {
+      // Written for the person: already in the box on the page, shown here to be read and changed.
+      const text = el("textarea", { value: q.draft, rows: 6 });
+      node = el("div", {}, el("p", {}, el("b", { textContent: "Written for you, please read" })), text,
+        el("details", {}, el("summary", { textContent: "From these lines of your CV" }), ...q.lines.map(line => el("p", { class: "note", textContent: line }))));
+      read = () => text.value.trim() || null;
     } else {
       [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
     }
@@ -268,7 +274,7 @@ function draw(job, card) {
     done && job.more_pages ? el("p", { textContent: "This form has several pages; there may be more questions after these." }) : null,
     done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
       q_link(job),
-      el("button", { class: "primary", textContent: "Answer and carry on", onclick: async () => {
+      el("button", { class: "primary", textContent: job.open.some(q => q.draft) ? "I have read them, carry on" : "Answer and carry on", onclick: async () => {
         const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");

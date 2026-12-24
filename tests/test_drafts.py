@@ -1,8 +1,15 @@
 """Written answers drafted from the CV and the job page, true only (ini-51r.46 point 6, arch D1-D9)."""
 
+import json
+import sys
+import types
+
 import pytest
 
-from hireloop import ai, drafts
+import hireloop
+from hireloop import agent, ai, drafts
+from hireloop.app import home
+from hireloop.browser import open_page
 
 LINES = [
     {"n": 1, "text": "Built a WebSocket feed in Python for 40 traders", "kind": "job", "not_done": False},
@@ -93,3 +100,68 @@ def test_without_lines_nothing_is_asked_of_the_ai(monkeypatch):
 ])
 def test_which_questions_may_be_drafted(question, help_text, may):
     assert drafts.may_draft(question, help_text) is may
+
+
+# Through a whole run, with a stand-in for the AI and for the CV's lines.
+TEXT = "I built a WebSocket feed in Python for 40 traders, and at that job the Python feed served the traders."
+FORM = """<title>Backend Engineer at Acme</title><script type="application/ld+json">{"@type":"JobPosting",
+"title":"Backend Engineer at Acme","hiringOrganization":{"name":"Acme"}}</script><p>We build real-time speech APIs.</p><form>
+<label for="first_name">First Name*</label><input id="first_name" required>
+<label for="w">Describe one thing you built*</label><textarea id="w" required maxlength="600"></textarea>
+<button type="submit">Submit application</button></form>"""
+
+
+def apply(tmp_path, monkeypatch, private=True, book=None):
+    tmp_path.mkdir(exist_ok=True)
+    calls = []
+
+    def ask(**call):
+        calls.append(call["purpose"])
+        if call["purpose"] != "essay":
+            return {"answers": [{"n": q["n"], "meaning": {"meaning": "experience_story"}, "options": {}}
+                                for q in json.loads(call["prompt"])["questions"]]}
+        if '"claim"' in call["prompt"]:
+            return {"ok": [True] * call["prompt"].count('"claim"')}
+        return {"drafts": [{"q": 0, "sentences": [
+            {"text": "I built a WebSocket feed in Python for 40 traders,", "lines": [1], "job": []},
+            {"text": "and at that job the Python feed served the traders.", "lines": [1], "job": []}]}]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    module = types.ModuleType("hireloop.cvlines")
+    module.lines = lambda folder, log: LINES
+    monkeypatch.setitem(sys.modules, "hireloop.cvlines", module)
+    monkeypatch.setattr(hireloop, "cvlines", module, raising=False)
+    person = home.new_profile(True)
+    person["facts"] = person.get("facts", {}) | {"first_name": "Robin"}
+    home.save_profile(tmp_path, person | ({"answer_book": book} if book else {}))
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=FORM, content_type="text/html"))
+        end = agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                        profile_path=tmp_path / "profile.json", private=private)
+        held = page.locator("#w").input_value()
+    log = (tmp_path / "runs" / f"{end['run_id']}.jsonl").read_text(encoding="utf-8")
+    return end, held, log, calls
+
+
+def test_the_draft_stands_in_the_box_and_waits_to_be_read(tmp_path, monkeypatch):
+    end, held, log, calls = apply(tmp_path, monkeypatch)
+    assert held == TEXT and end["outcome"] == "needs_person" and agent.DRAFTED in end["reason"]
+    kept = json.loads((tmp_path / "runs" / end["run_id"] / "drafts.json").read_text(encoding="utf-8"))
+    assert [d["text"] for d in kept.values()] == [TEXT] and calls.count("essay") == 2
+    assert "WebSocket" not in log  # neither the text nor a line of the CV
+
+
+def test_no_draft_outside_the_apps_own_runs(tmp_path, monkeypatch):
+    """The counted runs: our agent does no work there that the comparison agent does not."""
+    end, held, _, calls = apply(tmp_path, monkeypatch, private=False)
+    assert held == "" and "essay" not in calls and end["outcome"] == "needs_person"
+
+
+def test_the_text_the_person_kept_is_used_again_for_nothing(tmp_path, monkeypatch):
+    end, _, log, _ = apply(tmp_path / "a", monkeypatch)
+    start = next(x for x in map(json.loads, log.splitlines()) if x["event"] == "run_start")
+    mine = "My own words about the feed, as I changed them."
+    key = next(iter(json.loads((tmp_path / "a" / "runs" / end["run_id"] / "drafts.json").read_text(encoding="utf-8"))))
+    assert start["answer_key"] == "127.0.0.1|acme"
+    end, held, _, calls = apply(tmp_path / "b", monkeypatch, book={f"{key}|{start['answer_key']}": mine})
+    assert held == mine and end["outcome"] == "ready" and "essay" not in calls, end["reason"]
