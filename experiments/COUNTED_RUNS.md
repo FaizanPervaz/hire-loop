@@ -25,7 +25,7 @@ No answer is given for a single job, before or during it: `--answers` is not use
 `checked`: the CV, its lines and sentences in each folder and the same in both, one invented profile, a sheet for each
 link, the three upload calls in the CV log, nothing uncommitted. `DIR/repeat` is looked at once it is there, so run it again after step 3.
 
-1. `python -m experiments.pair_folder DIR --list LIST --sheets S1.json S2.json`
+1. `python -m experiments.pair_folder DIR --list LIST --sheets S1.json S2.json`. It prints the sha256 of the profile, the lines and the sentences of `LIST`: compare them with the seals.
 2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1; job 2 comes at least a day later, from the same folder. At least 2 minutes between two loads of a live page, and each load is written down before it is made.
 3. For every pair: `python -m experiments.pair_folder DIR --repeat`. It makes `DIR/repeat`, which the comparison runs
    from.

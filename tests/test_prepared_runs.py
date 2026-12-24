@@ -87,8 +87,11 @@ def test_one_command_makes_the_pair_folder_and_the_repeat(tmp_path, capsys):
     saved = json.loads((folder / "app" / "profile.json").read_text(encoding="utf-8"))
     assert saved["facts"]["resume"] == str((folder / "app" / "cv.pdf").resolve())
     assert (folder / "sheets" / "backend.json").is_file() and not (folder / "answers.json").exists()
+    said = capsys.readouterr().out
     for name in ("cv.lines.json", "cv.sentences.json"):
         assert (folder / "app" / name).read_bytes() == (listed / name).read_bytes()
+    for name in ("profile.json", "cv.lines.json", "cv.sentences.json"):  # of LIST, as sealed, not of the pair's copy
+        assert f"sha256 {hashlib.sha256((listed / name).read_bytes()).hexdigest()}  {name}" in said
     for name in ("cache/x.json", "runs/r.jsonl", "hireloop.db"):
         (folder / "app" / name).parent.mkdir(exist_ok=True)
         (folder / "app" / name).write_text("x", encoding="utf-8")

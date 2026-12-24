@@ -21,6 +21,7 @@ from hireloop.runlog import read_run
 
 # What the app made when the list was filled: a pair gets all of it, and nothing is made a second time.
 OF_THE_LIST = ("profile.json", "cv.pdf", cvlines.FILE, "cv.sentences.json")
+SEALED = ("profile.json", cvlines.FILE, "cv.sentences.json")
 CHANGED = "cv.sentences.yours.json"  # a sentence changed or struck is a statement the comparison would not have
 
 
@@ -163,6 +164,8 @@ def main(argv: list | None = None) -> int:
         parser.error("--list and --sheets are needed")
     make(folder, args.listed.resolve(), args.sheets)
     check(folder)
+    for name in SEALED:  # to set beside the seals in the plan
+        print(f"sha256 {hashlib.sha256((args.listed.resolve() / name).read_bytes()).hexdigest()}  {name}")
     print(f"next: python -m hireloop app --test-person --home {folder / 'app'}")
     return 0
 
