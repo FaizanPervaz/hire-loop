@@ -248,3 +248,65 @@ def test_the_old_scorer_refuses_the_new_sheets(tmp_path, word):
     (tmp_path / "1.json").write_text(json.dumps(dict(SHEET, questions=[asks("x", word)])), encoding="utf-8")
     with pytest.raises(SystemExit, match="pair_row"):
         score.main([str(tmp_path / "runs"), "--expected", str(tmp_path), "--out", str(tmp_path / "out")])
+
+
+@pytest.mark.parametrize("cv,first,second,theirs,start", [
+    (0, 100, 0, 3000, 1),
+    (1000, 5000, 0, 3000, 2),   # level after two counts
+    (1000, 5001, 0, 3000, 3),
+    (1620, 4748, 800, 3258, 3),
+    (0, 3000, 3000, 3000, "never"),
+    (0, 10, 3500, 3000, "never"),  # a cheap first does not help where the second is dearer
+])
+def test_from_which_application_on_we_are_cheaper(cv, first, second, theirs, start):
+    assert pair_row.cheaper_from(cv, first, second, theirs, theirs) == start
+    if start != "never":
+        behind = [n for n in range(1, 40) if cv + first + (n - 1) * second > n * theirs]
+        assert start == (behind[-1] + 1 if behind else 1)
+
+
+def test_the_row_carries_both_running_sums_with_the_cv_once_and_the_first_job_assumed(tmp_path):
+    given = pair(tmp_path)
+    given.pop("baseline1").unlink()
+    add(given["folder"] / "runs" / "a1.jsonl", ok=True, purpose="cv", input_tokens=8000)
+    found = pair_row.row(**given)
+    even = found["break_even"]
+    assert even["first_comparison"] == "assumed"
+    assert (even["tokens"]["ours"], even["tokens"]["theirs"]) == ([8960, 8960], [4000, 8000])
+    assert (even["tokens"]["from"], even["tokens"]["basis"], even["tokens"]["first_dearer"]) == (3, "calculated", True)
+    assert "cheaper from application 3 on" in pair_row.line(found)
+    all_ = pair_row.overall([found])
+    assert all_["all"]["running_sums_ours_theirs"] == [[8960, 4000], [8960, 8000]]
+    assert all_["all"]["cheaper_from"] == "never" and all_["all"]["from"] == {"3": 1}
+    assert all_["greenhouse"] == all_["all"]
+
+
+def test_a_cv_read_in_no_log_gives_no_break_even_until_the_log_is_named(tmp_path):
+    given = pair(tmp_path)
+    (given["folder"] / "cv.lines.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(judge.Refused, match="no CV log"):
+        pair_row.row(**given, cv_log=[tmp_path / "nowhere"])
+    assert "--cv-log" in pair_row.row(**given)["break_even"]["why_not"]
+    paid = log(tmp_path / "earlier", "z", ONE, record=False)
+    add(paid, ok=True, purpose="cv", input_tokens=700)
+    assert pair_row.row(**given, cv_log=[paid])["break_even"]["tokens"]["cv"] == 700
+    assert pair_row.row(**given, cv_log=[paid.parent])["break_even"]["tokens"]["cv"] == 700
+
+
+@pytest.mark.parametrize("broken", [{"outcome": "failed"}, {"tokens": -1}])
+def test_a_pair_that_cannot_be_counted_has_no_break_even_and_is_listed(tmp_path, broken):
+    found = pair_row.row(**pair(tmp_path, **broken))
+    assert found["break_even"]["why_not"]
+    assert pair_row.overall([found])["all"]["not_counted"] == [found["break_even"]["why_not"]]
+    assert pair_row.overall([found])["all"]["cheaper_from"] is None
+
+
+def test_the_printed_rows_are_read_back(tmp_path, capsys):
+    given = pair(tmp_path)
+    assert pair_row.main([str(given["folder"]), "--sheets", str(given["sheet_dir"]),
+                          "--baseline2", str(given["baseline2"]), "--repeat", str(given["repeat"]),
+                          "--baseline1", str(given["baseline1"])]) == 0
+    saved = tmp_path / "row1.txt"
+    saved.write_text(capsys.readouterr().out, encoding="utf-8")
+    assert pair_row.main(["--all", str(saved)]) == 0
+    assert json.loads(capsys.readouterr().out)["all"]["applications"] == 2

@@ -2,7 +2,8 @@
 
     python -m experiments.pair_row APP_FOLDER --sheets DIR [--repeat R.jsonl] [--baseline2 B2.jsonl]
     python -m experiments.pair_row --one RUN.jsonl --sheets DIR
-    either with [--testers VERDICTS.json]
+    python -m experiments.pair_row --all ROW.txt ROW.txt ...        break-even per portal and over all pairs
+    the first two with [--testers VERDICTS.json]; a pair also with [--cv-log LOG] where the CV was read elsewhere
 
 Never writes to what it reads. What cannot be computed is null, shown as "?", never 0. A pair that cannot be
 judged is refused with the reason, never guessed.
@@ -11,6 +12,7 @@ judged is refused with the reason, never guessed.
 import argparse
 import hashlib
 import json
+import math
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -139,6 +141,8 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
         "run_ids": [p.stem for p, _ in counted], "job": job, "url": start.get("url"), "reason": end.get("reason"),
         "program_says": end.get("outcome"), "tokens": used,
         "list_cost_usd": None if None in costs or used["at_least"] else sum(costs),
+        "list_cost_cv_usd": None if None in costs else sum(c["list_cost_usd"] for c in calls if c["purpose"] == "cv"),
+        "started": _start(counted[0][1]).get("ts") or counted[0][1][0].get("ts"),
         "ai_calls": len(calls), "purposes": dict(Counter(c.get("purpose") for c in calls)),
         "calls_failed": sum(c.get("ok") is not True for c in calls), "ai_lost": lost_calls(every + list(extra)),
         "repeated_without_ai": repeated, "outside_the_plan": outside,
@@ -179,6 +183,94 @@ def saving(job2: dict, before: dict | None, name: str, baseline: bool = False) -
     return found
 
 
+def cheaper_from(cv: float, first: float, second: float, theirs_first: float, theirs_second: float):
+    """The smallest n with cv + first + (n - 1) x second <= the comparison's sum after n applications.
+
+    "never" when our second costs as much as theirs or more, whatever the first one did (experiments.md E13).
+    """
+    if second >= theirs_second:
+        return "never"
+    behind = cv + first - theirs_first  # after application 1
+    return 1 if behind <= 0 else math.ceil(behind / (theirs_second - second) - 1e-9) + 1
+
+
+def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | None, cv_missing: bool) -> dict:
+    """The two running sums after application 1 and 2, and from which application on we are cheaper."""
+    why = NOT_PLANNED if theirs is None else "the CV reading is in no log given: name it with --cv-log" \
+        if cv_missing else None
+    named = [("job 1", one), ("job 2", two), ("baseline 2", theirs), ("baseline 1", theirs_first)]
+    for label, run in named:
+        if why or run is None:
+            continue
+        if not run["to_the_end"]:
+            why = f"{label} was not filled to the end"
+        elif run["ai_lost"]:
+            why = f"{label}: the AI was not available"
+        elif run["outside_the_plan"]:
+            why = f"{label} is outside the plan"
+        elif run["tokens"]["at_least"]:
+            why = f"not every token of {label} is counted"
+    if why:
+        return {"why_not": why}
+    assumed = theirs_first is None  # not run: it would cost the portal another visit
+    before = theirs if assumed else theirs_first
+    out = {"why_not": None, "first_comparison": "assumed" if assumed else "measured"}
+    cv = one["tokens"]["cv"] + two["tokens"]["cv"]
+    money = [(run["list_cost_usd"], run["list_cost_cv_usd"]) for run in (one, two)]
+    priced = all(None not in pair for pair in money) and None not in (before["list_cost_usd"], theirs["list_cost_usd"])
+    measures = {"tokens": (cv, one["tokens"]["sum"] - one["tokens"]["cv"], two["tokens"]["sum"] - two["tokens"]["cv"],
+                           before["tokens"]["sum"], theirs["tokens"]["sum"]),
+                "usd": (money[0][1] + money[1][1], money[0][0] - money[0][1], money[1][0] - money[1][1],
+                        before["list_cost_usd"], theirs["list_cost_usd"]) if priced else None}
+    for name, found in measures.items():
+        if found is None:
+            out[name] = None
+            continue
+        read, first, second, their_first, their_second = found
+        start = cheaper_from(*found)
+        out[name] = {"cv": read, "ours": [read + first, read + first + second],
+                     "theirs": [their_first, their_first + their_second], "from": start,
+                     # Two applications are run; beyond them it is arithmetic and said so.
+                     "basis": "calculated" if start == "never" or start > 2 else
+                     "assumed" if assumed else "measured",
+                     "first_dearer": read + first > their_first}
+    return out
+
+
+def overall(rows: list) -> dict:
+    """Per portal and over all pairs, in the order run: both running sums, application by application."""
+    groups: dict = {}
+    for found in sorted(rows, key=lambda r: str(r["sides"]["job1"]["started"])):
+        for name in (str(found["system"]), "all"):
+            groups.setdefault(name, []).append(found)
+    out = {}
+    for name, members in groups.items():
+        counted = [r for r in members if not r["break_even"]["why_not"]]
+        starts = [r["break_even"]["tokens"]["from"] for r in counted]
+        ours = theirs = 0
+        sums, read = [], None
+        for found in counted:
+            even = found["break_even"]["tokens"]
+            if read is None and even["cv"]:
+                read = even["cv"]  # once for the person, before application 1
+                ours += read
+            ours += even["ours"][0] - even["cv"]
+            theirs += even["theirs"][0]
+            sums.append([ours, theirs])
+            ours += even["ours"][1] - even["ours"][0]
+            theirs += even["theirs"][1] - even["theirs"][0]
+            sums.append([ours, theirs])
+        behind = [n for n, (mine, other) in enumerate(sums, 1) if mine > other]
+        out[name] = {
+            "applications": len(sums), "running_sums_ours_theirs": sums,
+            "cheaper_from": None if not sums else "never" if behind[-1:] == [len(sums)] else (behind or [0])[-1] + 1,
+            "pairs": len(members), "never": starts.count("never"),
+            "from": {str(n): starts.count(n) for n in sorted({s for s in starts if s != "never"})},
+            "not_counted": [r["break_even"]["why_not"] for r in members if r["break_even"]["why_not"]],
+        }
+    return out
+
+
 def kind_of(jobs: list, listed: str | None) -> str | None:
     """S1 for two jobs at one company, S2 for two companies; None when nobody says.
 
@@ -207,7 +299,8 @@ def _inputs(paths: list) -> dict:
 
 
 def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Path | None = None,
-        baseline2: Path | None = None, kind: str | None = None, testers: dict | None = None) -> dict:
+        baseline2: Path | None = None, kind: str | None = None, testers: dict | None = None,
+        cv_log: list = ()) -> dict:
     folder = Path(folder)
     extra = {name: [Path(given)] for name, given in
              (("repeat", repeat), ("baseline1", baseline1), ("baseline2", baseline2)) if given}
@@ -230,8 +323,12 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
         if others:
             raise Refused(f"{name} holds a run of another agent: {', '.join(sorted(map(str, others)))}")
     # The CV read when it was uploaded has a log of its own; it is part of what the first job cost.
-    cv_logs = sorted((folder / "cv-runs").glob("*.jsonl"))
-    cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call"]
+    named = [q for p in map(Path, cv_log) for q in (sorted(p.glob("*.jsonl")) if p.is_dir() else [p])]
+    missing = [str(p) for p in map(Path, cv_log) if not (p.is_file() or p.is_dir() and any(p.glob("*.jsonl")))]
+    if missing:
+        raise Refused("no CV log there: " + ", ".join(missing))
+    cv_logs = sorted((folder / "cv-runs").glob("*.jsonl")) + named
+    cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call" and x.get("purpose") == "cv"]
     sides = {name: side(paths, sheets, name.startswith("baseline"), cv_calls if name == "job1" else (), testers)
              for name, paths in logs.items()}
     one, two = sides["job1"], sides["job2"]
@@ -241,7 +338,9 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
     main = savings["against_job1"]["without_cv"]["percent"]
     paid = "in these logs" if one["tokens"]["cv"] + two["tokens"]["cv"] else \
         "paid earlier, not in these logs" if (folder / "cv.lines.json").is_file() else "no CV was read"
+    even = break_even(one, two, sides.get("baseline1"), sides.get("baseline2"), paid.startswith("paid earlier"))
     return {
+        "break_even": even,
         "pair": kind_of([one["job"], two["job"]], kind), "system": one["job"].get("site_type"),
         "host": urlsplit(one["url"]).hostname, "companies": companies, "urls": [one["url"], two["url"]],
         "git_sha": shas.pop(), "cv_reading": paid,
@@ -268,6 +367,23 @@ def one_job(path: Path, sheet_dir: Path, testers: dict | None = None) -> dict:
     found = side([path], sheets, baseline, testers=testers)
     return {k: v for k, v in found.items() if k != "job"} | {
         "sha256": {"sheets": {p.name: _file_hash(p) for p in sheet_files}, "logs": _inputs([path])}}
+
+
+def _show_even(even: dict) -> str:
+    if even["why_not"]:
+        return "not counted: " + even["why_not"]
+    said = []
+    for name in ("tokens", "usd"):
+        found = even[name]
+        if found is None:
+            said.append("list price ?")
+            continue
+        ours, theirs = ([f"{v:.4f}" if name == "usd" else str(v) for v in found[key]] for key in ("ours", "theirs"))
+        when = "never" if found["from"] == "never" else f"from application {found['from']} on"
+        said.append(f"{name} after applications 1, 2: ours {ours[0]}, {ours[1]} (measured) against {theirs[0]} "
+                    f"({even['first_comparison']}), {theirs[1]}: cheaper {when} ({found['basis']})"
+                    + (", the first is dearer" if found["first_dearer"] else ""))
+    return "; ".join(said)
 
 
 def _show(value) -> str:
@@ -300,7 +416,7 @@ def cell(run: dict | None) -> str:
 
 HEADER = ("pair", "system", "companies", "job 1", "job 2", "repeat", "baseline 1", "baseline 2",
           "saving vs job 1 %: without CV / whole / reading", "saving vs baseline 2 %: without CV / whole",
-          "95 % goal", "zero calls", "zero calls, nothing empty")
+          "95 % goal", "zero calls", "zero calls, nothing empty", "cheaper than the comparison")
 
 
 def table(found: dict) -> str:
@@ -314,7 +430,8 @@ def line(found: dict) -> str:
     for name, ways in (("against_job1", ("without_cv", "whole", "reading")),
                        ("against_baseline2", ("without_cv", "whole"))):
         cells.append(" / ".join(_show(found["saving"][name][way]["percent"]) for way in ways))
-    cells += [found["goal_95"], found["zero_calls"], found["zero_calls_nothing_empty"]]
+    cells += [found["goal_95"], found["zero_calls"], found["zero_calls_nothing_empty"],
+              _show_even(found["break_even"])]
     return "| " + " | ".join(cells) + " |"
 
 
@@ -324,18 +441,28 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--one", type=Path, help="one run's log on its own")
     for name in ("repeat", "baseline1", "baseline2", "testers"):
         parser.add_argument("--" + name, type=Path)
-    parser.add_argument("--sheets", type=Path, required=True)
+    parser.add_argument("--sheets", type=Path)
+    parser.add_argument("--all", type=Path, nargs="+", help="the printed rows of the pairs")
+    parser.add_argument("--cv-log", type=Path, action="append", default=[])
     parser.add_argument("--kind", choices=("S1", "S2"), help="as the sealed list names this pair")
     args = parser.parse_args(argv)
+    if args.all:
+        # What a row printed ends with its JSON.
+        rows = [json.loads(p.read_text(encoding="utf-8-sig").strip().splitlines()[-1]) for p in args.all]
+        print(json.dumps(overall(rows), ensure_ascii=False))
+        return 0
     if (args.folder is None) == (args.one is None):
         parser.error("give the app's folder of a pair, or --one with a run's log")
+    if args.sheets is None:
+        parser.error("--sheets is needed")
     try:
         testers = json.loads(args.testers.read_text(encoding="utf-8")) if args.testers else None
         if args.one:
             found = one_job(args.one, args.sheets, testers)
             print(cell(found))
         else:
-            found = row(args.folder, args.sheets, args.repeat, args.baseline1, args.baseline2, args.kind, testers)
+            found = row(args.folder, args.sheets, args.repeat, args.baseline1, args.baseline2, args.kind, testers,
+                        args.cv_log)
             print(table(found))
     except Refused as why:
         print(f"refused: {why}")
