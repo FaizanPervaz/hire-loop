@@ -106,7 +106,8 @@ function control(entry, value) {
       () => Number(high.value) ? { min: Math.min(+low.value, +high.value), max: Math.max(+low.value, +high.value), currency: currency.value, period: period.value } : null];
   }
   const box = c === "long_text" ? el("textarea", { value: value || "" })
-    : el("input", { type: c === "number" ? "number" : "text", value: value ?? "" });
+    : el("input", { type: "text", inputMode: c === "number" ? "numeric" : "text", value: value ?? "" });
+  if (c === "number") box.className = "number";
   return [box, () => box.value.trim() || null];
 }
 

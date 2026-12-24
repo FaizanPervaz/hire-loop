@@ -6,7 +6,7 @@ import re
 import pytest
 
 from hireloop import countries, fields
-from hireloop.app import home, valid
+from hireloop.app import home, server, valid
 
 
 def stored(path, value):
@@ -83,3 +83,28 @@ def test_every_refusal_says_what_is_wanted_with_an_example_that_is_taken(entry):
     said = str(refused.value)
     assert entry.label in said and "For example: " in said and "not a valid" not in said and "nonsense" not in said
     home.apply(home.new_profile(True), {path: as_sent(entry, said.split("For example: ")[1])})
+
+
+# A number box of the browser gives nothing at all for "5 years": it read as not answered, without a word.
+def test_a_number_box_never_drops_what_was_typed_without_a_word():
+    screen = (server.STATIC / "app.js").read_text(encoding="utf-8")
+    assert 'type: c === "number"' not in screen and 'inputMode: c === "number" ? "numeric"' in screen
+
+
+@pytest.mark.parametrize("path, typed, kept", [
+    ("facts.years_experience", "5 years", "5"), ("facts.years_experience", "5yrs", "5"),
+    ("facts.years_experience", "1 Year", "1"), ("facts.onsite_days_per_week_max", "2 days", "2"),
+    ("facts.onsite_days_per_week_max", "3 days a week", "3"), ("facts.graduation_year", "2021.", "2021"),
+])
+def test_a_number_with_its_own_unit_is_that_number(path, typed, kept):
+    assert stored(path, typed) == kept
+
+
+@pytest.mark.parametrize("path, typed", [
+    ("facts.years_experience", "5+"), ("facts.years_experience", "5 months"), ("facts.years_experience", "3.5"),
+    ("facts.years_experience", "five"), ("facts.onsite_days_per_week_max", "2-3"),
+    ("facts.onsite_days_per_week_max", "2 years"), ("facts.graduation_year", "2021 years"),
+])
+def test_anything_else_is_refused_in_words(path, typed):
+    with pytest.raises(home.Refused, match="For example: "):
+        stored(path, typed)

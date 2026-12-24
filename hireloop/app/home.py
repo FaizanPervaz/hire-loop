@@ -67,6 +67,17 @@ _EXAMPLES = {"facts.email": ("an e-mail address", "name@example.com"),
              "facts.country_of_residence": ("a country: its name, a nationality or its two letters", "Pakistan")}
 
 
+# What may stand behind a number: the unit the field itself counts in, nothing else.
+_UNITS = {"facts.years_experience": r"years?|yrs?", "facts.onsite_days_per_week_max": r"days?(?:\s*(?:a|per|/)\s*week)?"}
+
+
+def _digits(path: str, value) -> str:
+    """"5 years" for a count of years is 5; a final dot says nothing. Anything else is left as typed."""
+    unit = _UNITS.get(path)
+    found = re.fullmatch(rf"\s*(\d+)\s*(?:(?i:{unit}))?\.?\s*" if unit else r"\s*(\d+)\s*\.?\s*", str(value))
+    return found[1] if found else str(value)
+
+
 def wanted(path: str, value) -> str:
     """What a refused field needs, with an example that is taken. Never what was typed."""
     entry = entry_for(path)
@@ -137,7 +148,8 @@ def check(path: str, value):
         if isinstance(value, bool):
             return value
     elif control == "number":
-        if str(value).isdecimal() and int(value) < 10000:
+        value = _digits(path, value)
+        if value.isdecimal() and int(value) < 10000:
             return str(int(value))
     elif control in ("many_of", "list", "countries"):
         if isinstance(value, list) and 0 < len(value) <= 100 and all(_text(v, 200) for v in value) \

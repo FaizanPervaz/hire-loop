@@ -547,7 +547,7 @@ Entry(path="facts.city", section="You", label="City", control="text", choices=()
 | Voluntary questions | one choice: decline all, or answer each | no |
 | Texts | how did you hear; why this company; about you | no |
 
-**What a person types is taken.** A country is its name, its two letters or a nationality ("Pakistani", "Pakistani citizen"); a word that fits two countries is asked back with both names. Citizenship takes several on one line, as do skills, languages and job kinds; places and companies do not, since a comma belongs to them. A refused field says what it needs, with an example that is itself taken, and never repeats what was typed.
+**What a person types is taken.** A country is its name, its two letters or a nationality ("Pakistani", "Pakistani citizen"); a word that fits two countries is asked back with both names. Citizenship takes several on one line, as do skills, languages and job kinds; places and companies do not, since a comma belongs to them. A number box is a plain text box, so that nothing typed is dropped unseen; a number with its own unit ("5 years") is that number. A refused field says what it needs, with an example that is itself taken, and never repeats what was typed.
 
 **Not answered is a state of its own.** A path that is missing is "not answered", is shown as such, and is never sent as "no". The profile also has `"origin": {"facts.city": {"from": "cv", "quote": "Berlin, Germany"}}`; `from` is `cv` or `you`. Changing a value makes it `you`.
 
