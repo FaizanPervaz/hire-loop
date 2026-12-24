@@ -362,7 +362,11 @@ _RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:curr
 # A bracket that only names the unit of the answer. It is put aside for matching; the label keeps it.
 _UNIT = (r"(?:usd|eur|gbp|inr|pkr|cad|aud|chf|sgd|[$€£₹]|gross|net|annual(?:ly)?|yearly|monthly|hourly|per|a|in|/"
          r"|year|annum|month|hour)")
-_UNIT_BRACKET = re.compile(rf"\(\s*{_UNIT}(?:[\s,/]*{_UNIT})*\s*\)", re.I)
+# Only a currency, "gross", "net" or "per" makes it a unit: "(in a year)" says when, and changes the answer.
+_UNIT_MARK = r"(?=[^)]*(?:\b(?:usd|eur|gbp|inr|pkr|cad|aud|chf|sgd|gross|net|per)\b|[$€£₹]))"
+_UNIT_BRACKET = re.compile(rf"\({_UNIT_MARK}\s*{_UNIT}(?:[\s,/]*{_UNIT})*\s*\)", re.I)
+# In a sentence about the right to work nothing is put aside at all.
+_STATUS_SENTENCE = re.compile(r"authori[sz]|sponsor|\bvisas?\b|immigration|right to work|work permit|citizen|eligib", re.I)
 
 
 def _rule_text(label: str, company: str) -> str:
@@ -371,7 +375,8 @@ def _rule_text(label: str, company: str) -> str:
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
     text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+(?:etc\.?)?\)", " ", text, flags=re.I)
-    text = _UNIT_BRACKET.sub(" ", text)
+    if not _STATUS_SENTENCE.search(text):
+        text = _UNIT_BRACKET.sub(" ", text)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
         text = re.sub(pattern, f" xx{code.lower()} ", text)
