@@ -257,7 +257,8 @@ class Jobs:
             summary["company"] = summary["company"] or earlier["company"]
             if earlier.get("contact") == "sent" or summary["contact"] == "none":
                 summary["contact"] = earlier.get("contact", summary["contact"])
-        if job.get("earlier"):  # one application: what was true at its start stays true
+        # One application: the label of its start, except "first time", which a later run of it may no longer say.
+        if job.get("earlier") and (summary["site"] in (None, "first") or job["earlier"][0]["site"] not in (None, "first")):
             summary["site"] = job["earlier"][0]["site"] or summary["site"]
         return summary | {k: job[k] for k in ("id", "link", "host", "state", "problem", "run_id")} \
             | {"rounds": len(job.get("earlier", [])) + 1}
