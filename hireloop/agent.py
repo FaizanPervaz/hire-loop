@@ -330,6 +330,7 @@ class Run:
     def __init__(self, page, url: str, snap, profile, profile_path: Path, log, no_ai: bool, person=None):
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
+        self.no_rules = False  # experiments only: the harmless wording rules off
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
@@ -522,7 +523,8 @@ class Run:
             if meanings.guard(field, entry.meaning) != meanings.UNKNOWN:
                 return entry.meaning, "cache", "question", entry.options
         proposals = meanings.propose(field, job.wording_name)
-        if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN:
+        if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN \
+                and (not self.no_rules or meanings.KINDS.get(proposals[0].meaning) in ("legal", "consent")):
             return proposals[0], "rule", None, {}
         if entry:  # this wording was sent before: whatever came of it, it is not sent again
             return meanings.UNKNOWN, "cache", "question", {}
@@ -1590,7 +1592,7 @@ CLOSED = "you closed the window"
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
-        lent: bool = False) -> dict:
+        lent: bool = False, no_rules: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -1606,6 +1608,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
+        agent.no_rules = no_rules
         log.doing("opening the page")
         agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
         agent.lent = lent
@@ -1631,7 +1634,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
-        log.write("run_start", agent="learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+        # Another name keeps these runs out of every table of the product's own runs.
+        log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
@@ -1751,7 +1755,7 @@ def command(args) -> int:
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
-                  lent=bool(getattr(args, "lent", False)))
+                  lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
