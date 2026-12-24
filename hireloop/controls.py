@@ -10,7 +10,8 @@ from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
 from hireloop.places import is_address, queries, same_address, same_place
 
-_CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
+_CAPTCHA = ('iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"], '
+            'iframe[src*="captcha-delivery.com/captcha"]')
 
 _SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b|\bhand in\b", re.I)
 _NEXT = re.compile(r"^\s*(next|next step|continue|save and continue|save & continue|proceed)[\s>\u203a\u2192\u00bb]*$", re.I)
