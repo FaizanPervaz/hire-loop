@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from hireloop.meanings import KINDS
-from hireloop.text import SENSITIVE, decode, refers_back
+from hireloop.text import decode, may_be_saved, wording_may_be_saved
 from hireloop.types import IN_BROWSER, Field, Meaning, Option, Question
 
 # One of these words and the answer is asked every time.
@@ -24,8 +24,7 @@ def _clean(text: str) -> str:
 
 
 def _wording_may_be_saved(field: Field) -> bool:
-    text = decode(f"{field.label}\n{field.help}")
-    return not (SENSITIVE.search(text) or refers_back(field.label))
+    return wording_may_be_saved(field.label, field.help)
 
 
 # The agent's reasons, said plainly. First match wins.
@@ -39,6 +38,10 @@ _PLAIN_WHY = (
     ("could not fill", "I could not fill this in myself"),
     ("follow-up", "The form asks for this only after certain answers, and I am not sure it applies"),
 )
+
+
+_SEARCHABLE = ("typeahead", "combobox", "multiselect")
+_SHOWN = 10
 
 
 def plain_why(why: str) -> str:
@@ -88,9 +91,8 @@ class Person:
         return answers
 
     def may_save(self, field: Field, meaning: Meaning | None) -> bool:
-        if meaning is None or not (meaning.meaning in _SAVABLE or KINDS.get(meaning.meaning) == "essay"):
-            return False
-        return _wording_may_be_saved(field)
+        return meaning is not None and may_be_saved(field.label, field.help, meaning.meaning,
+                                                    KINDS.get(meaning.meaning))
 
     def saved(self, field: Field, company: str) -> str | None:
         """The saved answer for this wording at this company, if it is still offered."""
