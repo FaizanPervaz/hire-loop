@@ -156,7 +156,9 @@ class App:
             raise Problem(400, "Nothing to save.")
         # The key of a company is the run's own, never a piece of the address; None means not sure.
         company, saved, once = start.get("answer_key"), [], {"answer_book": {}, "agreed": {}}
-        once["answer_book"] |= {f"{key}|run": value for key, value in view.picked(lines).items()}
+        picks = {f"{key}|run": value for key, value in view.picked(lines).items()}
+        once["answer_book"] |= picks  # what is typed below wins over a pick
+        kept_from: dict = {}  # lent key -> the profile field the answer was also saved to
         shown = start["job"].get("company_name") or ""
         for item in given:
             question = open_questions.get(item.get("question") if isinstance(item, dict) else None)
@@ -185,9 +187,19 @@ class App:
                     store.save_answer(self.folder / "hireloop.db", company, question["key"],
                                       json.dumps(question["options"]), value, jobs.now())
                 once["answer_book"][lent] = value  # this application uses it, kept or not
+                picks.pop(lent, None)
+                if where == "profile":
+                    kept_from[lent] = question["path"]
             saved.append({"question": question["question"], "saved": where if company or where != "agreement"
                           else "nothing"})
         if saved and job["state"] not in ("waiting", "working"):
+            profile = self.profile()
+            belongs = job.setdefault("belongs", {})
+            for key in [k for k, (path, _) in belongs.items() if path == home.PICK]:  # the latest picks only
+                del belongs[key]
+                job["once"]["answer_book"].pop(key, None)
+            belongs.update({key: (home.PICK, home.basis(profile, home.PICK)) for key in picks})
+            belongs.update({key: (path, home.basis(profile, path)) for key, path in kept_from.items()})
             self.jobs.carry_on(job, once)
         return {"saved": saved}
 
