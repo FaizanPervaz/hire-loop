@@ -35,7 +35,7 @@ def standin(monkeypatch, sentences, verdicts=None):
 
     def ask(**call):
         prompts.append(call["prompt"])
-        assert call["purpose"] == "essay"
+        assert call["purpose"].startswith("essay")
         if len(prompts) == 1:
             return {"drafts": [{"q": 0, "sentences": sentences}]}
         count = call["prompt"].count('"claim"')
@@ -119,7 +119,7 @@ def apply(tmp_path, monkeypatch, private=True, book=None, ask=None):
 
     def ask(**call):
         calls.append(call["purpose"])
-        if call["purpose"] != "essay":
+        if not call["purpose"].startswith("essay"):
             return {"answers": [{"n": q["n"], "meaning": {"meaning": "experience_story"}, "options": {}}
                                 for q in json.loads(call["prompt"])["questions"]]}
         if '"claim"' in call["prompt"]:
@@ -148,14 +148,14 @@ def test_the_draft_stands_in_the_box_and_nothing_waits(tmp_path, monkeypatch):
     shown = view.summary([json.loads(line) for line in log.splitlines()])
     assert [w["label"] for w in shown["written"]] and not shown["open"]
     kept = json.loads((tmp_path / "runs" / end["run_id"] / "drafts.json").read_text(encoding="utf-8"))
-    assert [d["text"] for d in kept.values()] == [TEXT] and calls.count("essay") == 2
+    assert [d["text"] for d in kept.values()] == [TEXT] and calls.count("essay") == 1 and calls.count("essay_check") == 1
     assert "WebSocket" not in log  # neither the text nor a line of the CV
 
 
 def test_no_draft_outside_the_apps_own_runs(tmp_path, monkeypatch):
     """The counted runs: our agent does no work there that the comparison agent does not."""
     end, held, _, calls = apply(tmp_path, monkeypatch, private=False)
-    assert held == "" and "essay" not in calls and end["outcome"] == "needs_person"
+    assert held == "" and not any(c.startswith("essay") for c in calls) and end["outcome"] == "needs_person"
 
 
 def test_the_text_the_person_kept_is_used_again_for_nothing(tmp_path, monkeypatch):
@@ -164,8 +164,8 @@ def test_the_text_the_person_kept_is_used_again_for_nothing(tmp_path, monkeypatc
     mine = "My own words about the feed, as I changed them."
     key = next(iter(json.loads((tmp_path / "a" / "runs" / end["run_id"] / "drafts.json").read_text(encoding="utf-8"))))
     assert start["answer_key"] == "127.0.0.1|acme"
-    end, held, _, calls = apply(tmp_path / "b", monkeypatch, book={f"{key}|{start['answer_key']}": mine})
-    assert held == mine and end["outcome"] == "ready" and "essay" not in calls, end["reason"]
+    end, held, _, calls = apply(tmp_path / "b", monkeypatch, book={f"{key.rsplit('|', 1)[0]}|{start['answer_key']}": mine})
+    assert held == mine and end["outcome"] == "ready" and not any(c.startswith("essay") for c in calls), end["reason"]
 
 
 def test_with_the_real_lines_of_an_invented_cv(tmp_path, monkeypatch):
@@ -302,7 +302,7 @@ def test_a_choice_in_a_whole_run(tmp_path, monkeypatch):
     monkeypatch.setitem(globals(), "FORM", form)
 
     def ask(**call):
-        if call["purpose"] != "essay":
+        if not call["purpose"].startswith("essay"):
             return {"answers": [{"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}}
                                 for q in json.loads(call["prompt"])["questions"]]}
         if '"claim"' in call["prompt"]:
@@ -460,3 +460,28 @@ def test_interest_names_only_what_the_page_names(monkeypatch):
 def test_no_word_of_the_person_after_the_opening_even_when_the_page_has_it(monkeypatch):
     job = SPEECH | {"text": "Acme builds real-time speech APIs. I lead the speech team."}
     assert why(monkeypatch, "What interests me is that I lead the speech team.", job=job) == ""
+
+
+# Salary is never worked out; a "No" by the closing statement needs the CV's lines (arch).
+def test_salary_never_goes_into_the_call():
+    field = SimpleNamespace(control="text", label="What are your salary expectations?", help="", options=(),
+                            options_complete=True)
+    assert agent.Run.may_work_out(None, field, "salary_expectation") is False
+    assert "salary_expectation" not in agent._TOLD
+
+
+OWNED = {"question": "Have you owned a website project end-to-end?", "options": ["Yes", "No"]}
+CLOSED = {"cv_is_complete": True}
+
+
+def test_a_no_by_the_closing_statement_shows_the_checker_the_whole_cv(monkeypatch):
+    prompts = works_out(monkeypatch, [pick(0, "No", details=["cv_is_complete"])])
+    assert drafts.write(LINES, JOB, [{"q": 0} | OWNED], Log(), CLOSED)[0]["text"] == "No"
+    item = json.loads(prompts[1])["items"][0]
+    assert item["by_absence"] is True
+    assert {LINES[0]["text"], LINES[3]["text"]} <= {s["text"] for s in item["sources"] if s["owner"] == "cv"}
+
+
+def test_without_cv_lines_the_statement_says_no_nothing(monkeypatch):
+    works_out(monkeypatch, [pick(0, "No", details=["cv_is_complete"])])
+    assert drafts.write([], JOB, [{"q": 0} | OWNED], Log(), CLOSED) == {}

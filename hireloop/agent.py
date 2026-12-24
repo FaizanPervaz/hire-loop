@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import cv, cvlines, drafts, pages, pause, prepared, proof, salary
+from hireloop import cv, cvlines, drafts, worked, pages, pause, prepared, proof, salary
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
@@ -118,6 +118,20 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+def seen_before(cache_dir: Path, site: str) -> bool:
+    """Whether a run of this folder was on this kind of site before, learned or not; notes that one is now."""
+    path = Path(cache_dir) / "seen-sites.json"
+    try:
+        sites = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sites = []
+    if site in sites:
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps([*sites, site]), encoding="utf-8")
+    return False
+
+
 CV_FAILED = "The form did not take your CV. Nothing was submitted. Try again."
 UPLOAD_S = 30  # how long a page that has taken the box away may need to name the file
 CHECK_FOR_YOU = "This form has a check for you. Fill it in yourself on the site."
@@ -169,6 +183,7 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
+_SAYS_SOMETHING = 25  # words about the job, under which a title and a place are all there is
 _ONE_OF = ("select", "radio", "combobox")
 # What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
 # nothing legal or voluntary.
@@ -594,6 +609,7 @@ class Run:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
+        before_apply = posting.words(self.page.main_frame)  # gone once the form has replaced the job page
         self.reach_form()
         if not banner:  # one that came after the first look would cover the form
             banner = cookies.dismiss(self.page, self.controls)
@@ -622,7 +638,9 @@ class Run:
         if posted and posted["places"]:  # the posting's own words name the place
             place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
-        self.job_text = " ".join(" ".join(texts).split())
+        # For a written answer: what is said about the job, never the form's own labels. No load of its own.
+        said = [description, before_apply, *(posting.words(f) for f in {self.page.main_frame, frame})]
+        self.job_text = " ".join(dict.fromkeys(" ".join(text.split()) for text in said if text.strip()))
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
@@ -1313,7 +1331,27 @@ class Run:
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
         details = {name: self.profile.facts[name] for name in _TOLD if self.profile.facts.get(name) not in (None, "", [])}
-        found = drafts.write(lines, about, asked, self.log, details)
+        # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
+        memory = worked.Memory(self.drafting, lines, details, job.answer_key or f"page:{job.url.split('?')[0]}")
+        found, new = {}, []
+        for entry in asked:
+            kept_answer = memory.recall(entry["question"], entry["options"])
+            if kept_answer is None:
+                new.append(entry)
+            elif kept_answer:
+                found[entry["q"]] = kept_answer
+        failed: list = []
+        # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
+        if len(self.job_text.split()) < _SAYS_SOMETHING and not details.get("looking_for") \
+                and all(entry["about_company"] for entry in new if entry["required"]):
+            new = [entry for entry in new if not entry["about_company"]]
+        if any(entry["required"] for entry in new):
+            fresh = drafts.write(lines, about, new, self.log, details, failed)
+            found |= fresh
+            if lines and not failed:  # without the CV's lines, silence says nothing about the person
+                for entry in new:
+                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]))
+                memory.save()
         if found:  # "did you use AI" is then true, and code says so
             for question in self.waiting:
                 yes = [o.label for o in question.field.options if canonical_of(o.label) == "yes"]
@@ -1338,7 +1376,8 @@ class Run:
             self.untouched.pop((field.key, field.occurrence), None)
             self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
-            kept[field.key] = draft | {"options": [o.label for o in field.options] if option else []}
+            # By wording and place: two boxes can carry the same words (arch W3).
+            kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -1351,7 +1390,7 @@ class Run:
         if meaning == "salary_expectation" or _PAY.search(decode(f"{field.label} {field.help}")):
             return False
         kind = meanings.KINDS.get(meaning, "unknown")
-        return (kind in ("work", "logistics", "essay", "open", "unknown")
+        return (kind in ("work", "logistics", "essay", "open", "unknown") and meaning != "salary_expectation"  # arch
                 and (field.control in ("text", "textarea")
                      or field.control in _ONE_OF and bool(field.options)
                      and (field.control != "combobox" or field.options_complete))
@@ -2545,7 +2584,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                         # Another name keeps these runs out of every table of the product's own runs.
                         log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                                   form_host=urlsplit(frame.url).hostname,
-                                  site_known=known, profile_id=profile.id,
+                                  site_known=known, seen_before=seen_before(cache_dir, job.site_type), profile_id=profile.id,
                                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                                   git_sha=_git_sha(), model=ai.MODEL,
                                   answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,

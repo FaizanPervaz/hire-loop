@@ -140,9 +140,10 @@ def summary(lines: list[dict]) -> dict:
         label = full[:120]
         if name == "run_start":
             out["company"] = line["job"].get("company_name")
-            out["site"] = "known" if line.get("site_known") else "first"
-            event(line, "opening", "Known site: reusing what was learned" if line.get("site_known")
-                  else "First time on this site: learning")
+            out["site"] = "known" if line.get("site_known") else "seen" if line.get("seen_before") else "first"
+            event(line, "opening", {"known": "Known site: reusing what was learned",
+                                    "seen": "Seen before, not learned yet",
+                                    "first": "First time on this site: learning"}[out["site"]])
         elif name == "ai_call":
             event(line, "asking_ai", "Asking the AI how to read this form")
         elif name == "step" and kind == "open":
@@ -154,7 +155,8 @@ def summary(lines: list[dict]) -> dict:
                                           detail.get("polarity"))
         elif name == "step" and kind == "fill" and detail.get("draft"):  # the text itself is in no log
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
-            out["written"].append({"question": f"w{len(out['written'])}", "key": line["target"], "label": label})
+            out["written"].append({"question": f"w{len(out['written'])}", "key": line["target"],
+                                   "at": f"{line['target']}|{detail.get('occurrence', 0)}", "label": label})
             event(line, "filling", f"Wrote for you: {label}")
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)

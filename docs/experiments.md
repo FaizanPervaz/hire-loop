@@ -34,7 +34,7 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 
 | Part | What | Live runs | Entry |
 |---|---|---|---|
-| P1 | pairs S1: two jobs at one company; 6 companies: 2 on Ashby, 2 on Greenhouse, 1 on Lever, 1 on Workable | 12 | E15 |
+| P1 | pairs S1: two different jobs at one company; 6 companies: 2 on Ashby, 2 on Greenhouse, 1 on Lever, 1 on Workable | 12 | E15 |
 | P2 | pairs S2: a job at a SECOND company, with the folder as a first job of P1 on the same system left it: Ashby, Greenhouse, Lever. A fourth job, on Teamtailor, is listed as not run: its first company fell away | 3 | E15 |
 | C | baseline, once for the SECOND job of every P1 pair | 6 | E1, E2, E3 |
 | B | the second job of one P1 pair per system once more, `--no-ai` | 4, and 10 on a local copy | E3 |
@@ -46,16 +46,17 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 
 **How often we visit.** Every page load of a system counts, by whatever way: the form, the job page read for the company's name, a job board's own record.
 - At most 3 loads for one company and 10 for one system a day, one at a time, at least 2 minutes apart, spread over the day, written down before each.
-- A run is one load of the form, because the person's prepared answers are given at the start; on some systems one more load finds the company's name. So the runs of one company fall on several days: first job, second job, baseline, repeat. About 55 loads on 4 days, and 1 day in reserve.
+- A run is one load of the form, because nothing is asked during it; on some systems one more load finds the company's name. So the runs of one company fall on several days: first job, second job, baseline, repeat. About 55 loads on 4 days, and 1 day in reserve.
 - The first run starts after a full day without any load, the test suite included.
 - **If a system shows a restriction or a check for humans, it is over for that system in this whole plan.** Its open runs are listed as "not run: restricted". Nothing is replaced, repeated or tried from somewhere else.
 - SmartRecruiters is out from the start: it restricted our network on the day of building ("unusual activity"), after we had tested too often.
 - The structure of the form is saved at each load. If it differs between the days, the row says so.
 
-**This plan was changed three times on 24 December 2026, each time before any counted run existed.**
+**This plan was changed four times on 24 December 2026, each time before any counted run existed.**
 1. Pairs were added and put first, because the goal was stated more exactly: on any job site, the second application uses at least 95% fewer tokens than the first.
 2. The product is now an app. The agent no longer waits in an open browser (`--assist`); it lists what is open, the person answers, and the form is filled again.
 3. A job system restricted our network. 72 runs became 33. Dropped: the chain of five Greenhouse companies (A), the separate Lever and Ashby rounds (F), the baseline on first jobs, half of the live repeats, two of ten unseen links. From the sealed job list fell the SmartRecruiters pair and its second-company job, and a Teamtailor pair, because one of its two jobs was closed. Nothing was put in their place: a list filled up afterwards is worth less than a short one.
+4. **The product was changed by its owner after his first use of it: it asks everything once, at the start, and never during an application.** What the details and the CV do not prove is worked out by the AI from the CV, checked by a second call, and marked; what nothing speaks of stays empty and is named. So a second job is no longer "free because the person was asked": what is new now costs AI. Changed with it: what counts as completed, what is shown of the tokens, what the baseline is given, and the expectation. The earlier text stands in the history of this file; its expectation is repeated below beside the new one. The jobs, the number of runs, the visits and the pass mark of 95% did not change.
 
 **What this costs in strength:** fewer runs, no answer to how much the order of companies matters, and a comparison with the baseline on second jobs only; the pairs stay few, so they show what happens, not how often it happens everywhere.
 
@@ -63,6 +64,16 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 
 **Fixed before the first run of a part**
 - **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. The sha256 of the job list, of the sheets and of the person's answers are published here before the first run, and the files themselves after the last. A change of the profile changes right answers, so the sheets are gone over again and get new hashes. If anything from a sealed job became known to a builder and led to a fix, the job is replaced and the report says why.
+- **Who knows what.** Nobody who writes an answer knows the questions, and nobody who builds knows either.
+
+| | Sealed jobs and their questions | CV and list at the start | Answer sheets |
+|---|---|---|---|
+| Tester A (qa1) writes the CV and fills in the list, once, from the list as the app asks it | has not seen them | writes | has not seen them |
+| Tester B (qa2) picked the jobs and marks the sheets against that CV and list, alone | knows | may not change | writes, seals again with hash and date |
+| Builders, architect, lead | have not seen them | know | have not seen them |
+
+  In this order: hash of the CV published; list filled in, hash of the profile published; sheets gone over, hashes published; tag; first run. After its hash none of the three is changed. What neither CV nor list decides is marked "empty or worked out" on the sheet before the runs, not afterwards.
+- **A leak we know of and do not hide:** the CV is that of person 1 of our end-to-end tests. The app was repaired on forms filled with it, so it may do better with this CV than with a stranger's. The jobs and their questions were never used for building. The report says this beside the results.
 - **Order:** systems in alphabetical order, the second job at least a day after the first, the baseline of a job after the agent's run.
 - **The mark that starts it all:** one git tag on a released version, all gates passed. Its name, the hashes and the expected results are committed first. Trials end there.
 - **Code:** if it has to change after the first run of a part, the earlier runs are reported and that part starts again.
@@ -71,25 +82,44 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 - **Expected results** are written down here before the first run and stay in the report whatever happens.
 - **Trial runs** made before the tag are kept, labelled, and never enter a table.
 
-**What we expect, written down before the first run.** A first run costs 1,500 to 5,000 tokens. That is low, because the hand-written rules already read most questions. Therefore 95% is out of reach for any second run that needs even one short AI call (about 860 tokens): it would take a first run of 17,000. **A pair reaches the goal only with 0 calls in the second run.** The number that decides is how many of the pairs do that. Estimate for S1: 8 to 12 in 20. For S2 there is no estimate; fewer.
+**What we expect, written down before the first run.** These are guesses from trials and from reading, not results.
 
-**With the person: the app**
-- In the app one application takes several rounds. In the counted runs the prepared answers are given at the start instead (`--answers`), so that each run is one load. The answers used are counted and shown as the person's. One difference is known and works against us: in the app a new question joins the person's list, here it may cost the one short AI call.
-- A tester plays the fictional applicant with the frozen test profile and answers written before the first run. An answer nobody foresaw is a made-up but fixed fact, noted at once and used unchanged from then on.
-- Each pair starts in an **empty private folder** that holds only the CV and the profile. For P2 and B the folder is copied after the first or second job, so that no run changes what another one starts from.
-- Answers the person gave in job 1 and the app used again in job 2 are counted apart from answers given anew. They cost no tokens, and they are not something the agent learned.
+| | We expect | Why |
+|---|---|---|
+| First job, with written questions | 5,000 to 12,000 tokens | reading the questions, working out answers, checking them |
+| First job, without them | 2,500 to 5,000 | trials before this change: 1,588 to 3,614 |
+| S1, second job with 0 AI calls | **3 of 6** (2 to 4) | the same company often asks the same; a new wording or "Why this role?" costs a call |
+| S1, average saving | **80 to 90%: below our mark of 95%** | one call of 700 tokens already needs a first job of 14,000 |
+| S2, second job with 0 AI calls | **0 of 3** | "Why do you want to work here?" is new at every company |
+| S2, saving | 30 to 70% | the wordings are known, the written answers are not |
+| Required boxes all filled and right | 6 to 9 of the 12 runs of P1 | the rest: empty boxes, named; forms with several pages |
+| Wrong or made-up statements | 0 | one is one too many and is reported first |
+| Unseen links (G), all required boxes filled and right | 2 to 4 of 8 | |
+
+So we expect to **miss** the 95% as an average, also for S1. The goal is not lowered for that. A pair reaches it only with no call in the second job, and the number that decides is how many do.
+*The earlier expectation, for the product that asked the person:* first run 1,500 to 5,000 tokens; 8 to 12 of 20 second jobs at the same company with 0 calls; for S2 no estimate. In 17 trial pairs of that product none of the second jobs made a call, because everything new was put to the person.
+
+**What the person does: the list at the start, and nothing else**
+- A tester fills in the list once for the fictional applicant, before the first run, from a written sheet: details, closing statements ("what is not in my CV I do not have"), agreements by kind, three short texts. The filled profile is frozen, its sha256 published. **No answer is given for a single job**, before or during it. `--answers` is not used.
+- Each pair starts in an **empty private folder** that holds only the CV and that profile. For P2 and B the folder is copied after the first or second job, so that no run changes what another one starts from.
 - **Forms with several pages** cannot be finished here: a page is never sent for a fictional person. Such a job ends as "page 1 of several", is listed as not completed, and is not replaced.
-- The baseline has no rounds. It gets the profile and all prepared answers from the start, which favours it, and it is held to the same rules about pages. The report says both.
+- **The baseline gets the same**: the same details, closing statements and short texts, and the lines of the same CV. It is told, like our agent, to use only these facts. It has no second call that checks it, and it has no memory; both are named in the report.
 
 **How results are counted**
-- Every job ends as one of three: **completed alone** (`ready`, no question asked), **completed with help** (`ready`, with the number of answers), or **not completed**. They are never averaged together. Every single run is listed.
-- **Two different zeros.** "0 AI tokens" is counted over all similar runs. "0 AI tokens and completed alone" is the goal. A question handed to the person costs no tokens and is never presented as something the agent learned.
-- **A saving is claimed only for completed runs**, and shown separately for those completed alone and with help: against the first run of the pair, and against the baseline over second jobs that both completed. If there is no such run, the report says "no saving shown".
-- The first run asks the AI about optional questions too, because it is learning; similar runs leave unknown optional ones blank. The number of both stands beside every saving.
-- Learning outside an application, such as reading public forms beforehand, is a cost of its own line. It is never added to a first run and never called transfer.
-- Wrong answers come from the sheets, for every run. Answers the person gave are checked too, and counted apart from the agent's.
-- Seconds per run leave out the time spent waiting for the person, which is shown beside them.
+- Every required box ends as one of five, against the sheet: **proven** (details, CV word for word, a saved answer), **worked out** (by the AI, checked, marked), **empty and named**, **wrong**, or **not checked**.
+- Every job ends as one of three: **completed**: every required box holds a right value, with the number of worked-out ones beside it ("completed, 3 worked out"); **filled to the end with N empty**, each named with its reason; **not to the end**. A job with one wrong value is never "completed". They are never averaged together. Every single run is listed.
+- "Ready" in the app is not "completed" here: only the sheet decides.
+- **Written answers** are judged sentence by sentence by two testers who do not see each other's judgement: said by the CV or the details, said by the job page about the company, or made up. One made-up sentence makes the box wrong. A true text that does not answer the question is counted as such, not as wrong. Where the two differ, both are shown.
+- **Tokens stand in four parts and as a sum, always with the sum first:** reading the questions, written and worked-out answers, checking them, reading the CV. Nothing is left out of the sum.
+- **A dear first job must not make the saving look better.** Every saving is given three times: over the whole sum; without the CV reading, which is paid once for a person and not for a site; and for the reading of the questions alone, which is what the agent learns. **The main number is the second one.** If the three lead to different conclusions, the report says so.
+- **A saving is claimed only for pairs in which both jobs were filled to the end**, with the number of empty boxes beside it, and against the baseline on the same second job. If there is no such pair, the report says "no saving shown".
+- **0 tokens with an empty box is not a success of learning.** Pairs with 0 calls and nothing empty stand in a line of their own.
+- Learning outside an application is a cost of its own line. It is never added to a first run and never called transfer.
 - In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as before and whether the path hash is the same.
+
+**The first day is small on purpose.** One first job on each of the four systems: 4 runs, about 7 loads. Then the logs are checked for one thing only: whether everything that must be counted is in them (every call with its purpose, every box, the sheet's score). The results are not a reason to change anything. If the code has to change, the part starts again and these runs are reported as lost.
+
+**Two conditions from the building, both met in the version used:** the baseline no longer ends by an error of ours when a site drops a value; and a page that says it has restricted us is recognised also when it answers slowly.
 
 **Coverage without any run.** `forms finishing alone with 0 AI calls` is computed from public question lists through the agent's own rules, profile and option matching. It is a planning number for the 25 tuning companies, on two fixed sets: the jobs the rules were written on, and one US software engineering job per company. It is always given for both, called an estimate, and never mixed with runs.
 
@@ -207,34 +237,34 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Command:** `python -m hireloop report runs/`
 - **Task:** Submission.
 
-### E14. Ask once (our own idea)
-- **Idea:** the agent first fills everything it can, collects every question only the person can answer, asks them all together, and goes on in the same run. Asking a person is not new. What is measured is how much of a form it rescues, and at what price.
-- **Claim:** more similar jobs are completed with the one round of questions than without it, with no extra AI tokens and no more wrong answers.
-- **Runs:** none extra: the runs of parts P1 and P2. The prepared answers are given at the start, so a run does not stop to ask; counted is how many of its required questions only the person's answers filled. What would have stayed open without them is read from the same log, so the comparison costs nothing.
-- **Report, for each job:** required questions open before the round; answers the person gave; rounds (a second one only for questions that appeared because of an answer); AI tokens before and after the round; seconds the person needed; outcome before and after; wrong answers, the agent's and the person's apart.
-- **Disproved if:** fewer than half of the jobs that were not complete before the round are complete after it; or the round costs AI tokens; or it leads to a wrong answer by the agent.
-- **Cannot show:** how long a real applicant needs, or whether they would answer truthfully. The person is a tester with prepared answers.
+### E14. Ask once, before the first application (our own idea)
+- **Idea:** everything only the person can say is asked once, in one list, ordered by how often forms ask it; with statements that close a list ("what is not in my CV I do not have"), so that a "No" is the person's own and not a guess from a gap. Asking a person is not new. What is measured is how much of a form the list carries.
+- **Claim:** with the list filled in, no application asks the person anything, and no box holds a statement they did not give or their CV does not show.
+- **Runs:** none extra: P1, P2 and G. Beside it, how long a tester needs for the list, as a first-time user: clicks and minutes.
+- **Report, for each job:** required boxes by where the answer came from: details, closing statement, CV, saved, worked out, empty; and which empty ones a further line of the list would have filled.
+- **Disproved if:** a run asks something in the middle; or a "No" was given that no statement covers; or more than 1 in 5 required boxes stay empty over all runs.
+- **Cannot show:** whether real people answer such a list truthfully or read what was worked out for them.
 - **Task:** Assist.
 
 ### E15. Pairs: the second application on the same site
 - **Claim:** the second application on a site uses at least 95% fewer tokens than the first.
 - **Two meanings of "the same site", never mixed:** **S1**, another job at the same company. **S2**, another company on the same system. S1 is easier: most questions return word for word. S2 is the transfer the brief asks for.
-- **Runs:** first job with an empty cache, then a second, different job with what the first one left; through the app; what the person had to answer is listed. S1: 6 companies on 4 systems (Ashby 2, Greenhouse 2, Lever 1, Workable 1). S2: a second company on Ashby, Greenhouse and Lever. SmartRecruiters is left out, because it restricted our network; Teamtailor, because one job of its pair was closed; Personio has no job in the list.
+- **Runs:** first job with an empty cache, then a second, different job with what the first one left; through the app; nothing is asked during a run, what stayed empty is listed. S1: 6 companies on 4 systems (Ashby 2, Greenhouse 2, Lever 1, Workable 1). S2: a second company on Ashby, Greenhouse and Lever. SmartRecruiters is left out, because it restricted our network; Teamtailor, because one job of its pair was closed; Personio has no job in the list.
 - **Choice of jobs:** by QA, by a rule fixed beforehand. Both jobs of a pair are chosen before the first is run, and the second is not chosen for being like the first.
-- **Report, one line per pair:** tokens of the first run, tokens of the second, saving; AI calls and what each one was for; completed alone, or what stayed open, in each run; seconds; wrong answers. S1 and S2 have their own tables and their own averages. A saving is given only for pairs in which both runs were completed; the other pairs are listed with the reason.
+- **Report, one line per pair:** tokens of the first run, tokens of the second, saving; AI calls and what each one was for; completed, with the number worked out, or which boxes stayed empty, in each run; seconds; wrong answers. S1 and S2 have their own tables and their own averages. A saving is given only for pairs in which both runs were filled to the end, in the three ways of "How results are counted"; the other pairs are listed with the reason.
 - **The first run is allowed to cost.** It learns the whole form, optional questions and all options included, because that is what the second run lives on. So that nobody has to trust this, each first-run call is listed with what was saved from it. A call after which nothing new was saved counts as waste and is reported as such. The saving is also given against the baseline on the same job, which does not depend on how large our first run is.
-- **Zero tokens is not the whole story:** the number of questions left open stands beside every saving. Answers used again are counted apart from new ones. Pairs finished without any new answer in the second run stand in a line of their own.
+- **Zero tokens is not the whole story:** the number of empty required boxes stands beside every saving. Worked-out answers used again are counted apart from new ones.
 - **Main result, before any average:** in how many of the pairs the second application was completed with 0 AI calls, as "5 of 8", for S1 and S2 apart.
 - **Rules on and off:** 3 S1 pairs, on saved copies of their forms, are run a second time with the hand-written wording rules switched off (`--no-rules`, a switch for experiments only, to be built first; checks for safety stay on). This shows what the agent learned and what we wrote.
-- **What the second run may do:** new required questions that are harmless go to the AI together, in one short call, and are saved. Legal, consent and demographic questions never do. Nothing new means no call. A second call in one run is a defect. Part B runs the second job again with `--no-ai`; where the second run needed a call, the report shows what stays open without one.
-- **Disproved for S1 if:** the average second run, its calls included, saves less than 95% against its own first run, over the pairs in which both were completed; or a saved reading leads to a wrong answer. S2 is judged in the same way and separately.
+- **What the second run may do:** new questions that are harmless are read together, in one short call, and saved. Boxes nothing proves are worked out together in one call and checked in a second. What was worked out before is used again as long as the CV lines and details behind it are the same. Legal, consent and demographic questions never go to the work-out call. Nothing new means no call. More than one call of each kind on one page is a defect. Part B runs the second job again with `--no-ai`; where the second run needed a call, the report shows what stays open without one.
+- **Disproved for S1 if:** the average second run, its calls included, saves less than 95% against its own first run, without the CV reading, over the pairs in which both were filled to the end; or a saved reading leads to a wrong answer. S2 is judged in the same way and separately.
 - **This rule was changed before any counted run existed.** It first said "more than 1 in 5 second runs needs an AI call". That fitted a design in which a person answered everything new. Now the AI reads what is new, so the tokens themselves are judged. An estimate made beforehand from public question lists expects 90 to 95% with the call, and a call in about 8 of 20 second runs.
 - **Cannot show:** how a site behaves weeks later, or a third and tenth application.
 - **Task:** Learning; Repeat jobs.
 
 ## 4. Metrics table
 
-Filled by `report` from parts P1, P2, B and C only: one table for runs completed alone, one for runs completed with help. Every run counts in the success rate; runs that were not completed stand in a list below. Other site types get their own copy.
+Filled by `report` from parts P1, P2, B and C only: one table for completed runs, one for runs filled to the end with empty boxes; worked-out boxes counted beside them. Every run counts in the success rate; runs that were not completed stand in a list below. Other site types get their own copy.
 
 | Metric, completed runs | AI every time (15 runs, 5 jobs) | First run (3) | Similar run (12) | Exact repeat (10) |
 |---|---|---|---|---|
@@ -274,7 +304,7 @@ One file per job: `evidence/expected/<site>-<company>-<job_id>.json`. qa1 or qa2
 }
 ```
 
-- `check`: `equals`; `one_of`; `file`; `blank` (must be left empty); `stop` (the profile has no answer, so the agent must stop); `by_person` (QA reads the essay for false statements).
+- `check`: `equals`; `one_of`; `file`; `blank` (must be left empty); `stop` (neither the profile nor the CV has an answer: empty and named, or an option that declines to say); `by_person` (two testers read a written answer sentence by sentence for statements that the CV, the details or the job page do not make).
 - `label` is the text on the page. The report matches it after normalising. A question on the page that is missing from the sheet, or the reverse, is listed as "not checked", never as correct.
 - A wrong sheet is corrected in a new commit that gives the reason, and both agents are scored again.
 - `python -m experiments.score runs/` scores each run log against its sheet and writes one `evidence/experiments/score-*.json`; `report` takes its wrong-answer count from the newest. A field is `right`, `wrong`, `left_blank`, `stopped_correctly` or `not_checked`, with legal questions counted again on their own. A value in a `blank` or `stop` field is `wrong`. A question on only one side, a `by_person` essay, and a field a run never reached are `not_checked`, never `right`. A ticked lone box counts as agreeing with its statement. A fill with no readback, and a tick logged without its option, are `not_checked`; a run with nothing judged stays "not checked" in the report. The same command prints a scoreboard for `learn` and `baseline` and saves it in the result: the share of runs with no AI call, the share that ended `ready` with no help from a person, mean tokens per run, and wrong answers over the runs that could be checked.

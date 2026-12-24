@@ -174,7 +174,7 @@ class App:
         if path.exists():  # the texts written for the person, with the lines of the CV they rest on
             written = json.loads(path.read_text(encoding="utf-8"))
             for entry in shown["written"]:
-                draft = written.get(entry["key"], {})
+                draft = written.get(entry["at"], {})
                 entry["text"], entry["lines"] = draft.get("text", ""), draft.get("lines", [])
                 entry["options"] = draft.get("options", [])
         if job.get("compared", (None,))[0] != shown["run_id"]:
