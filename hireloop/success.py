@@ -1,10 +1,16 @@
 """success.evaluate(): the one definition of success for both agents (spec §5)."""
 
+import re
 from typing import Iterable
+
+from hireloop.text import normalise
 
 _EMPTY_REQUIRED = """() => {
   const seen = new Set(), empty = [];
-  for (const e of document.querySelectorAll('input, textarea, select, fieldset')) {
+  // A widget keeps the picked value in a hidden input; typed text beside it is no answer.
+  for (const e of document.querySelectorAll('input[type=hidden][required]'))
+    if (!e.value.trim() && e.parentElement.checkVisibility()) empty.push(e.name || 'hidden');
+  for (const e of document.querySelectorAll('input:not([type=hidden]), textarea, select, fieldset')) {
     const group = e.closest('fieldset');
     const required = e.required || e.getAttribute('aria-required') === 'true'
         || (group && group.getAttribute('aria-required') === 'true');
@@ -16,7 +22,8 @@ _EMPTY_REQUIRED = """() => {
     const box = e.closest('.select__control');
     const shown = many || box || (e.type === 'file' ? e.parentElement : e);
     if (!shown.checkVisibility()) continue;
-    const filled = many ? !!many.querySelector('input:checked')
+    const filled = e.type === 'radio' && e.name && !many
+        ? [...document.getElementsByName(e.name)].some(r => r.checked) : many ? !!many.querySelector('input:checked')
         : box ? !!box.querySelector('.select__single-value, .select__multi-value__label')
         : e.type === 'checkbox' || e.type === 'radio' ? e.checked
         : e.type === 'file' ? e.files.length > 0 : (e.value || '').trim() !== '';
@@ -25,16 +32,36 @@ _EMPTY_REQUIRED = """() => {
   return empty;
 }"""
 
+# What a person sees as required: a label or legend with a star or the word, on the page and shown.
+_MARKED = r"""() => [...document.querySelectorAll('label, legend')].filter(e => e.checkVisibility()
+    && /(^\s*[*✱∗＊])|([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$/i.test(e.textContent))
+  .map(e => e.textContent.replace(/\s+/g, ' ').trim())"""
+
+_BUTTONS = """() => [...document.querySelectorAll('button, input[type=submit], input[type=button], [role=button]')]
+  .filter(e => e.checkVisibility() && !e.disabled)
+  .map(e => (e.getAttribute('aria-label') || e.value || e.textContent || '').replace(/\\s+/g, ' ').trim())"""
+
+# "Continue with LinkedIn" is a sign-in, not a next page.
+_NEXT = re.compile(r"(?:save (?:and|&) )?(?:next|continue)(?: (?:step|page|to \w[\w ]*))?[ >›→»]*", re.I)
+
 _VISIBLE_ERRORS = """() => [...document.querySelectorAll('[aria-invalid=true], [id$=-error], [role=alert]')]
   .filter(e => e.checkVisibility() && (e.getAttribute('aria-invalid') === 'true' || e.textContent.trim()))
   .length"""
 
 
-def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: list[str] | None = None) -> dict:
-    """Judge the page as it stands now.
+def _plain(label: str) -> str:
+    """A label for comparing: without its required mark."""
+    return normalise(re.sub(r"[*✱∗＊]|\(required\)|\brequired\s*$", " ", label, flags=re.I), "")
+
+
+def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: list[str] | None = None, *,
+             read: Iterable[str] | None = None, earlier_pages: Iterable[bool] = ()) -> dict:
+    """Judge the page as it stands now. Ready means ready on the LAST page, with nothing left out.
 
     ``submit`` locates the final button, ``readbacks`` holds one result per filled field, ``frame`` is
-    the form's frame path. A check that cannot be made is False.
+    the form's frame path. ``read`` holds the labels of every field the agent knows, filled or open; without
+    it nobody can say that nothing was missed. ``earlier_pages`` says for each page left behind whether its
+    required fields were filled. A check that cannot be made is False.
     """
 
     def check(test) -> bool:
@@ -44,11 +71,22 @@ def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: lis
             return False
 
     def submit_reached() -> bool:
-        controls.find(submit, frame)
-        return True
+        found = controls.find(submit, frame)
+        name = found.evaluate("e => (e.getAttribute('aria-label') || e.value || e.textContent || '').trim()")
+        return not _NEXT.fullmatch(" ".join(name.split()))
+
+    def last_page() -> bool:
+        return not any(_NEXT.fullmatch(name) for name in controls.scope(frame).evaluate(_BUTTONS))
+
+    def nothing_unread() -> bool:
+        known = {_plain(label) for label in read}
+        return all(_plain(label) in known for label in controls.scope(frame).evaluate(_MARKED))
 
     result = {
-        "required_filled": check(lambda: controls.scope(frame).evaluate(_EMPTY_REQUIRED) == []),
+        "required_filled": check(lambda: all(list(earlier_pages))
+                                 and controls.scope(frame).evaluate(_EMPTY_REQUIRED) == []),
+        "nothing_unread": check(nothing_unread),
+        "last_page": check(last_page),
         "readback_equal": check(lambda: all(list(readbacks))),
         "no_visible_errors": check(lambda: controls.scope(frame).evaluate(_VISIBLE_ERRORS) == 0),
         "submit_reached": check(submit_reached),

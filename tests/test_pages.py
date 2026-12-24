@@ -1,4 +1,4 @@
-"""A portal's page structure is kept, with nothing anyone typed and nothing secret (ini-51r.43)."""
+"""A portal's page structure is kept, with nothing anyone typed and nothing secret (systemdesign §14)."""
 
 import json
 
@@ -7,6 +7,7 @@ import pytest
 from hireloop import pages
 from hireloop.browser import open_page
 
+PERSON = ["Jordan Sample", "jordan.sample@example.com", "+1 415 555 0132"]
 PAGE = """<!doctype html><meta charset="utf-8"><form id="apply" action="/send?token=SECRET1">
 <input type="hidden" name="csrf" value="SECRET2"><script>var key = "SECRET3";</script>
 <label for="n">Full name*</label><input id="n" name="n" required value="TYPED1">
@@ -16,26 +17,28 @@ PAGE = """<!doctype html><meta charset="utf-8"><form id="apply" action="/send?to
 
 
 @pytest.fixture(scope="module")
-def saved():
+def shape():
     with open_page() as page:
         page.set_content(PAGE)
         yield pages.structure(page.main_frame)
 
 
-def test_the_shape_is_kept(saved):
-    text = json.dumps(saved)
-    for word in ('"apply"', "Full name*", '"Jordan"', '"Kenya"', "Send it", '"required": true', '"textarea"'):
+def test_the_shape_is_kept(shape):
+    text = json.dumps(shape)
+    for word in ('"apply"', "Full name*", '"Jordan"', '"Kenya"', "Send it", '"required"', '"textarea"'):
         assert word in text
 
 
-def test_no_value_script_token_hidden_field_or_query_is_kept(saved):
-    assert not any(secret in json.dumps(saved) for secret in ("SECRET", "TYPED", "?"))
+def test_no_value_script_token_or_query_is_kept(shape):
+    assert not any(secret in json.dumps(shape) for secret in ("SECRET", "TYPED", "token=", "session="))
 
 
-def test_one_file_per_shape(saved, tmp_path):
-    first = pages.save(saved, tmp_path, ["jordan sample", "jordan.sample@example.com"])
-    assert first == pages.save(saved, tmp_path, []) and first.is_file() and len(list(tmp_path.iterdir())) == 1
+def test_the_same_shape_keeps_its_file_and_another_is_the_next_version(shape, tmp_path):
+    first = pages.save(shape, tmp_path, 0, PERSON)
+    assert first.name == "1-0.json" and pages.save(shape, tmp_path, 0, PERSON) == first
+    assert pages.save(shape | {"assets": ["cdn.test"]}, tmp_path, 0, PERSON).name == "2-0.json"
 
 
-def test_a_page_holding_the_applicants_details_is_not_saved(saved, tmp_path):
-    assert pages.save(saved, tmp_path, ["full name*"]) is None and list(tmp_path.iterdir()) == []
+@pytest.mark.parametrize("personal", [["Full name*"], [], ["ab"]])
+def test_a_page_holding_a_personal_value_or_with_none_to_look_for_is_not_saved(shape, tmp_path, personal):
+    assert pages.save(shape, tmp_path, 0, personal) is None and list(tmp_path.iterdir()) == []

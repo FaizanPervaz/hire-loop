@@ -63,6 +63,7 @@ class Baseline(Run):
         super().__init__(page, url, no_cache, profile, profile_path, log, False)
         self.results: dict = {}  # (page, key, occurrence) -> readback ok
         self.pages_filled = True
+        self.labels, self.earlier = set(), []
         self.page_number = 0
         self._options: dict = {}
 
@@ -176,7 +177,8 @@ class Baseline(Run):
         self.recheck()
         self.pages_filled = self.pages_filled and not self.empty_required()
         self.must_hold.clear()
-        filled = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame)["required_filled"]
+        here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
+        filled = here["required_filled"] and here["nothing_unread"]
         button = self.controls.scope(self.frame).get_by_role("button", name="Next", exact=True).or_(
             self.controls.scope(self.frame).get_by_role("button", name="Continue", exact=True))
         try:
@@ -185,6 +187,8 @@ class Baseline(Run):
             self.step("next_page", "next", "ai", ok=False, detail={"error": type(failure).__name__})
             return f"could not go on: {type(failure).__name__}"
         self.pages_filled = self.pages_filled and filled
+        self.earlier.append(filled)
+        self.labels = set()
         self.step("next_page", "next", "ai")
         self.page_number += 1
         self.page.wait_for_timeout(1000)
@@ -271,7 +275,8 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
             agent.results["recheck"] = False
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators,
-                                  list(agent.results.values()), agent.frame)
+                                  list(agent.results.values()), agent.frame,
+                                  read=agent.labels, earlier_pages=agent.earlier)
         judged["required_filled"] = judged["required_filled"] and agent.pages_filled and not empty
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         if reason is None:

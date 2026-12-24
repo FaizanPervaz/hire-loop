@@ -97,7 +97,7 @@ _LOCATOR = _Needs({"by": str, "value": str, "name": _text_or_none}, "by", "value
 _POLICY = {str: _Needs({"method": str, "reason": str}, "method", "reason")}
 _A_MEANING = _Needs({name: _text_or_none for name in _MEANING} | {"meaning": str}, "meaning")
 _SITE = {
-    "recognise": {"hosts": [_address], "markers": [_LOCATOR]}, "form_url": _address,
+    "recognise": {"hosts": [_address], "markers": [_LOCATOR], "marks": {str: [str]}}, "form_url": _address,
     "pages": [{"id": str, "marker": lambda v: v is None or _check(v, _LOCATOR, "marker") is None,
                "next": lambda v: v is None or _check(v, _LOCATOR, "next") is None}],
     "submit": [_LOCATOR], "standard": {str: _A_MEANING}, "ignore": [_LOCATOR], "policy": _POLICY,
@@ -180,6 +180,11 @@ class Snapshot:
             if any(present(Locator(**m)) for m in recipe.get("recognise", {}).get("markers", [])):
                 return name, copy.deepcopy(recipe)
         return None
+
+    def marks(self) -> dict:
+        """Each known system's page marks, for recognising it at another address."""
+        return {name: {kind: set(values) for kind, values in recipe["recognise"]["marks"].items()}
+                for name, recipe in self._data["site_types"].items() if recipe.get("recognise", {}).get("marks")}
 
     def company(self, site_type: str, company: str) -> dict | None:
         """What differs at one company."""
@@ -313,7 +318,9 @@ class Snapshot:
             else:
                 known = data[level].setdefault(key, {})
                 for part, value in learned.items():
-                    if isinstance(value, dict) and isinstance(known.get(part), dict):
+                    if part == "recognise":
+                        known[part] = _more(known.get(part, {}), value)
+                    elif isinstance(value, dict) and isinstance(known.get(part), dict):
                         known[part] = known[part] | value
                     else:
                         known[part] = value
@@ -354,6 +361,18 @@ class Snapshot:
             data["questions"][key] = others
         else:
             data["questions"].pop(key, None)
+
+
+def _more(old: dict, new: dict) -> dict:
+    """What a system is recognised by only grows: a second address does not forget the first."""
+    merged = dict(old)
+    for name, value in new.items():
+        if name == "marks":
+            merged[name] = {kind: sorted(set(old.get(name, {}).get(kind, [])) | set(value.get(kind, [])))
+                            for kind in {*old.get(name, {}), *value}}
+        else:
+            merged[name] = old.get(name, []) + [item for item in value if item not in old.get(name, [])]
+    return merged
 
 
 def _job_key(job: Job) -> str:

@@ -13,10 +13,11 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import parse_qs, unquote_plus, urlsplit
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, cookies, meanings, posting, private, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, cookies, meanings, portal, posting, private, profile as profiles, success, summary
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
@@ -35,6 +36,7 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
+MAX_PAGES = 12
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -250,6 +252,10 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.real_person = False  # only a real person's own run may post a page
+        self.page_number, self.next_name = 0, None
+        self.labels: set[str] = set()  # every field known on the page in front of us, open ones too
+        self.earlier: list[bool] = []  # for each page left behind: was everything required filled?
         self.opener: str | None = None  # the control that led to the form, worth remembering
         self.person = _OnTheirTurn(person, self.persons_turn) if person else None
         self.helped = False
@@ -268,6 +274,7 @@ class Run:
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
+        self.marks: dict = {}  # what the system's page is recognised by
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -375,6 +382,7 @@ class Run:
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
+        self.labels.update(field.label for field in fields)
         return fields
 
     def options_or_skip(self, job: Job, field):
@@ -388,10 +396,12 @@ class Run:
             return replace(field, control="unsupported", options_complete=False)
 
     def list_options(self, job: Job, field):
-        if field.control not in ("combobox", "multiselect"):
+        if field.control not in ("combobox", "multiselect", "text"):
             return field
         # What filled this field on a good run decides its kind, so a slow page cannot change the path.
         known = self.snap.method(job, f"fill:{field.key}")
+        if field.control == "text" and not (known and known[0] == "type_then_pick"):
+            return field
         if known and known[0] == "type_then_pick":
             return replace(field, control="typeahead", options_complete=False)
         labels = self.controls.list_options(self.spec(field), self.frame)
@@ -423,6 +433,8 @@ class Run:
         proposals = meanings.propose(field, job.company_name)
         if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN:
             return proposals[0], "rule", None, {}
+        if entry:  # this wording was sent before: whatever came of it, it is not sent again
+            return meanings.UNKNOWN, "cache", "question", {}
         return None, "", None, {}
 
     def ask_ai(self, fields: list) -> list[tuple[Meaning, dict]]:
@@ -567,8 +579,15 @@ class Run:
             if control == "multiselect":
                 expected = [expected]
         elif control == "typeahead":
-            expected = controls.type_then_pick(spec, answer.text, frame, query=answer.text.split(",")[0],
-                                               place=True)
+            try:
+                expected = controls.type_then_pick(spec, answer.text, frame, query=answer.text.split(",")[0],
+                                                   place=True)
+            except Exception:
+                try:
+                    controls.set_value(spec, "", frame)  # typed words with nothing picked are not an answer
+                except Exception:
+                    pass
+                raise
             method = "type_then_pick"
         else:
             controls.set_value(spec, answer.text, frame)
@@ -609,6 +628,7 @@ class Run:
     # one page
 
     def fill_page(self, job: Job) -> list[str]:
+        self.job = job
         handled: set[tuple] = set()
         keys: list[str] = []
         passes = 0
@@ -617,6 +637,9 @@ class Run:
             if not fields:
                 if self.person and self.waiting:
                     self.ask_person(job)
+                    continue
+                if self.go_on(job):
+                    handled, passes = set(), 0
                     continue
                 self.stop_if_open()
                 return keys
@@ -652,7 +675,7 @@ class Run:
                         and any(normalise(o.label, "") not in saved for o in field.options) \
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
-            ask = [i for i in ask if not self.names_applicant(f"{fields[i].label} {fields[i].help}")]
+            ask = [i for i in ask if not self.carries_applicant(fields[i])]
             if ask:
                 self.bought = self.bought or self.site_known
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
@@ -676,6 +699,78 @@ class Run:
             self.picture()
 
     # the person
+
+    def go_on(self, job: Job) -> bool:
+        """Press Next when this page is done. True only when another page really came."""
+        if self.page_number + 1 >= MAX_PAGES:
+            return False
+        known = self.snap.method(job, "next") if self.snap else None
+        button = self.controls.next_button(self.frame, known[0] if known else None)
+        if button is None:
+            return False
+        if self.waiting or self.left or self.empty_required():
+            return False  # Next waits until everything required on this page is done
+        # What this page holds is judged now: it cannot be read once it is left.
+        here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
+        gaps = self.empty_required()
+        self.readbacks.extend(self.check_kept().values())
+        self.filled.clear()
+        before = [f.key for f in self.read(job)]
+        shown = self.controls.scope(self.frame)
+        host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
+        may_post = self.real_person or host == "127.0.0.1"
+        sent: list[str] = []
+        stopped: list[str] = []
+
+        def watch(route):
+            request = route.request
+            # A form sent by GET is a navigation with what was typed in its address.
+            if request.method in ("GET", "HEAD") and not (request.is_navigation_request() and "?" in request.url):
+                route.fallback()
+                return
+            to = urlsplit(request.url).hostname
+            if may_post:
+                sent.append(to)
+                route.fallback()
+                return
+            body = request.post_data_buffer or b""
+            if to == host or request.is_navigation_request() or self.names_applicant(body.decode("utf-8", "ignore")):
+                stopped.append(to)
+            self.refused.add((request.method, request.url.split("?")[0]))
+            route.abort("aborted")
+        name = " ".join((button.inner_text() or button.get_attribute("value") or "next").split())
+        try:
+            self.page.context.route("**/*", watch)
+            self.page.route("**/*", watch)
+            try:
+                self.controls.click(button)
+                self.page.wait_for_load_state("domcontentloaded")
+                self.page.wait_for_timeout(1500)
+            finally:
+                self.page.unroute("**/*", watch)
+                self.page.context.unroute("**/*", watch)
+                self.page.route("**/*", self.keep_refusing)
+            held = 0 if may_post else shown.evaluate("window.__hireloopStoppedPages || 0")
+            if stopped or held:
+                raise Stop("failed", "this portal sends each page as you go: tested up to page "
+                                     f"{self.page_number + 1}")
+            moved = [f.key for f in self.read(job)] not in (before, [])
+        except Stop:
+            raise
+        except Exception as failure:  # a refused or broken button is where the form ends for us
+            self.log.write("error", message=f"next: {type(failure).__name__}")
+            return False
+        detail = {"posted": sent[0], "page": self.page_number + 1} if sent else {}
+        self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
+        if not moved:
+            return False
+        self.earlier.append(not gaps and here["required_filled"] and here["nothing_unread"]
+                            and here["no_visible_errors"])
+        self.labels = set()
+        self.must_hold.clear()  # a page that is left cannot be read again
+        self.next_name = name
+        self.page_number += 1
+        return True
 
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
         may_save = bool(self.person and meanings.is_question(field) and self.person.may_save(field, meaning))
@@ -721,7 +816,7 @@ class Run:
                     ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
         try:
             path = pages.save(pages.structure(self.controls.scope(self.frame)),
-                              self.pages_dir / re.sub(r"[^a-z0-9.-]+", "-", job.site_type.casefold()), personal)
+                              self.pages_dir / re.sub(r"[^a-z0-9.-]+", "-", job.site_type.casefold()), 0, personal)
         except Exception as failure:  # the record is never worth a run
             self.log.write("error", message=f"page not kept: {type(failure).__name__}")
             return None
@@ -735,6 +830,16 @@ class Run:
             self.page.screenshot(path=self.log.path.with_suffix("") / "live.png")
         except Exception:  # a picture is never worth a run
             pass
+
+    def carries_applicant(self, field) -> bool:
+        """Whether the question's text or options hold the name, e-mail, phone, street or a link of the applicant.
+
+        Such a question is never sent to the AI; it stays open.
+        """
+        words = [field.label, field.help, *(option.label for option in field.options)]
+        personal = [str(self.profile.facts.get(name) or "") for name in
+                    ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
+        return any(personal) and pages.holds_personal({"words": words}, personal)
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -962,12 +1067,37 @@ class Run:
             except Exception as failure:  # the last reading below says what it holds
                 self.log.write("error", message=f"refill: {field.key}: {type(failure).__name__}")
         last = self._read_all() if emptied else first
+        # A text box that will not keep typed words may keep only what is picked from its suggestions.
+        picked = [key for key in emptied if not last[key][0] and self.filled[key][0].control == "text"
+                  and self._learn_to_pick(key)]
+        last = self._read_all() if picked else last
         for key, (ok, _) in last.items():
             if not ok:
                 field = self.filled[key][0]
                 self.step("fill", field.key, "recheck", ok=False,
                           detail={"error": "not held at the end of the run"}, field=field)
         return {key: ok for key, (ok, _) in last.items()}
+
+    def _learn_to_pick(self, key) -> bool:
+        """Fill a text box by picking a suggestion; if that works, remember it for this kind of site."""
+        field, answer, option, _, _ = self.filled[key]
+        typed = replace(field, control="typeahead")
+        try:
+            ok, method, expected, _ = self.fill(typed, answer, option)
+        except Exception as failure:
+            self.log.write("error", message=f"no suggestion picked: {field.key}: {type(failure).__name__}")
+            try:
+                self.controls.set_value(self.spec(field), "", self.frame)  # leave no half-typed words
+            except Exception:
+                pass
+            return False
+        self.filled[key] = (typed, answer, option, expected, None)
+        self.step("rescan", field.key, method, ok=ok, field=field)
+        if ok:
+            for level in ("company", "site_type"):
+                self.snap.learn_method(self.job, f"fill:{field.key}", method, "kept only what was picked",
+                                       level=level)
+        return ok
 
     def _read_all(self) -> dict:
         """key -> (ok, held) for every filled field, after leaving the last one and letting the page settle."""
@@ -1095,12 +1225,16 @@ class Run:
                 standard[ident] = asdict(meaning)
         recipe = {"recognise": {"hosts": [urlsplit(self.controls.scope(self.frame).url).hostname], "markers": []},
                   "submit": SUBMIT.get(job.site_type, ANY_SUBMIT)}
+        if self.marks:
+            recipe["recognise"]["marks"] = {kind: sorted(found) for kind, found in self.marks.items()}
         if standard:
             recipe["standard"] = standard
         if job.site_type == "greenhouse":
             recipe["form_url"] = GREENHOUSE_FORM
         if self.read_through:  # a site is known only once its questions were read
             self.snap.learn_site(job.site_type, recipe)
+        if self.next_name:
+            self.snap.learn_method(job, "next", self.next_name, "another page came", level="site_type")
         if self.opener:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
         if keys:  # a stopped run does not know the whole form
@@ -1135,11 +1269,23 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
+        agent.real_person = private and json.loads(profile_path.read_text(encoding="utf-8")).get("fictional") is False
+        if agent.real_person:
+            page.context.add_init_script("window.__hireloopMayPost = true")
         # The private folder keeps one file per portal and shape; otherwise it goes with the run's own files.
-        agent.pages_dir = Path(runs_dir).parent / "pages" if private else log.path.with_suffix("") / "pages"
+        agent.pages_dir = Path(runs_dir).parent / "structures" if private else log.path.with_suffix("") / "structures"
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
+        try:  # read before anything is filled
+            agent.marks = portal.marks(pages.structure(agent.controls.scope(agent.frame)))
+        except Exception as failure:
+            log.write("error", message=f"no page marks: {type(failure).__name__}")
+        system = None if known or not agent.marks else portal.recognise(agent.marks, snap.marks())
+        if system:  # another address of a system seen before
+            job, known = replace(job, site_type=system), True
+            # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
+            agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
         log.write("run_start", agent="learn", url=url, job=asdict(job), cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
@@ -1147,6 +1293,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                   git_sha=_git_sha(), model=ai.MODEL,
                   host="container" if Path("/.dockerenv").exists() else "local")
         agent.step("recognise", job.site_type, "cache" if known else "rule",
+                   detail={"by": "page marks"} if system else None,
                    level="site_type" if known else None)
         agent.check_wall()
         agent.picture()
@@ -1174,7 +1321,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         except Exception as failure:  # an unreadable page must not look like a kept one
             agent.readbacks.append(False)
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
-        judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame)
+        judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame,
+                                  read=agent.labels, earlier_pages=agent.earlier)
         if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
             judged = {name: False for name in judged}
         empty = agent.empty_required()

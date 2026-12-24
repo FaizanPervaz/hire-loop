@@ -9,6 +9,7 @@ import pytest
 
 from hireloop import agent
 from hireloop.browser import open_page
+from hireloop.runlog import read_run
 
 ROOT = Path(__file__).resolve().parents[1]
 FORM = (ROOT / "tests" / "fixtures" / "greenhouse.html").read_text(encoding="utf-8")
@@ -166,7 +167,7 @@ def test_a_consent_box_is_ticked_however_the_ai_words_its_polarity(page, monkeyp
 
 
 def test_a_reading_once_bought_is_not_bought_again_even_when_it_was_no_help(page, monkeypatch, tmp_path):
-    serve(page, FORM.replace("<button>Submit application</button>", CONSENT))
+    serve(page, FORM.replace('<input id="question_2">', '<input id="question_2" required>'))
     monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "unknown"}))
     assert apply(page, "acme", tmp_path)["outcome"] == "needs_person"
     end = apply(page, "globex", tmp_path, no_ai=True)
@@ -420,3 +421,43 @@ def test_success_is_not_claimed_while_a_marked_or_unplaced_field_is_empty(page, 
     end = apply(page, "acme", tmp_path)
     assert end["outcome"] != "ready"
     assert not end["success"]["required_filled"] and end["success"]["required_unknown"] == unknown
+
+
+def test_a_box_that_drops_typed_text_is_learned_as_one_to_pick_from(page, calls, tmp_path):
+    place = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))["facts"]["current_location"]
+    picker = (ROOT / "tests" / "fixtures" / "place_picker.html").read_text(encoding="utf-8")
+    body = f"<script>window.PLACES = {json.dumps([place])};</script><ul>{picker}</ul><button>Submit application</button>"
+    serve(page, FORM.replace("<button>Submit application</button>", body))
+    first = apply(page, "acme", tmp_path)
+    assert (first["outcome"], first["reason"]) == ("ready", None)
+    assert page.locator("#selected-location").input_value() == place
+    second = apply(page, "globex", tmp_path, no_ai=True)
+    assert (second["outcome"], second["reason"]) == ("ready", None)
+    methods = [line["method"] for line in read_run(tmp_path / "runs" / f"{second['run_id']}.jsonl")[0]
+               if line["event"] == "step" and line["kind"] in ("fill", "rescan") and "location" in line["target"]]
+    assert methods == ["type_then_pick"], "picked at once, nothing lost and filled again"
+
+
+def test_a_work_status_question_bought_on_job_one_costs_nothing_on_job_two(page, monkeypatch, tmp_path):
+    """qa2, Lever pair: the AI's reading is not trusted, but the same wording is not paid for again."""
+    asked = counting(monkeypatch, "needs_sponsorship", {"Yes": "yes", "No": "no"})
+    monkeypatch.setattr(agent.meanings, "guard", lambda field, proposed: proposed)
+    serve(page, FORM.replace("<button>Submit application</button>",
+                             select("q12", "Zorp sponsorship?", ["Yes", "No"]) + "<button>Submit application</button>"))
+    first = apply(page, "acme", tmp_path)
+    second = apply(page, "acme", tmp_path)
+    assert first["outcome"] == second["outcome"] == "needs_person" and len(asked) == 1
+    assert page.locator("#q12").input_value() == ""
+
+
+def test_a_second_company_on_its_own_address_is_known_by_its_page(page, calls, tmp_path):
+    body = ('<script src="https://cdn.hire.test/app.js"></script>'
+            '<form id="application-form" action="/postings/1/apply">'
+            + "".join(f'<input type="hidden" name="cards[{n}][template]">' for n in range(3))
+            + FORM.replace("<form>", "").replace("</form>", "") + "</form>")
+    serve(page, body)
+    ends = [agent.run(page, address, cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                      profile_path=ROOT / "profiles" / "test.json")
+            for address in ("https://jobs.acme.test/postings/1", "https://careers.globex.test/postings/2")]
+    start = read_run(tmp_path / "runs" / f"{ends[1]['run_id']}.jsonl")[0][0]
+    assert start["site_known"] and start["job"]["site_type"] == "jobs.acme.test"
