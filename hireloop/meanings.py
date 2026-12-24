@@ -559,6 +559,11 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     if proposed.meaning == "current_location" and proposed.country is None \
             and re.match(r"\s*if (?:you are )?(?:currently )?(?:located|based|residing) in\b", text, re.I):
         countries = set()
+    # "Which U.S. state or Canadian province do you reside in?": the countries say what the list holds.
+    # The profile answers only when the person lives in one of them.
+    if proposed.meaning == "state" and proposed.country is None \
+            and re.search(r"\b(?:reside|residing|live|living|located|based)\b", text, re.I):
+        countries = set()
     if len(countries) > 1 or (countries and proposed.country not in countries):
         return UNKNOWN
     if proposed.meaning in _COUNTRY_BOUND:
