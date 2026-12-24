@@ -37,8 +37,8 @@ WANT = {
                    "gender": ("Prefer not to say", True), "address": ("100 Example Street, San Francisco CA 94105, United States", True)},
 }
 
-# The same form with no job place: the salary is then the line for another country, never the one at home.
-WANT["lever_no_place"] = WANT["lever"] | {"pay": (PAY_ELSEWHERE, True)}
+# The same form with no job place: the app does not choose; a text box says both amounts, each with what it is for.
+WANT["lever_no_place"] = WANT["lever"] | {"pay": (f"{PAY} for a job in United States; {PAY_ELSEWHERE} for a job in another country", True)}
 
 HELD = """([ids]) => Object.fromEntries(ids.map(id => {
   const radios = document.querySelectorAll(`input[type=radio][name="${id}"]`);

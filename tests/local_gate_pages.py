@@ -4,7 +4,7 @@ They reproduce a behaviour, not a site: the real sites' own scripts, markup and 
 """
 
 PAY = "150,000 to 180,000 USD per year"
-PAY_ELSEWHERE = "60,000 to 70,000 USD per year"  # the line for a job in another country, or in an unknown one
+PAY_ELSEWHERE = "60,000 to 70,000 USD per year"  # the line for a job in another country
 
 
 def field(label, ident, control="input", extra="", required=True):
