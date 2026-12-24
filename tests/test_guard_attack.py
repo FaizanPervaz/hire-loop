@@ -17,10 +17,12 @@ from pathlib import Path
 
 import pytest
 
+from hireloop import netguard
 from hireloop.browser import open_page
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTSIDE = "127.0.0.2"
+pytestmark = pytest.mark.tries(OUTSIDE)  # on purpose; the guard still has to refuse it
 
 
 def serve(host, body=b"<p>here</p>"):
@@ -89,8 +91,12 @@ def test_the_browser_reaches_nothing_outside(trap, home, way):
             page.evaluate(BY_PAGE[way].format(t=trap[0]))
         except Exception:  # refused at once is as good
             pass
-        page.wait_for_timeout(800)
-    assert trap[1] == []
+        for _ in range(30):  # a dead proxy takes seconds to be refused on Windows
+            page.wait_for_timeout(200)
+            if trap[1] or OUTSIDE in netguard.tried:
+                break
+    assert trap[1] == [], "the trap was reached"
+    assert OUTSIDE in netguard.tried, "refused, but nobody would see that it was tried"
 
 
 def ask(how, page, address):
@@ -99,7 +105,13 @@ def ask(how, page, address):
     elif how == "context.request":
         page.context.request.get(address)
     elif how == "route.fetch":
-        page.route("**/made-up", lambda route: route.fulfill(response=route.fetch(url=address)))
+        def answer(route):
+            try:
+                route.fulfill(response=route.fetch(url=address))
+            except ConnectionError:  # the guard, inside the handler: Playwright would raise it anywhere later
+                route.abort()
+
+        page.route("**/made-up", answer)
         page.goto("http://made-up.test/made-up")
     elif how == "route.continue_":
         page.route("**/made-up", lambda route: route.continue_(url=address))
@@ -158,20 +170,31 @@ def test_a_process_a_test_starts_reaches_nothing_outside(trap, what, env):
     assert trap[1] == []
 
 
-def test_no_name_is_looked_up_outside(monkeypatch):
+@pytest.mark.tries("example.com")
+def test_no_name_is_looked_up_outside():
     """public_address() and link_problem() ask the name service about the host: that is a call as well."""
     with pytest.raises(Exception):
         socket.getaddrinfo("example.com", 443)
 
 
-def test_the_ai_is_never_called_by_accident():
-    """ai.ask starts the claude command: a test without a stand-in would spend tokens and reach the internet."""
-    from types import SimpleNamespace
-
+@pytest.mark.tries("the claude command")
+def test_the_ai_is_never_called_by_accident(tmp_path, monkeypatch):
+    """The trap is a made-up claude command, first on the PATH: without the guard it runs and leaves a mark."""
     from hireloop import ai
-    log = SimpleNamespace(write=lambda *a, **k: None, lines=[], private=None)
-    with pytest.raises(Exception, match="(?i)guard|test|not allowed"):
-        ai.ask(purpose="understand", system="s", prompt="[]", schema={"type": "object"}, log=log, timeout_s=5)
+    mark = tmp_path / "called"
+    if os.name == "nt":
+        (tmp_path / "claude.cmd").write_text(f'@echo x> "{mark}"\n')
+    else:
+        (tmp_path / "claude").write_text(f'#!/bin/sh\necho x > "{mark}"\n')
+        (tmp_path / "claude").chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    assert Path(ai._find_cli()[0]).parent == tmp_path  # never the real one
+    try:
+        ai._ask_cli("s", "[]", 10)
+    except ConnectionError:
+        pass
+    assert not mark.exists()
+    assert "the claude command" in netguard.tried
 
 
 def test_this_pc_stays_reachable(home):
