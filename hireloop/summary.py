@@ -65,6 +65,7 @@ def lines(steps, values: dict | None = None) -> list[str]:
     for group in _GROUPS:
         out.append(f"{group} ({len(found[group])})")
         out += [f"  {text}" for text in found[group]]
+    out += [x["detail"]["note"] for x in steps if x.get("kind") == "read" and (x.get("detail") or {}).get("note")]
     out.append("Test profile: do not submit")  # every profile is fictional; submission stays blocked
     return out
 

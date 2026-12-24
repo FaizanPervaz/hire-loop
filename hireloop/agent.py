@@ -344,6 +344,9 @@ class Run:
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         self.marks: dict = {}  # what the system's page is recognised by
         self.listed: dict = {}  # (key, occurrence) -> every field read on this page
+        self.read_as: dict = {}  # (key, occurrence) -> the meaning it was read with
+        self.left_boxes: list = []  # file boxes of pages left behind, and whether one of them held the CV
+        self.left_held = False
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -806,7 +809,9 @@ class Run:
                 if not meanings.is_question(field):
                     continue  # unread: nothing is asked, saved or answered
                 if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
-                    if meaning is None and field.required and not self.no_ai and not self.bought \
+                    # A new file box is asked about even when optional: an empty one must not pass for the CV.
+                    if meaning is None and (field.required or field.control == "file") and not self.no_ai \
+                            and not self.bought \
                             and self.harmless(field):
                         ask.append(index)
                     continue
@@ -939,6 +944,9 @@ class Run:
         self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
         if not moved:
             return False
+        boxes, held = self.file_boxes({})
+        self.left_boxes += boxes
+        self.left_held = self.left_held or held
         self.earlier.append(not gaps and not missed and here["required_filled"] and here["nothing_unread"]
                             and here["no_visible_errors"])
         self.labels = set()
@@ -1263,6 +1271,29 @@ class Run:
                 self.person.save(field, job.answer_key, text)
         return True
 
+    def file_boxes(self, kept: dict) -> tuple[list[str], bool]:
+        """(labels of the empty boxes that could take the CV, whether a box holds it), on the page now.
+
+        A box read as a cover letter is no place for a CV. The CV counts only when it is seen: filled and
+        still held at the end, or named by the input itself.
+        """
+        name = Path(str(self.profile.facts.get("resume") or "")).name
+        held = any(field.control == "file" and expected == name and kept.get(key, True)
+                   for key, (field, _, _, expected, _) in self.filled.items()) if name else False
+        empty = []
+        for place, field in self.listed.items():
+            if field.control != "file":
+                continue
+            try:
+                holds = self.controls.read("file", self.spec(field), self.frame)
+            except Exception:
+                holds = []  # replaced by its own file name, or gone: what was filled is judged above
+            if name and name in holds:
+                held = True
+            elif not holds and place not in self.filled and self.read_as.get(place) != "cover_letter":
+                empty.append(field.label.strip(" *✱"))
+        return empty, held
+
     def empty_required(self) -> list:
         """The fields that must hold something and do not. The page's own attributes are not the only signs."""
         held = {(entry[0].key, entry[0].occurrence) for entry in self.filled.values()}
@@ -1363,6 +1394,7 @@ class Run:
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
+        self.read_as[(field.key, field.occurrence)] = meaning.meaning
         if method == "ai" and meaning.meaning in WORK_STATUS:
             if field.required:  # the AI's reading is not passed on: the person reads the question itself
                 self.step("answer", field.key, "skip", ok=False, detail={"why": "work status"}, field=field)
@@ -1599,6 +1631,13 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             agent.step("read", text, "rule", ok=False, detail={"why": "could not read"})
         if missed:
             judged["nothing_unread"] = False
+        # READY only with the CV in, or on a form that has no place for one.
+        boxes, held = agent.file_boxes(kept)
+        boxes, held = [*agent.left_boxes, *boxes], held or agent.left_held
+        has_cv = bool(agent.profile.facts.get("resume"))
+        judged["cv_in"] = held or not (has_cv and boxes)
+        if has_cv and not held and not boxes and keys:
+            agent.step("read", "cv", "rule", detail={"note": "This form has no place for a CV"})
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
         if not judged["submit_not_pressed"]:
@@ -1613,6 +1652,12 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 reason = f"lost after filling: {lost}"[:300]
         if missed and reason:
             reason = f"could not read: {'; '.join(missed)}. {reason}"[:300]
+        if not judged["cv_in"]:
+            sentence = f"this form has a place for a file that I left empty: {'; '.join(boxes)}"
+            if all(value for name, value in judged.items() if name not in ("ok", "cv_in")):
+                outcome, reason = "needs_person", sentence[:300]
+            elif reason:
+                reason = f"{sentence}. {reason}"[:300]
         judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
         if unknown and reason:
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]
