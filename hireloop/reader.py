@@ -273,7 +273,7 @@ _SCAN = r"""() => {
   // Never "optional" for want of a sign: where nothing is marked, or where the page marks and a field has
   // no words a mark could sit on, it is unknown, and treated as required.
   const note = /[*✱∗＊]\s*(=|:|indicates|denotes|marks|means|are|is)?\s*(an? )?(required|mandatory)/i
-      .test(document.body.innerText);
+      .test((document.body || {}).innerText || '');
   const any = out.some(f => f.required);
   const marks = note || any;
   for (const f of out) {
@@ -313,19 +313,18 @@ def _walk_frames(frame: Frame) -> tuple[str, ...] | None:
 
 
 def _scan(frame: Frame) -> list:
-    """The raw fields of a frame; none for a frame that has gone.
+    """The raw fields of a frame; none for a frame that has gone or has no body.
 
-    A page that is replacing itself has no body for a moment: it is read again, once.
+    A page that is replacing itself has no body for a moment, so a missing one is waited for once.
     """
-    for attempt in (1, 2):
-        try:
-            return frame.evaluate(_SCAN)
-        except PlaywrightError:
-            if frame.is_detached():
-                return []
-            if attempt == 2:
-                raise
+    try:
+        if not frame.evaluate("() => !!document.body"):
             frame.page.wait_for_timeout(1500)
+        return frame.evaluate(_SCAN)
+    except PlaywrightError as error:
+        if frame.is_detached() or "detached" in str(error):
+            return []
+        raise
 
 
 def read_fields(page: Page, company: str, page_index: int = 0) -> list[Field]:

@@ -238,3 +238,11 @@ def test_results_put_the_first_and_second_application_side_by_side():
     assert unfinished["less_ai"] is None
     [alone] = _pairs([row("u1", 3000)])
     assert alone["second"] is None and alone["less_ai"] is None
+
+
+@pytest.mark.parametrize("number, hint", [(True, "Type one number, with no currency sign."), (False, "")])
+def test_a_box_that_takes_only_a_number_says_what_to_type(number, hint):
+    run = lines("a.test|alpha")
+    if number:
+        run[1]["detail"]["number"] = True
+    assert view.summary(run)["open"][0]["hint"] == hint
