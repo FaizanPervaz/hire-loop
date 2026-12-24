@@ -4,12 +4,12 @@
 
 **The idea.** Most of a job form is the same question in different words. We save what each question *means* and how each site works, never the applicant's answers. AI is asked only about what is new. It is an app on your own PC: upload a CV once, answer what it does not say, paste job links, watch the forms being filled. **It never presses Submit.**
 
-**The result in one line.** [P1, one sentence: in how many of 8 pairs the second application was completed with 0 AI calls, and how many answers the person gave.]
+**The result in one line.** [P1, one sentence: in how many of 6 pairs the second application was completed with 0 AI calls, and how many answers the person gave.]
 
 | Live pairs, jobs chosen before the first run | First job | Second job, same company (8) | Second company, same system (6) | AI on every step |
 |---|---|---|---|---|
 | Completed alone / with a person's answers | [P1] | [P1] | [P2] | [C] |
-| Completed with 0 AI calls | – | [P1] of 8 | [P2] of 6 | – |
+| Completed with 0 AI calls | – | [P1] of 6 | [P2] of 3 | – |
 | Tokens, completed jobs (lowest to highest) | [P1] | [P1] | [P2] | [C] |
 | New answers by the person, per job | [P1] | [P1] | [P2] | given beforehand |
 | Cost at list price, USD | [P1] | [P1] | [P2] | [C] |
@@ -135,10 +135,10 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 ## Limits and disclosure
 
-- **Small samples.** 8 of 8 pairs would only support "about 68% or more". One run for each job.
-- **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 16 jobs.
+- **Small samples.** 6 of 6 pairs would only support "about 61% or more"; three second companies are examples, not a rate. One run for each job.
+- **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 12 jobs.
 - **It will not always succeed.** CAPTCHAs, sign-ups and e-mail codes are never bypassed.
-- **We tested too often.** On the day of building, one job system, SmartRecruiters, restricted our network for unusual, automated activity. We stopped at once, did not try to get round it, left the system out, and set a limit for all others: at most 10 page loads per system and day. We also found that part of our automatic tests had reached Greenhouse's public job board, mostly asking for boards that do not exist, and closed that. The counted runs were cut from 72 to 44 for this reason: they show what happens, not how often it happens everywhere.
+- **We tested too often.** On the day of building, one job system, SmartRecruiters, restricted our network for unusual, automated activity. We stopped at once, did not try to get round it, left the system out, and set a limit for all others: at most 10 page loads per system and day. We also found that part of our automatic tests had reached Greenhouse's public job board, mostly asking for boards that do not exist, and closed that. The counted runs were cut from 72 to 33, mostly for this reason: they show what happens, not how often it happens everywhere.
 - **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit.
 - **Links nobody prepared for:** [G].
 - **Where the jobs came from:** by a rule fixed beforehand, from companies nobody had tuned on, not at random from LinkedIn. None was swapped for an easier one.
