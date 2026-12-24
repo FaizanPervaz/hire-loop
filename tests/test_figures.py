@@ -142,3 +142,37 @@ def test_the_whole_run_never_says_yes_to_more_days_than_the_person_gave(tmp_path
         chosen = page.locator("input[name=q]:checked")
         assert (chosen.get_attribute("value") if chosen.count() else None) == picked
     assert end["outcome"] == ("ready" if picked else "needs_person"), end["reason"]
+
+
+# Item 4: nothing of the person says from when; a date or a start is asked, also with no day limit and no places.
+NO_LIMIT = {"willing_onsite": True, "willing_to_relocate": True, "city": "Austin"}
+
+
+@pytest.mark.parametrize("meaning, text", [
+    ("willing_onsite", "Can you work on site from mid-2027?"),
+    ("willing_onsite", "Are you able to work in our office starting next spring?"),
+    ("willing_onsite", "Can you be on site immediately?"),
+    ("willing_onsite", "Can you work on site as of Q3?"),
+    ("willing_onsite", "Are you able to work in the office from day one?"),
+    ("willing_onsite", "Will you be able to work on-site after you graduate?"),
+    ("willing_onsite", "Can you work in the office in the New Year?"),
+    ("willing_onsite", "Are You Able To Start In Our Office Soon?"),
+    ("willing_onsite", "Can you be in our Dublin office before the end of the summer?"),
+    ("willing_to_relocate", "Are you willing to relocate within six weeks?"),
+    ("willing_to_relocate", "Could you move to Berlin ASAP?"),
+    ("willing_to_relocate", "Are you willing to relocate to Berlin next year?"),
+])
+def test_a_date_or_a_start_is_asked_when_no_fact_proves_it(meaning, text):
+    assert limits.judge(Meaning(meaning, polarity="positive"), text, "yes", NO_LIMIT) is None
+
+
+@pytest.mark.parametrize("meaning, text", [
+    ("willing_onsite", "Are you able to work on site?"),
+    ("willing_onsite", "Are you able to work from our San Francisco office?"),
+    ("willing_onsite", "This role is hybrid. Are you comfortable working in an in-office setting?"),
+    ("willing_onsite", "Can you work in-person at our headquarters full time?"),
+    ("willing_to_relocate", "Are you willing to relocate to Mumbai?"),
+    ("willing_to_relocate", "Are you open to relocating?"),
+])
+def test_a_plain_question_about_a_place_is_still_answered(meaning, text):
+    assert limits.judge(Meaning(meaning, polarity="positive"), text, "yes", NO_LIMIT) == "yes"
