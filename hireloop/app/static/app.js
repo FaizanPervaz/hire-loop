@@ -387,7 +387,7 @@ async function profileScreen(countries) {
         return say(`Saved, except ${wrong.length === 1 ? "one field" : wrong.length + " fields"}, marked in red.`);
       }
       await show("apply");
-      say(`Saved. ${saved.missing.length} details are not answered; a form that needs one will ask you.`);
+      say(`Saved. ${saved.missing.length} details are not answered: such boxes stay empty on forms, and you are told which.`);
     } }),
     el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
       if (confirm("Delete your details, CV, learned sites and history?")) { await api("DELETE", "everything", { confirm: "delete" }); show("cv"); }
