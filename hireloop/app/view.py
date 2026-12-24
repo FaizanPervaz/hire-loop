@@ -54,6 +54,8 @@ def keeps(label: str, key: str, understood: tuple | None, options: list | None =
 
 # What a failure of the browser or the site means, said without its own words.
 _FAILURES = (
+    (r"^this site shows a restriction", "this site shows a restriction, so I stopped. I will not try it again by "
+                                        "myself. Wait before you try, or apply on the site yourself."),
     (r"ERR_NAME_NOT_RESOLVED|ERR_ADDRESS|ERR_CONNECTION|ERR_INTERNET|invalid URL",
      "this address could not be opened. Check the link."),
     (r"ERR_CERT|ERR_SSL", "the site's secure connection failed, so nothing was filled."),
@@ -134,6 +136,8 @@ def summary(lines: list[dict]) -> dict:
                                  "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
             if out["state"] == "could_not":
                 out["now"] = "Could not finish: " + plain_failure(reason)
+            elif reason.startswith("this site shows a restriction"):
+                out["now"] = plain_failure(reason).capitalize()
     for number, ((key, _), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
         hint = "Type one number, with no currency sign." if detail.get("number") else ""

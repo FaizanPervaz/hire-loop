@@ -21,6 +21,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, prepared
+from hireloop.restricted import restriction
 from hireloop.browser import open_page
 from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -506,6 +507,7 @@ class Run:
                                        "I will not try again by myself.")
 
     def check_wall(self) -> None:
+        self.stop_if_restricted()
         if self.controls.captcha_shown():
             self.log.write("human_help", reason="captcha shown")
             raise Stop("needs_person", "captcha")
