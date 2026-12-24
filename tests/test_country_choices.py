@@ -55,7 +55,8 @@ def test_a_code_several_countries_share_takes_home_and_never_the_first(tmp_path,
     assert held == "Canada +1", (held, end["reason"])
     end, held = once(tmp_path, monkeypatch, CODES, "United States +1", "phone_country", phone="+1 415 555 0132",
                      country_of_residence="PK", phone_country="")
-    assert held == "Select" and end["outcome"] != "ready", (held, end["reason"])
+    # Nothing of ours is chosen and the box is named. The site's own "+1" fits the number, so it is not taken out.
+    assert held == "United States +1" and end["outcome"] != "ready" and "Country" in end["reason"], (held, end["reason"])
 
 
 def test_a_number_no_choice_fits_leaves_no_guess_of_the_site(tmp_path, monkeypatch):
