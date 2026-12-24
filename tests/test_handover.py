@@ -408,12 +408,14 @@ def own_person(app, fictional=False):
 
 
 @pytest.mark.parametrize("case, words", [("made-up person", "Only your own profile"), ("open window", "Close the window"),
-                                         ("sent before", "may have sent")])
+                                         ("sent before", "may have sent"), ("a run waits for the person", "not filled yet")])
 def test_when_the_app_opens_no_window(app, case, words):
     own_person(app, fictional=case == "made-up person")
     job = card(app)
     if case == "open window":
         card(app, "https://jobs.example.test/2").update(state="working", send=True)
+    if case == "a run waits for the person":
+        job["state"] = "needs_you"
     if case == "sent before":
         store.mark_sent(app.folder / "hireloop.db", handover.job_key(job["link"]), "sent", "you")
     status, body, _ = call(app, f"/api/jobs/{job['id']}/send", "POST", {})
@@ -558,3 +560,27 @@ def test_the_window_names_what_is_left_and_the_send_run_calls_nothing(site, tmp_
     command(site, tmp_path, monkeypatch, lambda page: line.append(page.locator("#hireloop-line").inner_text()))
     assert called == [] and site["posts"] == 0
     assert line == ["Yours now: check it, then press the button yourself. Left for you: Which zorp do you like?"]
+
+
+def test_the_send_run_asks_nobody_for_the_jobs_country(site, tmp_path, monkeypatch):
+    """Nobody answering would read as "not sure", and empty a legal box the first fill had filled."""
+    site["page"] = SEND_FORM.replace('<button', '<label for="v">Will you now or in the future require visa sponsorship?*'
+                                     '</label><select id="v" name="v" required><option value="">Select</option>'
+                                     '<option>Yes</option><option>No</option></select><button')
+    asked = []
+    monkeypatch.setattr(agent.Run, "ask_country", lambda run, job: asked.append(1) or job)
+    command(site, tmp_path, monkeypatch, lambda page: None)
+    assert asked == [] and next(tmp_path.glob("runs/*/sending.jsonl"))
+
+
+def test_a_worked_out_text_that_changed_is_named_as_different(app):
+    own_person(app)
+    job = card(app)
+    for run_id, text in (("a", "I built one."), ("b", "I built two.")):
+        folder = app.folder / "runs" / run_id
+        folder.mkdir(parents=True)
+        (folder / "drafts.json").write_text(json.dumps({"why|0": {"text": text}}), encoding="utf-8")
+    (app.folder / "runs" / "b.jsonl").write_text(json.dumps({"event": "run_end"}) + "\n", encoding="utf-8")
+    written = [{"label": "Why us?", "at": "why|0"}]
+    job |= {"run_id": "b", "send": True, "earlier": [{"run_id": "a", "filled": [], "written": written}]}
+    assert app.sending(job, {"filled": [], "written": written})["differs"] == ["Why us?"]

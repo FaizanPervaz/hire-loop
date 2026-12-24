@@ -198,7 +198,7 @@ class App:
     def send(self, ident: str, again: bool) -> dict:
         """Open the filled form in a window of the person's own, one at a time (ini-51r.42)."""
         job = self.job(ident)
-        if job["state"] in ("waiting", "working") or not job["run_id"]:
+        if job["state"] in ("waiting", "working", "needs_you") or not job["run_id"]:  # a run still holds the form
             raise Problem(409, "This one is not filled yet.")
         if any(j.get("send") and j["state"] in ("waiting", "working") for j in self.jobs.items):
             raise Problem(409, "Close the window that is open first.")
@@ -233,14 +233,21 @@ class App:
             store.mark_sent(self.folder / "hireloop.db", key, handover.SENT, "you")
         return {}
 
+    def values(self, run_id: str, summary: dict) -> dict:
+        """label -> what one run put in its box, the worked-out texts among them."""
+        path = self.folder / "runs" / str(run_id) / "drafts.json"  # the log holds no written text
+        written = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        return {f["label"]: f["value"] for f in summary["filled"]} \
+            | {w["label"]: written.get(w["at"], {}).get("text", "") for w in summary.get("written", [])}
+
     def sending(self, job: dict, shown: dict) -> dict:
         """What the card says about sending this one."""
         earlier = job.get("earlier") or []
         differs = []
         filled_again = any(x.get("event") == "run_end" for x in self.jobs.lines(job))  # then the window opens
         if job.get("send") and earlier and filled_again:
-            was = {f["label"]: f["value"] for f in earlier[-1]["filled"]}
-            now = {f["label"]: f["value"] for f in shown["filled"]}
+            was = self.values(earlier[-1]["run_id"], earlier[-1])
+            now = self.values(job["run_id"], shown)
             differs = [label for label in dict.fromkeys([*was, *now]) if was.get(label) != now.get(label)]
         return {"window": bool(job.get("send")) and job["state"] == "working",
                 "said": self.jobs.sending(job) if job.get("send") else None, "differs": differs,

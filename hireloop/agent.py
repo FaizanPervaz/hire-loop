@@ -2682,6 +2682,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             try:
                 agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
                 agent.no_rules = no_rules
+                # In the send window nobody answers: asking would read as "not sure" and empty what the page gave.
+                agent.country_asked = send
                 agent.not_taken = Path(cache_dir) / "not-taken.json"
                 log.doing("opening the page")
                 agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
