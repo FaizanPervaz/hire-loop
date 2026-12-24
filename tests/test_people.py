@@ -244,7 +244,7 @@ def test_after_a_delete_that_failed_nothing_more_is_answered_for_that_person(doo
         raise PermissionError
 
     monkeypatch.setattr(people.shutil, "rmtree", busy)
-    assert call(door, "/api/everything", "DELETE", {"confirm": "delete"}, person=a)[0] == 500
+    assert call(door, "/api/everything", "DELETE", {"confirm": "delete", "id": a, "name": "Sam"}, person=a)[0] == 500
     assert door.app is None and door.gone
     monkeypatch.undo()
     people.finish_delete(door.root)
@@ -305,7 +305,7 @@ def test_a_delete_refused_at_once_is_said_and_the_app_goes_on(door):
     (a, folder, _), _ = two(door.root)
     door.choose(a)
     people.shutil.rmtree(folder)
-    assert call(door, "/api/everything", "DELETE", {"confirm": "delete"}, person=a)[0] == 409
+    assert call(door, "/api/everything", "DELETE", {"confirm": "delete", "id": a, "name": "Sam"}, person=a)[0] == 409
     assert door.app is not None and not door.gone
 
 

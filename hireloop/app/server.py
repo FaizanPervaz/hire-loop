@@ -391,6 +391,9 @@ def _averages(rows: list[dict], tokens: str, cost: str) -> dict | None:
             "seconds": round(sum(r["seconds"] or 0 for r in rows) / len(rows))}
 
 
+RESTART = 75  # the exit code that asks the start file to start the app again
+
+
 class Door:
     """Several people, one of them per process, chosen at the start (systemdesign §14).
 
@@ -402,7 +405,8 @@ class Door:
         self.root, self.test_person, self.start = root, test_person, start
         self.token = secrets.token_urlsafe(32)
         self.app: App | None = None
-        self.gone = False  # the chosen person was deleted: this process has nothing left to do
+        self.gone = False  # the chosen person was deleted or left: this process has nothing left to do
+        self.again = False  # left for another person: the app is to be started anew
         self.lock = threading.Lock()
 
     def people(self) -> dict:
@@ -435,11 +439,52 @@ class Door:
 
             return self._choose(people.move(self.root, name, share))
 
+    def who(self) -> dict | None:
+        """Whom this process works for, read from the list and the folder each time it is asked."""
+        app = self.app
+        if app is None:
+            return None
+        listed = people.load(self.root)
+        mine = next((p for p in listed if p["id"] == app.person), None)
+        if mine is None:
+            return None  # not on the list: nobody is named
+        name = mine["name"].strip()
+        same = [p for p in listed if p["name"].strip() == name]
+        day = [p for p in same if p["added"] == mine["added"]]
+        # The mark the start screen uses for two of one name.
+        mark = "" if len(same) < 2 else \
+            f"added {mine['added']}" + (f", number {day.index(mine) + 1}" if len(day) > 1 else "")
+        return {"name": name or "New person", "named": bool(name), "mark": mark,
+                "others": [p["name"].strip() or "New person" for p in listed if p["id"] != app.person],
+                "has_cv": (app.folder / "cv.pdf").exists(), "has_details": (app.folder / "profile.json").exists(),
+                "applications": len(list((app.folder / "runs").glob("*.jsonl")))}
+
+    def meant(self, ident, typed) -> bool:
+        """Whether a deletion names the chosen person: their id, and their name as typed (or "delete" with none)."""
+        if self.app is None or ident != self.app.person or not isinstance(typed, str):
+            return False
+        name = next((p["name"] for p in people.load(self.root) if p["id"] == ident), None)
+        if name is None:
+            return False
+        name = name.strip()
+        return typed.strip().casefold() == (name or "delete").casefold()
+
+    def _busy(self) -> None:
+        app = self.app
+        if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working", "needs_you") for j in app.jobs.items):
+            raise Problem(409, "Stop the running jobs and let your CV be read first.")
+
+    def switch(self) -> None:
+        """Leave this person for good: one person per process, so another is chosen in a new start."""
+        with self.lock:
+            self._busy()
+            self.app.jobs.close()
+            self.app, self.gone, self.again = None, True, True
+
     def delete(self) -> None:
         with self.lock:
             app = self.app
-            if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working", "needs_you") for j in app.jobs.items):
-                raise Problem(409, "Stop the running jobs and let your CV be read first.")
+            self._busy()
             people.folder(self.root, app.person)  # a refusal is said, and the app goes on
             self.app, self.gone = None, True  # first: no screen may hold a file open while it goes
             people.delete(self.root, app.person)
@@ -566,9 +611,17 @@ class Handler(BaseHTTPRequestHandler):
             if self._people_route(route):
                 return None
             app = self.door.app
+            if route == ("GET", "state"):
+                return self._json(app.state() | {"who": self.door.who()})
+            if route == ("POST", "people", "switch"):
+                self.door.switch()
+                self._json({"again": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return None
             if route == ("DELETE", "everything"):
-                if self._data().get("confirm") != "delete":
-                    raise Problem(400, "Nothing was deleted.")
+                data = self._data()
+                if data.get("confirm") != "delete" or not self.door.meant(data.get("id"), data.get("name")):
+                    raise Problem(400, "Nothing was deleted: the name typed is not the name of this person.")
                 try:
                     self.door.delete()
                     self._json({"gone": True})
@@ -698,6 +751,9 @@ def command(args) -> int:
             if door.app:
                 door.app.jobs.close()
             server.server_close()
+        if door.again:
+            print("Starting again for another person. If nothing opens, start hireloop again.", flush=True)
+            return RESTART
     except (people.PeopleError, Problem) as error:
         print(f"hireloop app: {error}", file=sys.stderr)
         return 1

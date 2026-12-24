@@ -5,6 +5,7 @@ if (location.hash.length > 1) { sessionStorage.setItem("token", token); history.
 const main = document.getElementById("main");
 let person = sessionStorage.getItem("person") || "";
 let screen = "cv", timer = null;
+let chosen = null, dirty = false;  // who is chosen, as the server last said; something typed and not saved
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -38,11 +39,36 @@ async function api(method, path, body, raw) {
     signal: method === "GET" ? AbortSignal.timeout(10000) : undefined });
   const data = await reply.json();
   if (!reply.ok) { say(data.error); throw Object.assign(new Error(data.error), { answered: true }); }
+  if (method !== "GET") dirty = false;
   return data;
 }
 
+// The name is typed text: it is only ever put in as text. The tab, which the browser remembers, gets the first name.
+function paint(found) {
+  chosen = found;
+  const header = document.getElementById("who");
+  header.textContent = found ? found.name + (found.mark ? ` (${found.mark})` : "") : "";
+  header.hidden = document.getElementById("switch").hidden = !found;
+  const first = found ? found.name.split(/\s+/)[0] + (found.mark ? ` (${found.mark})` : "") : "";
+  document.title = found ? `${first} - hireloop` : "hireloop";
+}
+
+main.addEventListener("input", () => { dirty = true; });
+document.getElementById("switch").addEventListener("click", async () => {
+  if (dirty) return say("Something you typed is not saved. Save or clear it, then switch.");
+  await api("POST", "people/switch", {});
+  screen = "gone"; clearTimeout(timer); sessionStorage.removeItem("person"); paint(null); say("");
+  document.querySelector("nav").hidden = true;
+  main.replaceChildren(el("h1", { textContent: "Switching person" }), el("p", {
+    textContent: "hireloop is starting again. A new page opens, and you can close this one. If none opens, start hireloop again." }));
+});
+
 async function show(name) {
   screen = name; clearTimeout(timer); say("");
+  const found = (await api("GET", "state")).who;
+  if (screen !== name) return;  // another screen was asked for meanwhile
+  paint(found);
+  dirty = false;
   for (const b of document.querySelectorAll("nav button")) b.classList.toggle("current", b.dataset.screen === name);
   main.replaceChildren();
   await screens[name]();
@@ -390,12 +416,28 @@ async function profileScreen(countries) {
       await show("apply");
       say(`Saved. ${saved.missing.length} details are not answered: such boxes stay empty on forms, and you are told which.`);
     } }),
-    el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
-      if (!confirm("Delete your details, CV, answers, learned sites and history? Other people's stay.")) return;
-      await api("DELETE", "everything", { confirm: "delete" });
-      sessionStorage.removeItem("person");
-      main.replaceChildren(el("h1", { textContent: "Deleted" }), el("p", { textContent: "Close this window and start hireloop again." }));
-    } })));
+    deletion());
+}
+
+// Says whose data and how much, and who stays; the server compares the typed name, not this page.
+function deletion() {
+  const whose = chosen, label = whose ? whose.name + (whose.mark ? ` (${whose.mark})` : "") : "";
+  const typed = el("input", { type: "text", maxLength: 80, autocomplete: "off",
+    placeholder: whose && whose.named ? `Type ${whose.name} to delete` : "Type delete to delete" });
+  const gone = async () => {
+    await api("DELETE", "everything", whose ? { confirm: "delete", id: person, name: typed.value } : { confirm: "delete" });
+    sessionStorage.removeItem("person"); paint(null);
+    main.replaceChildren(el("h1", { textContent: "Deleted" }), el("p", { textContent: "Close this window and start hireloop again." }));
+  };
+  if (!whose) return el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
+    if (confirm("Delete your details, CV, answers, learned sites and history?")) await gone();
+  } }));
+  const kinds = [whose.has_details && "the details", whose.has_cv && "the CV", "kept answers", "learned sites",
+    `${whose.applications} ${whose.applications === 1 ? "application" : "applications"}`].filter(Boolean);
+  return el("div", {},
+    el("p", { textContent: `This deletes the data of ${label}: ${kinds.join(", ")}.` }),
+    whose.others.length ? el("p", { textContent: `${whose.others.join(", ")} ${whose.others.length === 1 ? "stays" : "stay"}.` }) : null,
+    typed, el("p", {}, el("button", { class: "plain", textContent: `Delete ${label}'s data`, onclick: gone })));
 }
 
 // ---- 3. apply
@@ -511,6 +553,7 @@ function draw(job, card) {
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
+    chosen ? el("p", { class: "numbers", textContent: `For ${chosen.name}${chosen.mark ? ` (${chosen.mark})` : ""}` }) : null,
     done ? el("p", { textContent: `${reached(job.contact)}${job.contact === "none" ? "" : " Check the picture, then apply on the site yourself."}` }) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
     card.form,
@@ -565,7 +608,7 @@ async function applyScreen() {
     say(reply.jobs.filter(j => j.id === null).map(j => `${j.problem} (${j.link}) Use “Run again” on its card.`).join(" "));
   };
   main.append(el("section", {}, el("h1", { textContent: "Apply" }), links, host,
-    el("button", { class: "primary", textContent: "Fill these applications", onclick: async () => {
+    el("button", { class: "primary", textContent: chosen ? `Fill these applications for ${chosen.name}` : "Fill these applications", onclick: async () => {
       const all = links.value.split("\n").map(l => l.trim()).filter(Boolean);
       if (!all.length) return say("Paste at least one job link.");
       say("");
@@ -663,6 +706,7 @@ async function peopleScreen() {
   const found = await api("GET", "people");
   if (found.chosen) return start(found.chosen);
   document.querySelector("nav").hidden = true;
+  paint(null);
   const name = el("input", { type: "text", maxLength: 80, placeholder: "Name" });
   const post = async (path, body) => start((await api("POST", path, body)).person);
   const label = p => {

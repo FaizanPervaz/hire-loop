@@ -38,7 +38,10 @@ if defined HIRELOOP_NO_BROWSER set EXTRA=--no-browser
 echo.
 echo Starting the app. Your web browser should open. Close this window to stop the app.
 echo.
+:run
 %VPY% -m hireloop app %EXTRA%
+rem the app asks to be started again when the person is switched
+if %errorlevel% equ 75 goto run
 echo.
 echo The app has stopped.
 pause
