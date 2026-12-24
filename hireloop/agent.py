@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary, portal
+from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary, portal, skills
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
@@ -527,6 +527,9 @@ class Run:
             hits = [o for o in field.options if ACKNOWLEDGE.fullmatch(normalise(o.label, ""))]
         elif meaning.meaning == "prior_employment" and answer.canonical == "no":
             hits = [o for o in field.options if NEVER_WORKED.fullmatch(normalise(o.label, job.company_name))]
+        elif meaning.meaning in ("start_date", "notice_period"):
+            chosen = skills.duration_option([o.label for o in field.options], answer.text)
+            hits = [o for o in field.options if o.label == chosen]
         else:
             hits = []
         return hits[0] if len(hits) == 1 else None
