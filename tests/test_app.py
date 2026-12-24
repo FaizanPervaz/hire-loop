@@ -50,8 +50,8 @@ def test_only_this_window_on_this_pc_is_answered(app):
 
 def test_a_refused_value_is_named_by_field_and_not_repeated(app):
     status, body, _ = call(app, "/api/profile", "PUT", {"changes": {"facts.years_experience": "SECRET-7", "facts.city": "X"}})
-    assert status == 400 and b"SECRET" not in body and b"facts.years_experience" in body
-    assert json.loads(call(app, "/api/profile")[1])["values"] == {}
+    assert status == 200 and b"SECRET" not in body and b"facts.years_experience" in body
+    assert json.loads(call(app, "/api/profile")[1])["values"] == {"facts.city": "X"}  # the good one is kept
     assert call(app, "/api/profile", "PUT", {"changes": {"facts.nonsense": "1"}})[0] == 400
 
 

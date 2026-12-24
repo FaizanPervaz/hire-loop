@@ -61,7 +61,7 @@ ENTRIES = (
     _cv("You", "street", "Street", meanings=("address",)), _cv("You", "city", "City", meanings=("city", "current_location")),
     _cv("You", "state", "State or region"), _cv("You", "postal_code", "Postal code"),
     _cv("You", "current_location", "Where you live now, in a line"),
-    _cv("You", "country_of_residence", "Country", help="Two letters, for example US"),
+    _cv("You", "country_of_residence", "Country", help="The name or two letters, for example Pakistan or PK"),
     _cv("Links", "linkedin", "LinkedIn"), _cv("Links", "github", "GitHub"), _cv("Links", "website", "Website"),
     _cv("Links", "other_links", "Other links"),
     _cv("Work", "current_company", "Current or last employer"), _cv("Work", "current_title", "Current or last job title"),

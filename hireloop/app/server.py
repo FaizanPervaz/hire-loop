@@ -95,16 +95,16 @@ class App:
             read = {item["path"]: item for item in self.cv["found"]}
             profile = self.profile()
             try:
-                updated = home.apply(profile, changes)
+                updated, wrong = home.apply_valid(profile, changes)  # one bad field loses nothing else
             except home.Refused as refused:
                 raise Problem(400, str(refused), refused.path) from None
             for path, value in changes.items():
-                if path in read and read[path]["value"] == value:
+                if path not in wrong and path in read and read[path]["value"] == value:
                     updated["origin"][path] = {"from": "cv", "quote": read[path]["quote"]}
             if (self.folder / "cv.pdf").exists():
                 updated["facts"]["resume"] = str(self.folder / "cv.pdf")
             home.save_profile(self.folder, updated)
-        return {"missing": home.missing(updated)}
+        return {"missing": home.missing(updated), "refused": wrong}
 
     # jobs
 
@@ -231,7 +231,8 @@ class App:
         else:
             typed = value
         try:
-            self.put_profile({path: typed})
+            if self.put_profile({path: typed})["refused"]:
+                return False
         except Problem:
             return False
         return True

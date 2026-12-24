@@ -8,6 +8,7 @@ section, .card { background: #fff; border: 1px solid #e3e6eb; border-radius: 10p
 h1 { font-size: 1.35rem; margin: .5rem 0; } h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
 .row { display: grid; grid-template-columns: 19rem 1fr; gap: .8rem; padding: .35rem 0; align-items: start; }
 .row .note { grid-column: 2; font-size: .85rem; color: #5b6474; }
+.row .note.refused { color: #b3261e; font-weight: 600; }
 input[type=text], input[type=number], select, textarea { font: inherit; padding: .35rem .5rem; border: 1px solid #c7ccd6; border-radius: 6px; max-width: 100%; }
 input[type=text], textarea { width: 26rem; } textarea { min-height: 4rem; }
 label.choice { margin-right: 1rem; }
