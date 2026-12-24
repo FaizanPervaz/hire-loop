@@ -118,3 +118,14 @@ def test_a_broken_cv_is_not_the_ai_not_answering(tmp_path, monkeypatch):
     _, _, card = visit("other", NEW)
     assert [q["why"] for q in card["open"]] == [
         "I could not read your CV, so I could not work this one out. Add your CV again, then run it again"]
+
+
+def test_no_writing_call_after_the_cv_reading_found_the_ai_down(tmp_path, monkeypatch):
+    visit, calls = site(tmp_path, monkeypatch, set(), "timeout")
+
+    def down(folder, log):
+        raise ai.AIError("timeout")
+
+    monkeypatch.setattr(agent.cvlines, "lines", down)
+    _, _, card = visit("other", NEW)
+    assert "essay" not in calls and [q["why"] for q in card["open"]] == [LOST], calls

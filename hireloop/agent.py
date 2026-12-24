@@ -1049,6 +1049,11 @@ class Run:
         self.cv_source[field.key] = [n for n in shown if n != "skills"]
         return Answer("yes", "Yes"), "profile"
 
+    def note_down(self, failure: Exception) -> None:
+        """A call that did not answer is the last of the run. A text not to be sent, or a bad CV, is no such thing."""
+        if isinstance(failure, ai.AIError) and failure.kind != "private":
+            self.ai_down = failure.kind
+
     def cv_lines(self) -> list[dict]:
         """The lines of the person's CV; made once, when a question first needs them."""
         if self._cv_lines is None:
@@ -1056,6 +1061,7 @@ class Run:
             try:
                 self._cv_lines = cvlines.stored(folder) if self.no_ai or self.ai_down else cvlines.lines(folder, self.log)
             except (ai.AIError, cv.CvError) as failure:  # then nothing is proven by the CV, and it is asked
+                self.note_down(failure)
                 self.log.write("error", message=f"the CV lines could not be read: {type(failure).__name__}")
                 self._cv_lines = []
         return self._cv_lines
@@ -1388,6 +1394,7 @@ class Run:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             lines = []
             lost = getattr(failure, "kind", "cv")  # a CV that is missing or broken is not the AI's failure
+            self.note_down(failure)  # the writing call of this page must not wait for it again
         for field in self.optional_written:  # free in the same call
             open_now[len(open_now)] = field
         self.optional_written = []
