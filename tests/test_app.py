@@ -133,7 +133,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         page.get_by_text("Still needed from you").wait_for(timeout=60000)
         card = page.locator(".card")
         assert "Robin" in card.inner_text() and "Zorp preference" in card.inner_text()
-        assert "Nothing was submitted" in card.inner_text()
+        assert "The application was not submitted" in card.inner_text()
         page.locator(".card .row input[type=text]").fill("Quux")
         page.get_by_role("button", name="Answer and carry on").click()
         page.get_by_text("Filled and ready for you to check").wait_for(timeout=60000)

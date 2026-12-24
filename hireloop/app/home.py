@@ -169,6 +169,19 @@ def missing(profile: dict) -> list[str]:
     return [path for path in wanted if path not in have and have.get(f"{path}_complete") is not True]
 
 
+# The profile values a suggestion is picked from.
+_PICKED_FROM = ("facts.street", "facts.city", "facts.state", "facts.postal_code", "facts.country_of_residence",
+                "facts.current_location", "facts.work_location", "facts.school", "facts.degree",
+                "facts.field_of_study", "facts.current_company")
+PICK = "a picked suggestion"
+
+
+def basis(profile: dict, path: str):
+    """What a lent value came from: one field, or for a pick every value it may have been picked for."""
+    have = values(profile)
+    return [have.get(p) for p in _PICKED_FROM] if path == PICK else have.get(path)
+
+
 def delete_everything(folder: Path) -> None:
     """Delete what the app made, by name. Other files and the folder itself stay."""
     for name in OURS:
