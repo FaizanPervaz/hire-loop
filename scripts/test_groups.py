@@ -57,6 +57,7 @@ GROUPS = {
         "tests/test_seam.py",
     ],
     "5": [
+        "tests/test_test_groups.py",
         "tests/test_ready.py",
         "tests/test_reader.py",
         "tests/test_local_form_page.py",
