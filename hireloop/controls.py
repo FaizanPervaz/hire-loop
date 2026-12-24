@@ -8,6 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
+from hireloop.places import same_place
+
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
 _SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b|\bhand in\b", re.I)
@@ -32,8 +34,10 @@ _DESCRIBE = """el => {
 _READ_COMBOBOX = """e => {
   const box = e.closest('.select__control');
   if (!box && 'hireloopBlank' in e.dataset) {  // a button that opens a list: what it says now, unless unchanged
-    const now = e.innerText.split('\\n').join(' ').trim();
-    return now === e.dataset.hireloopBlank ? '' : now;
+    // The lines it showed empty ("Select an option") stay beside a choice on some pages: they are not part of it.
+    const lines = text => text.split('\\n').map(l => l.trim()).filter(Boolean);
+    const blank = new Set(lines(e.dataset.hireloopBlank));
+    return lines(e.innerText).filter(l => !blank.has(l)).join(' ');
   }
   if (!box) return e.value;
   const many = [...box.querySelectorAll('.select__multi-value__label')].map(n => n.innerText.trim());
@@ -68,6 +72,8 @@ _MARK_NEW = """box => {
   return fresh.length;
 }"""
 
+
+_MENU_ITEMS = "[role^=menuitem]:visible, [role=treeitem]:visible"
 
 # Words that say the button may be the end, not another page.
 _SENDING_WORDS = re.compile(r"\b(?:review|submit\w*|apply|send\w*|finish\w*)\b|complete your application", re.I)
@@ -122,6 +128,7 @@ class Controls:
         self.page = page
         self.submit_locators = submit_locators or []
         self.timeout_ms = timeout_ms
+        self._plumbing: list[str] = []
 
     # finding
 
@@ -161,6 +168,19 @@ class Controls:
             if found.count() == 1:
                 return found
         raise ControlError(f"no locator matches exactly one element: {locators}")
+
+    def find_final(self, locators: list[dict], frame: list[str] | None = None) -> Locator:
+        """The final button: the one match, or of several the only one whose name reads as sending."""
+        try:
+            return self.find(locators, frame)
+        except ControlError:
+            scope = self.scope(frame)
+            for spec in locators:
+                matches = self._locator(scope, spec).filter(visible=True).all()
+                sending = [m for m in matches if any(_SUBMITS.search(n) for n in m.evaluate(_DESCRIBE)["names"])]
+                if len(sending) == 1:
+                    return sending[0]
+            raise
 
     # the guard
 
@@ -227,7 +247,19 @@ class Controls:
 
     def blocked_submits(self) -> int:
         """Submit events the page barrier had to cancel, over all frames."""
-        return sum(f.evaluate("window.__hireloopBlockedSubmits || 0") for f in self.page.frames)
+        return sum(f.evaluate("window.__hireloopBlockedSubmits || 0") for f in self.page.frames) - len(self._plumbing)
+
+    def set_plumbing_apart(self) -> list[str]:
+        """Call before anything is filled or clicked: what a script has sent from a form with no field
+        by then was the page's own widget, not the application. It stayed cancelled; it is not counted.
+        Clicks, keys, submit events and anything later are never set apart.
+        """
+        self._plumbing = [what for what in self.blocked_what() if " of a form with no field" in what]
+        return [what.strip() for what in self._plumbing]
+
+    def blocked_what(self) -> list[str]:
+        """How and on which element each cancelled submit was tried, over all frames."""
+        return [what for f in self.page.frames for what in f.evaluate("window.__hireloopBlockedWhat || []")]
 
     def captcha_shown(self) -> bool:
         """True when a CAPTCHA challenge is visible. The invisible reCAPTCHA badge is not one."""
@@ -320,7 +352,9 @@ class Controls:
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
             longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
-            hits = exact or longer
+            elsewhere = [] if not place or exact or longer else [
+                i for i, text in enumerate(options.all_inner_texts()) if same_place(text.strip(), option)]
+            hits = exact or longer or elsewhere
             if len(hits) == 1:
                 chosen = options.nth(hits[0])
                 label = chosen.inner_text().strip()
@@ -336,11 +370,17 @@ class Controls:
         began is the one thing they share.
         """
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        if listbox:
-            return scope.locator(f'[id="{listbox}"]').get_by_role("option")
+        if listbox:  # a list, or a menu: its choices go by several names
+            within = scope.locator(f'[id="{listbox}"]')
+            return within.get_by_role("option").or_(within.locator(_MENU_ITEMS))
         if box.evaluate(_MARK_NEW):
             return scope.locator("[data-hireloop-offered]")
         return scope.get_by_role("option")
+
+    @staticmethod
+    def _choices(where) -> Locator:
+        """The choices of an open list: options, or the menu items some widgets use instead."""
+        return where.get_by_role("option").or_(where.get_by_role("menuitemradio"))
 
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
@@ -354,9 +394,7 @@ class Controls:
         for tick in range(int(max(self.timeout_ms, 4000) / 100)):  # a slow list is waited for, not read as empty
             self.page.wait_for_timeout(100)
             listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-            if listbox:
-                labels = self.scope(frame).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
-            elif button:  # no list is named: what opened is what there is
+            if listbox or button:  # a named list, or for a button whatever opened
                 labels = self._offered(box, self.scope(frame)).all_inner_texts()
             if labels:
                 break
@@ -396,7 +434,7 @@ class Controls:
         self.page.wait_for_timeout(1500)  # a slow list still shows the last search before this
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         scope = self.scope(frame or [])
-        options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
+        options = self._choices(scope.locator(f'[id="{listbox}"]') if listbox else scope)
         labels: list[str] = []
         for _ in range(int(self.timeout_ms / 500)):
             seen, labels = labels, [label.strip() for label in options.all_inner_texts()]
@@ -411,7 +449,9 @@ class Controls:
         """Tick a radio button or checkbox."""
         box = self.find(locators, frame, hidden_ok=True)
         drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
-        if drawn.count() == 1 and drawn.is_visible() and not box.is_visible():  # the real input is hidden
+        # Hidden counts as a person sees it: an input of no size or no opacity is not on the screen either.
+        unseen = "e => !e.checkVisibility({opacityProperty: true}) || e.getBoundingClientRect().width <= 1"
+        if drawn.count() == 1 and drawn.is_visible() and (not box.is_visible() or box.evaluate(unseen)):
             if not box.is_checked():
                 self._guard(drawn.element_handle(timeout=self.timeout_ms))
                 drawn.click(timeout=self.timeout_ms)

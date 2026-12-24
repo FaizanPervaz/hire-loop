@@ -18,6 +18,7 @@ GROUPS = {
         "tests/test_portal.py",
         "tests/test_consent_whole.py",
         "tests/test_score.py",
+        "tests/test_tiny.py",
         "tests/test_work_status_option.py",
         "tests/test_posting.py",
         "tests/test_experiments.py",
@@ -51,8 +52,9 @@ GROUPS = {
         "tests/test_runlog.py",
     ],
     "4": [
+        "tests/test_places.py",
+        "tests/test_page_plumbing.py",
         "tests/test_fields.py",
-        "tests/test_tiny.py",
         "tests/test_ashby_salary.py",
         "tests/test_unread_labels.py",
         "tests/test_summary.py",
@@ -67,11 +69,14 @@ GROUPS = {
     "5": [
         "tests/test_ready.py",
         "tests/test_reader.py",
+        "tests/test_teamtailor.py",
         "tests/test_local_form_page.py",
         "tests/test_pages.py",
         "tests/test_families.py",
         "tests/test_person.py",
         "tests/test_report.py",
+        "tests/test_census.py",
+        "tests/test_independent_count.py",
         "tests/test_skeleton.py",
     ],
 }

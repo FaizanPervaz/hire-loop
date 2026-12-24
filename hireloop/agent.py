@@ -17,7 +17,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
+from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -275,6 +275,7 @@ class Run:
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         self.marks: dict = {}  # what the system's page is recognised by
+        self.listed: dict = {}  # (key, occurrence) -> every field read on this page
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -382,6 +383,7 @@ class Run:
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
+        self.listed.update({(f.key, f.occurrence): f for f in fields})
         self.labels.update(field.label for field in fields)
         return fields
 
@@ -756,6 +758,9 @@ class Run:
         self.refuse_next_on_a_live_portal()
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
+        missed = census.unlisted(self.controls.scope(self.frame), self.listed.values())
+        if missed:
+            self.log.write("error", message=f"could not read on page {self.page_number + 1}: {'; '.join(missed)}"[:300])
         gaps = self.empty_required()
         self.readbacks.extend(self.check_kept().values())
         self.filled.clear()
@@ -810,10 +815,11 @@ class Run:
         self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
         if not moved:
             return False
-        self.earlier.append(not gaps and here["required_filled"] and here["nothing_unread"]
+        self.earlier.append(not gaps and not missed and here["required_filled"] and here["nothing_unread"]
                             and here["no_visible_errors"])
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
+        self.listed.clear()
         self.next_name = name
         self.page_number += 1
         return True
@@ -1352,6 +1358,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                    detail={"by": "page marks"} if system else None,
                    level="site_type" if known else None)
         agent.check_wall()
+        for what in agent.controls.set_plumbing_apart():  # before anything of ours touches the page
+            agent.step("open", "page", "rule", detail={"cancelled": what, "counted": False})
         agent.picture()
         keys = agent.fill_page(job)
         if not keys:
@@ -1383,13 +1391,28 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             judged = {name: False for name in judged}
         empty = agent.empty_required()
         judged["required_filled"] = judged["required_filled"] and not empty
+        try:  # other code counts the page: what the reader did not list is never ready
+            missed = census.unlisted(agent.controls.scope(agent.frame), agent.listed.values())
+        except Exception as failure:
+            missed = [f"the page could not be counted ({type(failure).__name__})"]
+        for text in missed:  # one line each: a long reason would cut some off
+            agent.step("read", text, "rule", ok=False, detail={"why": "could not read"})
+        if missed:
+            judged["nothing_unread"] = False
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
+        if not judged["submit_not_pressed"]:
+            try:
+                log.write("error", message=f"cancelled before sending: {'; '.join(agent.controls.blocked_what())}"[:300])
+            except Exception:
+                pass
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
             if lost:
                 reason = f"lost after filling: {lost}"[:300]
+        if missed and reason:
+            reason = f"could not read: {'; '.join(missed)}. {reason}"[:300]
         judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
         if unknown and reason:
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]

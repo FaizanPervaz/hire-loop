@@ -105,11 +105,37 @@ _SCAN = r"""() => {
     }
     return block;
   };
+  // A question written as plain text above its controls, with no label or legend to say so.
+  const plainHeading = members => {
+    for (let n = members[0].parentElement, i = 0; n && i < 3 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      if ([...n.querySelectorAll('input:not([type=hidden]),textarea,select')].some(c => !members.includes(c))) break;
+      if (!members.every(m => n.contains(m))) continue;
+      const head = [...n.children].find(c => !c.querySelector('input,textarea,select,button')
+          && !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'LABEL', 'SCRIPT'].includes(c.tagName) && clean(c.textContent));
+      if (head) return clean(head.textContent);
+    }
+    return '';
+  };
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
-  for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select')) {
+  // A drawn role=checkbox or radio is the control a person uses, even when the input inside it is hidden.
+  const DRAWN = '[role=checkbox]:not(input), [role=radio]:not(input):not(button)';
+  for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select,' + DRAWN)) {
     if (/^H\d$/.test(e.tagName)) { section = clean(e.textContent); continue; }
+    if (e.matches(DRAWN)) {
+      const inner = e.querySelector('input');
+      if ((inner && visible(inner)) || !shown(e) || !clear(e)) continue;
+      const label = labelOf(e);
+      if (!label) continue;
+      if (inner) joined.add(inner);
+      if (!e.id) e.id = 'hireloop-box-' + out.length;
+      out.push({label, control: e.getAttribute('role'), placed: true, options: [], section, help: '', id: e.id,
+          name: '', accept: null, max: null, required: e.getAttribute('aria-required') === 'true'
+              || (!!inner && inner.required) || ENDS.test(label) || marked(ownBlock(inner ? [e, inner] : [e]))});
+      continue;
+    }
     if (skip.includes(e.type) || !visible(e) || joined.has(e)) continue;
     const tag = e.tagName.toLowerCase(), group = groupOf(e);
     let control = tag === 'textarea' ? 'textarea'
@@ -129,7 +155,7 @@ _SCAN = r"""() => {
         groups.add(e.name);
         members = same;
         if (control === 'checkbox') control = 'checkbox_group';
-        label = question(e) || groupLabel(group) || label;
+        label = question(e) || groupLabel(group) || plainHeading(members) || label;
       } else {
         const together = sharedHeading(e);
         if (together) {
@@ -140,7 +166,7 @@ _SCAN = r"""() => {
         }
       }
     }
-    if (control === 'file') label = groupLabel(group) || label;
+    if (control === 'file') label = groupLabel(group) || label || plainHeading(members);
     // A lone box keeps its own words: they are what is agreed to. The card's label is read as help.
     const card = question(e), lone = control === 'checkbox';
     if (card && !lone && !['radio', 'checkbox_group'].includes(control)) label = card;
@@ -180,7 +206,7 @@ _SCAN = r"""() => {
   }
   // Lists opened by a button (no input behind them), and marked questions with nothing here to operate.
   const OPENS = 'button[aria-haspopup], [aria-haspopup=listbox], [role=combobox]:not(input):not(select), '
-      + 'button[aria-expanded]';
+      + 'button[aria-expanded], button[aria-required][aria-labelledby]';
   const ANY = 'input:not([type=hidden]), textarea, select, [role=combobox], button';
   const near = (e, wanted) => {
     for (let n = e.parentElement, i = 0; n && i < 3 && n !== document.body && n.tagName !== 'FORM';
@@ -192,14 +218,16 @@ _SCAN = r"""() => {
   };
   const taken = new Set();
   for (const e of document.querySelectorAll(OPENS)) {
-    if (!shown(e) || near(e, 'input:not([type=hidden]):not([type=file]), textarea, select')) continue;
+    // A screen-reader proxy input beside the button is not a box anyone types in.
+    const box = near(e, 'input:not([type=hidden]):not([type=file]), textarea, select');
+    if (!shown(e) || (box && visible(box))) continue;
     const named = (e.getAttribute('aria-labelledby') || '').split(' ').filter(i => i && i !== e.id).join(' ');
     const tag = (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) || near(e, 'label, legend');
     const label = clean(textOf(named) || (tag || {}).textContent);
     if (!label) continue;  // a menu or an accordion, not a question
     if (tag) taken.add(tag);
     if (!e.id) e.id = 'hireloop-list-' + out.length;
-    if (!('hireloopBlank' in e.dataset)) e.dataset.hireloopBlank = clean(e.innerText);  // before anything is filled
+    if (!('hireloopBlank' in e.dataset)) e.dataset.hireloopBlank = e.innerText;  // before anything is filled
     out.push({label, control: 'combobox', placed: true, required: e.getAttribute('aria-required') === 'true'
             || ENDS.test(label) || marked(ownBlock([e])), options: [], section: '', help: '', id: e.id, name: '',
         accept: null, max: null});
