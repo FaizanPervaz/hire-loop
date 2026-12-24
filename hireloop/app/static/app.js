@@ -65,10 +65,30 @@ const CURRENCY_OF = { PK: "PKR", IN: "INR", GB: "GBP", US: "USD", CA: "CAD", AU:
 const EURO = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
 const SCALES = { "": 1, k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, cr: 1e7 };
 
-// What the slider can show of a typed amount; the box keeps what was typed and the server reads it.
-function amount(text) {
-  const found = /^([\d, ]+(?:\.\d+)?)\s*([a-z]*)$/.exec(text.trim().toLowerCase());
-  return found && found[2] in SCALES ? Number(found[1].replace(/[, ]/g, "")) * SCALES[found[2]] : 0;
+// The server's rule (app/home.py), so that what is shown is what is saved. null: it could be misread.
+const SIGNS = { "$": ["USD", "CAD", "AUD", "SGD"], "€": ["EUR"], "£": ["GBP"], "₹": ["INR"], rs: ["PKR", "INR"] };
+for (const code of ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"]) SIGNS[code.toLowerCase()] = [code];
+const SIGN = Object.keys(SIGNS).sort((a, b) => b.length - a.length).map(s => s.replace("$", "\\$")).join("|");
+
+function amount(typed, currency) {
+  let text = typed.trim().toLowerCase(), sign = "";
+  const before = new RegExp(`^(${SIGN})\\.?\\s*(\\d.*)$`).exec(text);
+  const behind = before ? null : new RegExp(`^(\\d.*?)\\s*(${SIGN})\\.?$`).exec(text);
+  if (before) [sign, text] = [before[1], before[2]];
+  if (behind) [text, sign] = [behind[1], behind[2]];
+  if (sign && !SIGNS[sign].includes(currency)) return null;
+  const found = /^(\d[\d, ]*?)(?:\.(\d+))?\s*([a-z]*)$/.exec(text);
+  if (!found || !(found[3] in SCALES)) return null;
+  let [, whole, part, scale] = found;
+  if (scale) {  // before "k" or "lakh" a comma is the decimal sign, with one or two digits after it
+    if (/[, ]/.test(whole)) {
+      const comma = /^(\d+),(\d{1,2})$/.exec(whole);
+      if (part !== undefined || !comma) return null;
+      [, whole, part] = comma;
+    }
+  } else if ((part || "").length === 3 || !/^(\d+|\d{1,3}(?:[, ]\d{2,3})*[, ]\d{3})$/.test(whole)) return null;
+  const number = Number(whole.replace(/[, ]/g, "") + "." + (part || "0")) * SCALES[scale];
+  return Math.abs(number - Math.round(number)) < 1e-6 && number < 1e11 ? Math.round(number) : null;
 }
 
 function salaryControl(value) {
@@ -81,22 +101,33 @@ function salaryControl(value) {
   const ends = ["min", "max"].map(end => ({
     box: el("input", { type: "text", inputMode: "decimal", className: "number", placeholder: "e.g. 150k or 1.5 lakh", value: value ? String(value[end]) : "" }),
     bar: el("input", { type: "range", min: 0 }) }));
+  // What was understood stands beside the boxes while typing, so that a wrong reading is seen before it is saved.
+  const understood = el("div", { class: "note" });
+  const read = () => {
+    const typed = ends.map(({ box }) => box.value.trim()).filter(Boolean);
+    const figures = typed.map(text => amount(text, currency.value));
+    if (!typed.length) return "";
+    if (figures.includes(null)) return "Not understood: it will not be saved like this. Write a figure, such as 150000, 150k or 1.5 lakh.";
+    const said = [...new Set(figures)].map(n => n.toLocaleString("en-US")).join(" to ");
+    return `= ${said} ${currency.value} per ${period.value}`;
+  };
   // The slider follows the box, never the other way at rest: a saved amount is not cut to a top or rounded to a step.
   const fit = () => {
     const top = (["PKR", "INR"].includes(currency.value) ? 5e7 : 5e5) / (period.value === "month" ? 10 : 1);
     for (const { box, bar } of ends) {
-      bar.max = Math.max(top, amount(box.value));
+      bar.max = Math.max(top, amount(box.value, currency.value) || 0);
       bar.step = top / 500;
-      bar.value = amount(box.value);
+      bar.value = amount(box.value, currency.value) || 0;
     }
+    understood.textContent = read();
   };
   for (const { box, bar } of ends) {
     box.addEventListener("input", fit);
-    bar.addEventListener("input", () => { box.value = bar.value; });
+    bar.addEventListener("input", () => { box.value = bar.value; understood.textContent = read(); });
   }
   currency.addEventListener("change", fit); period.addEventListener("change", fit); fit();
   const [low, high] = ends;
-  return [el("div", { class: "money" }, el("div", {}, "From ", low.box, " ", low.bar), el("div", {}, "To ", high.box, " ", high.bar), currency, " ", period),
+  return [el("div", { class: "money" }, el("div", {}, "From ", low.box, " ", low.bar), el("div", {}, "To ", high.box, " ", high.bar), currency, " ", period, understood),
     () => low.box.value.trim() || high.box.value.trim()
       ? { min: low.box.value.trim(), max: high.box.value.trim(), currency: currency.value, period: period.value } : null];
 }

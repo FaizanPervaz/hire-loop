@@ -95,3 +95,49 @@ def test_on_the_screen_a_refused_skill_line_is_said_and_stays_typed(app):
         page.get_by_text("For example: Python: 5").wait_for()
         assert "Python: five" in box.input_value()
     assert [s["name"] for s in home.values(app.profile())["skills"]] == ["AWS (S3, EC2, Lambda)", "Ratio 1:2"]
+
+
+# arch M1, M3: one table for the server and for the screen, so that they cannot read an amount two ways.
+AMOUNTS = [
+    ("1,5 lakh", "PKR", 150_000), ("1,5m", "USD", 1_500_000), ("2,5 crore", "INR", 25_000_000),
+    ("40,5k", "USD", 40_500), ("1,50,000", "PKR", 150_000), ("1,500,000", "USD", 1_500_000),
+    ("1 500 000", "USD", 1_500_000), ("1.5 lakh", "PKR", 150_000), ("150000", "PKR", 150_000),
+    ("PKR 150,000", "PKR", 150_000), ("150,000 PKR", "PKR", 150_000), ("Rs 150000", "PKR", 150_000),
+    ("Rs. 1,5 lakh", "INR", 150_000), ("$90k", "USD", 90_000), ("$90k", "CAD", 90_000), ("€ 60,000", "EUR", 60_000),
+    ("£45k", "GBP", 45_000), ("₹12 lakh", "INR", 1_200_000),
+    ("1,50", "PKR", None), ("1,500 lakh", "PKR", None), ("1,5,0k", "PKR", None), ("1.5,0 lakh", "PKR", None),
+    ("150.000", "PKR", None), ("PKR 150,000", "USD", None), ("$90k", "PKR", None), ("£45k", "USD", None),
+    ("1.5L", "PKR", None), ("12 LPA", "INR", None), ("lots", "USD", None), ("-5", "USD", None),
+]
+
+
+@pytest.mark.parametrize("typed, currency, figure", AMOUNTS)
+def test_the_server_reads_an_amount_one_way_or_refuses(typed, currency, figure):
+    if figure is None:
+        with pytest.raises(home.Refused, match="For example: "):
+            salary(typed, typed, currency)
+    else:
+        assert salary(typed, typed, currency)["min"] == figure
+
+
+def test_another_currency_than_the_chosen_one_is_named():
+    with pytest.raises(home.Refused, match="you chose USD"):
+        salary("PKR 150,000", "", "USD")
+
+
+def test_the_screen_reads_as_the_server_does_and_says_what_it_understood(app):
+    app.put_profile({"facts.country_of_residence": "PK"})
+    with open_page() as page:
+        page.goto(f"{app.url}/#{app.token}")
+        page.get_by_role("button", name="2. Your details").click()
+        money = page.locator(".money")
+        money.wait_for()
+        for typed, currency, figure in AMOUNTS:
+            assert page.evaluate("([t, c]) => amount(t, c)", [typed, currency]) == figure, (typed, currency)
+        low, high = money.locator("input[type=text]").nth(0), money.locator("input[type=text]").nth(1)
+        low.fill("1,5 lakh")
+        money.get_by_text("= 150,000 PKR per year").wait_for()
+        high.fill("2 lakh")
+        money.get_by_text("= 150,000 to 200,000 PKR per year").wait_for()
+        high.fill("2 lakhz")
+        money.get_by_text("Not understood").wait_for()

@@ -100,6 +100,10 @@ def wanted(path: str, value) -> str:
         what, example = f"one of: {', '.join(entry.choices)}", entry.choices[0]
     elif control == "slider_range":
         what, example = "a lowest and a highest amount, a currency and year or month", "40000 to 60000 USD per year"
+        chosen = str(value.get("currency", "")) if isinstance(value, dict) else ""
+        signs = [_signed(value.get(end, ""))[1] for end in ("min", "max")] if chosen else []
+        if any(sign and chosen not in _SIGNS[sign] for sign in signs):
+            what = f"amounts in the currency chosen: you chose {chosen}, and an amount names another"
     elif path == "skills":
         what, example = "one skill per line, with its years in digits after a colon if you give them", "Python: 5"
     elif control == "list":
@@ -165,7 +169,8 @@ def check(path: str, value):
     elif control == "slider_range":
         if isinstance(value, dict) and _text(value.get("currency"), 8) and value.get("period") in ("year", "month"):
             low, high = (value.get(k) if value.get(k) not in ("", None) else None for k in ("min", "max"))
-            low, high = _amount(high if low is None else low), _amount(low if high is None else high)
+            code = value["currency"]
+            low, high = _amount(high if low is None else low, code), _amount(low if high is None else high, code)
             if low is not None and high is not None and low <= high:  # one amount alone is both ends
                 return {"min": low, "max": high, "currency": value["currency"], "period": value["period"]}
     elif control == "one_of" and entry.choices:
@@ -203,14 +208,42 @@ _SCALES = {"": 1, "k": 10 ** 3, "thousand": 10 ** 3, "m": 10 ** 6, "million": 10
            "lakhs": 10 ** 5, "lac": 10 ** 5, "lacs": 10 ** 5, "crore": 10 ** 7, "cr": 10 ** 7}
 
 
-def _amount(value) -> int | None:
-    """An amount of money as people write it: "150k", "1.5 lakh", "1,500,000". None when it could be misread."""
+# A code or sign typed with an amount, and the currencies it may stand for. app.js has the same rule.
+_SIGNS = {"$": ("USD", "CAD", "AUD", "SGD"), "€": ("EUR",), "£": ("GBP",), "₹": ("INR",), "rs": ("PKR", "INR")}
+_SIGNS |= {code.lower(): (code,) for code in ("USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD",
+                                              "CHF")}
+_SIGN = "|".join(re.escape(sign) for sign in sorted(_SIGNS, key=len, reverse=True))
+
+
+def _signed(value) -> tuple[str, str]:
+    """``(the amount, the code or sign typed before or behind it)``."""
+    text = str(value).strip().lower()
+    for pattern in (rf"(?P<sign>{_SIGN})\.?\s*(?P<rest>\d.*)", rf"(?P<rest>\d.*?)\s*(?P<sign>{_SIGN})\.?"):
+        if found := re.fullmatch(pattern, text):
+            return found["rest"], found["sign"]
+    return text, ""
+
+
+def _amount(value, currency: str) -> int | None:
+    """An amount of money as people write it: "150k", "1,5 lakh", "PKR 1,500,000". None when it could be misread."""
     if isinstance(value, bool):
         return None
-    found = re.fullmatch(r"(\d[\d, ]*?)(?:\.(\d+))?\s*([a-z]*)", str(value).strip().lower())
-    if not found or found[3] not in _SCALES or (not found[3] and len(found[2] or "") == 3):  # "150.000"
+    text, sign = _signed(value)
+    if sign and currency not in _SIGNS[sign]:
         return None
-    number = float(re.sub(r"[, ]", "", found[1]) + "." + (found[2] or "0")) * _SCALES[found[3]]
+    found = re.fullmatch(r"(\d[\d, ]*?)(?:\.(\d+))?\s*([a-z]*)", text)
+    if not found or found[3] not in _SCALES:
+        return None
+    whole, part, scale = found[1], found[2], _SCALES[found[3]]
+    if found[3]:  # before "k" or "lakh" a comma is the decimal sign, with one or two digits after it
+        if "," in whole or " " in whole:
+            comma = re.fullmatch(r"(\d+),(\d{1,2})", whole)
+            if part is not None or not comma:
+                return None
+            whole, part = comma[1], comma[2]
+    elif len(part or "") == 3 or not re.fullmatch(r"\d+|\d{1,3}(?:[, ]\d{2,3})*[, ]\d{3}", whole):
+        return None  # "150.000", "1,50"
+    number = float(re.sub(r"[, ]", "", whole) + "." + (part or "0")) * scale
     return round(number) if abs(number - round(number)) < 1e-6 and number < 10 ** 11 else None
 
 
