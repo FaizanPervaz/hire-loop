@@ -22,7 +22,7 @@ def run(page, tmp_path, monkeypatch, body=FORM):
         {"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}} for q in json.loads(kw["prompt"])["questions"]]})
     path = tmp_path / "profile.json"
     path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "work_status": {}, "consents": {},
-                                "answer_book": {}, "facts": {"first_name": "Robin"}}), encoding="utf-8")
+                                "answer_book": {}, "facts": {"first_name": "Robin", "phone": "+92 300 1234567"}}), encoding="utf-8")
     page.route("**/*", lambda r: r.fulfill(body=body, content_type="text/html"))
     end = agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "c", runs_dir=tmp_path / "runs",
                     profile_path=path)
@@ -95,3 +95,26 @@ def test_a_box_that_cannot_be_checked_is_not_called_empty(page, tmp_path, monkey
     monkeypatch.setattr(agent.Controls, "held", broken)
     end, log = run(page, tmp_path, monkeypatch)
     assert end["outcome"] != "ready" and "box not checked: zorp town: RuntimeError" in log
+
+
+@pytest.mark.parametrize("guess, kept", [("United States +1", ""), ("Pakistan +92", "Pakistan +92")])
+def test_the_country_code_the_page_sets_from_the_number_stays(page, tmp_path, monkeypatch, guess, kept):
+    """The page follows the typed number: its choice stays when it fits the number, and only then."""
+    body = ("<title>Job at Acme</title><form><label for='c'>Zorp code</label><select id='c'><option value=''>Select"
+            f"</option><option>{guess}</option></select><label for='first_name'>First Name*</label>"
+            "<input id='first_name' required>" + SUBMIT
+            + f"<script>first_name.addEventListener('change', () => c.value = '{guess}')</script>")
+    run(page, tmp_path, monkeypatch, body)
+    assert page.locator("#c").input_value() == kept
+
+
+def test_a_typed_number_without_its_country_code_is_not_ready(page, tmp_path, monkeypatch):
+    """The box is optional on the page, but without it the number is wrong."""
+    body = ("<title>Job at Acme</title><form><label for='c'>Zorp code</label><select id='c'><option value=''>Select"
+            "</option><option selected>United States +1</option><option>Canada +1</option></select>"
+            "<label for='first_name'>First Name*</label><input id='first_name' required>"
+            "<label for='phone'>Phone*</label><input id='phone' type='tel' required>" + SUBMIT)
+    end, log = run(page, tmp_path, monkeypatch, body)
+    assert page.locator("#c").input_value() == "" and page.locator("#phone").input_value() == "+92 300 1234567"
+    assert end["outcome"] == "needs_person" and "country code" in end["reason"] and "Zorp code" in end["reason"]
+    assert not end["success"]["required_filled"]

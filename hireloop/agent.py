@@ -176,17 +176,34 @@ def follow_up_applies(label: str, earlier: str | None, company: str) -> bool | N
     return bool(answer) and f" {answer} " in f" {named} "
 
 
-def listed_job(page, job: Job) -> tuple[str, str]:
-    """The location and description the job board itself publishes, for a form that does not show them."""
+def listed_job(page, job: Job) -> tuple[str, str, str]:
+    """The location, description and company the job board itself publishes for this very job.
+
+    The company counts only when the record's own id is the id of the form being filled.
+    """
     if job.site_type != "greenhouse" or not (job.company and job.job_id):
-        return "", ""
+        return "", "", ""
     try:
         found = page.request.get(GREENHOUSE_JOB.format(company=job.company, job_id=job.job_id), timeout=10000)
         data = found.json() if found.ok else {}
     except Exception:  # no location means no country, which stops legal questions
-        return "", ""
+        return "", "", ""
     description = re.sub(r"<[^>]+>", "\n", html.unescape(str(data.get("content") or "")))
-    return str((data.get("location") or {}).get("name") or ""), description
+    company = str(data.get("company_name") or "") if str(data.get("id")) == job.job_id else ""
+    return str((data.get("location") or {}).get("name") or ""), description, company
+
+
+def job_page_posting(page, url: str, form_titles: list[str]) -> dict | None:
+    """What the job page one step above the form states, by one plain request without scripts."""
+    address = posting.job_page(url)
+    dropped = any(not part.startswith("utm_") for part in urlsplit(url).query.split("&") if part)
+    if not address or dropped and not form_titles:  # nothing would say it is this job's page
+        return None
+    try:
+        found = page.request.get(address, timeout=10000, max_redirects=0)  # the same host, or nothing
+        return posting.from_html(found.text(), address, form_titles) if found.ok else None
+    except Exception:  # no answer: the company stays unnamed and the person is asked
+        return None
 
 
 _US_NAMES = ("us", "usa", "united states", "united states of america")
@@ -302,22 +319,46 @@ def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> s
     return found.pop() if len(found) == 1 else None
 
 
-def stated_name(posted_job, posted_form) -> str:
-    """The company name this job's own posting data states, or "" when there is none that is sure.
+# Words by which a question speaks of the company whose form it is, without naming it.
+# A question means this company only when it (or "us", "our company", "here") is what the work verb points at.
+# Named anywhere else it proves nothing: "worked for Beta, an Acme company?". In doubt the person is asked.
+# The words after it are listed because "Acme Health" is not Acme.
+_ITSELF = (r"(?:\{company\}|us\b|(?:this|our|the) (?:company|organi[sz]ation|firm)\b)"
+           r"(?=$|[^\w ]| (?:before|previously|in|or|and|as|either|company)\b)")
+_THIS_COMPANY = re.compile(
+    r"\b(?:work|works|worked|working|employed|employment|interned|applied|interviewed|use|used|using)"
+    r"(?: before| previously)?(?: here\b| (?:(?:for|at|by|with|to) )?" + _ITSELF + ")"
+    r"|\{company\} employee\b|\bemployee (?:of|at) " + _ITSELF +
+    r"|\breferred (?:to us )?by (?:(?:a|an) )?(?:(?:current|former) )?(?:(?:employee|someone|somebody|anyone) "
+    r"(?:at|from|of) )?" + _ITSELF)
+# A referrer who is described and not named: "by a current employee".
+_SOMEONE = re.compile(r"\bby (?:(?:a|an) )?(?:(?:current|former) )?(?:employee|someone|anyone|somebody)\b", re.I)
 
-    A page title proves nothing about who employs.
+
+def _bare_name(name: str) -> str:
+    """The name without its legal form, for comparing and for keys; a name that is only that stays itself."""
+    return profiles.company_words(name) or normalise(name, "")
+
+
+def stated_name(posted_job, posted_form, record: str = "") -> str:
+    """The company name for this job that is sure, or "" when there is none.
+
+    Voices: the posting data of the job page and of the form, and the job board's own record of this job.
+    All that say something must agree. A page title proves nothing about who employs.
     """
-    posted = [name for name in (posted_job, posted_form) if name and normalise(name, "") and not _names_nobody(name)]
-    return posted[0] if posted and len({normalise(name, "") for name in posted}) == 1 else ""
+    said = [name for name in (posted_job, posted_form, record)
+            if name and normalise(name, "") and not _names_nobody(name)]
+    plain = {_bare_name(name) for name in said}
+    return said[0] if said and len(plain) == 1 else ""
 
 
-def answer_key(url: str, posted_job, posted_form) -> str | None:
+def answer_key(url: str, posted_job, posted_form, record: str = "") -> str | None:
     """Whose answer it is: ``<host>|<company name>``, or None when either is not sure.
 
     The one key under which an answer or an agreement of the person may be reused.
     """
     host = (urlsplit(url).hostname or "").lower()
-    name = normalise(stated_name(posted_job, posted_form), "").replace("|", " ")
+    name = _bare_name(stated_name(posted_job, posted_form, record)).replace("|", " ")
     return f"{host}|{name}" if host and name else None
 
 
@@ -347,6 +388,8 @@ class Run:
         self.no_rules = False  # experiments only: the harmless wording rules off
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
+        self.company_known = False  # a form of this very company was learned before
+        self.opening: list = []  # loads made while opening, written once run_start is in the log
         self.pages_dir: Path | None = None
         self.place = ""  # where the job is, as the page or the board says
         self.uploaded: set[str] = set()  # file boxes that already have the file
@@ -382,6 +425,7 @@ class Run:
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
+        self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
@@ -484,9 +528,14 @@ class Run:
             self.frame = [f"iframe#{ident}" if ident else 'iframe[src*="job_app"]']
         job = job_of(frame.url)
         location = frame.locator(".job__location")
-        listed, description = listed_job(self.page, job)
+        listed, description, record = listed_job(self.page, job)
+        if job.site_type == "greenhouse":  # a load like any other: counted runs count it
+            self.opening.append(("job_record", "job record", bool(record)))
         place = location.first.inner_text() if location.count() else listed
         job_page, form_page = posted, posting.read(frame)
+        if not (job_page or form_page or record):  # one more load, only while the company has no name
+            job_page = job_page_posting(self.page, self.url, posting.headings(frame))
+            self.opening.append(("job_page", "job page", bool(job_page)))
         country = sure_country(job_page, form_page, place)
         posted = job_page or form_page
         if posted and posted["places"]:  # the posting's own words name the place
@@ -497,11 +546,17 @@ class Run:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
         self.place = place.strip()
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
-        said = ((job_page or {}).get("company"), (form_page or {}).get("company"))
+        said = ((job_page or {}).get("company"), (form_page or {}).get("company"), record)
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
                        answer_key=answer_key(self.url, *said)), frame
+
+    def log_opening(self) -> None:
+        for kind, target, found in self.opening:
+            self.log.write("step", kind=kind, page=0, target=target, method="rule", level=None,
+                           detail={"found": found}, ok=found, ms=0)
+        self.opening = []
 
     def stop_if_restricted(self, response=None) -> None:
         said = restriction(self.page, response)
@@ -509,6 +564,7 @@ class Run:
             self.log.write("human_help", reason="the site shows a restriction")
             raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
                                        "I will not try again by myself.")
+
 
     def check_wall(self) -> None:
         self.stop_if_restricted()
@@ -660,7 +716,7 @@ class Run:
         if field.control != "checkbox" and {o.label.strip().lower() for o in field.options} != {"yes", "no"}:
             return None
         wording = normalise(field.label, job.company_name)
-        kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
+        kept = profiles.kept_under(self.profile.agreed, wording, job.answer_key) if job.answer_key else None
         # "run": lent for this application only, and read only when the app says it lent something.
         return (self.lent and self.profile.agreed.get(f"{wording}|{profiles.LENT}")) or kept
 
@@ -680,6 +736,17 @@ class Run:
         return any(plain and f" {plain} " in words
                    for plain in (" ".join(legal.sub(" ", normalise(name, "")).split()) for name in names))
 
+    @staticmethod
+    def names_another_company(meaning: Meaning, label: str, company: str) -> bool:
+        """Whether a question about one company may mean another than the one whose form this is."""
+        if not profiles.about_one_company(meaning.meaning):
+            return False
+        if meaning.meaning.split("_")[0] in ("referred", "referral") and not re.search(r"\b(?:at|for|with|of|by)\b", _SOMEONE.sub(" ", label), re.I):
+            return False  # "Who referred you?" names no company at all
+        said = normalise(label, _bare_name(company))
+        said = re.sub(r"\{company\} " + profiles.LEGAL_FORMS, "{company}", said, count=1)  # "Acme Inc." is Acme
+        return not _THIS_COMPANY.search(said)
+
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
@@ -695,6 +762,9 @@ class Run:
         if booked:
             return booked, "answer_book"
         if meaning.meaning == "unknown":
+            return None, "skip"
+        # The board's name may be a group: a question naming another company is about another employer.
+        if job.company_name and self.names_another_company(meaning, field.label, job.company_name):
             return None, "skip"
         if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
             return None, "skip"  # no right to work there is on file: the person says
@@ -959,7 +1029,7 @@ class Run:
             # On a known site a new question waits: if the person is asked something anyway, it joins that list
             # and costs nothing. A file box is read at once: an empty one must not pass for the CV.
             later = []
-            if self.site_known and ask and not any(fields[i].control == "file" for i in ask) \
+            if self.site_known and self.company_known and ask and not any(fields[i].control == "file" for i in ask) \
                     and self.profile.facts.get("new_questions") != USE_AI:
                 later, ask = ask, []
             self.read_asked(job, fields, ask, found)
@@ -1386,6 +1456,9 @@ class Run:
                     return "", True
                 return "ticked", self.controls.empty("checkbox", self.spec(field), self.frame)
             held = self.controls.held(field.control, self.spec(field), self.frame)
+            # A page sets the country code from the number typed into it: that one is the person's, not a guess.
+            if field.control in ("select", "combobox") and self.profile.fits_number(held):
+                return "", True
             return held, not held or self.controls.empty(field.control, self.spec(field), self.frame)
         except Exception as failure:
             self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
@@ -1404,6 +1477,21 @@ class Run:
             if not gone and all(q.field is not field for q in self.waiting + self.left):
                 offered = f"; the site suggests: {late[:80]}" if late else ""
                 self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
+
+    def need_country_code(self) -> None:
+        """The country that belongs to a number we typed is never optional: without it the number is wrong."""
+        number = str(self.profile.facts.get("phone", "")).strip()
+        if not number or all(entry[1].text != number for entry in self.filled.values()):
+            return
+        for place, (field, meaning) in self.untouched.items():
+            codes = [o.label for o in field.options if o.label.strip().lower() not in ("", "select", "select...")]
+            dial = meaning.meaning == "phone_country" or field.control in ("select", "combobox") and codes \
+                and all(re.search(r"\+\d{1,4}\)?\s*$", label) for label in codes)
+            label = field.label.strip(" *✱")[:60]
+            if dial and place not in self.filled and label not in self.no_code and not self.holds_something(field):
+                self.no_code.append(label)
+                if all(q.field is not field for q in self.waiting + self.left):
+                    self.leave_open(field, meaning, "your phone number needs its country code")
 
     def holds_something(self, field) -> bool:
         """Whether the page has a value in this field; a placeholder choice is not one."""
@@ -1495,6 +1583,7 @@ class Run:
         if self.untouched:
             self._read_all()  # leaving the last box lets a page fill others: look after that, not before
             self.empty_again()
+            self.need_country_code()
         if not self.filled:
             return {}
         first = self._read_all()
@@ -1807,6 +1896,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
+        agent.company_known = snap.knows_company(job)
         if given:
             agent.profile = prepared.lend(profile, given, job.company_name, job.wording_name)
             agent.lent = True
@@ -1817,6 +1907,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                   git_sha=_git_sha(), model=ai.MODEL,
                   answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
                   host="container" if Path("/.dockerenv").exists() else "local")
+        agent.log_opening()
         agent.step("recognise", job.site_type, "cache" if known else "rule",
                    detail={"by": "page marks"} if system else None,
                    level="site_type" if known else None)
@@ -1884,6 +1975,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         elif boxes and not has_cv and keys:  # ready as far as it can be: the person is told what is missing
             agent.step("read", "cv", "rule", detail={"note": "No CV is attached: you have not uploaded one, "
                                                              "and this form has a place for it"})
+        if agent.no_code:
+            judged["required_filled"] = False
+            if reason is None:
+                outcome, reason = "needs_person", ("your phone number needs its country code: "
+                                                   + "; ".join(agent.no_code))[:300]
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
         if not judged["submit_not_pressed"]:
