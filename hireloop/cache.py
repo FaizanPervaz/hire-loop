@@ -16,6 +16,8 @@ from hireloop.types import Field, Job, Locator, Meaning
 
 SCHEMA = 1
 LOCK_WAIT_S = 10.0
+STALE_S = 60.0  # far longer than any save takes: a lock this old was left behind
+NOT_SAVED = "I could not save what I learned: the next application on this site costs the same again."
 _LEVELS = ("site_types", "companies", "jobs", "questions")
 _LEARNERS = ("ai", "person")
 _MEANING = ("meaning", "country", "when", "polarity", "employer")
@@ -25,6 +27,59 @@ AI_UNTRUSTED = frozenset({
     "work_authorized", "needs_sponsorship", "authorized_without_sponsorship", "authorized_countries", "visa_type",
     "visa_expiry", "sponsorship_type", "citizenship", "permanent_residency", "export_control", "sanctioned_country",
 })
+
+
+def process_started(pid: int) -> int | None:
+    """When this process began, to tell it from a later one with the same number; None when it is gone."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        handle = kernel.OpenProcess(0x1000, False, pid)  # only to ask about it
+        if not handle:
+            return None
+        try:
+            code, times = wintypes.DWORD(), [wintypes.FILETIME() for _ in range(4)]
+            kernel.GetExitCodeProcess(wintypes.HANDLE(handle), ctypes.byref(code))
+            if code.value != 259 or not kernel.GetProcessTimes(wintypes.HANDLE(handle), *map(ctypes.byref, times)):
+                return None  # 259: still running
+            return times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+        finally:
+            kernel.CloseHandle(wintypes.HANDLE(handle))
+    try:
+        return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+    except FileNotFoundError:
+        if Path("/proc").is_dir():
+            return None
+    try:
+        os.kill(pid, 0)  # no start time to be had here: alive is all that is known
+    except ProcessLookupError:
+        return None
+    except PermissionError:
+        pass
+    return 0
+
+
+def _take_over(lock: Path) -> None:
+    """Remove a lock nobody holds any more: its owner is gone, or it is older than any save."""
+    try:
+        left, age = lock.read_text(encoding="utf-8"), time.time() - lock.stat().st_mtime
+    except OSError:
+        return  # gone already, or being written
+    try:
+        owner = json.loads(left)
+        gone = process_started(int(owner["pid"])) != owner["started"]
+    except (ValueError, KeyError, TypeError):
+        gone = False  # not written yet, or not ours to read: only its age speaks
+    if not gone and age < STALE_S:
+        return
+    aside = lock.with_name(f".lock.left.{os.getpid()}")
+    try:
+        os.replace(lock, aside)  # only one of two who saw it gets it
+        aside.unlink()
+    except OSError:
+        pass
 
 
 class CacheError(ValueError):
@@ -294,11 +349,18 @@ class Snapshot:
         deadline = time.monotonic() + LOCK_WAIT_S
         while True:
             try:
-                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                try:
+                    os.write(handle, json.dumps({"pid": os.getpid(),
+                                                 "started": process_started(os.getpid())}).encode())
+                finally:
+                    os.close(handle)
                 break
             except (FileExistsError, PermissionError):
+                _take_over(lock)
                 if time.monotonic() >= deadline:
                     log.write("error", kind="cache_lock", message="cache not saved: lock held")
+                    say_not_saved(log)
                     return None
                 time.sleep(0.05)
         try:
@@ -361,6 +423,12 @@ class Snapshot:
             data["questions"][key] = others
         else:
             data["questions"].pop(key, None)
+
+
+def say_not_saved(log) -> None:
+    """A step the person reads: learning that is lost is never lost silently."""
+    log.write("step", kind="read", page=0, target="cache", method="rule", level=None, detail={"note": NOT_SAVED},
+              ok=False, ms=0)
 
 
 def _more(old: dict, new: dict) -> dict:

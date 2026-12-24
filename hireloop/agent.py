@@ -1816,6 +1816,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             agent.snap.save(log.run_id, log)
         except Exception as failure:
             log.write("error", message=f"not saved: {type(failure).__name__}: {str(failure)[:300]}")
+            cache.say_not_saved(log)
     end = log.end(outcome=outcome, reason=reason, success=judged)
     # What was filled, for the closing list on the person's own screen: held in memory, written nowhere.
     return end | {"given": dict(agent.given) if agent else {}}
