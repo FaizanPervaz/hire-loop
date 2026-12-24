@@ -13,6 +13,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import parse_qs, unquote_plus, urlsplit
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary
@@ -250,7 +251,9 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
-        self.page_number, self.pages_complete, self.next_name = 0, True, None
+        self.page_number, self.next_name = 0, None
+        self.labels: set[str] = set()  # every field known on the page in front of us, open ones too
+        self.earlier: list[bool] = []  # for each page left behind: was everything required filled?
         self.opener: str | None = None  # the control that led to the form, worth remembering
         self.person = _OnTheirTurn(person, self.persons_turn) if person else None
         self.helped = False
@@ -376,6 +379,7 @@ class Run:
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
+        self.labels.update(field.label for field in fields)
         return fields
 
     def options_or_skip(self, job: Job, field):
@@ -424,6 +428,8 @@ class Run:
         proposals = meanings.propose(field, job.company_name)
         if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN:
             return proposals[0], "rule", None, {}
+        if entry:  # this wording was sent before: whatever came of it, it is not sent again
+            return meanings.UNKNOWN, "cache", "question", {}
         return None, "", None, {}
 
     def ask_ai(self, fields: list) -> list[tuple[Meaning, dict]]:
@@ -649,7 +655,7 @@ class Run:
                         and any(normalise(o.label, "") not in saved for o in field.options) \
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
-            ask = [i for i in ask if not self.names_applicant(f"{fields[i].label} {fields[i].help}")]
+            ask = [i for i in ask if not self.carries_applicant(fields[i])]
             if ask:
                 self.bought = self.bought or self.site_known
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
@@ -683,7 +689,8 @@ class Run:
         if button is None:
             return False
         # What this page holds is judged now: it cannot be read once it is left.
-        here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame)
+        here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
+        gaps = self.empty_required()
         self.readbacks.extend(self.check_kept().values())
         self.filled.clear()
         before = [f.key for f in self.read(job)]
@@ -699,7 +706,10 @@ class Run:
         self.step("next_page", "next", "cache" if known else "rule", ok=moved)
         if not moved:
             return False
-        self.pages_complete = self.pages_complete and here["required_filled"] and here["no_visible_errors"]
+        self.earlier.append(not gaps and here["required_filled"] and here["nothing_unread"]
+                            and here["no_visible_errors"])
+        self.labels = set()
+        self.must_hold.clear()  # a page that is left cannot be read again
         self.next_name = name
         self.page_number += 1
         return True
@@ -762,6 +772,16 @@ class Run:
             self.page.screenshot(path=self.log.path.with_suffix("") / "live.png")
         except Exception:  # a picture is never worth a run
             pass
+
+    def carries_applicant(self, field) -> bool:
+        """Whether the question's text or options hold the name, e-mail, phone, street or a link of the applicant.
+
+        Such a question is never sent to the AI; it stays open.
+        """
+        words = [field.label, field.help, *(option.label for option in field.options)]
+        personal = [str(self.profile.facts.get(name) or "") for name in
+                    ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
+        return any(personal) and pages.holds_personal({"words": words}, personal)
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -1201,7 +1221,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         except Exception as failure:  # an unreadable page must not look like a kept one
             agent.readbacks.append(False)
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
-        judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame)
+        judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame,
+                                  read=agent.labels, earlier_pages=agent.earlier)
         if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
             judged = {name: False for name in judged}
         empty = agent.empty_required()
@@ -1216,10 +1237,6 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
         if unknown and reason:
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]
-        if not agent.pages_complete:  # a gap on a page already left
-            judged["required_filled"] = judged["ok"] = False
-            if reason is None or outcome == "ready":
-                outcome, reason = "failed", "checks failed: a required field on an earlier page was empty"
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
             if private:  # filling is over: nothing may leave from here on

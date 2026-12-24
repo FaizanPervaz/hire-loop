@@ -55,7 +55,7 @@ def test_next_is_pressed_and_the_last_page_is_filled_and_left_unsent(page, tmp_p
 
 def test_a_page_that_stays_after_next_is_not_ready(page, tmp_path):
     end, _ = run_on(page, tmp_path, single('<button type="button">Next</button><button>Send application</button>'))
-    assert end["outcome"] != "ready" and not end["success"]["submit_reached"]
+    assert end["outcome"] != "ready" and not end["success"]["last_page"]
 
 
 def test_a_required_field_left_empty_on_an_earlier_page_keeps_the_run_from_being_ready(page, tmp_path):
@@ -67,7 +67,7 @@ def test_a_required_field_left_empty_on_an_earlier_page_keeps_the_run_from_being
 
 def test_no_final_button_is_not_ready(page, tmp_path):
     end, _ = run_on(page, tmp_path, single(""))
-    assert end["outcome"] != "ready" and not end["success"]["submit_reached"]
+    assert end["outcome"] != "ready" and not end["success"]["last_page"]
 
 
 @pytest.mark.parametrize("name", ["Hand in", "Send", "Submit application"])
@@ -81,3 +81,16 @@ def test_enter_cannot_send_a_form_whose_button_is_final(page, tmp_path):
     page.press("#first_name", "Enter")
     page.wait_for_timeout(300)
     assert page.evaluate("window.__hireloopBlockedSubmits") >= 1
+
+
+def test_a_frame_that_goes_away_while_being_read_is_skipped():
+    """qa2, Personio: "Frame.frame_element: Frame has been detached" ended the run."""
+    from hireloop.reader import _frame_path
+
+    class Gone:
+        parent_frame = object()
+
+        def frame_element(self):
+            raise agent.PlaywrightError("Frame.frame_element: Frame has been detached")
+
+    assert _frame_path(Gone()) is None

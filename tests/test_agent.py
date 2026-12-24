@@ -166,7 +166,7 @@ def test_a_consent_box_is_ticked_however_the_ai_words_its_polarity(page, monkeyp
 
 
 def test_a_reading_once_bought_is_not_bought_again_even_when_it_was_no_help(page, monkeypatch, tmp_path):
-    serve(page, FORM.replace("<button>Submit application</button>", CONSENT))
+    serve(page, FORM.replace('<input id="question_2">', '<input id="question_2" required>'))
     monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "unknown"}))
     assert apply(page, "acme", tmp_path)["outcome"] == "needs_person"
     end = apply(page, "globex", tmp_path, no_ai=True)

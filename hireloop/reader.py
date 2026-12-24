@@ -1,5 +1,6 @@
 """Page to list[Field]. Reads only: no clicks, no typing."""
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Frame, Page
 
 from hireloop.text import normalise
@@ -141,6 +142,14 @@ _SCAN = r"""() => {
 
 
 def _frame_path(frame: Frame) -> tuple[str, ...] | None:
+    """CSS path of iframes from the main page to frame; None when a frame is hidden or has gone away."""
+    try:
+        return _walk_frames(frame)
+    except PlaywrightError:  # pages replace frames while they load: a frame that left holds nothing
+        return None
+
+
+def _walk_frames(frame: Frame) -> tuple[str, ...] | None:
     """CSS path of iframes from the main page to frame; None when a frame is hidden."""
     path: list[str] = []
     while frame.parent_frame:
@@ -167,7 +176,13 @@ def read_fields(page: Page, company: str, page_index: int = 0) -> list[Field]:
         path = _frame_path(frame)
         if path is None:
             continue
-        for raw in frame.evaluate(_SCAN):
+        try:
+            found = frame.evaluate(_SCAN)
+        except PlaywrightError:
+            if not frame.is_detached():
+                raise
+            continue
+        for raw in found:
             key = normalise(raw["label"], company)
             locators = [Locator(by, raw[by]) for by in ("id", "name") if raw[by]]
             if raw["label"]:
