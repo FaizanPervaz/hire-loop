@@ -7,8 +7,12 @@ The capture and the check for personal values follow arch's prototype.
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Frame
+
+# The same kinds of site as the agent's run; agent.SITE_HOSTS is checked against this in a test.
+_SYSTEMS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby", "myworkdayjobs.com": "workday"}
 
 _TAKE = r"""() => {
   const clean = t => (t || '').replace(/\s+/g, ' ').trim();
@@ -73,3 +77,36 @@ def save(shape: dict, portal: Path | str, page: int, personal: list[str]) -> Pat
     path = portal / f"{1 + max((number for number, _ in versions), default=0)}-{page}.json"
     path.write_text(text, encoding="utf-8", newline="\n")
     return path
+
+
+def portal_folder(site_type: str) -> str:
+    """The folder name of a kind of site under ``structures/``."""
+    return re.sub(r"[^a-z0-9.-]+", "-", site_type.casefold())
+
+
+def _read_questions(path: Path) -> list[dict]:
+    try:
+        return list(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):  # none yet, or damaged: then none are known
+        return []
+
+
+def remember_questions(portal: Path | str, rows: list[dict]) -> None:
+    """Keep ``{page, label, required, options, meaning}`` for a portal; the newest reading of a wording wins."""
+    portal = Path(portal)
+    portal.mkdir(parents=True, exist_ok=True)
+    path = portal / "questions.json"
+    kept = {(row["page"], row["label"]): row for row in _read_questions(path)}
+    kept |= {(row["page"], row["label"]): row for row in rows}
+    temporary = path.with_name("questions.tmp")
+    temporary.write_text(json.dumps([kept[key] for key in sorted(kept)], ensure_ascii=False, indent=1),
+                         encoding="utf-8", newline="\n")
+    temporary.replace(path)
+
+
+def known_questions(home: Path | str, url: str) -> list[dict]:
+    """What the portal of this link asked before, page by page, from the private folder ``home``."""
+    host = (urlsplit(url).hostname or "").lower()
+    site = next((name for suffix, name in _SYSTEMS.items() if host == suffix or host.endswith("." + suffix)), host)
+    return _read_questions(Path(home) / "structures" / portal_folder(site) / "questions.json")
+
