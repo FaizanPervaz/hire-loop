@@ -66,12 +66,27 @@ _SCAN = r"""() => {
   const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n)
       || (!n.children.length && /^\s*([*✱∗＊]|\(?required\)?)\s*$/i.test(n.textContent))
       || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || ENDS.test(clean(n.textContent)))));
+  // Some systems give every box its own name: boxes in one block under one heading are one question.
+  const sharedHeading = e => {
+    for (let n = e.parentElement, i = 0; n && i < 4 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      if (n.querySelector('input:not([type=checkbox]):not([type=hidden]), textarea, select')) return null;
+      const boxes = [...n.querySelectorAll('input[type=checkbox]')].filter(visible);
+      if (boxes.length < 2) continue;
+      const head = [...n.querySelectorAll('legend, label')].find(l => !l.control && !l.querySelector('input'));
+      // A long box text is an agreement: each is judged on its own words.
+      if (!head || boxes.some(b => clean(labelOf(b)).length > 80)) return null;
+      return {boxes, head};
+    }
+    return null;
+  };
+  const joined = new Set();
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
   for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select')) {
     if (/^H\d$/.test(e.tagName)) { section = clean(e.textContent); continue; }
-    if (skip.includes(e.type) || !visible(e)) continue;
+    if (skip.includes(e.type) || !visible(e) || joined.has(e)) continue;
     const tag = e.tagName.toLowerCase(), group = groupOf(e);
     let control = tag === 'textarea' ? 'textarea'
         : tag === 'select' ? (e.multiple ? 'multiselect' : 'select')
@@ -87,6 +102,14 @@ _SCAN = r"""() => {
         members = same;
         if (control === 'checkbox') control = 'checkbox_group';
         label = question(e) || groupLabel(group) || label;
+      } else {
+        const together = sharedHeading(e);
+        if (together) {
+          members = together.boxes;
+          members.forEach(b => joined.add(b));
+          control = 'checkbox_group';
+          label = clean(together.head.textContent);
+        }
       }
     }
     if (control === 'file') label = groupLabel(group) || label;
