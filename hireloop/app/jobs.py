@@ -47,7 +47,7 @@ class Jobs:
         with self.lock:
             job = {"id": f"j{len(self.items) + 1}", "link": link, "host": urlsplit(link).hostname,
                    "problem": problem, "state": "could_not" if problem else "waiting", "run_id": None,
-                   "stop": False, "earlier": [], "once": {}}
+                   "stop": False, "earlier": [], "once": {"answer_book": {}, "agreed": {}}}
             self.items.append(job)
         self.wake.set()
         return job
@@ -56,28 +56,41 @@ class Jobs:
         """Run the same application again with what was just answered; its numbers add up."""
         with self.lock:
             job["earlier"].append(view.summary(self.lines(job)) | {"run_id": job["run_id"]})
-            job["once"] |= once
+            for part, lent in once.items():
+                job["once"][part] |= lent
             job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None}
         self.wake.set()
 
+    def _forget_stale(self, job: dict) -> None:
+        """A lent value belongs to the profile value it came from: changed since, it is forgotten."""
+        profile = home.load_profile(self.folder)
+        for key, (path, was) in list(job.get("belongs", {}).items()):
+            if profile is None or home.basis(profile, path) != was:
+                job["once"]["answer_book"].pop(key, None)
+                del job["belongs"][key]
+
     def _lend(self, once: dict, give: bool) -> None:
         """Answers that may not be kept are in the profile only while their own application runs."""
-        if not once:
-            return
         with self.lock:
             saved = home.load_profile(self.folder)
-            for key in saved.pop("once", []):
-                saved["answer_book"].pop(key, None)
-            if give:
-                saved["once"] = [key for key in once if key not in saved["answer_book"]]
-                saved["answer_book"] |= {key: once[key] for key in saved["once"]}
-            home.save_profile(self.folder, saved)
+            if saved is None:
+                return
+            # "|run" marks what was lent: it is taken back after every run, and by the next start.
+            for part in ("answer_book", "agreed"):
+                kept = {key: value for key, value in saved.get(part, {}).items() if not key.endswith("|run")}
+                if give and once:
+                    kept |= once.get(part, {})
+                if kept != saved.get(part, {}):
+                    saved[part] = kept
+                    home.save_profile(self.folder, saved)
 
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
 
-    def _process(self, link: str, hosts: tuple = ()) -> subprocess.Popen:
+    def _process(self, link: str, hosts: tuple = (), lent: bool = False) -> subprocess.Popen:
         command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
+        if lent:  # without it the agent ignores every answer marked "|run"
+            command.append("--lent")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
         with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
@@ -137,17 +150,21 @@ class Jobs:
         before = set(runs.glob("*.jsonl"))
         (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
-        self._lend(job.get("once"), True)
         hosts = job.get("hosts") or ()
-        process = self.start(job["link"], hosts) if hosts else self.start(job["link"])
-        self.running = process
-        while process.poll() is None:
-            job["run_id"] = job["run_id"] or self._run_id(before)
-            if job["stop"]:
-                self._end(process)
-                break
-            time.sleep(0.5)
-        self._lend(job.get("once"), False)
+        self._forget_stale(job)
+        lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
+        self._lend(job.get("once"), True)
+        try:  # what was lent is taken back however the run ends, or fails to start
+            process = self.start(job["link"], *([hosts] if hosts else []), **lent)
+            self.running = process
+            while process.poll() is None:
+                job["run_id"] = job["run_id"] or self._run_id(before)
+                if job["stop"]:
+                    self._end(process)
+                    break
+                time.sleep(0.5)
+        finally:
+            self._lend(job.get("once"), False)
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")

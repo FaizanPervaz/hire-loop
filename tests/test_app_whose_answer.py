@@ -1,0 +1,153 @@
+"""Whose answer is it: the app keeps one for a company only under the run's company key (RC2)."""
+
+import time
+
+import pytest
+
+from hireloop.app import home, view
+from tests.test_app import app  # noqa: F401  (fixtures)
+
+
+def lines(key, box=False):
+    start = {"event": "run_start", "job": {"company": "apply", "company_name": "Alpha Bank"}, "url": "u"}
+    label = "I consent to Alpha Bank using my data" if box else "Why do you want to work here?"
+    return [start | ({"answer_key": key} if key else {}),
+            {"event": "step", "kind": "answer", "target": "q", "method": "skip", "ok": False,
+             "detail": {"label": label, "required": True, "options": []}},
+            {"event": "run_end", "outcome": "needs_person", "reason": "x"}]
+
+
+def give(app, monkeypatch, key, box=False):
+    job = {"id": "j1", "state": "open", "once": {"answer_book": {}, "agreed": {}}, "earlier": [], "run_id": "r",
+           "link": "u"}
+    lent = []
+    monkeypatch.setattr(app, "job", lambda ident: job)
+    monkeypatch.setattr(app.jobs, "lines", lambda j: lines(key, box=box))
+    monkeypatch.setattr(app.jobs, "carry_on", lambda j, once: lent.append(once))
+    home.save_profile(app.folder, home.new_profile(True))
+    reply = app.answers("j1", [{"question": "q0", "value": "yes" if box else "I admire Alpha Bank"}])
+    return reply["saved"][0]["saved"], app.profile(), lent[0]
+
+
+def test_with_a_company_key_the_answer_is_kept_under_it_and_nothing_else(app, monkeypatch):
+    where, profile, lent = give(app, monkeypatch, "jobs.alpha.test|alpha bank")
+    assert where == "company" and list(profile["answer_book"]) == ["q|jobs.alpha.test|alpha bank"]
+    assert list(lent["answer_book"]) == ["q|run"]
+
+
+@pytest.mark.parametrize("box", [False, True])
+def test_without_a_sure_company_nothing_is_kept(app, monkeypatch, box):
+    where, profile, lent = give(app, monkeypatch, None, box=box)
+    assert where == "nothing" and not profile["answer_book"] and not profile.get("agreed")
+    shown = view.summary(lines(None, box=box))["open"][0]
+    assert shown["company_known"] is False and shown["keeps"] in ("nothing", "agreement")
+    part = "agreed" if box else "answer_book"
+    assert lent[part] and all(k.endswith("|run") for k in lent[part])
+
+
+def test_a_consent_is_kept_for_that_company_only(app, monkeypatch):
+    _, profile, _ = give(app, monkeypatch, "jobs.alpha.test|alpha bank", box=True)
+    assert list(profile["agreed"]) == ["i consent to {company} using my data|jobs.alpha.test|alpha bank"]
+
+
+def test_what_was_lent_is_taken_back(app):
+    home.save_profile(app.folder, home.new_profile(True))
+    app.jobs._lend({"answer_book": {"q|run": "x"}, "agreed": {"w|run": "2026-01-05"}}, True)
+    assert app.profile()["answer_book"] == {"q|run": "x"} and app.profile()["agreed"] == {"w|run": "2026-01-05"}
+    app.jobs._lend({}, False)
+    assert app.profile()["answer_book"] == {} and app.profile()["agreed"] == {}
+
+
+@pytest.mark.parametrize("key, keeps", [("jobs.alpha.test|alpha bank", "profile"), (None, "nothing")])
+def test_the_card_says_which_company_would_be_added_to_which_list(key, keeps):
+    run = lines(key)
+    run.insert(1, {"event": "step", "kind": "understand", "target": "q", "method": "rule",
+                   "detail": {"meaning": "prior_employment", "polarity": "positive"}})
+    [question] = view.summary(run)["open"]
+    assert question["keeps"] == keeps
+    assert ("Alpha Bank" in question.get("adds", "")) is (key is not None)
+
+
+def test_screen_two_points_out_address_words_in_the_company_lists():
+    from pathlib import Path
+
+    from hireloop.app import server
+
+    script = (Path(server.__file__).with_name("static") / "app.js").read_text(encoding="utf-8")
+    assert '"j", "job", "jobs", "apply", "careers"' in script and "parts of web addresses" in script
+
+
+@pytest.mark.parametrize("meaning", ["why_company", "why_role", "how_heard", "referral", "cover_letter",
+                                     "preferred_office"])
+def test_an_answer_about_one_company_never_goes_to_the_profile(meaning):
+    assert view.keeps("Tell us", "k", (meaning, "rule"))[0] != "profile"
+
+
+def test_what_a_killed_app_left_lent_is_cleared_before_the_next_run_even_when_nothing_is_lent(app):
+    left = home.new_profile(True) | {"answer_book": {"q|run": "x", "q|acme.test|acme": "y"}, "agreed": {"w|run": "d"}}
+    home.save_profile(app.folder, left)
+    app.jobs._lend({"answer_book": {}, "agreed": {}}, True)
+    assert app.profile()["answer_book"] == {"q|acme.test|acme": "y"} and app.profile()["agreed"] == {}
+
+
+def test_only_an_application_that_lent_something_tells_the_run_to_take_it(app, monkeypatch):
+    seen = []
+
+    class Done:
+        def __init__(self, *args, **kwargs):
+            seen.append(kwargs.get("lent", False))
+
+        def poll(self):
+            return 0
+
+    app.jobs.start = Done
+    home.save_profile(app.folder, home.new_profile(True))
+    job = app.jobs.add("https://jobs.example.test/1")
+    time.sleep(1)
+    app.jobs.carry_on(job, {"answer_book": {"q|run": "x"}, "agreed": {}})
+    time.sleep(1.5)
+    assert seen == [False, True]
+
+
+def test_what_was_lent_is_taken_back_when_the_run_cannot_start(app):
+    def broken(link, **told):
+        raise OSError("no")
+
+    app.jobs.start = broken
+    home.save_profile(app.folder, home.new_profile(True))
+    job = app.jobs.add("https://jobs.example.test/1")
+    time.sleep(1)
+    app.jobs.carry_on(job, {"answer_book": {"q|run": "x"}, "agreed": {}})
+    time.sleep(1.5)
+    assert job["state"] == "could_not" and app.profile()["answer_book"] == {}
+
+
+@pytest.mark.parametrize("changed, kept", [({}, True), ({"facts.city": "Boston"}, False),
+                                           ({"facts.first_name": "Sam"}, True)])
+def test_a_picked_place_is_forgotten_when_the_city_changes(app, changed, kept):
+    home.save_profile(app.folder, home.apply(home.new_profile(True), {"facts.city": "Austin"}))
+    job = {"once": {"answer_book": {"where|run": "Austin, Texas"}, "agreed": {}},
+           "belongs": {"where|run": (home.PICK, home.basis(app.profile(), home.PICK))}}
+    if changed:
+        app.put_profile(changed)
+    app.jobs._forget_stale(job)
+    assert ("where|run" in job["once"]["answer_book"]) is kept
+
+
+def test_a_typed_answer_kept_in_the_profile_gives_way_to_a_later_change(app, monkeypatch):
+    job = {"id": "j1", "state": "open", "once": {"answer_book": {}, "agreed": {}}, "earlier": [], "run_id": "r",
+           "link": "u"}
+    run = lines("a.test|alpha")
+    run[1]["target"] = "city"
+    run.insert(1, {"event": "step", "kind": "understand", "target": "city", "method": "rule",
+                   "detail": {"meaning": "city"}})
+    monkeypatch.setattr(app, "job", lambda ident: job)
+    monkeypatch.setattr(app.jobs, "lines", lambda j: run)
+    monkeypatch.setattr(app.jobs, "carry_on", lambda j, once: j["once"]["answer_book"].update(once["answer_book"]))
+    home.save_profile(app.folder, home.new_profile(True))
+    assert app.answers("j1", [{"question": "q0", "value": "Austin"}])["saved"][0]["saved"] == "profile"
+    app.jobs._forget_stale(job)
+    assert job["once"]["answer_book"] == {"city|run": "Austin"}
+    app.put_profile({"facts.city": "Boston"})
+    app.jobs._forget_stale(job)
+    assert job["once"]["answer_book"] == {}

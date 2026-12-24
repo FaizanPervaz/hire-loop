@@ -98,3 +98,11 @@ def test_a_button_that_opens_a_dialog_is_not_a_second_question(page):
                      'aria-expanded="false" title="Sweden">+46</button><div hidden><input type="search"></div></div>'
                      '<input id="p" type="tel" required></div></div></form>')
     assert [(f.control, f.label) for f in read_fields(page, "acme")] == [("text", "Phone*")]
+
+
+def test_a_picked_value_shown_inside_the_button_does_not_make_it_a_new_question(page):
+    page.set_content((Path(__file__).parent / "fixtures" / "menu_dropdown.html").read_text(encoding="utf-8"))
+    (before,) = read_fields(page, "tibber")
+    Controls(page, timeout_ms=2000).open_then_pick(spec(before), "Tibber Website")
+    (after,) = read_fields(page, "tibber")
+    assert (after.key, after.label, after.control) == (before.key, before.label, "combobox")

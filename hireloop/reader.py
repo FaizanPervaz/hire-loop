@@ -58,7 +58,11 @@ _SCAN = r"""() => {
       .querySelector('.application-label')) || {}).textContent);
   // An option is ticked by id. One without an id would otherwise be named by its value ("Yes"), which names nothing.
   const identify = (m, n) => m.id || (m.name && (m.id = 'hireloop-' + m.name + '-' + n)) || m.value;
-  const STAR = /[*✱∗＊]/, ENDS = /([*✱∗＊]\s*(required)?|\(required\)|\[required\])\s*[:.]?\s*$|^\s*[*✱∗＊]/i;
+  const STAR = /[*✱∗＊]/, STRICT = /([*✱∗＊]\s*(required)?|\(required\)|\[required\])\s*[:.]?\s*$|^\s*[*✱∗＊]/i;
+  // The bare word counts at the end of a short label ("Phone required"), never in a sentence or an answer option.
+  const bare = t => /\brequired\s*[:.]?\s*$/i.test(t) && t.trim().split(/\s+/).length <= 5;
+  const isOption = l => (l.control && /radio|checkbox/.test(l.control.type)) || !!l.querySelector('input[type=radio],input[type=checkbox]');
+  const ENDS = {test: t => STRICT.test(t) || bare(t)};
   const flagged = n => /(^|[\s_-])(is-)?required($|[\s_-])/i.test(typeof n.className === 'string' ? n.className : '')
       || n.getAttribute('aria-required') === 'true';
   const starAfter = n => ['::before', '::after'].some(side => STAR.test(getComputedStyle(n, side).content));
@@ -80,7 +84,7 @@ _SCAN = r"""() => {
   // A sign in the block that is not the text of the label itself: a lone star or "required", a marked class.
   const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n) || drawnStar(n)
       || (!n.children.length && /^\s*([*✱∗＊]|\(?required\)?)\s*$/i.test(n.textContent))
-      || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || ENDS.test(clean(n.textContent)))));
+      || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || (isOption(n) ? STRICT : ENDS).test(clean(n.textContent)))));
   // Some systems give every box its own name: boxes in one block under one heading are one question.
   const sharedHeading = e => {
     for (let n = e.parentElement, i = 0; n && i < 4 && n !== document.body && n.tagName !== 'FORM';
@@ -244,7 +248,9 @@ _SCAN = r"""() => {
     const box = near(e, 'input:not([type=hidden]):not([type=file]), textarea, select');
     // A button that opens a dialog (a country picker beside a phone box) is no list of this question's answers.
     if (e.getAttribute('aria-haspopup') === 'dialog' || !shown(e) || (box && visible(box))) continue;
-    const named = (e.getAttribute('aria-labelledby') || '').split(' ').filter(i => i && i !== e.id).join(' ');
+    // What the button holds is its answer, not its question: a picked value would otherwise rename it.
+    const named = (e.getAttribute('aria-labelledby') || '').split(' ')
+        .filter(i => i && i !== e.id && !e.contains(document.getElementById(i))).join(' ');
     const tag = (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) || near(e, 'label, legend');
     const label = clean(textOf(named) || (tag || {}).textContent);
     if (!label) continue;  // a menu or an accordion, not a question

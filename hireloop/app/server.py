@@ -46,9 +46,7 @@ class App:
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
         self.lock = self.jobs.lock
-        saved = home.load_profile(folder)
-        if saved and saved.get("once"):  # left by a run that the app did not see end
-            self.jobs._lend({"": ""}, False)
+        self.jobs._lend({}, False)  # left by a run that the app did not see end
 
     def profile(self) -> dict:
         return home.load_profile(self.folder) or home.new_profile(self.test_person)
@@ -156,35 +154,52 @@ class App:
         start = next((x for x in lines if x.get("event") == "run_start"), None)
         if not isinstance(given, list) or not start:
             raise Problem(400, "Nothing to save.")
-        company, saved, once = start["job"]["company"], [], {}
-        once |= {f"{key}|{company}": value for key, value in view.picked(lines).items()}
-        shown = start["job"].get("company_name") or company
+        # The key of a company is the run's own, never a piece of the address; None means not sure.
+        company, saved, once = start.get("answer_key"), [], {"answer_book": {}, "agreed": {}}
+        picks = {f"{key}|run": value for key, value in view.picked(lines).items()}
+        once["answer_book"] |= picks  # what is typed below wins over a pick
+        kept_from: dict = {}  # lent key -> the profile field the answer was also saved to
+        shown = start["job"].get("company_name") or ""
         for item in given:
             question = open_questions.get(item.get("question") if isinstance(item, dict) else None)
             value = str(item.get("value", "")).strip()[:5000] if question else ""
             if not value:
                 continue
-            where, mine = question["keeps"], f"{question['key']}|{company}"
+            where, lent = question["keeps"], f"{question['key']}|run"
             if where == "agreement":
                 if value.lower() != "yes":
                     continue  # no is no: the box stays unticked
-                with self.lock:
-                    profile = self.profile()
-                    profile.setdefault("agreed", {})[normalise(question["label"], shown)] = jobs.now()[:10]
-                    home.save_profile(self.folder, profile)
-            elif where == "profile" and not self._keep_in_profile(question, value, start):
-                where = "nothing"
-            elif where == "company":
-                with self.lock:
-                    profile = self.profile()
-                    profile["answer_book"][mine] = value
-                    home.save_profile(self.folder, profile)
-                store.save_answer(self.folder / "hireloop.db", company, question["key"],
-                                  json.dumps(question["options"]), value, jobs.now())
-            if where in ("nothing", "profile"):
-                once[mine] = value  # used for this application, also when it may not be kept
-            saved.append({"question": question["question"], "saved": where})
+                wording = normalise(question["label"], shown)
+                if company:
+                    with self.lock:
+                        profile = self.profile()
+                        profile.setdefault("agreed", {})[f"{wording}|{company}"] = jobs.now()[:10]
+                        home.save_profile(self.folder, profile)
+                once["agreed"][f"{wording}|run"] = jobs.now()[:10]
+            else:
+                if where == "profile" and not self._keep_in_profile(question, value, start):
+                    where = "nothing"
+                elif where == "company" and company:
+                    with self.lock:
+                        profile = self.profile()
+                        profile["answer_book"][f"{question['key']}|{company}"] = value
+                        home.save_profile(self.folder, profile)
+                    store.save_answer(self.folder / "hireloop.db", company, question["key"],
+                                      json.dumps(question["options"]), value, jobs.now())
+                once["answer_book"][lent] = value  # this application uses it, kept or not
+                picks.pop(lent, None)
+                if where == "profile":
+                    kept_from[lent] = question["path"]
+            saved.append({"question": question["question"], "saved": where if company or where != "agreement"
+                          else "nothing"})
         if saved and job["state"] not in ("waiting", "working"):
+            profile = self.profile()
+            belongs = job.setdefault("belongs", {})
+            for key in [k for k, (path, _) in belongs.items() if path == home.PICK]:  # the latest picks only
+                del belongs[key]
+                job["once"]["answer_book"].pop(key, None)
+            belongs.update({key: (home.PICK, home.basis(profile, home.PICK)) for key in picks})
+            belongs.update({key: (path, home.basis(profile, path)) for key, path in kept_from.items()})
             self.jobs.carry_on(job, once)
         return {"saved": saved}
 
@@ -197,8 +212,9 @@ class App:
             said = not said  # "Are you free of any agreement?" asks the opposite
         current = home.values(self.profile()).get(path)
         if path.startswith("facts.") and path[6:] in _EMPLOYER_LISTS:
-            company = start["job"].get("company_name") or start["job"]["company"]
-            if said is not True or polarity not in ("positive", "negative"):
+            # Only a company the page names for sure; a piece of the address is never an employer.
+            company = start["job"].get("company_name") if start.get("answer_key") else None
+            if not company or said is not True or polarity not in ("positive", "negative"):
                 return False
             typed = [*(current or []), company] if company not in (current or []) else current
         elif entry.control == "yes_no":

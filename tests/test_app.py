@@ -84,12 +84,12 @@ FORM = """<title>Job Application for Engineer at Acme</title><form>
 class Threaded:
     """The agent in a thread of this process, so the AI can be stood in for."""
 
-    def __init__(self, app, link):
+    def __init__(self, app, link, lent=False):
         def work():
             with open_page() as page:
                 page.route("https://jobs.example.test/**", lambda r: r.fulfill(body=FORM, content_type="text/html"))
                 agent.run(page, link, cache_dir=app.folder / "cache", runs_dir=app.folder / "runs",
-                          profile_path=app.folder / "profile.json", private=True)
+                          profile_path=app.folder / "profile.json", private=True, lent=lent)
 
         self.thread = threading.Thread(target=work)
         self.thread.start()
@@ -115,7 +115,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
     monkeypatch.setattr(cv, "read", read)
     monkeypatch.setattr(agent.ai, "ask", ask)
     monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
-    app.jobs.start = lambda link: Threaded(app, link)
+    app.jobs.start = lambda link, **told: Threaded(app, link, **told)
     pdf = tmp_path / "cv.pdf"
     pdf.write_bytes(b"%PDF-1.4 invented")
     with open_page() as page:
@@ -133,7 +133,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         page.get_by_text("Still needed from you").wait_for(timeout=60000)
         card = page.locator(".card")
         assert "Robin" in card.inner_text() and "Zorp preference" in card.inner_text()
-        assert "Nothing was submitted" in card.inner_text()
+        assert "The application was not submitted" in card.inner_text()
         page.locator(".card .row input[type=text]").fill("Quux")
         page.get_by_role("button", name="Answer and carry on").click()
         page.get_by_text("Filled and ready for you to check").wait_for(timeout=60000)
@@ -189,7 +189,8 @@ def question(path, polarity="positive"):
 def test_a_typed_answer_states_no_more_than_was_said(app, path, polarity, value, saved):
     if path == "facts.prior_employers":
         app.put_profile({path: ["Old Co"]})
-    app._keep_in_profile(question(path, polarity), value, {"job": {"company_name": "Acme", "company": "acme"}})
+    app._keep_in_profile(question(path, polarity), value,
+                         {"job": {"company_name": "Acme", "company": "acme"}, "answer_key": "acme.test|acme"})
     assert home.values(app.profile()).get(path) == saved
 
 
@@ -282,15 +283,17 @@ def test_agreeing_once_ticks_the_same_text_and_not_a_changed_one(page, tmp_path,
     text = "I consent to the collection of my data by Acme for this application."
     path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "facts": {}, "work_status": {},
                                 "consents": {}, "answer_book": {},
-                                "agreed": {"i consent to the collection of my data by {company} for this application":
-                                           "2026-01-05"}}), encoding="utf-8")
+                                "agreed": {"i consent to the collection of my data by {company} for this application"
+                                           "|jobs.example.test|acme": "2026-01-05"}}), encoding="utf-8")
 
     def never(**kwargs):
         raise AssertionError("asked the AI")
 
     monkeypatch.setattr(agent.ai, "ask", never)
     for label, ticked in ((text, True), (text.replace("this application", "any application"), False)):
-        body = f"""<title>Job at Acme</title><form><label><input type="checkbox" id="c" required> {label}</label>
+        posted = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Job at Acme",'
+                  '"hiringOrganization":{"name":"Acme"}}</script>')  # the page names the company
+        body = f"""<title>Job at Acme</title>{posted}<form><label><input type="checkbox" id="c" required> {label}</label>
           <button type="submit">Submit application</button></form>"""
         page.unroute("**/*")
         page.route("**/*", lambda r, _request, b=body: r.fulfill(body=b, content_type="text/html"))

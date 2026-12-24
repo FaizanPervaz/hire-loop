@@ -120,11 +120,17 @@ async function profileScreen(countries) {
     ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c), label: `${e.label} (${c})` })) : [e])
     .filter(e => e.path !== "facts.resume" && !(e.group === "voluntary" && e.path !== "facts.decline_voluntary" && declined));
   const rows = {};
+  const strays = entry => {  // words from web addresses that were once taken for a company's name
+    if (!/^facts\.(prior_employers|interviewed_companies|relative_companies)$/.test(entry.path)) return null;
+    const found = (values[entry.path] || []).filter(v => ["j", "job", "jobs", "apply", "careers"].includes(v.trim().toLowerCase()));
+    return found.length ? found : null;
+  };
   const row = entry => {
     const [node, read] = control(entry, values[entry.path]);
     inputs.push([entry.path, read, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
     return rows[entry.path] = el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
+      strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
       entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
   };
@@ -205,9 +211,9 @@ function q_link(job) {
 async function filledForm(run, into) {
   const data = await api("GET", `runs/${run}/pages`);
   const warning = () => el("div", {},
-    el("p", {}, el("b", { textContent: "This is a picture. Nothing was submitted. To apply, go to the job site and enter your answers there." })),
+    el("p", {}, el("b", { textContent: "This is a picture. The application was not submitted. The site may already have received your CV and some answers. To apply, go to the job site and enter your answers there." })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
-  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value }),
+  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
     el("td", {}, el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
   const pages = [];
   for (let n = 1; n <= data.pages.length; n++) {
@@ -236,10 +242,12 @@ function draw(job, card) {
       [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
     }
     inputs.push([q.question, read]);
-    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company", nothing: "Used for this application only",
-      agreement: "Saved for this exact wording: the same text is ticked next time without asking. Read it on the job page first" }[q.keeps];
+    const unsure = "Used for this application only: the page does not say clearly which company this is";
+    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company",
+      nothing: q.company_known ? "Used for this application only" : unsure,
+      agreement: q.company_known ? "Saved for this exact wording at this company only: ticked there next time without asking. Read it on the job page first" : unsure }[q.keeps];
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
-      el("div", { class: "note", textContent: `${q.why}. ${where}.` }));
+      el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}` }));
   });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
@@ -261,7 +269,7 @@ function draw(job, card) {
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
-    done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
+    done ? el("p", { textContent: "The application was not submitted. The site may already have received your CV and some answers. Check the picture, then apply on the site yourself." }) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
     card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
