@@ -75,6 +75,11 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None) -> di
             context = window.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
             context.add_init_script(HELP_BARRIER)
             context.add_init_script("window.__hireloopSeal()")  # no "Apply" is let through here at all
+
+            def saw_field(source):  # every later document of this window starts without the permission
+                context.add_init_script("window.__hireloopNoPost()")
+
+            context.expose_binding("__hireloopSawField", saw_field)
             page = context.new_page()
             last = {}
 

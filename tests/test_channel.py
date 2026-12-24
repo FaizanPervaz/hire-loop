@@ -53,7 +53,7 @@ def test_lent_answers_go_over_the_runs_input_and_never_into_the_profile(app):
     child = subprocess.Popen([sys.executable, "-c", "import sys; print(sys.stdin.readline(), end='')"],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     app.jobs._send(child, {"do": "lent", "answer_book": {"q|*run": "Zélie"}, "agreed": {}})
-    line = child.communicate(timeout=20)[0].decode("ascii")
+    line = child.communicate(timeout=20)[0].decode("utf-8")
     assert json.loads(line)["answer_book"] == {"q|*run": "Zélie"}
     assert (app.folder / "profile.json").read_bytes() == before
 

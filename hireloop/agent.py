@@ -1848,8 +1848,10 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 page.context.close()  # nothing of the application stands anywhere while the person looks
                 try:
                     state = pause.help_window(browser, wall.url, channel, log, wall.reason, at_window)
-                except pause.Restricted as said:
+                except BaseException as said:  # also a run that is stopped while it waits has its record
                     record()
+                    if not isinstance(said, pause.Restricted):
+                        raise
                     raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
                                                "I will not try again by myself.") from said
                 if state is None:

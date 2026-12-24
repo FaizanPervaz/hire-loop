@@ -21,15 +21,43 @@ SUBMIT_BARRIER = """
   const helpWindow = false;
   const checkWords = ['are you a person', 'are you human', 'are you a human', 'are you a robot', 'verify you are human',
       'verify that you are human', 'checking your browser', 'i am not a robot', "i'm not a robot"];
-  const checkPage = () => {
-    if (!helpWindow) return false;
+  // Once a field an application could use was on any page of the window, nothing there may post any more: a
+  // form of several steps shows its last step with no field, and the person may have filled the others by hand.
+  const usable = 'textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox], [role=combobox], '
+      + 'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio])';
+  let typedInto = false;
+  Object.defineProperty(window, '__hireloopNoPost', {value: () => { typedInto = true; }});  // it can only tighten
+  const everything = () => {
     const all = [];
     const walk = root => { for (const e of root.querySelectorAll('*')) { all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } };
     walk(document);
-    if (all.some(e => e.matches('textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox], [role=combobox], '
-        + 'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio])'))) return false;
+    return all;
+  };
+  // A file box is usable also when it is not drawn: a button opens it. Other fields only when a person sees them.
+  const isUsable = e => !!e.matches && e.matches(usable) && (e.type === 'file' || e.checkVisibility());
+  const note = found => {
+    if (!helpWindow || typedInto || !found) return;
+    typedInto = true;
+    if (window.__hireloopSawField) window.__hireloopSawField();  // for the pages that follow in this window
+  };
+  const look = () => { if (helpWindow && !typedInto) note(everything().some(isUsable)); };
+  if (helpWindow) {
+    for (const type of ['input', 'change']) window.addEventListener(type, e => note(isUsable(e.composedPath()[0])), true);
+    for (const type of ['click', 'keydown', 'focusin']) window.addEventListener(type, look, true);
+    document.addEventListener('DOMContentLoaded', () => {
+      look();
+      new MutationObserver(look).observe(document, {childList: true, subtree: true, attributes: true});
+    });
+  }
+  // A challenge a person can see, or its words. The small badge many forms carry is none.
+  const challenge = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"], '
+      + 'iframe[src*="captcha-delivery.com/captcha"]';
+  const checkPage = () => {
+    if (!helpWindow) return false;
+    look();
+    if (typedInto) return false;
     const words = ((document.body || {}).innerText || '').toLowerCase();
-    return all.some(e => e.matches('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="captcha-delivery.com"]'))
+    return everything().some(e => e.matches(challenge) && e.checkVisibility() && e.getBoundingClientRect().width > 1)
         || checkWords.some(w => words.includes(w));
   };
   const harmless = el => !!el && ![el.getAttribute('aria-label'), el.innerText, el.value, el.title]
