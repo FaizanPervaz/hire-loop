@@ -8,6 +8,8 @@ wording not thought of is left over, not let through.
 
 import re
 
+from hireloop.countries import country
+
 _WORDS = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
 _NUM = r"(?:\d+(?:[.,]\d+)*|" + "|".join(_WORDS) + r"|fifteen|twenty)"
 _UNIT = r"(?:days?|hours?|years?|yrs?|months?|weeks?|percent|%|usd|eur|gbp|pkr|inr)"
@@ -58,13 +60,13 @@ _FOR = {
 # start is left over however it is put. These ask nothing about when.
 _ANYWHERE = frozenset("""headquarters hq in-office in-person person fully basis main local city area location
 commutable distance setting environment regularly regular here visa plan planning if not reside proximity specified
-requirement meet""".split())
+requirement meet campus""".split())
 _HOW_OFTEN = re.compile(r"(?i)\bfull[\s-]time\b|\b(?:a|per|each|every) (?:week|day)\b")
 # A capital word is a place only where that is proven: the job's place or one the person gave, a name right before
 # "office" and its like, or one after "relocate to". Any other word is left over, so no list of times is needed.
 _NAME = r"[A-Z][A-Za-z'’-]*"
 _BEFORE_A_SITE = re.compile(rf"((?:{_NAME}\s+)+)(?=(?i:offices?|site|location|area|campus|headquarters|hq)\b)")
-_MOVED_TO = re.compile(rf"(?i:\b(?:relocat|mov)\w*\s+to)\s+(?:the\s+)?({_NAME}(?:,?\s+{_NAME})*)")
+_MOVED_TO = re.compile(rf"(?i:\b(?:relocat|mov)\w*\s+to)\s+(?:the\s+)?({_NAME}(?:\s+{_NAME})*)((?:,\s*{_NAME}(?:\s+{_NAME})*)*)")
 _THEIR_PLACES = ("relocation_places", "work_location", "city", "state", "current_location", "country_of_residence")
 _LETTERS = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*|\d+")
 
@@ -101,13 +103,19 @@ def _without_places(text: str, facts: dict, place: str) -> str:
     """The text with the proven places taken out. In a title written in capitals a capital proves nothing."""
     words = _LETTERS.findall(text)[1:]
     if 2 * sum(word[0].isupper() for word in words) <= len(words):
+        def moved(match) -> str:
+            # After a comma only a country is part of the place: "Leeds, UK", never "Leeds, Sept".
+            after = match[2].split(",")[1:]
+            kept = next((n for n, part in enumerate(after) if not country(part.strip())), len(after))
+            return f"{named(match)}{''.join(', ' + part.strip() for part in after[kept:])}"
+
         def named(match) -> str:
             found = match[1].split()
             # A word all in capitals and longer than a short name ("ASAP") is not struck.
             struck = next((n for n, word in enumerate(found) if len(word) > 3 and word.isupper()), len(found))
             return f"{match[0][: match.start(1) - match.start()]} . {' '.join(found[struck:])} "
 
-        text = _MOVED_TO.sub(named, _BEFORE_A_SITE.sub(named, text))
+        text = _MOVED_TO.sub(moved, _BEFORE_A_SITE.sub(named, text))
     for name in [*_listed(place), *(name for fact in _THEIR_PLACES for name in _listed(facts.get(fact)))]:
         text = _find(name).sub(" . ", text)
     return text
