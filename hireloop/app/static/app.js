@@ -314,8 +314,13 @@ function draw(job, card) {
 
 // The texts written for the person, on top of what was filled. Nothing waits for them; a change is one press.
 function writtenPart(job) {
-  const boxes = job.written.map(w => [w, el("textarea", { value: w.text || "", rows: 6 })]);
-  return el("div", {}, el("h2", { textContent: "Written for you" }),
+  const boxes = job.written.map(w => {
+    const box = (w.options || []).length ? el("select", {}, ...w.options.map(o => el("option", { value: o, textContent: o })))
+      : el("textarea", { rows: (w.text || "").length > 80 ? 6 : 1 });
+    box.value = w.text || "";
+    return [w, box];
+  });
+  return el("div", {}, el("h2", { textContent: "Worked out for you" }),
     ...boxes.map(([w, box]) => el("div", {}, el("p", {}, el("b", { textContent: w.label })), box,
       el("details", {}, el("summary", { textContent: "From these lines of your CV" }),
         ...(w.lines || []).map(line => el("p", { class: "note", textContent: line }))))),

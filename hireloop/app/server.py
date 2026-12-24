@@ -166,6 +166,7 @@ class App:
             for entry in shown["written"]:
                 draft = written.get(entry["key"], {})
                 entry["text"], entry["lines"] = draft.get("text", ""), draft.get("lines", [])
+                entry["options"] = draft.get("options", [])
         if job.get("compared", (None,))[0] != shown["run_id"]:
             row = next((r for r in self._applications() if r["run_id"] == shown["run_id"]), None)
             job["compared"] = (shown["run_id"], row)

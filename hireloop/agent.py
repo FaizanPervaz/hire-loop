@@ -119,6 +119,13 @@ def site_type_of(url: str) -> str:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
+_ONE_OF = ("select", "radio", "combobox")
+# What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
+# nothing legal or voluntary.
+_TOLD = ("years_experience", "skills", "languages", "current_title", "current_company", "education", "degree",
+         "school", "field_of_study", "graduation_year", "salary_expectation", "notice_period", "start_date",
+         "work_modes", "onsite_days_per_week_max", "willing_onsite", "willing_to_relocate", "relocation_places",
+         "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company")
 
 
 def job_of(url: str) -> Job:
@@ -1082,40 +1089,46 @@ class Run:
         """
         if not self.drafting:
             return
-        written = {}
+        open_now = {}
         for question in self.waiting:
             field = question.field
             meaning = self.read_as.get((field.key, field.occurrence))
-            if (meaning in _ESSAYS and field.control in ("text", "textarea")
-                    or meaning in ("custom", "unknown") and field.control == "textarea") \
-                    and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help):
-                written[len(written)] = question
-        optional = [(field, self.read_as.get((field.key, field.occurrence))) for field in self.optional_written]
-        if not any(question.field.required for question in written.values()) and not optional:
+            if self.may_work_out(field, meaning):
+                open_now[len(open_now)] = field
+        if not any(field.required for field in open_now.values()):
             return
         try:
             lines = cvlines.lines(self.drafting, self.log)
         except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
-            return
-        fields = {q: question.field for q, question in written.items()}
-        if any(field.required for field in fields.values()):
-            for field, _ in optional:
-                fields[len(fields)] = field
-        asked = [{"q": q, "question": field.label, "limit": self.room_in(field), "required": field.required}
-                 for q, field in fields.items()]
+            lines = []
+        for field in self.optional_written:  # free in the same call
+            open_now[len(open_now)] = field
         self.optional_written = []
-        if not any(entry["required"] for entry in asked):
-            return
+        asked = []
+        for q, field in open_now.items():
+            meaning = self.read_as.get((field.key, field.occurrence))
+            asked.append({"q": q, "question": field.label, "required": field.required, "limit": self.room_in(field),
+                          "options": [o.label for o in field.options] if field.control in _ONE_OF else [],
+                          "short": field.control == "text" and meaning not in _ESSAYS})
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
-        for q, draft in drafts.write(lines, about, asked, self.log).items():
-            field = fields[q]
+        details = {name: self.profile.facts[name] for name in _TOLD if self.profile.facts.get(name) not in (None, "", [])}
+        found = drafts.write(lines, about, asked, self.log, details)
+        if found:  # "did you use AI" is then true, and code says so
+            for question in self.waiting:
+                yes = [o.label for o in question.field.options if canonical_of(o.label) == "yes"]
+                if drafts.USED_AI.search(question.field.label) and question.field.control in _ONE_OF and len(yes) == 1:
+                    open_now[len(open_now)] = question.field
+                    found[len(open_now) - 1] = {"text": yes[0], "lines": ["hireloop worked out answers on this form"]}
+        for q, draft in found.items():
+            field = open_now[q]
             if not self.may_write(field):
                 continue
             answer = Answer(draft["text"], draft["text"])
+            option = next((o for o in field.options if o.label == draft["text"]), None) if field.control in _ONE_OF else None
             try:
-                ok, _, expected, _ = self.fill(field, answer, None)
+                ok, _, expected, _ = self.fill(field, answer, option)
             except Exception as failure:
                 self.log.write("error", message=f"draft not filled: {field.key}: {type(failure).__name__}")
                 continue
@@ -1124,13 +1137,23 @@ class Run:
                 continue
             self.waiting = [question for question in self.waiting if question.field is not field]
             self.untouched.pop((field.key, field.occurrence), None)
-            self.filled[(field.key, field.occurrence)] = (field, answer, None, expected, None)
+            self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
-            kept[field.key] = draft
+            kept[field.key] = draft | {"options": [o.label for o in field.options] if option else []}
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
+
+    def may_work_out(self, field, meaning: str | None) -> bool:
+        """Never permission to work, consent, legal, health, voluntary or a file; a choice only of one."""
+        kind = meanings.KINDS.get(meaning, "unknown")
+        return (kind in ("work", "logistics", "essay", "open", "unknown")
+                and (field.control in ("text", "textarea")
+                     or field.control in _ONE_OF and bool(field.options)
+                     and (field.control != "combobox" or field.options_complete))
+                and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help)
+                and not SENSITIVE.search(decode(field.label)))
 
     def room_in(self, field) -> int | None:
         """How many characters the box takes, when it says."""

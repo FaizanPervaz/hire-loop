@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -111,9 +112,10 @@ FORM = """<title>Backend Engineer at Acme</title><script type="application/ld+js
 <button type="submit">Submit application</button></form>"""
 
 
-def apply(tmp_path, monkeypatch, private=True, book=None):
+def apply(tmp_path, monkeypatch, private=True, book=None, ask=None):
     tmp_path.mkdir(exist_ok=True)
     calls = []
+    given = ask
 
     def ask(**call):
         calls.append(call["purpose"])
@@ -126,7 +128,7 @@ def apply(tmp_path, monkeypatch, private=True, book=None):
             {"text": "I built a WebSocket feed in Python for 40 traders,", "lines": [1], "job": []},
             {"text": "and at that job the Python feed served the traders.", "lines": [1], "job": []}]}]}
 
-    monkeypatch.setattr(agent.ai, "ask", ask)
+    monkeypatch.setattr(agent.ai, "ask", given or ask)
     monkeypatch.setattr(agent.cvlines, "lines", lambda folder, log: LINES)
     person = home.new_profile(True)
     person["facts"] = person.get("facts", {}) | {"first_name": "Robin"}
@@ -210,3 +212,103 @@ def test_an_ai_that_fails_still_never_claims(monkeypatch):
     monkeypatch.setattr(drafts.ai, "ask", fail)
     assert drafts.write(LINES, JOB, REQUIRED, Log())[0]["text"] == "From my CV: " + LINES[0]["text"]
     assert drafts.write(LINES[1:], JOB, REQUIRED, Log()) == {}  # no line of work or project: it stays empty
+
+
+# S2: one call for all that is still open (arch 3 to 6).
+DETAILS = {"willing_to_relocate": "no", "years_experience": "6"}
+CHOICES = [{"q": 0, "question": "Do you work with Python?", "options": ["Yes", "No"], "required": True},
+           {"q": 1, "question": "Are you willing to relocate?", "options": ["Yes", "No"], "required": True},
+           {"q": 2, "question": "How did you hear of us?", "options": ["A friend", "Prefer not to say"], "required": True}]
+
+
+def works_out(monkeypatch, answers, verdicts=None, private=None):
+    prompts = []
+
+    def ask(**call):
+        prompts.append(call["prompt"])
+        if len(prompts) == 1:
+            return {"drafts": answers}
+        count = call["prompt"].count('"claim"')
+        return {"ok": verdicts or [True] * count, "private": private if private is not None else [False] * count}
+
+    monkeypatch.setattr(drafts.ai, "ask", ask)
+    return prompts
+
+
+def pick(q, choice, lines=(), details=()):
+    return {"q": q, "choice": choice, "lines": list(lines), "details": list(details), "job": []}
+
+
+def test_a_choice_is_one_the_form_offers_and_rests_on_something(monkeypatch):
+    works_out(monkeypatch, [pick(0, "Yes", lines=[1]), pick(1, "No", details=["willing_to_relocate"]),
+                            pick(2, "A newspaper", lines=[1])])
+    found = drafts.write(LINES, JOB, CHOICES, Log(), DETAILS)
+    assert found[0]["text"] == "Yes" and found[1]["text"] == "No" and found[2]["text"] == "Prefer not to say"
+
+
+@pytest.mark.parametrize("answer", [
+    pick(0, "No", lines=[1]), pick(0, "Maybe", lines=[1]), pick(0, "Yes"), pick(0, "Yes", lines=[2]),
+    pick(0, "Yes", details=["salary_expectation"]),
+], ids=["a no from a CV line", "not offered", "no source", "a wish", "a detail not told"])
+def test_a_choice_without_proof_is_left_open(monkeypatch, answer):
+    works_out(monkeypatch, [answer])
+    assert 0 not in drafts.write(LINES, JOB, CHOICES[:1], Log(), DETAILS)
+
+
+@pytest.mark.parametrize("verdicts, private", [([False], [False]), ([True], [True]), ([True], []), ([True], None)],
+                         ids=["not confirmed", "a legal or health question", "no word on it", "nothing said"])
+def test_the_second_call_shuts_out_and_fails_closed(monkeypatch, verdicts, private):
+    works_out(monkeypatch, [pick(0, "Yes", lines=[1])], verdicts=verdicts, private=private)
+    if private is None:
+        monkeypatch.setattr(drafts.ai, "ask", lambda **call: {"drafts": [pick(0, "Yes", lines=[1])]}
+                            if '"claim"' not in call["prompt"] else {"ok": [True]})
+    assert drafts.write(LINES, JOB, CHOICES[:1], Log(), DETAILS) == {}
+
+
+def test_a_number_without_a_source_leaves_the_box_empty(monkeypatch):
+    asked = [{"q": 0, "question": "How many years?", "required": True, "short": True}]
+    works_out(monkeypatch, [{"q": 0, "sentences": [{"text": "9", "lines": [1], "details": [], "job": []}]}])
+    assert drafts.write(LINES, JOB, asked, Log(), DETAILS) == {}
+    works_out(monkeypatch, [{"q": 0, "sentences": [{"text": "6", "lines": [], "details": ["years_experience"], "job": []}]}])
+    assert drafts.write(LINES, JOB, asked, Log(), DETAILS)[0]["text"] == "6"
+
+
+@pytest.mark.parametrize("meaning, control, label, may", [
+    ("skills", "text", "Which tools?", True), ("unknown", "radio", "Do you like Python?", True),
+    ("work_authorized", "radio", "Are you authorised?", False), ("privacy_ack", "radio", "I agree", False),
+    ("gender", "select", "Gender", False), ("resume", "file", "Resume", False),
+    ("unknown", "textarea", "Do you have a criminal record?", False), ("unknown", "checkbox", "Tick", False),
+])
+def test_what_may_go_into_the_call(meaning, control, label, may):
+    field = SimpleNamespace(control=control, label=label, help="", options=("a",), options_complete=True)
+    assert agent.Run.may_work_out(None, field, meaning) is may
+
+
+def test_a_choice_in_a_whole_run(tmp_path, monkeypatch):
+    form = FORM.replace('<button type="submit">', '<fieldset><legend>Do you work with Python?*</legend><label>'
+                        '<input type="radio" name="p" value="y" required> Yes</label><label><input type="radio" '
+                        'name="p" value="n"> No</label></fieldset><button type="submit">')
+    monkeypatch.setitem(globals(), "FORM", form)
+
+    def ask(**call):
+        if call["purpose"] != "essay":
+            return {"answers": [{"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}}
+                                for q in json.loads(call["prompt"])["questions"]]}
+        if '"claim"' in call["prompt"]:
+            count = call["prompt"].count('"claim"')
+            return {"ok": [True] * count, "private": [False] * count}
+        asked = json.loads(call["prompt"])["questions"]
+        return {"drafts": [pick(q["q"], "Yes", lines=[1]) if q.get("options") else
+                           {"q": q["q"], "sentences": [{"text": TEXT, "lines": [1], "details": [], "job": []}]}
+                           for q in asked]}
+
+    end, _, log, _ = apply(tmp_path, monkeypatch, ask=ask)
+    assert end["outcome"] == "ready", end["reason"]
+    shown = view.summary([json.loads(line) for line in log.splitlines()])
+    assert len(shown["written"]) == 2 and not shown["open"]
+
+
+def test_every_question_is_sent_with_its_number_also_number_0(monkeypatch):
+    prompts = works_out(monkeypatch, [pick(0, "Yes", lines=[1])])
+    drafts.write(LINES, JOB, CHOICES, Log(), DETAILS)
+    assert [q["q"] for q in json.loads(prompts[0])["questions"]] == [0, 1, 2]

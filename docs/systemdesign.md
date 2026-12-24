@@ -504,9 +504,9 @@ A saved answer is used only for the same wording at the same company, and only i
 
 An address refused once stays refused when the agent's turn comes back, or a page that tries again would send then. A refused request is logged by host and method only. A search box that needs POST does not work during the person's turn, and the terminal says so.
 
-### Written answers (`drafts.py`)
+### Worked out for the person (`drafts.py`)
 
-In the app's own runs only (never in counted runs). A written question still open (an optional one only in a call made anyway) is drafted from the CV's lines and the job page in one call: sentences, each with its sources. Code drops a sentence without a source or with a number or name its sources lack; a second small call drops what the sources do not say. A required question left with nothing gets one line of work or project of the CV, quoted. Nothing waits for the person: the run goes on, also over Next, and the end screen shows the drafts on top with their lines; a change is saved for that company and reused for nothing. No name, contact or legal fact is sent; no text or prompt is logged.
+In the app's own runs only (never in counted runs). When a required box is still open after the details, the CV and saved answers, all open boxes of the page go into one call: choices, short answers and written ones (an optional written box rides along). In: the CV's lines, an allowlist of the person's details (no name, contact, legal or voluntary), the job page as data. Each answer names its sources or says nothing. Code drops a choice the form does not offer, a source that is not there, a number or name the sources lack, and a "No" without a statement of the person; a second small call drops what the sources do not say and what turns out to be a legal, health or consent question; any doubt means empty. A required box with nothing gets only "prefer not to say", or, for a written one, a quoted CV line. "Did you use AI" is answered Yes by code when anything was worked out. Never in the call: permission to work, consent, legal, criminal, health, voluntary, a check for humans. Nothing waits for the person: the end screen lists these on top with their sources; a change is saved like a typed answer. No text or prompt is logged.
 
 ## 14. The app
 
