@@ -62,3 +62,27 @@ Found by qa2 on two companies. Raw logs: `runs/20261223T225402Z-lever-nium-0f99.
 Cause: the reader named a radio group after its first option, "yes", when it missed the question text. The AI read the bare "yes" on nium as `willing_onsite`, and that meaning was saved under the key "yes" for every site. On livekit the cached meaning then ticked Yes to the legal question.
 Fix: committed on the agent branch at `f8e2f46`, not on main. A meaning is never taken from or saved under a label that is one of the field's own options or empty, and a choice group with no question text is left unread and goes to a person.
 This was right by luck: the profile is authorised to work in the US, so Yes was the true answer there. For a profile that is not, the same saved meaning would have given a wrong legal answer.
+
+## 011 An answer for one company is filled into another company's form
+
+Found by qa1 on 0b14f9e (release candidate c9f3fa0): the answer typed for one company, "I admire Alpha Bank" in the record of "why do you want to work here", was filled into the form of another company's /apply/2 page, which ended ready. No picture; the trace is in the bead notes of 2026-12-24 01:39.
+Cause: the company key was the first piece of the address path (`agent.job_of`). Unrelated sites shared it: every /apply/ site was "apply", every Teamtailor company "jobs", every Personio company "job".
+Fix: the company key is now the company's name, not the first piece of the path. Commit 08506b8 (app half, passed by arch) is on main, with its merge.
+
+## 012 A false "never worked here" answer
+
+Found by arch (01:42, "tried on 0b14f9e, 6 of 6") with whole runs on 0b14f9e: profile says the person worked at a named company, list complete. A page that does not name its company and asks "Have you ever worked for us before?" was answered NO. 6 of 6 cases (3 addresses, 2 wordings). No picture; the runs are described in the bead notes of 2026-12-24 01:39.
+Cause: the same company key as 011: the lookup used "jobs" or "apply", found nothing, and answered NO.
+Fix: the same key fix as 011 (08506b8, on main). The lookup takes the company name of the job, and a company list is only read for that company.
+
+## 013 A CV link lost without a word
+
+Found by qa1 on app ed5adb4 with CV A (qa1, 00:07): the GitHub link is not filled. The CV line wraps in the text layer ("https://github.example.com/jordan-" then "sample"), so the value is not found word for word and the field stays empty; the app asks for it again. LinkedIn and the website arrived whole. Log: the qa1 run of CV A, not copied here.
+Cause (probable, per qa1): the word-for-word check of quotes does not join text across a line wrap.
+Fix: d864188 (a link that breaks over two lines is read whole) and 498481c (link targets are read from the PDF's own link annotations). Both are on main and passed by qa1. A lost link must still be reported as not finished, not dropped silently.
+
+## 014 "Finished" on page 1 of 2
+
+Found by qa1 at 96134f9 with portal 823e699, empty cache, both roles (qa1, 00:01): the run stopped on page 1 of 2 and reported ready. Next was never pressed, so the work permit, start date, travel, salary and why questions were never seen; a required Pronouns dropdown was not read at all.
+Cause: a page with a Next button was judged as the whole application, because the ready rule did not look for the pages after it.
+Fix: commit 82b6e5b ("Next, READY rule") is on main. A page with a Next button is not ready until the last page is filled.

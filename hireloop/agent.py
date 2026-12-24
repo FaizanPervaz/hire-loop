@@ -539,8 +539,7 @@ class Run:
         if self.no_ai:
             raise Stop("failed", "ai needed: " + "; ".join(f.label for f in fields)[:300])
         guard = getattr(self.log, "private", None) or []
-        kept = [f for f in fields if not private.find(
-            "\n".join([f.label, f.help, *(o.label for o in f.options)]), guard)]
+        kept = [f for f in fields if not private.find(self.words_of(f), guard)]
         if len(kept) < len(fields):  # the others are still read; these are left to the person
             self.log.write("ai_refused", purpose="understand", questions=len(fields) - len(kept))
             read = iter(self.ask_ai(kept) if kept else [])
@@ -682,7 +681,8 @@ class Run:
 
     def is_number_box(self, field) -> bool:
         try:
-            return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
+            box = self.controls.find(self.spec(field), self.frame)
+            return box.get_attribute("type") == "number" or box.get_attribute("inputmode") in ("numeric", "decimal")
         except Exception:
             return False
 
@@ -1062,9 +1062,11 @@ class Run:
         """The question as searched for the person's details.
 
         An option the form offers that the person once saved as an answer is the form's wording, not theirs.
+        So is a list too long to be sent: a list of countries holds "Jordan" and "Chad".
         """
         saved = {str(value).strip().casefold() for value in self.profile.answer_book.values()}
-        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved]
+        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved] \
+            if field.options_complete else []
         return " ".join([field.label, field.help, *offered])
 
     def carries_applicant(self, field) -> bool:

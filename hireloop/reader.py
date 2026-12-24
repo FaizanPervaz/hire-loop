@@ -312,6 +312,22 @@ def _walk_frames(frame: Frame) -> tuple[str, ...] | None:
     return tuple(path)
 
 
+def _scan(frame: Frame) -> list:
+    """The raw fields of a frame; none for a frame that has gone.
+
+    A page that is replacing itself has no body for a moment: it is read again, once.
+    """
+    for attempt in (1, 2):
+        try:
+            return frame.evaluate(_SCAN)
+        except PlaywrightError:
+            if frame.is_detached():
+                return []
+            if attempt == 2:
+                raise
+            frame.page.wait_for_timeout(1500)
+
+
 def read_fields(page: Page, company: str, page_index: int = 0) -> list[Field]:
     """Every visible field, main page first, then frames. Options of custom dropdowns are not read."""
     fields: list[Field] = []
@@ -320,12 +336,7 @@ def read_fields(page: Page, company: str, page_index: int = 0) -> list[Field]:
         path = _frame_path(frame)
         if path is None:
             continue
-        try:
-            found = frame.evaluate(_SCAN)
-        except PlaywrightError:
-            if not frame.is_detached():
-                raise
-            continue
+        found = _scan(frame)
         for raw in found:
             key = normalise(raw["label"], company)
             locators = [Locator(by, raw[by]) for by in ("id", "name") if raw[by]]
