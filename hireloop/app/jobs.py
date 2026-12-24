@@ -35,6 +35,9 @@ def link_problem(link: str, test_person: bool) -> str | None:
     return None
 
 
+STOPPED_EARLY = "This run stopped before it finished. Nothing was submitted. Start it again."
+
+
 class Jobs:
     def __init__(self, folder: Path, start=None):
         self.folder, self.items = folder, []
@@ -181,6 +184,8 @@ class Jobs:
         else:
             summary = view.summary(self.lines(job))
             job["state"] = summary["state"] if summary["state"] != "working" else "could_not"
+            if summary["state"] == "working":  # no end line: it was killed or closed under way
+                job["problem"] = STOPPED_EARLY
 
     def lines(self, job: dict) -> list[dict]:
         path = self.folder / "runs" / f"{job['run_id']}.jsonl"

@@ -422,6 +422,7 @@ class Run:
         self.read_as: dict = {}  # (key, occurrence) -> the meaning it was read with
         self.left_boxes: list = []  # file boxes of pages left behind, and whether one of them held the CV
         self.left_held = False
+        self.left_seen = False  # the CV's name was seen on a page that was left, complete or not
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
@@ -1128,8 +1129,8 @@ class Run:
                 self.page.unroute("**/*", watch)
                 self.page.context.unroute("**/*", watch)
                 self.page.route("**/*", self.keep_refusing)
-            held = 0 if may_post else shown.evaluate("window.__hireloopStoppedPages || 0")
-            if stopped or held:
+            blocked = 0 if may_post else shown.evaluate("window.__hireloopStoppedPages || 0")
+            if stopped or blocked:
                 raise Stop("failed", "this portal sends each page as you go: tested up to page "
                                      f"{self.page_number + 1}")
             moved = [f.key for f in self.read(job)] not in (before, [])
@@ -1149,6 +1150,7 @@ class Run:
         self.earlier.append(complete)
         self.left_boxes += boxes
         self.left_held = self.left_held or held and complete  # a CV counts from a page that was left complete
+        self.left_seen = self.left_seen or held
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
         self.listed.clear()
@@ -1565,6 +1567,9 @@ class Run:
                 held = True
             elif not holds and place not in self.filled and self.read_as.get(place) != "cover_letter":
                 empty.append(field.label.strip(" *✱"))
+        if not held:  # a box that was given the CV and does not show it is an empty place, not a missing one
+            empty += [field.label.strip(" *✱") for field, _, _, expected, _ in self.filled.values()
+                      if name and field.control == "file" and expected == name]
         return empty, held
 
     def empty_required(self) -> list:
@@ -1967,12 +1972,15 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             judged["nothing_unread"] = False
         # READY only with the CV in, or on a form that has no place for one.
         boxes, held = agent.file_boxes(kept)
+        seen = held or agent.left_seen  # what the card says: the name, seen in the box on the page it was put
         boxes, held = [*agent.left_boxes, *boxes], held or agent.left_held
         has_cv = bool(agent.profile.facts.get("resume"))
         judged["cv_in"] = not no_form and (held or not (has_cv and boxes))  # nothing is true of a form that is not there
-        if has_cv and not held and not boxes and keys:
-            agent.step("read", "cv", "rule", detail={"note": "This form has no place for a CV"})
-        elif boxes and not has_cv and keys:  # ready as far as it can be: the person is told what is missing
+        if has_cv and keys:
+            note = f"Your CV is in ({Path(str(agent.profile.facts['resume'])).name})." if seen \
+                else "This form has a place for a CV and it is empty" if boxes else "This form has no place for a CV"
+            agent.step("read", "cv", "rule", detail={"note": note})
+        elif boxes and keys:  # ready as far as it can be: the person is told what is missing
             agent.step("read", "cv", "rule", detail={"note": "No CV is attached: you have not uploaded one, "
                                                              "and this form has a place for it"})
         if agent.no_code:
