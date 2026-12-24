@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import fields, pages, store
+from hireloop import handover, fields, pages, store
 from hireloop.app import home, jobs, view, valid
 from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
@@ -158,6 +158,7 @@ class App:
     def show(self, job: dict, after: int = -1) -> dict:
         """One application as its card tells it: its saving against the first application on that site."""
         shown = self.jobs.show(job, after)
+        shown["send"] = self.sending(job, shown)
         if shown["state"] in ("waiting", "working") or not shown["run_id"]:
             return shown
         if job.get("compared", (None,))[0] != shown["run_id"]:
@@ -184,6 +185,39 @@ class App:
         job["hosts"] = (*job.get("hosts", ()), host)
         self.jobs.carry_on(job, {})
         return {}
+
+    def send(self, ident: str, again: bool) -> dict:
+        """Open the filled form in a window of the person's own, one at a time (ini-51r.42)."""
+        job = self.job(ident)
+        if job["state"] in ("waiting", "working") or not job["run_id"]:
+            raise Problem(409, "This one is not filled yet.")
+        if any(j.get("send") and j["state"] in ("waiting", "working") for j in self.jobs.items):
+            raise Problem(409, "Close the window that is open first.")
+        if not handover.may_release(job["link"], self.folder / "profile.json", True):
+            raise Problem(409, "Only your own profile can send an application from here.")
+        before = store.sent(self.folder / "hireloop.db", handover.job_key(job["link"]))
+        if before and not again:
+            raise Problem(409, "You may have sent this one already. The card says when.")
+        self.jobs.carry_on(job, {}, send=True)
+        return {}
+
+    def sent_by_me(self, ident: str) -> dict:
+        """The person says they sent it: written down as their word, not as seen."""
+        job = self.job(ident)
+        store.mark_sent(self.folder / "hireloop.db", handover.job_key(job["link"]), handover.SENT, "you")
+        return {}
+
+    def sending(self, job: dict, shown: dict) -> dict:
+        """What the card says about sending this one."""
+        earlier = job.get("earlier") or []
+        differs = []
+        if job.get("send") and earlier and shown["state"] not in ("waiting", "working"):
+            was = {f["label"]: f["value"] for f in earlier[-1]["filled"]}
+            now = {f["label"]: f["value"] for f in shown["filled"]}
+            differs = [label for label in dict.fromkeys([*was, *now]) if was.get(label) != now.get(label)]
+        return {"window": bool(job.get("send")) and job["state"] == "working",
+                "said": self.jobs.sending(job) if job.get("send") else None, "differs": differs,
+                "before": store.sent(self.folder / "hireloop.db", handover.job_key(job["link"]))}
 
     def answers(self, ident: str, given) -> dict:
         job = self.job(ident)
@@ -489,6 +523,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.answers(ident, self._data().get("answers")))
             case ("POST", "jobs", ident, "allow"):
                 return self._json(app.allow(ident))
+            case ("POST", "jobs", ident, "send"):
+                return self._json(app.send(ident, self._data().get("again") is True))
+            case ("POST", "jobs", ident, "sent_by_me"):
+                return self._json(app.sent_by_me(ident))
             case ("POST", "jobs", ident, "again"):
                 return self._json(app.again(ident))
             case ("GET", "runs", run_id, "pages"):

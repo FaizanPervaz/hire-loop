@@ -1,6 +1,6 @@
 # hire-loop
 
-Learn a job application form once, repeat it almost free. The agent reads a job application page, asks you only for what your CV and your answers do not say, fills the form, and stops before Submit. It never presses Submit. The job site can already receive your CV, and sometimes some answers, while the form is being filled.
+Learn a job application form once, repeat it almost free. The agent reads a job application page, asks you only for what your CV and your answers do not say, fills the form, and stops before Submit. The app never presses Submit. If you want, it opens the filled form and you press it yourself. The job site can already receive your CV, and sometimes some answers, while the form is being filled.
 
 ## Start (the app)
 
@@ -25,7 +25,7 @@ Tests: `.venv/Scripts/python -m pytest -q`, or in eight groups (`scripts/test_gr
 
 ## What it never does
 
-- Press Submit. The application is never submitted by the agent.
+- Press Submit. The app never presses it; if you want, it opens the filled form and you press it yourself.
 - Save legal, consent, demographic or AI-policy answers from the AI's reading. Those come from you.
 - Get round a CAPTCHA, an account wall or a login. It stops and tells you.
 - Try again by itself when a site says it has restricted access. It stops and says so.

@@ -37,7 +37,7 @@ Five rules hold everywhere:
 
 1. **Unknown is a valid result.** Nothing is guessed. What the agent may not answer becomes an open question for the person (section 12). An AI reading alone is never enough for a question about work status (section 3).
 2. **Same input, same path.** A run uses one fixed version of the saved knowledge. Trying alternatives happens only in training, on a local copy of a form (section 11).
-3. **Submit is never pressed**, and no setting turns that off (section 9).
+3. **The app never presses Submit**, and no setting turns that off (section 9). If the person wants, it fills the form again in a window of theirs, shuts its own controls, and listens; only their real hand on a button sends. "Sent" is said only when the site answered and the page confirms it with the form gone; anything unclear is "cannot tell".
 4. **The AI chooses from fixed lists.** It cannot supply an address, a script or a click (section 8).
 5. **Every step and every AI call is logged as it happens**, with its tokens and list price (section 6). An agent that uses AI on every step runs under the same conditions, for comparison.
 
@@ -388,6 +388,8 @@ reply = ask(purpose="understand", system=UNDERSTAND, schema=UNDERSTAND_SCHEMA, l
 - Enter, except inside an open dropdown list, because Enter in a text box can submit a form.
 
 An unclear button is refused. On the page that holds Submit, a page script also cancels any submit event, as a second barrier. There is no flag that turns the guard off.
+
+**The one window that sends** (`handover.py`). Only when the person asks for it: the form is filled again, without AI and with nobody typing, then every control refuses to act, and the window's own barrier (made with a token, given to no other browser) lets a sending through for five seconds after a real hand on a button or link. Enter in a text box is no hand. Only a real person's profile, or 127.0.0.1. "Sent" needs all of: the form's host or its system took something after that hand, the form is gone, and the page says so in a known sentence.
 
 ## 10. Agent, reader and cache together
 

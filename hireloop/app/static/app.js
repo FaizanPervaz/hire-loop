@@ -230,7 +230,7 @@ async function filledForm(run, into) {
 
 function draw(job, card) {
   const done = !["waiting", "working"].includes(job.state);
-  const stamp = JSON.stringify([job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
+  const stamp = JSON.stringify([job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds, job.send]);
   if (card.stamp === stamp) return;
   card.stamp = stamp;
   const inputs = [];
@@ -273,11 +273,29 @@ function draw(job, card) {
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
     done ? el("p", { textContent: `${reached(job.contact)}${job.contact === "none" ? "" : " Check the picture, then apply on the site yourself."}` }) : null,
+    done ? sendPart(job) : null,
+    job.send.window ? el("p", {}, el("b", { textContent: "The window opens when the form is filled. Check it there and press the button yourself; close the window when you are done." })) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
     card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
       : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) })];
   card.body.replaceChildren(...parts.filter(Boolean));
+}
+
+const SAID = { "sent": "Sent: the site took it and said so.", "not sent": "You did not press the button in this window.",
+  "cannot tell": "I cannot tell whether it was sent. Check your e-mail or the site before you send again." };
+
+function sendPart(job) {
+  const s = job.send, before = s.before;
+  const open = again => el("button", { class: again ? "plain" : "primary", textContent: again ? "Open again anyway" : "Open to send it yourself",
+    onclick: () => api("POST", `jobs/${job.id}/send`, { again }) });
+  return el("div", {},
+    s.said && SAID[s.said] ? el("p", {}, el("b", { textContent: SAID[s.said] })) : null,
+    s.differs.length ? el("p", { textContent: `Differs from what you saw before: ${s.differs.join(", ")}` }) : null,
+    before ? el("p", { textContent: `${before.said_by === "you" ? "You said you sent this" : before.state === "sent" ? "This was sent" : "This may have been sent"} on ${before.at.slice(0, 16).replace("T", " ")} UTC.` }) : null,
+    job.run_id && job.contact !== "none" ? el("p", { class: "note", textContent: "The app never presses Submit. If you want, it opens the filled form and you press it yourself. The site is opened again and your CV goes there a second time; on a form of several pages, the pages before the last are sent a second time." }) : null,
+    job.run_id && job.contact !== "none" ? open(!!before) : null,
+    before && before.state === "sent" ? null : el("button", { class: "plain", textContent: "I sent it", onclick: () => api("POST", `jobs/${job.id}/sent_by_me`) }));
 }
 
 async function applyScreen() {
@@ -286,7 +304,7 @@ async function applyScreen() {
   const host = el("p", { class: "numbers" });
   links.addEventListener("input", () => {
     const hosts = links.value.split("\n").map(l => { try { return new URL(l.trim()).host; } catch { return ""; } }).filter(Boolean);
-    host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. This site may receive your details page by page.` : "";
+    host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled. The app never presses Submit. The portal can already receive the CV, and sometimes the answers, while the form is filled. This site may receive your details page by page.` : "";
   });
   const list = el("div");
   const before = el("div");

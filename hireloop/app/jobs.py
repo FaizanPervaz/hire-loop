@@ -1,6 +1,7 @@
 """The queue: one run at a time, each a process of its own, followed through its raw log."""
 
 import ipaddress
+import json
 import os
 import signal
 import socket
@@ -12,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from hireloop import store
+from hireloop import handover, store
 from hireloop.app import child, home, view
 from hireloop.profile import LENT
 from hireloop.runlog import read_run
@@ -56,13 +57,13 @@ class Jobs:
         self.wake.set()
         return job
 
-    def carry_on(self, job: dict, once: dict) -> None:
+    def carry_on(self, job: dict, once: dict, send: bool = False) -> None:
         """Run the same application again with what was just answered; its numbers add up."""
         with self.lock:
             job["earlier"].append(view.summary(self.lines(job)) | {"run_id": job["run_id"]})
             for part, lent in once.items():
                 job["once"][part] |= lent
-            job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None}
+            job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None, "send": send}
         self.wake.set()
 
     def _forget_stale(self, job: dict) -> None:
@@ -91,10 +92,12 @@ class Jobs:
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
 
-    def _process(self, link: str, hosts: tuple = (), lent: bool = False) -> subprocess.Popen:
+    def _process(self, link: str, hosts: tuple = (), lent: bool = False, send: bool = False) -> subprocess.Popen:
         command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
         if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
+        if send:  # a window of the person's own; it closes with the app like every run
+            command.append("--send")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
         with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
@@ -162,6 +165,8 @@ class Jobs:
         profile = home.load_profile(self.folder)
         job["picked_for"] = home.basis(profile, home.PICK) if profile else None
         lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
+        if job.get("send"):
+            lent["send"] = True
         self._lend(job.get("once"), True)
         try:  # what was lent is taken back however the run ends, or fails to start
             process = self.start(job["link"], *([hosts] if hosts else []), **lent)
@@ -177,6 +182,11 @@ class Jobs:
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
+        if job.get("send"):
+            state = self.sending(job)
+            if state in (handover.SENT, handover.CANNOT_TELL, "handed over", "answered"):  # killed under way too
+                state = state if state == handover.SENT else handover.CANNOT_TELL
+                store.mark_sent(self.folder / "hireloop.db", handover.job_key(job["link"]), state, "seen")
         if job["stop"]:
             job["state"] = "stopped"
         elif job["run_id"] is None:
@@ -190,6 +200,14 @@ class Jobs:
     def lines(self, job: dict) -> list[dict]:
         path = self.folder / "runs" / f"{job['run_id']}.jsonl"
         return read_run(path)[0] if job["run_id"] and path.exists() else []
+
+    def sending(self, job: dict) -> str | None:
+        """The last thing the window of this run said: a state, or None when no window was opened."""
+        path = self.folder / "runs" / str(job["run_id"]) / "sending.jsonl"
+        if not job["run_id"] or not path.exists():
+            return None
+        said = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.endswith("}")]
+        return said[-1]["state"] if said else None
 
     def show(self, job: dict, after: int = -1) -> dict:
         summary = view.summary(self.lines(job))

@@ -6,6 +6,7 @@ No answer or other personal value is put into portals, applications or steps.
 
 import sqlite3
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 
 from hireloop.runlog import read_run, totals
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS steps (
 CREATE TABLE IF NOT EXISTS answers (
   company TEXT NOT NULL, wording TEXT NOT NULL, options TEXT NOT NULL, value TEXT NOT NULL, given TEXT NOT NULL,
   PRIMARY KEY (company, wording, options));
+CREATE TABLE IF NOT EXISTS sends (job TEXT PRIMARY KEY, state TEXT NOT NULL, at TEXT NOT NULL, said_by TEXT NOT NULL);
 """
 UNDERSTOOD = {"cache": "learned before", "ai": "read by AI now", "rule": "written rule", "standard": "standard field"}
 FILLED = {"set_value": "typed", "set_file": "uploaded", "check": "ticked"}
@@ -65,6 +67,20 @@ def steps_of(lines: list[dict]) -> list[dict]:
             row["filled_by"] = FILLED.get(line["method"], "picked from the list")
             row["worked"] = int(bool(line["ok"]))
     return list(found.values())
+
+
+def sent(database: Path | str, job: str) -> dict | None:
+    """What is known about this application having been sent (ini-51r.42 H15); None: nothing."""
+    with closing(open_db(database)) as db:
+        row = db.execute("SELECT state, at, said_by FROM sends WHERE job = ?", (job,)).fetchone()
+    return dict(row) if row else None
+
+
+def mark_sent(database: Path | str, job: str, state: str, said_by: str) -> None:
+    """``said_by`` is "seen" or "you": the person's word is never recorded as seen."""
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with closing(open_db(database)) as db, db:
+        db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?)", (job, state, at, said_by))
 
 
 def record(database: Path | str, log_path: Path | str) -> None:
