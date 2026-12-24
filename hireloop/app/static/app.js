@@ -465,6 +465,9 @@ function draw(job, card) {
       el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(unsure)) : null,
     done && job.open.length ? el("div", {}, el("h2", { textContent: "Left empty" }),
       el("table", {}, ...job.open.map(q => el("tr", {}, el("td", { textContent: q.label }), el("td", { textContent: q.why }))))) : null,
+    // One quiet line: nothing waits for it.
+    done && job.open.length ? el("p", { class: "note" }, `You could fill these for next time: ${job.open.map(q => q.label).join("; ")}. `,
+      el("a", { href: "#", textContent: "Your details", onclick: e => { e.preventDefault(); show("profile"); } })) : null,
     blank.length ? el("details", {}, el("summary", { textContent: `Left blank, not required: ${blank.length}` }),
       el("p", { textContent: blank.join("; ") })) : null,
     plain.length ? el("details", {}, el("summary", { textContent: `Filled: ${plain.length}` }), rows(plain)) : null,
@@ -533,24 +536,9 @@ async function applyScreen() {
     host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. This site may receive your details page by page.` : "";
   });
   const list = el("div");
-  const before = el("div");
   const start = async all => {
-    const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = ""; before.replaceChildren();
+    const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = "";
     say(reply.jobs.filter(j => j.id === null).map(j => `${j.problem} (${j.link}) Use “Run again” on its card.`).join(" "));
-  };
-  // A site seen before: what it required that your details do not answer is asked once, before filling.
-  const askFirst = (all, fields) => {
-    const inputs = fields.map(entry => { const [node, read] = control(entry, undefined); return { entry, node, read }; });
-    before.replaceChildren(el("h2", { textContent: "Asked here before, and not in your details yet" }),
-      el("p", { textContent: "Answer what you can. It is saved to your details. Other questions may still come at the end." }),
-      ...inputs.map(i => el("div", { class: "row" }, el("div", { textContent: i.entry.label }), el("div", {}, i.node))),
-      el("button", { class: "primary", textContent: "Save and fill", onclick: async () => {
-        const changes = {};
-        for (const { entry, read } of inputs) { const value = read(); if (value !== null && !(Array.isArray(value) && !value.length)) changes[entry.path] = value; }
-        if (Object.keys(changes).length) await api("PUT", "profile", { changes });
-        await start(all);
-      } }), " ",
-      el("button", { class: "plain", textContent: "Fill without these", onclick: () => start(all) }));
   };
   main.append(el("section", {}, el("h1", { textContent: "Apply" }), links, host,
     el("button", { class: "primary", textContent: "Fill these applications", onclick: async () => {
@@ -559,9 +547,8 @@ async function applyScreen() {
       say("");
       // Asked on a click of the person's own; without a yes the card alone says it.
       if (window.Notification && Notification.permission === "default") Notification.requestPermission();
-      const { fields } = await api("POST", "ahead", { links: all });
-      if (fields.length) askFirst(all, fields); else await start(all);
-    } }), before), list);
+      await start(all);  // nothing is asked between the link and the end
+    } })), list);
   async function poll() {
     if (screen !== "apply") return;
     for (const job of await api("GET", "jobs")) {
