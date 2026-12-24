@@ -251,6 +251,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
         self.labels: set[str] = set()  # every field known on the page in front of us, open ones too
         self.earlier: list[bool] = []  # for each page left behind: was everything required filled?
@@ -704,16 +705,52 @@ class Run:
         self.readbacks.extend(self.check_kept().values())
         self.filled.clear()
         before = [f.key for f in self.read(job)]
+        shown = self.controls.scope(self.frame)
+        host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
+        may_post = self.real_person or host == "127.0.0.1"
+        sent: list[str] = []
+        stopped: list[str] = []
+
+        def watch(route):
+            request = route.request
+            # A form sent by GET is a navigation with what was typed in its address.
+            if request.method in ("GET", "HEAD") and not (request.is_navigation_request() and "?" in request.url):
+                route.fallback()
+                return
+            to = urlsplit(request.url).hostname
+            if may_post:
+                sent.append(to)
+                route.fallback()
+                return
+            body = request.post_data_buffer or b""
+            if to == host or request.is_navigation_request() or self.names_applicant(body.decode("utf-8", "ignore")):
+                stopped.append(to)
+            self.refused.add((request.method, request.url.split("?")[0]))
+            route.abort("aborted")
         name = " ".join((button.inner_text() or button.get_attribute("value") or "next").split())
         try:
-            self.controls.click(button)
-            self.page.wait_for_load_state("domcontentloaded")
-            self.page.wait_for_timeout(1500)
+            self.page.context.route("**/*", watch)
+            self.page.route("**/*", watch)
+            try:
+                self.controls.click(button)
+                self.page.wait_for_load_state("domcontentloaded")
+                self.page.wait_for_timeout(1500)
+            finally:
+                self.page.unroute("**/*", watch)
+                self.page.context.unroute("**/*", watch)
+                self.page.route("**/*", self.keep_refusing)
+            held = 0 if may_post else shown.evaluate("window.__hireloopStoppedPages || 0")
+            if stopped or held:
+                raise Stop("failed", "this portal sends each page as you go: tested up to page "
+                                     f"{self.page_number + 1}")
             moved = [f.key for f in self.read(job)] not in (before, [])
+        except Stop:
+            raise
         except Exception as failure:  # a refused or broken button is where the form ends for us
             self.log.write("error", message=f"next: {type(failure).__name__}")
             return False
-        self.step("next_page", "next", "cache" if known else "rule", ok=moved)
+        detail = {"posted": sent[0], "page": self.page_number + 1} if sent else {}
+        self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
         if not moved:
             return False
         self.earlier.append(not gaps and here["required_filled"] and here["nothing_unread"]
@@ -1217,6 +1254,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
+        agent.real_person = private and json.loads(profile_path.read_text(encoding="utf-8")).get("fictional") is False
+        if agent.real_person:
+            page.context.add_init_script("window.__hireloopMayPost = true")
         # The private folder keeps one file per portal and shape; otherwise it goes with the run's own files.
         agent.pages_dir = Path(runs_dir).parent / "structures" if private else log.path.with_suffix("") / "structures"
         job, frame = agent.open()
