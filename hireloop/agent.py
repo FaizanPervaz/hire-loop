@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary
+from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
@@ -247,6 +248,7 @@ class Run:
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
+        self.pages_dir: Path | None = None
         self.opener: str | None = None  # the control that led to the form, worth remembering
         self.person = _OnTheirTurn(person, self.persons_turn) if person else None
         self.helped = False
@@ -617,7 +619,10 @@ class Run:
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
             fields = [self.options_or_skip(job, f) for f in fields]
-            self.step("read", "page", "rule", detail={"fields": len(fields)})
+            detail = {"fields": len(fields)}
+            if passes == 1:  # before anything is filled
+                detail["structure"] = self.keep_structure(job)
+            self.step("read", "page", "rule", detail=detail)
             found = [self.lookup(job, f) for f in fields]
             found = [(m, how, level, self.work_status_options(f)) if m and m.meaning in WORK_STATUS else
                      (m, how, level, saved) for f, (m, how, level, saved) in zip(fields, found)]
@@ -699,6 +704,20 @@ class Run:
             if not place.search(field.label) or place.search(label):
                 return (f"Above, on “{label.strip()[:90]}”, the form has: {text}",)
         return ()
+
+    def keep_structure(self, job: Job) -> str | None:
+        """Save the cleaned structure of this page; the file's name, or None when nothing was saved."""
+        if self.pages_dir is None:
+            return None
+        personal = [str(self.profile.facts.get(name) or "") for name in
+                    ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
+        try:
+            path = pages.save(pages.structure(self.controls.scope(self.frame)),
+                              self.pages_dir / re.sub(r"[^a-z0-9.-]+", "-", job.site_type.casefold()), personal)
+        except Exception as failure:  # the record is never worth a run
+            self.log.write("error", message=f"page not kept: {type(failure).__name__}")
+            return None
+        return path.name if path else None
 
     def picture(self) -> None:
         """What the page shows now, for the app's live view. Never after a person has typed."""
@@ -1106,6 +1125,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
+        # The private folder keeps one file per portal and shape; otherwise it goes with the run's own files.
+        agent.pages_dir = Path(runs_dir).parent / "pages" if private else log.path.with_suffix("") / "pages"
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
