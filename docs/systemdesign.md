@@ -235,6 +235,10 @@ A yes or no from the profile passes `limits.judge()` last. It can only take a Ye
 - There is no list of risky wordings: a wording nobody thought of is left over, not let through.
 - Such an answer is kept for this company, never for all.
 
+### The lines of the CV
+
+`cvlines.py` cuts the text of `cv.pdf` into lines and bullets on this PC and takes out name, e-mail, phone, street, links and anything like an address or number. One AI call per CV says of each line what it is about (job, project, skills, education, other) and whether it is a wish or a denial; a line it says nothing about proves nothing. The result is `cv.lines.json` beside the profile, tied to the file's sha256: a new CV is read again. It is deleted and moved with the person's data and is never written to a log or to `shared/`. It is made the first time it is needed, from the CV already there.
+
 ## 5. Cache
 
 One snapshot file per version holds all four levels, so one number names everything the agent knew.
@@ -551,7 +555,7 @@ Entry(path="facts.city", section="You", label="City", control="text", choices=()
 | Voluntary questions | one choice: decline all, or answer each | no |
 | Texts | how did you hear; why this company; about you | no |
 
-**What a person types is taken.** A country is its name, its two letters or a nationality ("Pakistani", "Pakistani citizen"); a word that fits two countries is asked back with both names. Citizenship takes several on one line, as do skills, languages and job kinds; places and companies do not, since a comma belongs to them. A number box is a plain text box, so that nothing typed is dropped unseen; a number with its own unit ("5 years") is that number. A refused field says what it needs, with an example that is itself taken, and never repeats what was typed.
+**What a person types is taken.** A country is its name, its two letters or a nationality ("Pakistani", "Pakistani citizen"); a word that fits two countries is asked back with both names. Citizenship takes several on one line, as do skills, languages and job kinds; places and companies do not, since a comma belongs to them. The salary is two amounts with a currency and year or month, each a box to type in ("150k", "1.5 lakh") with a slider that follows it, whose top fits the currency and never cuts a saved amount; the currency first shown is that of the country of residence. "What you want" is open among what forms often ask, salary first. A skill is one line, "name: years", and the server takes the line apart: years that are no number of years are refused. A number box is a plain text box, so that nothing typed is dropped unseen; a number with its own unit ("5 years") is that number. A refused field says what it needs, with an example that is itself taken, and never repeats what was typed.
 
 **Not answered is a state of its own.** A path that is missing is "not answered", is shown as such, and is never sent as "no". The profile also has `"origin": {"facts.city": {"from": "cv", "quote": "Berlin, Germany"}}`; `from` is `cv` or `you`. Changing a value makes it `you`.
 

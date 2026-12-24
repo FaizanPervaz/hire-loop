@@ -13,7 +13,7 @@ from hireloop.app import valid
 MARK = ".hireloop"
 # Everything the app and its runs make. Nothing else is ever deleted.
 OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
-        "profile.answers.json.tmp", "cv.pdf", "hireloop.db", "hireloop.db-journal", "last-run.txt",
+        "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 
@@ -58,7 +58,7 @@ def save_profile(folder: Path, profile: dict) -> None:
 
 # Lists whose entries never hold a comma, so that several on one line work like one per line. Not places, companies,
 # pronouns or where one heard: a comma or a slash is part of those.
-_SEVERAL = {"skills": r"[,;](?![^()]*\))", "facts.languages": r"[,;/](?![^()]*\))", "facts.job_kinds": r"[,;](?![^()]*\))"}
+_SEVERAL = {"facts.languages": r"[,;/](?![^()]*\))", "facts.job_kinds": r"[,;](?![^()]*\))"}
 _EXAMPLES = {"facts.email": ("an e-mail address", "name@example.com"),
              "facts.phone": ("a phone number, with its country code if you can", "+1 415 555 0132"),
              "facts.linkedin": ("the address of your page", "https://www.linkedin.com/in/alex-example"),
@@ -100,8 +100,10 @@ def wanted(path: str, value) -> str:
         what, example = f"one of: {', '.join(entry.choices)}", entry.choices[0]
     elif control == "slider_range":
         what, example = "a lowest and a highest amount, a currency and year or month", "40000 to 60000 USD per year"
+    elif path == "skills":
+        what, example = "one skill per line, with its years in digits after a colon if you give them", "Python: 5"
     elif control == "list":
-        what, example = "one entry per line, up to 200 characters each", "Python" if path == "skills" else "Example"
+        what, example = "one entry per line, up to 200 characters each", "Example"
     else:
         what = f"text of up to {10000 if control == 'long_text' else 500} characters"
         example = "Alex Example"
@@ -133,6 +135,11 @@ def check(path: str, value):
     if entry is None:
         raise Refused(path, "There is no such field.")
     control = entry.control
+    if path == "skills" and isinstance(value, list):
+        lines = [_skill_lines(item) if isinstance(item, str) else [item] for item in value]
+        if None in lines or value and not any(lines):
+            raise Refused(path, wanted(path, value))
+        value = [skill for line in lines for skill in line]
     if path in _SEVERAL and isinstance(value, list):
         value = _split(path, value)
     if path == "facts.salary_single" and str(value).isdecimal() and 0 < int(value) < 10 ** 9:
@@ -156,10 +163,11 @@ def check(path: str, value):
                 and (not entry.choices or all(v in entry.choices for v in value)):
             return [v.strip() for v in value]
     elif control == "slider_range":
-        if isinstance(value, dict) and all(isinstance(value.get(k), int) for k in ("min", "max")) \
-                and 0 <= value["min"] <= value["max"] and _text(value.get("currency"), 8) \
-                and value.get("period") in ("year", "month"):
-            return {k: value[k] for k in ("min", "max", "currency", "period")}
+        if isinstance(value, dict) and _text(value.get("currency"), 8) and value.get("period") in ("year", "month"):
+            low, high = (value.get(k) if value.get(k) not in ("", None) else None for k in ("min", "max"))
+            low, high = _amount(high if low is None else low), _amount(low if high is None else high)
+            if low is not None and high is not None and low <= high:  # one amount alone is both ends
+                return {"min": low, "max": high, "currency": value["currency"], "period": value["period"]}
     elif control == "one_of" and entry.choices:
         if value in entry.choices:
             return value
@@ -171,13 +179,39 @@ def check(path: str, value):
 def _split(path: str, value: list) -> list:
     found = []
     for item in value:
-        given = item if isinstance(item, dict) else {"name": item}
-        parts = [p.strip() for p in re.split(_SEVERAL[path], str(given.get("name", ""))) if p.strip()]
-        if isinstance(item, dict):  # a skill with its years: several names on one line share none
-            found += [item] if len(parts) < 2 else [{"name": part, "years": None} for part in parts]
-        else:
-            found += parts or [item]
+        found += [p.strip() for p in re.split(_SEVERAL[path], item) if p.strip()] or [item] \
+            if isinstance(item, str) else [item]
     return found
+
+
+def _skill_lines(line: str) -> list[dict] | None:
+    """The skills of one typed line, "name" or "name: years". None when what stands as years is no number of years:
+    nothing typed is dropped. A colon between two digits ("1:2") belongs to the name."""
+    found = []
+    for part in re.split(r"[,;](?![^()]*\))", line):
+        colons = [at.start() for at in re.finditer(r"(?<!\d):|:(?!\d)", part)]
+        name, tail = (part[: colons[-1]], part[colons[-1] + 1 :]) if colons else (part, "")
+        years = re.fullmatch(r"\s*(\d{1,2})\s*(?i:years?|yrs?)?\.?\s*", tail)
+        if tail.strip() and not (years and int(years[1]) <= 80):
+            return None
+        if name.strip():
+            found.append({"name": name.strip(), "years": int(years[1]) if years else None})
+    return found
+
+
+_SCALES = {"": 1, "k": 10 ** 3, "thousand": 10 ** 3, "m": 10 ** 6, "million": 10 ** 6, "lakh": 10 ** 5,
+           "lakhs": 10 ** 5, "lac": 10 ** 5, "lacs": 10 ** 5, "crore": 10 ** 7, "cr": 10 ** 7}
+
+
+def _amount(value) -> int | None:
+    """An amount of money as people write it: "150k", "1.5 lakh", "1,500,000". None when it could be misread."""
+    if isinstance(value, bool):
+        return None
+    found = re.fullmatch(r"(\d[\d, ]*?)(?:\.(\d+))?\s*([a-z]*)", str(value).strip().lower())
+    if not found or found[3] not in _SCALES or (not found[3] and len(found[2] or "") == 3):  # "150.000"
+        return None
+    number = float(re.sub(r"[, ]", "", found[1]) + "." + (found[2] or "0")) * _SCALES[found[3]]
+    return round(number) if abs(number - round(number)) < 1e-6 and number < 10 ** 11 else None
 
 
 def apply_valid(profile: dict, changes: dict) -> tuple[dict, dict]:
