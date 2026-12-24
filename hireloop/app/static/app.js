@@ -346,7 +346,16 @@ async function resultsScreen() {
     into.replaceChildren(table(["Question", "Understood", "Filled", "Worked"],
       rows.map(s => [s.question, s.understood_by, s.filled_by || "left open", s.worked === 1 ? "yes" : s.worked === 0 ? "no" : ""])));
   };
+  const side = (s, what) => !s ? "not yet" : what === "tokens" ? s.tokens.toLocaleString() : what === "cost" ? money(s.cost_usd)
+    : what === "time" ? Math.round(s.seconds) + " s" : what === "answers" ? String(s.answers)
+    : `${s.company || "?"}${s.state === "ready" ? ", filled" : ", not finished"}`;
+  const pair = p => el("section", {}, el("h2", { textContent: `${p.portal}: first and second application` }),
+    el("p", {}, el("b", { textContent: p.less_ai === null ? (p.second ? "No saving counted: one of the two is not finished." : "Apply to a second job on this site to see the saving.")
+      : p.less_ai >= 0 ? `${p.less_ai}% less AI the second time` : `${-p.less_ai}% more AI the second time` })),
+    table(["", "First", "Second"], [["Job", "who"], ["AI tokens", "tokens"], ["Cost", "cost"], ["Time", "time"], ["Questions you answered", "answers"]]
+      .map(([label, what]) => [label, side(p.first, what), side(p.second, what)])));
   main.append(el("h1", { textContent: "Results" }),
+    ...results.pairs.map(pair),
     el("section", {}, el("h2", { textContent: "Averages per run" }),
       table(["", "Runs", "Success", "Tokens", "Cost", "Time"],
         [four("This agent", results.agent), four("AI on every step", results.baseline)].filter(Boolean))),

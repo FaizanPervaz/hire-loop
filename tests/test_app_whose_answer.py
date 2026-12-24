@@ -223,3 +223,18 @@ def test_an_application_over_several_rounds_tells_one_story(app, monkeypatch):
     shown = app.show(job)
     assert shown["site"] == "first" and shown["tokens"] == 107 and shown["rounds"] == 2
     assert shown["first_unfinished"] is False and shown["saving"] is None
+
+
+def test_results_put_the_first_and_second_application_side_by_side():
+    from hireloop.app.server import _pairs
+
+    def row(link, tokens, state="ready", answered=()):
+        return {"portal_id": 1, "portal": "Lever", "link": link, "company": "Acme", "state": state, "tokens": tokens,
+                "cost_usd": 0.1, "seconds": 9, "answered": set(answered)}
+
+    [pair] = _pairs([row("u1", 3000, answered=["City", "Salary"]), row("u1", 10), row("u2", 150)])
+    assert pair["first"]["answers"] == 2 and pair["second"]["tokens"] == 150 and pair["less_ai"] == 95.0
+    [unfinished] = _pairs([row("u1", 3000, state="open"), row("u2", 0)])
+    assert unfinished["less_ai"] is None
+    [alone] = _pairs([row("u1", 3000)])
+    assert alone["second"] is None and alone["less_ai"] is None

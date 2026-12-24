@@ -281,10 +281,14 @@ class App:
         for row in store.applications(self.folder / "hireloop.db"):
             path = self.folder / "runs" / f"{row['run_id']}.jsonl"
             shown = view.summary(read_run(path)[0]) if path.exists() else {"state": "could_not", "open": []}
-            row |= {"state": shown["state"], "waiting_for": len(shown["open"])}
+            row |= {"state": shown["state"], "waiting_for": len(shown["open"]),
+                    "asked": {question["label"] for question in shown["open"]}}
             last = next((r for r in reversed(found) if r["link"] == row["link"]), None)
             if last and last["state"] != "ready":
                 found.remove(last)
+                asked = row["asked"]
+                row["asked"] = asked | last["asked"]
+                row["answered"] = (last["asked"] | last.get("answered", set())) - asked
                 for name in ("tokens", "cost_usd", "ai_calls", "seconds"):
                     row[name] = None if None in (row[name], last[name]) else row[name] + last[name]
                 row |= {"visit": last["visit"], "rounds": last["rounds"] + 1}
@@ -331,8 +335,31 @@ class App:
                 end = next((x for x in lines if x.get("event") == "run_end"), {})
                 baseline.append({"result": end.get("outcome"), "seconds": (end.get("duration_ms") or 0) / 1000}
                                 | totals(lines))
-        return {"runs": rows, "agent": _averages(rows, "tokens", "cost_usd"),
+        pairs = _pairs(rows)
+        for row in rows:  # question labels are for counting here, not for the screen
+            row.pop("asked", None)
+            row.pop("answered", None)
+        return {"runs": rows, "pairs": pairs, "agent": _averages(rows, "tokens", "cost_usd"),
                 "baseline": _averages(baseline, "total_tokens", "list_cost_usd")}
+
+
+def _pairs(rows: list[dict]) -> list[dict]:
+    """Per portal the first application and the second, and how much less AI the second one needed."""
+    by_portal: dict = {}
+    for row in rows:
+        by_portal.setdefault(row["portal_id"], []).append(row)
+    found = []
+    for applications in by_portal.values():
+        first = applications[0]
+        later = [row for row in applications[1:] if row["link"] != first["link"]] or applications[1:]
+        sides = [None if row is None else
+                 {name: row.get(name) for name in ("company", "state", "tokens", "cost_usd", "seconds")}
+                 | {"answers": len(row.get("answered", ()))} for row in (first, later[0] if later else None)]
+        one, two = sides
+        both = two and one["state"] == two["state"] == "ready" and one["tokens"]
+        found.append({"portal": first["portal"], "first": one, "second": two,
+                      "less_ai": round(100 * (1 - two["tokens"] / one["tokens"]), 1) if both else None})
+    return found
 
 
 def _averages(rows: list[dict], tokens: str, cost: str) -> dict | None:
