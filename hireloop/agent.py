@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import cv, cvlines, drafts, pages, pause, prepared, proof
+from hireloop import cv, cvlines, drafts, worked, pages, pause, prepared, proof
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
@@ -172,7 +172,7 @@ _ONE_OF = ("select", "radio", "combobox")
 # What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
 # nothing legal or voluntary.
 _TOLD = ("years_experience", "skills", "languages", "current_title", "current_company", "education", "degree",
-         "school", "field_of_study", "graduation_year", "salary_expectation", "notice_period", "start_date",
+         "school", "field_of_study", "graduation_year", "notice_period", "start_date",
          "work_modes", "onsite_days_per_week_max", "willing_onsite", "willing_to_relocate", "relocation_places",
          "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company",
          "how_i_use_ai", "proud_of", "looking_for", "cv_is_complete")
@@ -1279,7 +1279,23 @@ class Run:
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
         details = {name: self.profile.facts[name] for name in _TOLD if self.profile.facts.get(name) not in (None, "", [])}
-        found = drafts.write(lines, about, asked, self.log, details)
+        # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
+        memory = worked.Memory(self.drafting, lines, details, job.answer_key or f"page:{job.url.split('?')[0]}")
+        found, new = {}, []
+        for entry in asked:
+            kept_answer = memory.recall(entry["question"], entry["options"])
+            if kept_answer is None:
+                new.append(entry)
+            elif kept_answer:
+                found[entry["q"]] = kept_answer
+        failed: list = []
+        if any(entry["required"] for entry in new):
+            fresh = drafts.write(lines, about, new, self.log, details, failed)
+            found |= fresh
+            if lines and not failed:  # without the CV's lines, silence says nothing about the person
+                for entry in new:
+                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]))
+                memory.save()
         if found:  # "did you use AI" is then true, and code says so
             for question in self.waiting:
                 yes = [o.label for o in question.field.options if canonical_of(o.label) == "yes"]
@@ -1304,7 +1320,8 @@ class Run:
             self.untouched.pop((field.key, field.occurrence), None)
             self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
-            kept[field.key] = draft | {"options": [o.label for o in field.options] if option else []}
+            # By wording and place: two boxes can carry the same words (arch W3).
+            kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -1313,7 +1330,7 @@ class Run:
     def may_work_out(self, field, meaning: str | None) -> bool:
         """Never permission to work, consent, legal, health, voluntary or a file; a choice only of one."""
         kind = meanings.KINDS.get(meaning, "unknown")
-        return (kind in ("work", "logistics", "essay", "open", "unknown")
+        return (kind in ("work", "logistics", "essay", "open", "unknown") and meaning != "salary_expectation"  # arch
                 and (field.control in ("text", "textarea")
                      or field.control in _ONE_OF and bool(field.options)
                      and (field.control != "combobox" or field.options_complete))

@@ -21,7 +21,7 @@ from hireloop import private
 from hireloop.runlog import TOKEN_FIELDS, RunLog
 
 MODEL = "claude-opus-5-6"
-PURPOSES = frozenset({"understand", "layout", "repair", "essay", "custom", "baseline_step", "cv"})
+PURPOSES = frozenset({"understand", "layout", "repair", "essay", "essay_check", "custom", "baseline_step", "cv"})
 
 API_URL = "https://api.anthropic.com/v1/messages"
 API_MAX_TOKENS = 16000
