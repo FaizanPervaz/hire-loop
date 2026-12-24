@@ -168,7 +168,7 @@ class Profile:
             held = self.facts.get(name)
             for url in held if isinstance(held, list) else str(held or "").split(", "):
                 host = (urlsplit(url if "//" in url else f"https://{url}").hostname or "").lower()
-                if url and not host.endswith((".github.io", ".gitlab.io")) and services & set(host.split(".")):
+                if url and not host.endswith((".github.io", ".gitlab.io")) and _site_name(host) in services:
                     return _text(url)
         return MissingFact(f"no link to {' or '.join(sorted(services))}")
 
@@ -279,6 +279,18 @@ _SERVICES = {"linkedin": "linkedin", "github": "github", "gitlab": "gitlab", "tw
              "mastodon": "mastodon", "bluesky": "bsky", "scholar": "scholar"}
 # A box that also asks for one of these takes any page of the person's.
 _GENERAL = {"website", "portfolio", "other", "links", "site", "blog", "personal"}
+
+
+def _site_name(host: str) -> str:
+    """The part of a host that names the site: before the ending, never a subdomain."""
+    for reserved in (".example.com", ".example.org", ".example.net", ".example", ".test"):
+        if host.endswith(reserved):  # made-up addresses: what stands before the reserved ending
+            host = host[: -len(reserved)] + ".invalid"
+            break
+    parts = host.split(".")[:-1]
+    if len(parts) > 1 and parts[-1] in ("co", "com"):  # linkedin.co.uk
+        parts.pop()
+    return parts[-1] if parts else ""
 
 
 def _services(label: str) -> set[str]:

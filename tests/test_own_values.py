@@ -51,3 +51,13 @@ def test_a_given_voluntary_answer_is_never_declined_for_you(label, facts, declin
     field = Field(key="k", label=label, control="select",
                   options=(Option("Something"), Option("I do not wish to answer")))
     assert (agent.Run.declined_for_you(run, field, Meaning("unknown")) is not None) is declined
+
+
+@pytest.mark.parametrize("url, label, fits", [
+    ("https://x.robin.example.com", "Twitter", False), ("https://github.robin.example.com", "GitHub", False),
+    ("https://robin.medium.com", "Medium", True), ("https://www.linkedin.example.com/in/robin", "LinkedIn", True),
+    ("https://uk.linkedin.com/in/robin", "LinkedIn", True), ("https://linkedin.co.uk/in/robin", "LinkedIn", True),
+])
+def test_only_the_sites_own_name_counts(tmp_path, url, label, fits):
+    found = person(tmp_path, website=url).answer(Meaning("website"), JOB, label)
+    assert (getattr(found, "text", None) == url) is fits, found

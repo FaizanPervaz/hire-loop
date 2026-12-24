@@ -26,7 +26,7 @@ from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import SENSITIVE, decode, normalise, refers_back
+from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -863,9 +863,10 @@ class Run:
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
             short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
             return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
-        if isinstance(actual, list) and not isinstance(expected, list):
-            return expected in actual, actual
-        return actual == expected, actual
+        held, wanted_text = composed(actual), composed(expected)  # a site may store the other Unicode form
+        if isinstance(held, list) and not isinstance(wanted_text, list):
+            return wanted_text in held, actual
+        return held == wanted_text, actual
 
     # one page
 
