@@ -978,6 +978,9 @@ class Run:
         held, wanted_text = composed(actual), composed(expected)  # a site may store the other Unicode form
         if isinstance(held, list) and not isinstance(wanted_text, list):
             return wanted_text in held, actual
+        if control in ("text", "textarea") and isinstance(held, str) and isinstance(wanted_text, str) \
+                and held.casefold() == wanted_text.casefold():
+            return True, actual  # typed words the site writes in its own capitals
         return held == wanted_text, actual
 
     # one page
