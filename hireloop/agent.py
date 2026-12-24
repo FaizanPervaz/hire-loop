@@ -46,6 +46,7 @@ _CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|h
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
+USE_AI = "Use AI when it saves me a question"  # the setting; the other one is to be asked
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -860,7 +861,7 @@ class Run:
                 if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
                     # A new file box is asked about even when optional: an empty one must not pass for the CV.
                     if meaning is None and (field.required or field.control == "file") and not self.no_ai \
-                            and not self.bought \
+                            and not self.bought and not self.booked(job, field) \
                             and self.harmless(field):
                         ask.append(index)
                     continue
@@ -876,30 +877,28 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
-            if ask:
-                self.bought = self.bought or self.site_known
-                asked = [fields[i] for i in ask]
-                for index, (meaning, options) in zip(ask, self.ask_compact(job, asked) if self.site_known
-                                                     else self.ask_ai(asked)):
-                    field = fields[index]
-                    known, method, level, _ = found[index]
-                    if meaning is None:
-                        continue
-                    if known is None:
-                        found[index] = (meaning, "ai", None, options)
-                        self.remember(job, field, meaning, options)
-                    elif known.meaning not in WORK_STATUS:
-                        # The AI was asked for the options only: the meaning keeps its source.
-                        found[index] = (known, method, level, options)
-                        self.remember(job, field, known, options)
+            # On a known site a new question waits: if the person is asked something anyway, it joins that list
+            # and costs nothing. A file box is read at once: an empty one must not pass for the CV.
+            later = []
+            if self.site_known and ask and not any(fields[i].control == "file" for i in ask) \
+                    and self.profile.facts.get("new_questions") != USE_AI:
+                later, ask = ask, []
+            self.read_asked(job, fields, ask, found)
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             if self.person and not self.country_asked and job.country is None and any(
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
             self.read_through = True  # the questions were read: the site may count as known
             self.keep_questions(job, fields, [meaning for meaning, *_ in found])
-            for field, (meaning, method, level, saved) in zip(fields, found):
-                self.one_field(job, field, meaning, method, level, saved)
+            for index, field in enumerate(fields):
+                if index not in later:
+                    self.one_field(job, field, *found[index])
+            if later:
+                if not (self.waiting or self.left):  # nobody would be asked: the one short call is worth it
+                    self.read_asked(job, fields, later, found)
+                for index in later:
+                    meaning, how, level, saved = found[index]
+                    self.one_field(job, fields[index], meaning or meanings.UNKNOWN, how or "skip", level, saved)
             self.page.wait_for_timeout(500)
             self.picture()
 
@@ -1435,6 +1434,26 @@ class Run:
         """Whether a wording nobody has read yet may go into a known site's one call."""
         words = " ".join([field.label, field.help, *(o.label for o in field.options)])
         return field.control != "checkbox" and not SENSITIVE.search(decode(words))
+
+    def read_asked(self, job: Job, fields: list, ask: list, found: list) -> None:
+        """One call for the questions at these places in ``fields``; their readings go into ``found``."""
+        if not ask:
+            return
+        self.bought = self.bought or self.site_known
+        asked = [fields[i] for i in ask]
+        readings = self.ask_compact(job, asked) if self.site_known else self.ask_ai(asked)
+        for index, (meaning, options) in zip(ask, readings):
+            field = fields[index]
+            known, method, level, _ = found[index]
+            if meaning is None:
+                continue
+            if known is None or known == meanings.UNKNOWN and method == "skip":
+                found[index] = (meaning, "ai", None, options)
+                self.remember(job, field, meaning, options)
+            elif known.meaning not in WORK_STATUS:
+                # The AI was asked for the options only: the meaning keeps its source.
+                found[index] = (known, method, level, options)
+                self.remember(job, field, known, options)
 
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
