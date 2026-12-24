@@ -40,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--cache", default="cache", metavar="DIR")
     run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
     run.add_argument("--home", metavar="DIR", help="private folder with profile.json, cache and runs")
+    run.add_argument("--allow-host", action="append", default=[], metavar="HOST",
+                     help="another site the form may be on, after the person agreed (repeatable)")
     run.add_argument("--assist", action="store_true",
                      help="show the browser, ask you what it cannot answer, leave the form open")
 

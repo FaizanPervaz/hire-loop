@@ -69,6 +69,7 @@ GROUPS = {
     ],
     "5": [
         "tests/test_ready.py",
+        "tests/test_real_person.py",
         "tests/test_reader.py",
         "tests/test_teamtailor.py",
         "tests/test_local_form_page.py",
@@ -76,6 +77,8 @@ GROUPS = {
         "tests/test_families.py",
         "tests/test_person.py",
         "tests/test_report.py",
+        "tests/test_page_plumbing.py",
+        "tests/test_places.py",
         "tests/test_census.py",
         "tests/test_independent_count.py",
         "tests/test_skeleton.py",
