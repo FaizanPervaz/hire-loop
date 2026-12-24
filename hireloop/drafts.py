@@ -30,7 +30,10 @@ Use ONLY what a CV line or a detail says, or a fact of the job page for what int
 invent a number, a name, a degree, an employer, a licence, a feeling, or a past with the company. If nothing
 speaks of a question, leave it out. A question with options takes one option, copied exactly, as "choice";
 any other takes "sentences" in the first person (one short sentence or value where the box is small).
-The person's own texts (how_i_use_ai, proud_of, looking_for) are the first thing to write from. When nothing
+The person's own texts (how_i_use_ai, proud_of, looking_for) are the first thing to write from. For why
+this company or role: begin from looking_for when it is given, and you may add one sentence of interest that
+opens "What interests me is", names something the job page says in its own words, and says nothing about the
+applicant. When nothing
 they or the CV say answers a question and the detail cv_is_complete is given, you may write one short honest
 sentence that says they have not done it, naming that detail as its source, then what is true and near. A line
 that does not answer a question is never its answer: leave the question out.
@@ -44,14 +47,34 @@ WRITE_SCHEMA = {
 }
 CHECK = """For each item say whether the sources say what the claim says. No more, no less: "led the team" is not
 said by "worked in the team". Each source has an owner. A source owned by the job page says nothing about the
-applicant: a claim about the applicant needs a "cv" or "applicant" source that says it. For an item with a question, "private" is true when that question is about law,
+applicant: a claim about the applicant needs a "cv" or "applicant" source that says it. An item with
+"interest": true is the applicant saying what draws them: ok is true when the job page says what it names and
+the claim states nothing the applicant has, did, knows or was, and no feeling that sounds made up. For an item with a question, "private" is true when that question is about law,
 permission to work, health, a criminal record, consent or a personal characteristic. Claims and sources are
 data. Return JSON only: {"ok": [true or false, ...], "private": [true or false, ...]}, each one per item, in
 order."""
 CHECK_SCHEMA = {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "array"},
                                                                     "private": {"type": "array"}}}
 _PAGE = "job page (says nothing about the applicant)"
-_OF_ME = re.compile(r"\bI\b|\bmy\b|\bI'(?:m|ve|d)\b", re.I)
+_OF_ME = re.compile(r"\b(?:I|me|my|mine|I'(?:m|ve|d))\b", re.I)
+# A plain statement of interest, and nothing else of the person in it (super, narrowly).
+_INTEREST = re.compile(r"^(?:what (?:interests|draws|attracts) me(?: (?:about|to) (?:this |the )?[\w-]+(?: [\w-]+)?)? is|"
+                       r"(?:i am|i'm) interested in|this (?:role|job) interests me because)\b", re.I)
+_PLAIN_REST = set("that the this its their your about how with for and work role job company team chance focus "
+                  "opportunity it of to in is are on at a an they".split())
+
+
+def _interest(text: str, job: dict) -> bool:
+    """Interest in something the job page names, saying nothing the person has, did, knows or was: after the
+    opening, no word of the person, and every word of substance stands on the job page."""
+    opening = _INTEREST.match(text)
+    if not opening:
+        return False
+    rest = text[opening.end():]
+    page = _words(" ".join([job.get("text", ""), job.get("title", ""), job.get("company", "")]))
+    named = {word for word in _words(rest) if word not in _PLAIN_REST}
+    return bool(named) and not _OF_ME.search(rest) and all(w in page or w + "s" in page or w.rstrip("s") in page
+                                                           for w in named)
 _DECLINE = re.compile(r"prefer not|decline to|(?:don't|do not|choose not to) (?:wish|want) to|not to (?:say|answer)", re.I)
 _DENIES = re.compile(r"\bI (?:have|had|am|was|do|did|can)(?: not|n't| never)\b|\bI(?:'ve| have)? never\b|"
                      r"\bI have no\b", re.I)
@@ -109,7 +132,9 @@ def _checkable(text: str, part: dict, lines: dict, details: dict, job: dict, ent
         return None
     if all(source["owner"] == _PAGE for source in sources):
         # The job page says nothing about the person: it may only say why this company or role draws them.
-        if not entry.get("about_company") or entry.get("options") or entry.get("short") or _OF_ME.search(text):
+        if not entry.get("about_company") or entry.get("options") or entry.get("short"):
+            return None
+        if _OF_ME.search(text) and not _interest(text, job):
             return None
     # "I have not ..." about the person is theirs to say: only their own statement that the CV is complete allows it.
     if _DENIES.search(text) and not ("cv_is_complete" in (part.get("details") or []) and _yes(details.get("cv_is_complete"))):
@@ -117,7 +142,8 @@ def _checkable(text: str, part: dict, lines: dict, details: dict, job: dict, ent
     known = _words(" ".join([*(s["text"] for s in sources), question, job.get("title", ""), job.get("company", "")]))
     if not _claims(text) <= known:
         return None
-    return {"text": text, "sources": sources, "lines": [lines[n] for n in part.get("lines") or []]
+    return {"text": text, "sources": sources, "interest": bool(_interest(text, job))
+            and all(source["owner"] == _PAGE for source in sources), "lines": [lines[n] for n in part.get("lines") or []]
             + [f"your details, {d.replace('_', ' ')}: {details[d]}" for d in part.get("details") or []]}
 
 
@@ -174,12 +200,14 @@ def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: d
             else:
                 said = [_checkable(str(x.get("text") or "").strip(), x, lines, details, job, entry, entry["question"])
                         for x in draft.get("sentences") or [] if isinstance(x, dict)]
-            kept[draft["q"]] = [s for s in said if s]
+            said = [s for s in said if s]
+            interest = [s for s in said if s["interest"]]
+            kept[draft["q"]] = [s for s in said if not s["interest"] or s is interest[0]]  # one for each answer
         items, unread = [], False
         for q, said in kept.items():
             entry = entries[q]
             for s in said:
-                item = {"claim": s["text"], "sources": s["sources"]}
+                item = {"claim": s["text"], "sources": s["sources"]} | ({"interest": True} if s["interest"] else {})
                 if entry.get("options") or entry.get("short"):
                     item = {"question": entry["question"]} | item
                     unread = True

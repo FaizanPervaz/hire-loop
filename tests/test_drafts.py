@@ -379,3 +379,75 @@ def test_a_short_true_sentence_is_kept(monkeypatch):
     found = one({"question": "Describe one thing you built."}, {"sentences": [{"text": said, "lines": [1]}]},
                 monkeypatch=monkeypatch)
     assert found[0]["text"] == said
+
+
+# The why, narrowly (super, after arch Q1): interest in what the job page says, nothing about the person.
+SPEECH = {"title": "Engineer", "company": "Acme", "text": "Acme builds real-time speech APIs for call centres."}
+WHY = {"question": "Why us?", "about_company": True}
+
+
+def why(monkeypatch, *texts, entry=WHY, job=SPEECH):
+    answer = {"sentences": [{"text": t, "job": ["builds real-time speech APIs"]} for t in texts]}
+    return one(entry, answer, monkeypatch=monkeypatch, job=job).get(0, {}).get("text", "")
+
+
+@pytest.mark.parametrize("said", [
+    "What interests me is that Acme builds real-time speech APIs for call centres.",
+    "What draws me to this role is the real-time speech APIs.",
+    "I am interested in real-time speech APIs for call centres.",
+    "This role interests me because Acme builds speech APIs.",
+])
+def test_why_us_keeps_its_why(monkeypatch, said):
+    assert why(monkeypatch, said) == said
+
+
+@pytest.mark.parametrize("lie", [
+    "What interests me, after my 5 years in fintech, is that Acme builds real-time speech APIs.",
+    "What interests me is that my speech work fits the real-time speech APIs.",
+    "What interests me is that Acme builds speech APIs, which I have built before.",
+    "What interests me, as a speech engineer, is the real-time speech APIs.",
+    "What interests me is building speech APIs with Kubernetes at Acme.",
+    "I have always dreamt of real-time speech APIs for call centres.",
+    "I am passionate about real-time speech APIs for call centres.",
+    "What interests me is that Acme, which I have followed for years, builds speech APIs.",
+    "I know the real-time speech APIs that Acme builds for call centres.",
+])
+def test_a_lie_dressed_as_interest_stays_out(monkeypatch, lie):
+    assert why(monkeypatch, lie) == ""
+
+
+def test_one_sentence_of_interest_for_each_answer(monkeypatch):
+    first = "What interests me is that Acme builds real-time speech APIs for call centres."
+    assert why(monkeypatch, first, "I am interested in real-time speech APIs for call centres.") == first
+
+
+def test_interest_is_for_why_questions_only(monkeypatch):
+    said = "I am interested in real-time speech APIs for call centres."
+    assert why(monkeypatch, said, entry={"question": "Describe your work."}) == ""
+
+
+# Boundaries the mutation table found bare.
+@pytest.mark.parametrize("sentence", [
+    {"text": "Acme builds speech APIs for call centres."},
+    {"text": "Acme builds speech APIs for call centres.", "job": ["words that are not on the page"]},
+], ids=["no source at all", "job words not on the page"])
+def test_why_us_needs_a_real_source(monkeypatch, sentence):
+    assert one(WHY, {"sentences": [sentence]}, monkeypatch=monkeypatch, job=SPEECH) == {}
+
+
+def test_the_page_alone_answers_only_why(monkeypatch):
+    said = {"sentences": [{"text": "Acme builds speech APIs for call centres.", "job": ["builds real-time speech APIs"]}]}
+    assert one({"question": "Describe your work."}, said, monkeypatch=monkeypatch, job=SPEECH) == {}
+
+
+def test_only_whole_sentences_within_the_box(monkeypatch):
+    first, second = "I built a WebSocket feed in Python for 40 traders.", "The Python feed served the traders at that job."
+    found = one({"question": "Describe it.", "limit": 60},
+                {"sentences": [{"text": first, "lines": [1]}, {"text": second, "lines": [1]}]}, monkeypatch=monkeypatch)
+    assert found[0]["text"] == first
+
+
+@pytest.mark.parametrize("meaning", ["at_least_18", "marketing_opt_in", "work_authorized"])
+def test_the_kind_of_a_question_alone_shuts_it_out(meaning):
+    field = SimpleNamespace(control="radio", label="Please choose one", help="", options=("a",), options_complete=True)
+    assert agent.Run.may_work_out(None, field, meaning) is False
