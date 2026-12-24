@@ -33,7 +33,7 @@ _PARTS = re.compile(r"[,;|()/@\n]|\s[-–—]\s|\bat\b")
 _LEGAL = re.compile(r"\b(?:inc|llc|ltd|limited|gmbh|corp|co|plc|ag)\b")
 
 _ENTRY = {"context": cache._text_or_none, "options_fingerprint": cache._text_or_none, "meaning": cache._A_MEANING,
-          "options": {str: str}, "learned_by": lambda v: v in cache._LEARNERS}
+          "options": {str: str}, "learned_by": lambda v: v == "ai"}  # never a person's own reading
 _SYSTEM = {"marks": {str: [str]}, "standard": {str: cache._A_MEANING}}
 
 
@@ -46,15 +46,37 @@ def load(directory: Path | str | None) -> dict:
     if directory is None:
         return empty()
     try:
-        data = json.loads((Path(directory) / FILE).read_text(encoding="utf-8"))
-        cache._expect(isinstance(data, dict) and data.keys() == empty().keys() and data["schema"] == SCHEMA, "top")
-        cache._check(data, {"schema": int, "version": int, "systems": {str: _SYSTEM},
-                            "questions": {str: [_ENTRY]}}, "shared")
-        cache._expect(data["systems"].keys() <= SYSTEMS.keys(), "systems")
-        cache._expect(all(s.get("marks", {}).keys() <= set(_KINDS_OF_MARK) for s in data["systems"].values()), "marks")
-        return data
+        return _checked(json.loads((Path(directory) / FILE).read_text(encoding="utf-8")))
     except Exception:  # any failure to read or check: not used
         return empty()
+
+
+def _checked(data) -> dict:
+    """The data as the file may hold it, or an error. Used on what is read and on what is about to be written."""
+    cache._expect(isinstance(data, dict) and data.keys() == empty().keys() and data["schema"] == SCHEMA, "top")
+    cache._check(data, {"schema": int, "version": int, "systems": {str: _SYSTEM},
+                        "questions": {str: [_ENTRY]}}, "shared")
+    cache._expect(data["systems"].keys() <= SYSTEMS.keys(), "systems")
+    cache._expect(all(s.get("marks", {}).keys() <= set(_KINDS_OF_MARK) for s in data["systems"].values()), "marks")
+    cache._expect(all(_may_share(e["meaning"].get("meaning")) for entries in data["questions"].values()
+                      for e in entries), "meaning")
+    return data
+
+
+def _may_share(meaning) -> bool:
+    """A meaning of the fixed list that answers no legal question and gives no consent."""
+    return meaning not in (None, "custom", "unknown") and meanings.KINDS.get(meaning) not in (None, "legal", "consent")
+
+
+def _put_aside_if_unreadable(directory: Path) -> None:
+    """A file that cannot be used is kept as ``systems.json.bad``, never written over."""
+    path = directory / FILE
+    if not path.exists():
+        return
+    try:
+        _checked(json.loads(path.read_text(encoding="utf-8")))
+    except Exception:
+        os.replace(path, directory / (FILE + ".bad"))
 
 
 class Private:
@@ -200,6 +222,7 @@ def publish(directory: Path | str, private: Private, *, systems: dict, questions
     with cache.locked(directory) as held:
         if not held:
             return False
+        _put_aside_if_unreadable(directory)
         data = load(directory)
         before = json.dumps(data, sort_keys=True)
         for name, found in systems.items():
@@ -211,6 +234,7 @@ def publish(directory: Path | str, private: Private, *, systems: dict, questions
         if json.dumps(data, sort_keys=True) == before:
             return False
         data["version"] += 1
+        _checked(data)  # one bad entry would empty the whole file at its next reading: then nothing is written
         temporary = directory / (FILE + ".tmp")
         temporary.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
         os.replace(temporary, directory / FILE)
@@ -257,9 +281,7 @@ def _add_system(kept: dict, name: str, found: dict, private: Private, names: set
 
 def _add_question(kept: dict, question: tuple, company: str, names: set[str], private: Private) -> None:
     label, context, meaning, options, learned_by, fixed, fingerprint = question
-    name = meaning.meaning
-    if name not in meanings.KINDS or name in ("custom", "unknown") \
-            or (learned_by == "ai" and name in cache.AI_UNTRUSTED):
+    if learned_by != "ai" or not _may_share(meaning.meaning) or meaning.meaning in cache.AI_UNTRUSTED:
         return
     if not fixed:
         if fingerprint:  # the choices settle the meaning, and they may hold what was typed

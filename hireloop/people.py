@@ -103,6 +103,11 @@ def add(root: Path, name) -> dict:
     return person
 
 
+def left_behind(root: Path) -> bool:
+    """A profile in the root beside the list: a window of the one-person version saved it after the move."""
+    return (root / LIST).exists() and (root / "profile.json").exists()
+
+
 def needs_move(root: Path) -> bool:
     """Data of the one-person version is here, or a move of it did not finish."""
     if (root / MOVING).exists():

@@ -391,12 +391,14 @@ async function peopleScreen() {
   const post = async (path, body) => start((await api("POST", path, body)).person);
   const same = p => found.people.filter(other => other.name === p.name).length > 1;
   const who = found.move_needed
-    ? [el("p", { textContent: "hireloop can now hold several people. I will move your data to the first person: copy the folder first. Nothing is moved before you say yes." }),
+    ? [el("p", { textContent: "hireloop can now hold several people. I will move your data to the first person: close every other hireloop window and copy the folder first. Nothing is moved before you say yes." }),
        el("p", {}, name), el("button", { class: "primary", textContent: "Yes, move my data", onclick: () => post("people/move", { name: name.value, confirm: "move" }) })]
     : [...found.people.map(p => el("p", {}, el("button", { class: "plain", textContent: same(p) ? `${p.name} (added ${p.added})` : p.name,
          onclick: () => post("people/choose", { id: p.id }) }))),
        el("p", {}, name), el("button", { class: "primary", textContent: "Add a person", onclick: () => post("people", { name: name.value }) })];
-  main.replaceChildren(el("section", {}, el("h1", { textContent: "Who is applying?" }), ...who, el("p", { textContent: APART })));
+  main.replaceChildren(el("section", {}, el("h1", { textContent: "Who is applying?" }), ...who,
+    found.left_behind ? el("p", { textContent: "An older hireloop window saved a profile after your data was moved. It is not used and nothing was deleted." }) : null,
+    el("p", { textContent: APART })));
 }
 
 const screens = { cv: cvScreen, profile: () => profileScreen(), apply: applyScreen, results: resultsScreen };

@@ -395,7 +395,7 @@ class Door:
 
     def people(self) -> dict:
         return {"people": people.load(self.root), "chosen": self.app.person if self.app else None,
-                "move_needed": people.needs_move(self.root)}
+                "move_needed": people.needs_move(self.root), "left_behind": people.left_behind(self.root)}
 
     def add(self, name) -> dict:
         with self.lock:
@@ -428,6 +428,7 @@ class Door:
             app = self.app
             if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working") for j in app.jobs.items):
                 raise Problem(409, "Stop the running jobs and let your CV be read first.")
+            people.folder(self.root, app.person)  # a refusal is said, and the app goes on
             self.app, self.gone = None, True  # first: no screen may hold a file open while it goes
             people.delete(self.root, app.person)
 
@@ -659,6 +660,9 @@ def command(args) -> int:
         for person in people.load(root):  # left by a run that the app did not see end
             home.forget_lent(root / people.PEOPLE / person["id"])
         door = Door(root, args.test_person)
+        if people.left_behind(root):
+            print(f"hireloop app: a profile.json in {root} was saved by an older window after the data was moved. "
+                  "It is not used and nothing was deleted.", file=sys.stderr)
         if getattr(args, "person", None):
             door.choose(args.person)
         server = serve(door, args.port)

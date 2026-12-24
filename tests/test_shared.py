@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from hireloop import cache, shared
 from hireloop.types import Meaning
 
@@ -155,3 +157,33 @@ def test_countries_services_and_the_state_inside_a_line_do_not_block():
     for text in ("Are you in the United States?", "Your LinkedIn profile", "Do you live in Texas?"):
         assert not private.in_text(text), text
     assert private.in_text("Do you live in Quillby?") and private.in_text("Write to a@marker.test")
+
+
+@pytest.mark.parametrize("meaning", ["legal_name", "noncompete", "privacy_ack"])
+def test_a_legal_or_consent_meaning_is_never_shared_whoever_asks(tmp_path, meaning):
+    assert publish(tmp_path, "Ordinary words", meaning=Meaning(meaning)) == {}
+
+
+def test_a_persons_own_reading_is_neither_written_nor_read(tmp_path):
+    shared.publish(tmp_path, words(), systems={}, company="Acme", site="greenhouse",
+                   questions=[("First name", None, GPA, {}, "person", True, None)])
+    assert shared.load(tmp_path)["questions"] == {}
+    publish(tmp_path, "First name")
+    data = shared.load(tmp_path)
+    data["questions"]["first name"][0]["learned_by"] = "person"
+    (tmp_path / shared.FILE).write_text(json.dumps(data), encoding="utf-8")
+    assert shared.load(tmp_path) == shared.empty()
+
+
+def test_a_file_that_cannot_be_read_is_put_aside_not_written_over(tmp_path):
+    (tmp_path / shared.FILE).write_text("{half", encoding="utf-8")
+    assert publish(tmp_path, "First name")
+    assert (tmp_path / (shared.FILE + ".bad")).read_text(encoding="utf-8") == "{half"
+
+
+def test_data_that_would_not_read_back_is_not_written(tmp_path):
+    publish(tmp_path, "First name")
+    before = (tmp_path / shared.FILE).read_bytes()
+    with pytest.raises(cache.CacheError):
+        publish(tmp_path, "Where are you", options={"a": 1})
+    assert (tmp_path / shared.FILE).read_bytes() == before

@@ -289,3 +289,19 @@ def test_a_file_in_two_places_names_both_and_says_nothing_is_lost(root):
     with pytest.raises(people.PeopleError, match="Nothing is lost") as raised:
         people.move(root, "Sam", lambda target: None)
     assert str(root / people.PEOPLE) in str(raised.value)
+
+
+def test_a_profile_saved_by_an_older_window_after_the_move_is_said(door):
+    old_folder(door.root)
+    people.move(door.root, "Sam", lambda target: None)
+    assert door.people()["left_behind"] is False
+    home.save_profile(door.root, profile("me", "Late"))
+    assert door.people()["left_behind"] is True
+
+
+def test_a_delete_refused_at_once_is_said_and_the_app_goes_on(door):
+    (a, folder, _), _ = two(door.root)
+    door.choose(a)
+    people.shutil.rmtree(folder)
+    assert call(door, "/api/everything", "DELETE", {"confirm": "delete"}, person=a)[0] == 409
+    assert door.app is not None and not door.gone

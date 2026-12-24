@@ -2281,10 +2281,13 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, shared_dir=None, n
             agent.learn(job, keys)
             agent.snap.save(log.run_id, log)
             if shared_dir:
-                systems, questions = agent.common
-                shared.publish(shared_dir, shared.person_words(profile_path, runs_dir, job), systems=systems,
-                               questions=questions, company=job.company_name, address=job.company,
-                               site=job.site_type)
+                try:  # the person's own learning is saved: a failure here says nothing about that
+                    systems, questions = agent.common
+                    shared.publish(shared_dir, shared.person_words(profile_path, runs_dir, job), systems=systems,
+                                   questions=questions, company=job.company_name, address=job.company,
+                                   site=job.site_type)
+                except Exception as failure:
+                    log.write("error", message=f"nothing shared with other people: {type(failure).__name__}")
         except Exception as failure:
             log.write("error", message=f"not saved: {type(failure).__name__}: {str(failure)[:300]}")
             cache.say_not_saved(log)
