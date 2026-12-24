@@ -143,3 +143,14 @@ def test_a_held_back_no_costs_nothing_at_the_next_job_and_company(tmp_path):
     assert later.recall("q?", ["Yes", "No"]) == {"near": CV[0]}
     changed = worked.Memory(tmp_path, LINES[1:], CLOSED, "page:beta/4", "page:beta/4", "page four")
     assert changed.recall("q?", ["Yes", "No"]) is None  # another CV: the line may be gone
+
+
+def test_nothing_known_is_not_asked_again_at_the_next_job_unless_about_the_company(tmp_path):
+    first = worked.Memory(tmp_path, LINES, CLOSED, "page:acme/1", "page:acme/1", "page one")
+    first.keep("plain?", [], False, None)
+    first.keep("why us?", [], True, None)
+    first.save()
+    later = worked.Memory(tmp_path, LINES, CLOSED, "page:acme/1", "page:acme/1", "other words")
+    assert later.recall("plain?", []) == {} and later.recall("why us?", []) is None
+    elsewhere = worked.Memory(tmp_path, LINES, CLOSED, "page:beta/4", "page:beta/4", "page four")
+    assert elsewhere.recall("plain?", []) == {} and elsewhere.recall("why us?", []) is None
