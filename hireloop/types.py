@@ -68,6 +68,7 @@ class Job:
     wording_name: str = ""  # the sure name, else a hint from the title or a known system's address: only
     #                         # to read "Have you worked at Acme?" as the same wording everywhere
     answer_key: str | None = None  # "<host>|<company name>": whose answer it is; None = not sure
+    countries: tuple = ()  # every country the posting names, when all its places are known; else ()
 
 
 @dataclass(frozen=True)

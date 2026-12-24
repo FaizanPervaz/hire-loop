@@ -6,7 +6,7 @@ about being in named places. Anything else is None: the person, or a later step,
 
 import re
 
-from hireloop import limits
+from hireloop import groups, limits
 from hireloop.countries import country as country_of
 from hireloop.text import decode
 
@@ -74,7 +74,9 @@ def located(detail: dict, label: str, facts: dict) -> str | None:
             return "yes"
         if home and country_of(place["name"]) == home:
             return "yes"
-    countries = [country_of(p["name"]) or p.get("country") for p in places]
-    if home and all(countries) and home not in countries:
-        return "no"
-    return None
+    # Each place by itself: a country by its code, a group by the table. "no" only when every one is surely no.
+    said = [groups.inside(p["name"], home or "") if not (country_of(p["name"]) or p.get("country"))
+            else (country_of(p["name"]) or p.get("country")) == home if home else None for p in places]
+    if home and any(inside is True for inside, p in zip(said, places) if not (country_of(p["name"]) or p.get("country"))):
+        return "yes"
+    return "no" if home and all(inside is False for inside in said) else None

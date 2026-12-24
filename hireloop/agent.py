@@ -295,6 +295,22 @@ def posted_country(places: list[dict]) -> str | None:
     return "US" if found == {"US"} else None
 
 
+def job_countries(postings: list[dict], shown: str) -> tuple:
+    """Every country the job is in, from the posting's places, else from the location shown. () when any place
+    is not known: a guess about where a job is would be a false legal statement (arch F)."""
+    places = [p for data in postings if data for p in data.get("places") or []]
+    said = [(p.get("country") or "", p.get("text") or "") for p in places] or \
+        [("", part) for part in re.split(r"[;|]| or ", shown) if part.strip()]
+    found = set()
+    for country, text in said:
+        code = countries.country(country) if country else \
+            _country_of_place(text.strip()) or countries.country(text.split(",")[-1].strip())
+        if not code:
+            return ()
+        found.add(code)
+    return tuple(sorted(found))
+
+
 def canonical_of(label: str) -> str:
     """The canonical answer an option's own wording states, else the wording itself."""
     key = normalise(label, "")
@@ -649,8 +665,9 @@ class Run:
         said = ((job_page or {}).get("company"), (form_page or {}).get("company"), record)
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
+        where = job_countries([job_page, form_page], location.first.inner_text() if location.count() else listed)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
-                       answer_key=answer_key(self.url, *said)), frame
+                       answer_key=answer_key(self.url, *said), countries=where), frame
 
     def log_opening(self) -> None:
         for kind, target, found in self.opening:
@@ -1012,7 +1029,10 @@ class Run:
                 return next((o for o in field.options if o.label == chosen), None)
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
-            return meanings.work_status_option(field, answer, self.profile.status_in(country) or {})
+            # A job in several countries: the option must be the wholly true one in every one of them (arch F).
+            where = [country] if country or meaning.country != "JOB" or not job.countries else list(job.countries)
+            picked = [meanings.work_status_option(field, answer, self.profile.status_in(code) or {}) for code in where]
+            return picked[0] if all(option == picked[0] for option in picked) else None
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -2379,7 +2399,12 @@ class Run:
             elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                self.leave_open(field, meaning, f"{why} for required {kind} question{offered}")
+                why = f"{why} for required {kind} question"
+                if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
+                    # The true reason, in arch's words: it is the page that does not say, or the countries differ.
+                    why += ("; it differs between the countries this job is in" if job.countries
+                            else "; this page does not say in which country the job is")
+                self.leave_open(field, meaning, why + offered)
             elif not gone:  # never left in silently
                 self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
             return
