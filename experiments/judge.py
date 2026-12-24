@@ -44,6 +44,11 @@ def _holding(actual) -> tuple[str, object]:
     return ("empty", None) if actual in ("", [], False) else ("filled", actual)
 
 
+def _could_not(detail: dict) -> str:
+    error = detail.get("error")
+    return "could not fill" + (f": {error}" if error else "")
+
+
 def _not_ours(why: str) -> bool:
     return any(words in why for words in ("could not empty", "neither you nor I", "cannot tell"))
 
@@ -91,8 +96,8 @@ def agent_boxes(lines: list[dict], drafts: dict) -> list[dict]:
             here.update(state="hidden", value=None, why="not held at the end of the run")
         elif kind == "fill":
             state, value = _holding(detail.get("actual"))
-            if not step.get("ok") and state == "empty":
-                here["why"] = "could not fill"
+            if not step.get("ok"):
+                here["why"] = _could_not(detail)
             here.update(state=state, value=value, how=None if state == "empty" else
                         "saved" if here.get("saved") else "proven")
     return list(found.values())
@@ -149,6 +154,8 @@ def baseline_boxes(lines: list[dict], company: str) -> list[dict]:
                 here.update(state="hidden", value=None, why="not held at the end of the run")
             else:
                 state, value = _holding(detail.get("actual"))
+                if not line.get("ok"):  # its next view shows the box empty; why it is stays
+                    here["why"] = _could_not(detail)
                 here.update(state=state, value=value)
     return list(found.values())
 

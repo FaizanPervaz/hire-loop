@@ -476,3 +476,30 @@ def test_fewer_than_two_cv_readings_give_no_break_even(tmp_path, calls):
     given = pair(tmp_path)
     readings(given, *calls)
     assert "CV reading" in pair_row.row(**given)["break_even"]["why_not"]
+
+
+def test_a_cv_our_own_guard_refused_is_said_and_gives_no_saving(tmp_path):
+    """qa1's dry pair: the row said "no reason given" and counted a saving against the comparison."""
+    given = pair(tmp_path)
+    readings(given, 0, 0)
+    path = given["baseline2"]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    error = "ControlError: only your own CV goes into a file box"
+    view = {"number": 1, "fields": [{"label": "Name", "required": True, "control": "text", "value": "Robin"},
+                                    {"label": "CV", "required": True, "control": "file", "value": ""}]}
+    failed = {"event": "step", "kind": "fill", "target": "cv", "method": "set_value", "ok": False,
+              "detail": {"control": "file", "expected": None, "actual": None, "error": error}}
+    call = next(json.loads(x) for x in lines if '"ai_call"' in x) | {"prompt": json.dumps({"page": view})}
+    # As logged: the view, the failed upload, and the view after it that shows the box empty.
+    at = next(n for n, x in enumerate(lines) if '"ai_call"' in x)
+    lines[at:at + 1] = [json.dumps(call), json.dumps(failed), json.dumps(call)]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    sheet = json.loads((given["sheet_dir"] / "2.json").read_text(encoding="utf-8"))
+    sheet["questions"].append(asks("CV", "file", ["cv.pdf"]))
+    (given["sheet_dir"] / "2.json").write_text(json.dumps(sheet), encoding="utf-8")
+    found = pair_row.row(**given)
+    other = found["sides"]["baseline2"]
+    assert error in str(other["empty"]) + str(other["rows"])
+    assert any("our own guard" in said for said in other["outside_the_plan"])
+    assert found["saving"]["against_baseline2"]["whole"]["percent"] is None
+    assert found["break_even"]["why_not"] == "baseline 2 is outside the plan"

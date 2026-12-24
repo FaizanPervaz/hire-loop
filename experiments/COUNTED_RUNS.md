@@ -20,6 +20,9 @@ No answer is given for a single job, before or during it: `--answers` is not use
 
 ## Steps
 
+`DIR`, `DIR0` and `LIST` lie outside any git folder, which the app refuses. Before every run that loads a page,
+`python -m experiments.pair_folder DIR --check` must say `checked`.
+
 1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines DIR0/cv.lines.json --sheets S1.json S2.json`
 2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1; job 2 comes at least a day later, from the same folder. At least 2 minutes between two loads of a live page, and each load is written down before it is made.
 3. For every pair: `python -m experiments.pair_folder DIR --repeat`. It makes `DIR/repeat`, which the comparison runs

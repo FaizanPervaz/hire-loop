@@ -129,6 +129,9 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
         boxes = judge.agent_boxes(last, judge.drafts_of(path))
         if any(b.get("person") for b in boxes):
             outside.append("a person answered")
+    # The guard refusing the folder's own CV is a fault of the run's folder, never of who was filling.
+    if any("only your own CV" in str((x.get("detail") or {}).get("error")) for x in every if x.get("event") == "step"):
+        outside.append("our own guard refused the CV upload (check the folder: pair_folder --check)")
     said = (testers or {}).get(path.stem)
     judged = judge.job(sheet, boxes, company, judge.to_the_end(last), said)
     reason = str(end.get("reason") or "")

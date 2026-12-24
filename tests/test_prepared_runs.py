@@ -116,3 +116,51 @@ def test_the_baseline_gets_the_file_by_question_text():
                  "companies": {"Acme": {"Why us?": "Acme."}}}
     answers_, agreed = one.prepared(Job("u", "x", "acme", "1", "US", "Acme"))
     assert answers_["Why us?"] == "Acme." and agreed == ["I agree to the zorp policy."]
+
+
+def pair_of_folders(tmp_path) -> Path:
+    cv = tmp_path / "my.pdf"
+    cv.write_bytes(b"%PDF-1.4")
+    sheet = tmp_path / "backend.json"
+    sheet.write_text("{}", encoding="utf-8")
+    made = tmp_path / "cv.lines.json"
+    made.write_text(json.dumps({"sha256": hashlib.sha256(b"%PDF-1.4").hexdigest(),
+                                "lines": [{"n": 0, "text": "Built a site", "kind": "job", "not_done": False}]}),
+                    encoding="utf-8")
+    folder = tmp_path / "pair"
+    assert pair_folder.main([str(folder), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
+                             "--cv-lines", str(made), "--sheets", str(sheet)]) == 0
+    assert pair_folder.main([str(folder), "--repeat"]) == 0
+    return folder
+
+
+@pytest.mark.parametrize("home", ["app", "repeat"])
+def test_each_folder_of_a_pair_may_upload_its_own_cv(tmp_path, home):
+    """qa1's dry pair: the copy still named the first folder's CV, so the comparison could never upload it."""
+    path = pair_of_folders(tmp_path) / home / "profile.json"
+    one = baseline.Baseline(None, "u", profiles.load(path), path, None)
+    assert one.own_file(one.profile.facts["resume"]) == (path.parent / "cv.pdf").resolve()
+
+
+@pytest.mark.parametrize("home,broken", [
+    ("repeat", "the other folder's CV"), ("app", "the other folder's CV"), ("repeat", "no cv"), ("repeat", "no lines"),
+])
+def test_the_check_before_a_run_refuses_a_folder_that_would_spoil_it(tmp_path, capsys, home, broken):
+    folder = pair_of_folders(tmp_path)
+    assert pair_folder.main([str(folder), "--check"]) == 0
+    here = folder / home
+    if broken == "no cv":
+        (here / "cv.pdf").unlink()
+    elif broken == "no lines":
+        (here / "cv.lines.json").unlink()
+    else:
+        person = json.loads((here / "profile.json").read_text(encoding="utf-8"))
+        person["facts"]["resume"] = str(folder / ("app" if home == "repeat" else "repeat") / "cv.pdf")
+        (here / "profile.json").write_text(json.dumps(person), encoding="utf-8")
+    with pytest.raises(SystemExit, match=home):
+        pair_folder.main([str(folder), "--check"])
+
+
+def test_the_check_of_no_folder_refuses(tmp_path):
+    with pytest.raises(SystemExit):
+        pair_folder.main([str(tmp_path / "nothing"), "--check"])
