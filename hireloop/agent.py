@@ -118,6 +118,20 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+def seen_before(cache_dir: Path, site: str) -> bool:
+    """Whether a run of this folder was on this kind of site before, learned or not; notes that one is now."""
+    path = Path(cache_dir) / "seen-sites.json"
+    try:
+        sites = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sites = []
+    if site in sites:
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps([*sites, site]), encoding="utf-8")
+    return False
+
+
 CV_FAILED = "The form did not take your CV. Nothing was submitted. Try again."
 UPLOAD_S = 30  # how long a page that has taken the box away may need to name the file
 CHECK_FOR_YOU = "This form has a check for you. Fill it in yourself on the site."
@@ -485,6 +499,9 @@ class Run:
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
+        self.not_taken: Path | None = None  # how often a site refused a saved answer: marks only, never words
+        self.from_book: set = set()  # places answered from a saved answer in this run
+        self.counted: set = set()
         self.marks: dict = {}  # what the system's page is recognised by
         self.listed: dict = {}  # (key, occurrence) -> every field read on this page
         self.read_as: dict = {}  # (key, occurrence) -> the meaning it was read with
@@ -863,11 +880,35 @@ class Run:
         said = re.sub(r"\{company\} " + profiles.LEGAL_FORMS, "{company}", said, count=1)  # "Acme Inc." is Acme
         return not _THIS_COMPANY.search(said)
 
+    @staticmethod
+    def mark(job: Job, field, text: str) -> str:
+        """One saved answer at one box of one company, without its words."""
+        return f"{field.key}|{job.answer_key}|{hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]}"
+
+    def refusals(self) -> dict:
+        try:
+            return json.loads(self.not_taken.read_text(encoding="utf-8")) if self.not_taken else {}
+        except (OSError, ValueError):
+            return {}
+
+    def note_not_taken(self, job: Job, field) -> None:
+        """The box did not take the saved answer: counted once a run; a new saved answer starts at nothing."""
+        kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
+        if not (kept and self.not_taken) or (field.key, field.occurrence) in self.counted:
+            return
+        self.counted.add((field.key, field.occurrence))
+        known = self.refusals()
+        mark = self.mark(job, field, kept.text)
+        self.not_taken.parent.mkdir(parents=True, exist_ok=True)
+        self.not_taken.write_text(json.dumps(known | {mark: known.get(mark, 0) + 1}), encoding="utf-8")
+
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
         if field.control == "file":  # never a saved, typed or lent text
             return None
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
+        if kept and self.refusals().get(self.mark(job, field, kept.text), 0) >= 2:
+            kept = None  # refused twice: the details, or nothing, decide from now on
         return (self.lent and self.profile.book_answer(field.key, profiles.LENT)) or kept
 
     def answer(self, job: Job, field, meaning: Meaning):
@@ -2144,6 +2185,8 @@ class Run:
         for key, (ok, _) in last.items():
             if not ok:
                 field = self.filled[key][0]
+                if key in self.from_book:
+                    self.note_not_taken(self.job, field)
                 self.step("fill", field.key, "recheck", ok=False,
                           detail={"error": "not held at the end of the run"}, field=field)
         return {key: ok for key, (ok, _) in last.items()}
@@ -2273,6 +2316,8 @@ class Run:
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
+        if how == "answer_book":
+            self.from_book.add((field.key, field.occurrence))
         if field.control == "file" and meaning.meaning == "resume" and not self.app_cv() \
                 and (self.profile_path.resolve().parent / ".hireloop").exists():
             self.untouched[(field.key, field.occurrence)] = (field, meaning)
@@ -2312,6 +2357,8 @@ class Run:
             self.step("fill", field.key, "type_then_pick",
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
             return
+        if how == "answer_book" and self.needs_options(field) and option is None:
+            self.note_not_taken(job, field)  # the site does not offer it
         if answer is None or (self.needs_options(field) and option is None):
             self.untouched[(field.key, field.occurrence)] = (field, meaning)
             if not field.required and field.control == "textarea" and meaning.meaning in (*_ESSAYS, "custom", "unknown") \
@@ -2372,6 +2419,8 @@ class Run:
             self.leave_open(field, meaning, "could not fill")
         else:
             self.readbacks.append(ok)
+        if not ok and (field.key, field.occurrence) in self.from_book:
+            self.note_not_taken(job, field)
         if ok:
             self.given[place] = option.label if option else answer.text
             self.history.append((field.label, self.given[place]))
@@ -2465,6 +2514,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             try:
                 agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
                 agent.no_rules = no_rules
+                agent.not_taken = Path(cache_dir) / "not-taken.json"
                 log.doing("opening the page")
                 agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
                 # Lent answers come from the app for this application alone. True is for tests that put them in the file.
@@ -2510,7 +2560,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                         # Another name keeps these runs out of every table of the product's own runs.
                         log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                                   form_host=urlsplit(frame.url).hostname,
-                                  site_known=known, profile_id=profile.id,
+                                  site_known=known, seen_before=seen_before(cache_dir, job.site_type), profile_id=profile.id,
                                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                                   git_sha=_git_sha(), model=ai.MODEL,
                                   answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,

@@ -150,6 +150,6 @@ Our agent had one wrong answer in the first, none in the second. *(`experiments/
 - **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit.
 - **Links nobody prepared for:** [G].
 - **Where the jobs came from:** by a rule fixed beforehand, from companies nobody had tuned on, not at random from LinkedIn. None was swapped for an easier one.
-- **How it was tested:** by AI agents acting as testers, on one Windows PC. The person who answered was a script with answers written beforehand.
+- **How it was tested:** by AI agents acting as testers, on one Windows PC. The CV and the list at the start were written by one tester who had not seen the jobs; a second one, alone, marked the answer sheets. That CV was also used while building, so the app may do better with it than with a stranger's.
 - **Written by us, not learned:** the form reader, the list of meanings, the rules, all safety checks. **Learned:** sites, wordings, option meanings.
 - **AI help:** AI coding agents (Claude Code) wrote most of the code, tests and this text, directed by the author. The applicant is invented, and no application was submitted.
