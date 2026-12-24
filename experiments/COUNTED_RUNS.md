@@ -8,21 +8,34 @@ hashed before the first run (experiments.md 3).
 The list at the start, filled once in the app and saved (`profile.json`), the CV, and its lines, made once per CV before
 any pair: `python -m experiments.cv_lines DIR0 --cv CV.pdf --profile P.json`. It prints the tokens and the sha256 of
 `cv.lines.json`; the hash goes into the plan with the other seals. The same file goes into every pair, for both agents.
-No pair pays for it; the sum does. No answer is given for a single job, before or during it: `--answers` is not used.
+No pair pays for it; the sum does.
+
+The price of the CV, C, is two readings, both once and both in OUR sum: what `experiments.cv_lines` prints, plus what
+the app spent when the tester uploaded the CV and it found the details (the log in `cv-runs/` of the folder in which
+the list was filled).
+
+No answer is given for a single job, before or during it: `--answers` is not used.
 
 ## Steps
 
 1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines DIR0/cv.lines.json --sheets S1.json S2.json`
 2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1, then job 2.
-3. `python -m experiments.pair_folder DIR --repeat`
-4. `python -m hireloop run URL2 --home DIR/repeat --no-ai`
-5. For each job: `python -m hireloop baseline URL --home DIR/repeat`. Its `run_start` says what it was given
+3. For every pair: `python -m experiments.pair_folder DIR --repeat`. It makes `DIR/repeat`, which the comparison runs
+   from.
+4. Only for the one pair of each system that has a repeat run: `python -m hireloop run URL2 --home DIR/repeat --no-ai`
+5. For job 2 only: `python -m hireloop baseline URL2 --home DIR/repeat`. Its `run_start` says what it was given
    (`given`); a run with `cv_lines` 0 is not used.
-6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl`
+6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log DIR0/cv-runs > rowN.txt`
+   Save each pair's row to a file of its own.
+7. Break-even, after the last pair: `python -m experiments.pair_row --all row1.txt row2.txt ...` (running sums for each
+   portal and in all).
 
-The repeat and both baselines write into `DIR/repeat/runs`. Each command prints its run id: note it as you go. In a
+The repeat and the comparison write into `DIR/repeat/runs`. Each command prints its run id: note it as you go. In a
 log's `run_start`, `agent` says `learn` (the repeat) or `baseline`, and `url` says which job. A run that was not made
 is left out of the command and reads "not planned" in the row.
+
+Keep every run folder whole (`pages/`, `runs/`, `cv-runs/`) and delete nothing: the applications after the second are
+measured later on copies made from them (experiments.md, part F).
 
 One run on its own, such as a first job of the first day:
 `python -m experiments.pair_row --one DIR/app/runs/RUN.jsonl --sheets DIR/sheets` (the CV read on upload is in
