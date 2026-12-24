@@ -1,4 +1,4 @@
-"""The CI matrix covers every test file exactly once: a file in no group would never run in CI."""
+"""The CI groups cover every test file exactly once: a file in no group would never run in CI."""
 
 import sys
 from pathlib import Path
@@ -14,15 +14,13 @@ def _on_disk():
 
 
 def test_every_test_file_is_in_exactly_one_group():
-    listed = [f for files in test_groups.GROUPS.values() for f in files]
-    assert sorted({f for f in listed if listed.count(f) > 1}) == []
-    assert sorted(set(_on_disk()) - set(listed)) == []
-
-
-def test_every_listed_file_exists():
-    listed = {f for files in test_groups.GROUPS.values() for f in files}
-    assert sorted(listed - set(_on_disk())) == []
+    listed = [f for files in test_groups.groups().values() for f in files]
+    assert sorted(listed) == _on_disk()
 
 
 def test_no_group_is_empty():
-    assert all(files for files in test_groups.GROUPS.values())
+    assert all(test_groups.groups().values())
+
+
+def test_the_groups_are_the_same_on_every_run():
+    assert test_groups.groups() == test_groups.groups()
