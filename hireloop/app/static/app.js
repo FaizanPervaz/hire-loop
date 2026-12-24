@@ -194,7 +194,7 @@ async function filledForm(run, into) {
     el("p", {}, el("b", { textContent: "This is a picture. The application was not submitted. The site may already have received your CV and some answers. To apply, go to the job site and enter your answers there." })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
   const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
-    el("td", {}, el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
+    el("td", {}, f.value === "True" ? null : el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
   const pages = [];
   for (let n = 1; n <= data.pages.length; n++) {
     if (!data.pages[n - 1]) { pages.push(el("div", {}, warning(), el("p", { textContent: `No picture of page ${n}` }))); continue; }
