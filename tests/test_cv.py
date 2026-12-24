@@ -162,3 +162,36 @@ def test_a_link_broken_over_two_lines_is_read_whole(tmp_path, monkeypatch):
 
 def test_the_ai_is_told_what_each_field_means():
     assert "facts.current_company: Current or last employer" in cv.SYSTEM
+
+
+def test_links_behind_words_are_read_from_the_pdf_and_given_to_the_one_call(monkeypatch, tmp_path):
+    truth = json.loads((ROOT / "tests" / "data" / "cvs" / "cv-d-links-and-overlaps.json").read_text(encoding="utf-8"))
+    path = ROOT / "tests" / "data" / "cvs" / "cv-d-links-and-overlaps.pdf"
+    urls = [link["url"] for link in truth["links_behind_words"]]
+    github = urls[1]
+    asked = scripted(monkeypatch, [item("github", github, github),
+                                   item("website", "https://not-in-the-cv.example.com", github)])
+    found = cv.read(path, log_in(tmp_path))
+    assert all(url in asked[0]["prompt"] for url in urls)
+    assert found["found"] == [{"path": "facts.github", "value": github, "quote": github}]
+
+
+@pytest.mark.parametrize("uri", ["javascript:alert(1)", "file:///c:/x", "ftp://a.example.com", "data:text/html,x"])
+def test_only_web_and_mail_links_are_taken(uri):
+    assert not cv._web_link(uri)
+
+
+def test_every_employer_comes_with_title_and_dates_and_feeds_the_list(monkeypatch, tmp_path):
+    truth = json.loads((ROOT / "tests" / "data" / "cvs" / "cv-d-links-and-overlaps.json").read_text(encoding="utf-8"))
+    path = ROOT / "tests" / "data" / "cvs" / "cv-d-links-and-overlaps.pdf"
+    text = cv.text(path)
+    jobs = [{"path": "employment", "value": job, "quote": text} for job in truth["experience"]]
+    invented = {"path": "employment", "quote": text,
+                "value": {"title": "Chief", "employer": "Imagined Corp", "start": "2010", "end": "2011"}}
+    scripted(monkeypatch, [*jobs, invented])
+    found = cv.read(path, log_in(tmp_path))
+    values = {i["path"]: i["value"] for i in found["found"]}
+    assert values["facts.prior_employers"] == [job["employer"] for job in truth["experience"]]
+    assert values["facts.employment_history"][:2] == ["Senior Developer, Northwind Example Labs (2021 to 2024)",
+                                                      "Contract Engineer, Sample Robotics Co (2023 to 2024)"]
+    assert found["dropped"] == 1
