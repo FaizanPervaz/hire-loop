@@ -22,6 +22,7 @@ import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
+from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -45,6 +46,7 @@ _CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|h
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
+USE_AI = "Use AI when it saves me a question"  # the setting; the other one is to be asked
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -260,6 +262,15 @@ def one_number(text: str) -> str | None:
     return found[0] if len(found) == 1 and found[0].isdigit() else None
 
 
+def same_writing(meant: str, held: str) -> bool:
+    """Whether a box holds the same value written its own way: the same letters and digits in the same order,
+    and no two numbers run into one (marks may be added, not taken from between digits)."""
+    mine, theirs = (re.findall(r"[^\W_]+", text.casefold()) for text in (meant, held))
+    if "".join(mine) != "".join(theirs):
+        return False
+    return sum(word.isdigit() for word in theirs) >= sum(word.isdigit() for word in mine)
+
+
 # What stands where an employer is not named: many share it, so nothing may hang on it.
 _NOBODY = {"confidential", "anonymous", "company", "client", "our client", "employer", "undisclosed", "private",
            "stealth", "startup", "n a", "na", "tbd", "hiring"}
@@ -320,11 +331,12 @@ class Run:
     def __init__(self, page, url: str, snap, profile, profile_path: Path, log, no_ai: bool, person=None):
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
+        self.no_rules = False  # experiments only: the harmless wording rules off
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
         self.uploaded: set[str] = set()  # file boxes that already have the file
-        self.lent = False  # this application was lent answers ("|run" keys in the profile)
+        self.lent = False  # this application was lent answers ("|*run" keys in the profile)
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
@@ -512,7 +524,8 @@ class Run:
             if meanings.guard(field, entry.meaning) != meanings.UNKNOWN:
                 return entry.meaning, "cache", "question", entry.options
         proposals = meanings.propose(field, job.wording_name)
-        if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN:
+        if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN \
+                and (not self.no_rules or meanings.KINDS.get(proposals[0].meaning) in ("legal", "consent")):
             return proposals[0], "rule", None, {}
         if entry:  # this wording was sent before: whatever came of it, it is not sent again
             return meanings.UNKNOWN, "cache", "question", {}
@@ -539,8 +552,7 @@ class Run:
         if self.no_ai:
             raise Stop("failed", "ai needed: " + "; ".join(f.label for f in fields)[:300])
         guard = getattr(self.log, "private", None) or []
-        kept = [f for f in fields if not private.find(
-            "\n".join([f.label, f.help, *(o.label for o in f.options)]), guard)]
+        kept = [f for f in fields if not private.find(self.words_of(f), guard)]
         if len(kept) < len(fields):  # the others are still read; these are left to the person
             self.log.write("ai_refused", purpose="understand", questions=len(fields) - len(kept))
             read = iter(self.ask_ai(kept) if kept else [])
@@ -592,7 +604,7 @@ class Run:
         wording = normalise(field.label, job.company_name)
         kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
         # "run": lent for this application only, and read only when the app says it lent something.
-        return (self.lent and self.profile.agreed.get(f"{wording}|run")) or kept
+        return (self.lent and self.profile.agreed.get(f"{wording}|{profiles.LENT}")) or kept
 
     def names_a_company(self, text: str) -> bool:
         """Whether the text names an employer of the person or a company applied to before."""
@@ -613,7 +625,7 @@ class Run:
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
-        return (self.lent and self.profile.book_answer(field.key, "run")) or kept
+        return (self.lent and self.profile.book_answer(field.key, profiles.LENT)) or kept
 
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
@@ -680,9 +692,12 @@ class Run:
         return {normalise(label, ""): found[1].lower() if found else normalise(label, "")
                 for label, found in leading.items()}
 
-    def is_number_box(self, field) -> bool:
+    def is_number_box(self, field, keypad: bool = False) -> bool:
+        """Whether the box takes one figure only; with ``keypad`` also one that merely asks for the number keys."""
         try:
-            return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
+            box = self.controls.find(self.spec(field), self.frame)
+            return box.get_attribute("type") == "number" \
+                or keypad and box.get_attribute("inputmode") in ("numeric", "decimal")
         except Exception:
             return False
 
@@ -762,6 +777,13 @@ class Run:
             controls.set_value(spec, answer.text, frame)
             expected, method = answer.text, "set_value"
         ok, actual = self.read_back(field, answer, option, expected)
+        if not ok and method == "set_value" and isinstance(actual, str) and actual \
+                and not same_writing(expected, actual):
+            try:  # shortened, stripped or run together: a value nobody gave is not left in the box
+                controls.set_value(spec, "", frame)
+                method = "emptied"
+            except Exception:
+                pass
         return ok, method, expected, actual
 
     def read_back(self, field, answer, option, expected) -> tuple[bool, object]:
@@ -786,8 +808,11 @@ class Run:
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
             return str(expected).replace(" ", "").endswith(actual), actual
+        if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
+            return True, actual  # the site's own spelling of the same place ("CA, USA")
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
-        if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str):
+        if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
+                and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
             short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
             return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
         if isinstance(actual, list) and not isinstance(expected, list):
@@ -836,7 +861,7 @@ class Run:
                 if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
                     # A new file box is asked about even when optional: an empty one must not pass for the CV.
                     if meaning is None and (field.required or field.control == "file") and not self.no_ai \
-                            and not self.bought \
+                            and not self.bought and not self.booked(job, field) \
                             and self.harmless(field):
                         ask.append(index)
                     continue
@@ -852,30 +877,28 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
-            if ask:
-                self.bought = self.bought or self.site_known
-                asked = [fields[i] for i in ask]
-                for index, (meaning, options) in zip(ask, self.ask_compact(job, asked) if self.site_known
-                                                     else self.ask_ai(asked)):
-                    field = fields[index]
-                    known, method, level, _ = found[index]
-                    if meaning is None:
-                        continue
-                    if known is None:
-                        found[index] = (meaning, "ai", None, options)
-                        self.remember(job, field, meaning, options)
-                    elif known.meaning not in WORK_STATUS:
-                        # The AI was asked for the options only: the meaning keeps its source.
-                        found[index] = (known, method, level, options)
-                        self.remember(job, field, known, options)
+            # On a known site a new question waits: if the person is asked something anyway, it joins that list
+            # and costs nothing. A file box is read at once: an empty one must not pass for the CV.
+            later = []
+            if self.site_known and ask and not any(fields[i].control == "file" for i in ask) \
+                    and self.profile.facts.get("new_questions") != USE_AI:
+                later, ask = ask, []
+            self.read_asked(job, fields, ask, found)
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             if self.person and not self.country_asked and job.country is None and any(
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
             self.read_through = True  # the questions were read: the site may count as known
             self.keep_questions(job, fields, [meaning for meaning, *_ in found])
-            for field, (meaning, method, level, saved) in zip(fields, found):
-                self.one_field(job, field, meaning, method, level, saved)
+            for index, field in enumerate(fields):
+                if index not in later:
+                    self.one_field(job, field, *found[index])
+            if later:
+                if not (self.waiting or self.left):  # nobody would be asked: the one short call is worth it
+                    self.read_asked(job, fields, later, found)
+                for index in later:
+                    meaning, how, level, saved = found[index]
+                    self.one_field(job, fields[index], meaning or meanings.UNKNOWN, how or "skip", level, saved)
             self.page.wait_for_timeout(500)
             self.picture()
 
@@ -992,7 +1015,8 @@ class Run:
             facts += self.said_above(field)
         self.waiting.append(Question(field, why, may_save, facts))
         self.step("answer", field.key, "skip", ok=False, field=field,
-                  detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]})
+                  detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]}
+                  | ({"number": True} if field.control == "text" and self.is_number_box(field) else {}))
 
     def ask_country(self, job: Job) -> Job:
         """Ask once which country the job is in. Used for this run only, never saved."""
@@ -1062,9 +1086,11 @@ class Run:
         """The question as searched for the person's details.
 
         An option the form offers that the person once saved as an answer is the form's wording, not theirs.
+        So is a list too long to be sent: a list of countries holds "Jordan" and "Chad".
         """
         saved = {str(value).strip().casefold() for value in self.profile.answer_book.values()}
-        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved]
+        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved] \
+            if field.options_complete else []
         return " ".join([field.label, field.help, *offered])
 
     def carries_applicant(self, field) -> bool:
@@ -1409,6 +1435,26 @@ class Run:
         words = " ".join([field.label, field.help, *(o.label for o in field.options)])
         return field.control != "checkbox" and not SENSITIVE.search(decode(words))
 
+    def read_asked(self, job: Job, fields: list, ask: list, found: list) -> None:
+        """One call for the questions at these places in ``fields``; their readings go into ``found``."""
+        if not ask:
+            return
+        self.bought = self.bought or self.site_known
+        asked = [fields[i] for i in ask]
+        readings = self.ask_compact(job, asked) if self.site_known else self.ask_ai(asked)
+        for index, (meaning, options) in zip(ask, readings):
+            field = fields[index]
+            known, method, level, _ = found[index]
+            if meaning is None:
+                continue
+            if known is None or known == meanings.UNKNOWN and method == "skip":
+                found[index] = (meaning, "ai", None, options)
+                self.remember(job, field, meaning, options)
+            elif known.meaning not in WORK_STATUS:
+                # The AI was asked for the options only: the meaning keeps its source.
+                found[index] = (known, method, level, options)
+                self.remember(job, field, known, options)
+
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
 
@@ -1483,7 +1529,7 @@ class Run:
                     self.leave_open(field, meaning, "this box takes one number")
                 return
             answer = Answer(figure, figure)
-        elif meaning.meaning == "salary_expectation" and self.is_number_box(field):
+        elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
             figure = profiles.salary_number(self.profile.facts.get("salary_range"),
                                             self.profile.facts.get("salary_single"),
                                             f"{field.label} {field.help}", job.country)
@@ -1499,7 +1545,10 @@ class Run:
         except Exception as failure:  # one field must not hide the others
             ok, how, expected, actual = False, "set_value", None, None
             error = f"{type(failure).__name__}: {str(failure)[:300]}"
-        if not ok and self.person and field.required:
+        if how == "emptied":  # nothing wrong stands there: the question is simply open
+            if field.required:
+                self.leave_open(field, meaning, "this box does not take the answer as it is")
+        elif not ok and self.person and field.required:
             self.leave_open(field, meaning, "could not fill")
         else:
             self.readbacks.append(ok)
@@ -1562,7 +1611,7 @@ CLOSED = "you closed the window"
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
-        lent: bool = False) -> dict:
+        lent: bool = False, no_rules: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -1578,6 +1627,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
+        agent.no_rules = no_rules
         log.doing("opening the page")
         agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
         agent.lent = lent
@@ -1603,7 +1653,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
-        log.write("run_start", agent="learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+        # Another name keeps these runs out of every table of the product's own runs.
+        log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
@@ -1619,6 +1670,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent.picture()
         keys = agent.fill_page(job)
         if not keys:
+            agent.page.wait_for_timeout(2000)  # a bot check can draw itself after the empty page
+            agent.check_wall()
             raise Stop("failed", "no form fields found" if agent.controls.has_form()
                        else "no application form, and no plain Apply or Application control found")
     except Stop as stop:
@@ -1721,7 +1774,7 @@ def command(args) -> int:
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
-                  lent=bool(getattr(args, "lent", False)))
+                  lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

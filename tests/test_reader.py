@@ -10,9 +10,13 @@ from hireloop.reader import read_fields
 PAGE = (Path(__file__).parent / "fixtures" / "reader.html").read_text(encoding="utf-8")
 
 
+fields_page: list = []
+
+
 @pytest.fixture(scope="module")
 def fields():
     with open_page() as page:
+        fields_page.append(page)
         page.set_content(PAGE)
         page.wait_for_timeout(300)
         yield {f.label: f for f in read_fields(page, company="Acme")}
@@ -52,3 +56,23 @@ def test_help_is_the_description_without_the_error_and_page_is_set(fields):
     assert fields["About"].help == "Keep it short."
     assert fields["First Name*"].help == ""
     assert fields["About"].page == {"index": 0, "id": None}
+
+
+@pytest.fixture(scope="module")
+def blank(fields):  # the module's browser is already open: a second one cannot start beside it
+    yield fields_page[0]
+
+
+def test_a_page_with_no_body_for_a_moment_is_read_again(blank):
+    """Pinterest: the page was replacing itself, and "innerText of null" ended the run."""
+    blank.set_content('<form><label for="n">Full name*</label><input id="n" required></form>')
+    blank.evaluate("() => { const body = document.body; body.remove(); "
+                  "setTimeout(() => document.documentElement.append(body), 700); }")
+    assert [f.label for f in read_fields(blank, company="Acme")] == ["Full name*"]
+
+
+def test_a_frame_that_never_has_a_body_holds_nothing_and_ends_nothing(blank):
+    """Seen on one Greenhouse run in three: the retry met the same missing body."""
+    blank.set_content('<form><label for="n">Full name*</label><input id="n" required></form>')
+    blank.evaluate("() => document.body.remove()")
+    assert read_fields(blank, company="Acme") == []

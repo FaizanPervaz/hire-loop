@@ -249,7 +249,7 @@ function draw(job, card) {
       nothing: q.company_known ? "Used for this application only" : unsure,
       agreement: q.company_known ? "Saved for this exact wording at this company only: ticked there next time without asking. Read it on the job page first" : unsure }[q.keeps];
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
-      el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}` }));
+      el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}${q.hint ? " " + q.hint : ""}` }));
   });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
@@ -257,7 +257,7 @@ function draw(job, card) {
     el("p", {}, el("b", { textContent: job.now })),
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
-      : done && job.site === "known" ? el("p", { textContent: "Not finished: no saving counted." }) : null,
+      : done && job.first_unfinished ? el("p", { textContent: "The first application on this site was not finished, so no saving is counted." }) : null,
     job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
       el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
         el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
@@ -346,7 +346,16 @@ async function resultsScreen() {
     into.replaceChildren(table(["Question", "Understood", "Filled", "Worked"],
       rows.map(s => [s.question, s.understood_by, s.filled_by || "left open", s.worked === 1 ? "yes" : s.worked === 0 ? "no" : ""])));
   };
+  const side = (s, what) => !s ? "not yet" : what === "tokens" ? s.tokens.toLocaleString() : what === "cost" ? money(s.cost_usd)
+    : what === "time" ? Math.round(s.seconds) + " s" : what === "answers" ? String(s.answers)
+    : `${s.company || "?"}${s.state === "ready" ? ", filled" : ", not finished"}`;
+  const pair = p => el("section", {}, el("h2", { textContent: `${p.portal}: first and second application` }),
+    el("p", {}, el("b", { textContent: p.less_ai === null ? (p.second ? "No saving counted: one of the two is not finished." : "Apply to a second job on this site to see the saving.")
+      : p.less_ai >= 0 ? `${p.less_ai}% less AI the second time` : `${-p.less_ai}% more AI the second time` })),
+    table(["", "First", "Second"], [["Job", "who"], ["AI tokens", "tokens"], ["Cost", "cost"], ["Time", "time"], ["Questions you answered", "answers"]]
+      .map(([label, what]) => [label, side(p.first, what), side(p.second, what)])));
   main.append(el("h1", { textContent: "Results" }),
+    ...results.pairs.map(pair),
     el("section", {}, el("h2", { textContent: "Averages per run" }),
       table(["", "Runs", "Success", "Tokens", "Cost", "Time"],
         [four("This agent", results.agent), four("AI on every step", results.baseline)].filter(Boolean))),

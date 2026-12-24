@@ -81,8 +81,8 @@ def test_one_companys_answer_never_reaches_another(page, tmp_path, first, second
 def test_a_page_without_a_sure_name_has_no_key_and_takes_only_what_was_lent(page, tmp_path):
     _, held, key = apply(page, tmp_path, "https://a.test/apply/1", form(), book("a.test|apply") | book("apply"))
     assert key is None and held == ""
-    _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form(), book("run", "Because of this run"),
-                       once=[f"{QUESTION}|run"], lent=True)
+    _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form(), book("*run", "Because of this run"),
+                       once=[f"{QUESTION}|*run"], lent=True)
     assert held == "Because of this run"
 
 
@@ -213,8 +213,8 @@ def test_a_name_that_names_nobody_is_no_name(name):
 
 def test_what_was_typed_just_now_wins_over_the_saved_answer(page, tmp_path):
     _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form("Alpha Bank"),
-                       book("a.test|alpha bank", "Saved before") | book("run", "Typed just now"),
-                       once=[f"{QUESTION}|run"], lent=True)
+                       book("a.test|alpha bank", "Saved before") | book("*run", "Typed just now"),
+                       once=[f"{QUESTION}|*run"], lent=True)
     assert held == "Typed just now"
 
 
@@ -240,8 +240,8 @@ def test_the_standard_text_is_filled_only_when_it_names_no_company(page, monkeyp
 
 def test_a_left_over_lent_answer_is_ignored_unless_the_run_was_told(page, tmp_path):
     """arch K3: the app was killed, and "for this application only" reached the next company."""
-    _, held, _ = apply(page, tmp_path, "https://b.test/apply/1", form("Beta Corp"), book("run", "For Alpha only"),
-                       {"i accept the zorp terms|run": "2026-12-24"})
+    _, held, _ = apply(page, tmp_path, "https://b.test/apply/1", form("Beta Corp"), book("*run", "For Alpha only"),
+                       {"i accept the zorp terms|*run": "2026-12-24"})
     assert held == ""
 
 
@@ -251,3 +251,21 @@ def test_an_address_that_holds_more_than_the_posting_states_needs_the_title_too(
     assert posting.pick(listing, opened, "Careers") is None
     assert posting.pick(listing, opened, "Barista")["company"] == "Other Corp"
     assert posting.pick(listing, "https://a.test/careers?utm_source=x", "Careers")["company"] == "Other Corp"
+
+
+@pytest.mark.parametrize("meaning", ["preferred_name", "preferred_office", "preferred_coding_language"])
+def test_a_preferred_something_is_not_a_referral(meaning):
+    """"Preferred" holds the letters "referr": Preferred Name was left open on every page naming no company."""
+    profile = agent.profiles.load(ROOT / "profiles" / "test.json")
+    profile.facts[meaning] = "Python"
+    found = profile.answer(agent.Meaning(meaning), agent.job_of("https://boards.greenhouse.io/acme/jobs/1"),
+                           "Preferred", ())
+    assert getattr(found, "text", None) == "Python"
+
+
+@pytest.mark.parametrize("meaning", ["referred", "referred_name", "referred_office", "referral"])
+def test_a_referral_question_still_needs_a_sure_company(meaning):
+    profile = agent.profiles.load(ROOT / "profiles" / "test.json")
+    profile.facts[meaning] = "Sam"
+    found = profile.answer(agent.Meaning(meaning), agent.job_of("https://boards.greenhouse.io/acme/jobs/1"), "x", ())
+    assert type(found).__name__ == "MissingFact"

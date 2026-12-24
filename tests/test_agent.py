@@ -311,7 +311,7 @@ def test_a_required_unknown_question_the_answer_book_covers_is_bought_only_once(
     asked = counting(monkeypatch, "unknown", {})
     serve(page, with_extra('<label for="q7">Zorp preference</label><input id="q7" required>'))
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
-    data["answer_book"] = {"zorp preference|run": "Blue"}
+    data["answer_book"] = {"zorp preference|*run": "Blue"}
     profile = tmp_path / "profile.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     ends = [agent.run(page, url("acme"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
@@ -515,3 +515,54 @@ def test_a_second_companys_own_round_two_still_uses_what_the_system_taught(page,
         start = read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0][0]
         assert start["job"]["site_type"] == "jobs.acme.test"
         assert (end["outcome"], end["reason"]) == ("ready", None)
+
+
+NEW_ONE = '<label for="q13">Which blorp shift suits you?*</label><input id="q13" required>'
+NEW_LEGAL = '<label for="q14">Are you a blorp government official?*</label><input id="q14" required>'
+USE_AI = "Use AI when it saves me a question"
+
+
+def person_file(tmp_path, **facts):
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"] |= facts
+    path = tmp_path / "person.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def second_run(page, tmp_path, monkeypatch, extra, **facts):
+    """Learn the site, then meet new questions. Returns (the second end line, the questions sent for it)."""
+    asked = counting(monkeypatch, "unknown", {})
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
+    serve(page, with_extra(extra))
+    end = agent.run(page, url("globex"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                    profile_path=person_file(tmp_path, **facts))
+    return end, asked[1:]
+
+
+def test_when_the_person_is_asked_anyway_a_new_question_costs_no_call(page, monkeypatch, tmp_path):
+    end, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL)
+    assert sent == [] and "blorp shift" in end["reason"] and "government official" in end["reason"]
+
+
+def test_the_setting_uses_the_ai_to_save_a_question(page, monkeypatch, tmp_path):
+    end, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL, new_questions=USE_AI)
+    assert sent == [["Which blorp shift suits you?*"]] and end["outcome"] == "needs_person"
+
+
+def test_when_nobody_has_to_be_asked_the_one_short_call_is_made(page, monkeypatch, tmp_path):
+    _, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE)
+    assert sent == [["Which blorp shift suits you?*"]]
+
+
+def test_a_new_question_the_person_already_answered_is_not_bought(page, monkeypatch, tmp_path):
+    asked = counting(monkeypatch, "unknown", {})
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
+    serve(page, with_extra(NEW_ONE))
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["answer_book"] = {f"which blorp shift suits you|{agent.profiles.LENT}": "Early"}
+    path = tmp_path / "person.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    end = agent.run(page, url("globex"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs", profile_path=path,
+                    lent=True)
+    assert end["outcome"] == "ready" and len(asked) == 1 and page.locator("#q13").input_value() == "Early"

@@ -1,5 +1,6 @@
 """No detail of the applicant goes to the AI with a question (ini-51r.43, condition 5)."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -90,3 +91,30 @@ def test_a_form_that_offers_a_saved_answer_is_still_asked_and_learned():
 def test_the_name_as_an_option_and_long_text_in_a_label_are_still_held_back(field):
     run = agent_for(PERSON)
     assert run.carries_applicant(field) and not run.may_learn(field)
+
+
+COUNTRIES = ["Chad +235", "Georgia +995", "Jordan +962", "United States +1"] + [f"Zorpland {n} +{n}" for n in range(60)]
+
+
+def test_a_name_that_is_also_a_country_in_a_long_list_does_not_hold_the_question_back():
+    """Greenhouse's phone "Country" box held "Jordan +962": the list was taken to name the person."""
+    person = SimpleNamespace(facts={"first_name": "Jordan", "last_name": "Sample"}, answer_book={})
+    listed = question(*COUNTRIES, label="Country*")
+    listed = replace(listed, options_complete=False)  # over 50 options: never sent to the AI
+    run = agent_for(person)
+    assert not run.carries_applicant(listed) and run.may_learn(listed)
+
+
+def test_a_short_list_that_is_sent_is_still_searched():
+    person = SimpleNamespace(facts={"first_name": "Jordan", "last_name": "Sample"}, answer_book={})
+    assert agent_for(person).carries_applicant(question("Jordan Sample", "Someone else"))
+
+
+def test_the_full_call_searches_only_what_it_sends(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(agent.ai, "ask", lambda **kwargs: sent.append(kwargs["prompt"]) or {"answers": []})
+    run = agent_for(SimpleNamespace(facts={"first_name": "Jordan", "last_name": "Sample"}, answer_book={}))
+    run.no_ai, run.person, run.log = False, None, RunLog(tmp_path, site="greenhouse", company="acme")
+    run.log.private = private.values(run.profile)
+    run.ask_ai([replace(question(*COUNTRIES, label="Country*"), options_complete=False)])
+    assert len(sent) == 1 and "Country*" in sent[0] and "Jordan" not in sent[0]

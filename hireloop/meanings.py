@@ -87,7 +87,10 @@ _CONSENT_REFUSED = re.compile(
     r"arbitrat|\bwaiv|background|credit (?:check|report)|non[- ]?compet|non[- ]?disclos|\bnda\b|marketing|promotion"
     r"|\bmessag|\btexts?\b|\bsms\b|whatsapp|\bshar(?:e|ed|ing)\b|partners?\b|third[- ]part|talent (?:community|pool|network)"
     r"|future (?:job |career )?(?:opening|opportunit|role|position|job)|\bai\b|artificial intelligence|\brecord"
-    r"|\bdrug|criminal|reference check|in touch|\bcontacted\b", re.I)
+    r"|\bdrug|criminal|reference check|in touch|\bcontacted\b"
+    # a special kind of data: the person's own decision, never a plain privacy notice
+    r"|demographic|self.?identif|equal (?:employment )?opportunit|diversity|sensitive|special categor|health|medical"
+    r"|disabilit|veteran|\bgender\b|\brace\b|racial|ethnic|sexual|biometric|religio", re.I)
 
 REQUIRED = {
     "privacy_ack": (r"privacy|personal (?:data|information)|(?:collect|process)\w*\b.*\bdata",),
@@ -356,12 +359,19 @@ _RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:curr
                       r" (?:the )?xx([a-z][a-z])")
 
 
+# A bracket that only names the unit of the answer. It is put aside for matching; the label keeps it.
+_UNIT = (r"(?:usd|eur|gbp|inr|pkr|cad|aud|chf|sgd|[$€£₹]|gross|net|annual(?:ly)?|yearly|monthly|hourly|per|a|in|/"
+         r"|year|annum|month|hour)")
+_UNIT_BRACKET = re.compile(rf"\(\s*{_UNIT}(?:[\s,/]*{_UNIT})*\s*\)", re.I)
+
+
 def _rule_text(label: str, company: str) -> str:
     text = decode(label).replace("’", "'")
     text = re.sub(r"\((?:hyper)?link\)|\(opens in (?:a )?new (?:tab|window)\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
     text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+(?:etc\.?)?\)", " ", text, flags=re.I)
+    text = _UNIT_BRACKET.sub(" ", text)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
         text = re.sub(pattern, f" xx{code.lower()} ", text)
@@ -548,6 +558,11 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     # "If located in the US, where do you live?" asks for where the applicant lives, whichever country that is.
     if proposed.meaning == "current_location" and proposed.country is None \
             and re.match(r"\s*if (?:you are )?(?:currently )?(?:located|based|residing) in\b", text, re.I):
+        countries = set()
+    # "Which U.S. state or Canadian province do you reside in?": the countries say what the list holds.
+    # The profile answers only when the person lives in one of them.
+    if proposed.meaning == "state" and proposed.country is None \
+            and re.search(r"\b(?:reside|residing|live|living|located|based)\b", text, re.I):
         countries = set()
     if len(countries) > 1 or (countries and proposed.country not in countries):
         return UNKNOWN

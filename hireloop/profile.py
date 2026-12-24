@@ -3,9 +3,10 @@
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from hireloop import meanings
 from hireloop import skills as skill_list
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
@@ -71,7 +72,7 @@ class Profile:
         if name in ("skill_experience", "skill_years"):
             return self._skill(meaning, label, options)
         if name == "how_heard":
-            return self._first_offered(self.facts.get(name), options, ("other",))
+            return self._first_offered(_named_in_brackets(self.facts.get(name), options), options, ("other",))
         if name == "pronouns":
             return self._first_offered(self.facts.get(name), options, ())
         if name == "willing_to_relocate" and meaning.country is not None and meaning.country not in self.work_status:
@@ -99,6 +100,11 @@ class Profile:
                     or meaning.polarity not in ("positive", "negative"):
                 return MissingFact(f"citizenship of {meaning.country}")
             return _yes_no(meaning.country in held, meaning.polarity)
+        if name == "state":
+            named = meanings.named_countries(label) | ({meaning.country} - {None, "JOB", "SELECTED"})
+            if named and self.facts.get("country_of_residence") not in named:
+                return MissingFact("state: the question is about a country the person does not live in")
+            meaning = replace(meaning, country=None)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
         if name in _EMPLOYER_LISTS and _EMPLOYER_LISTS[name] in self.facts:
@@ -219,8 +225,21 @@ _COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "int
 _LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
 
 
+def _named_in_brackets(wanted, options: tuple) -> list:
+    """`wanted`, each value followed by the one option that lists it: "Social Media (LinkedIn, Facebook etc)"."""
+    values = [wanted] if isinstance(wanted, str) else list(wanted or [])
+    listed = {label: {normalise(item, "") for inside in re.findall(r"\(([^)]*)\)", label)
+                      for item in re.split(r"[,/;]", inside)} for label in options}
+    found = []
+    for value in values:
+        holding = [label for label, items in listed.items() if normalise(value, "") in items]
+        found += [value, *holding] if len(holding) == 1 else [value]
+    return found
+
+
 def _about_one_company(name: str) -> bool:
-    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" or "referr" in name
+    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" \
+        or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
 
 def _company_words(name: str) -> str:
@@ -250,6 +269,10 @@ _USED_IN = {"USD": {"US"}, "GBP": {"GB"}, "INR": {"IN"}, "CAD": {"CA"}, "AUD": {
             "EUR": {"DE", "FR", "NL", "ES", "IT", "IE", "AT", "BE", "FI", "PT", "GR"}}
 _PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\.?)(?!\w)",
             "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b"}
+
+
+# Marks an answer lent to one application. A company name is normalised and can never hold "*".
+LENT = "*run"
 
 
 def salary_number(salary, choice, question: str, job_country: str | None) -> str | None:

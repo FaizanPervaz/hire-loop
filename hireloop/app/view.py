@@ -136,9 +136,10 @@ def summary(lines: list[dict]) -> dict:
                 out["now"] = "Could not finish: " + plain_failure(reason)
     for number, ((key, _), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
+        hint = "Type one number, with no currency sign." if detail.get("number") else ""
         why = detail.get("why") or "no answer"
         out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
-                            "options": detail.get("options", []), "why": plain_why(why), "keeps": where,
+                            "options": detail.get("options", []), "why": plain_why(why), "keeps": where, "hint": hint,
                             "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
     if out["state"] == "open" and not out["open"]:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])

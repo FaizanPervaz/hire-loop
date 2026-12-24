@@ -108,3 +108,22 @@ def test_an_answer_under_the_old_company_word_is_never_typed(tmp_path, monkeypat
                         runs_dir=tmp_path / "r", profile_path=person)
         assert page.locator("#s").input_value() == ""
     assert end["outcome"] != "ready"
+
+
+def test_a_range_is_never_run_together_in_a_box_that_takes_digits(tmp_path, monkeypatch):
+    """A text box with inputmode="numeric", as seen on a public form: "150000-180000" became 15000018000."""
+    monkeypatch.setattr(agent.ai, "ask", lambda **kw: {"answers": [
+        {"n": q["n"], "meaning": {"meaning": "salary_expectation"}, "options": {}}
+        for q in json.loads(kw["prompt"])["questions"]]})
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"] |= {"salary_expectation": YEARLY}
+    person = tmp_path / "profile.json"
+    person.write_text(json.dumps(data), encoding="utf-8")
+    form = ('<form><label for="s">Expected salary*</label><input id="s" type="text" inputmode="numeric" maxlength="12"'
+            ' required oninput="this.value = this.value.replace(/\\D/g, \'\')"><button>Submit application</button></form>')
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
+        end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
+                        runs_dir=tmp_path / "r", profile_path=person)
+        assert page.locator("#s").input_value() == ""
+    assert end["outcome"] == "needs_person"
