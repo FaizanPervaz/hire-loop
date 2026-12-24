@@ -113,3 +113,54 @@ def test_opening_the_screen_again_while_an_answer_is_on_the_way_leaves_one_live_
         page.wait_for_timeout(500)
         assert page.locator(".card").count() == 1
         ends_and_is_seen(page, running)
+
+
+GONE = "The app is not answering. Is its start window still open? This page goes on by itself when it is back."
+
+
+def test_when_the_app_is_gone_the_page_says_so_asks_seldom_and_goes_on_when_it_is_back(app, running):
+    asked, away = [], [True]
+
+    def lose(route):
+        asked.append(1)
+        return route.abort() if away[0] else route.fallback()
+
+    with open_page() as page:
+        working(page, app)
+        page.route("**/api/jobs", lose)
+        page.get_by_text(GONE).wait_for(timeout=15000)
+        before = len(asked)
+        page.wait_for_timeout(9000)
+        assert len(asked) - before <= 2, "asked every 5 seconds, not every second"
+        away[0], running.done = False, True
+        page.locator(".card").get_by_text(ENDED).wait_for(timeout=20000)
+        assert page.locator("#message").inner_text() == ""
+
+
+def test_the_first_answer_takes_away_that_message_and_no_other(app, running):
+    lost = []
+
+    def lose_three(route):
+        if len(lost) < 3:
+            lost.append(1)
+            return route.abort()
+        return route.fallback()
+
+    with open_page() as page:
+        working(page, app)
+        page.route("**/api/jobs", lose_three)
+        page.get_by_text(GONE).wait_for(timeout=15000)
+        page.get_by_role("button", name="Fill these applications").click()  # no link: its own message
+        page.get_by_text("Paste at least one job link.").wait_for()
+        page.wait_for_timeout(7000)
+        assert page.locator("#message").inner_text() == "Paste at least one job link."
+
+
+def test_an_answer_with_an_error_is_not_an_app_that_is_gone(app, running):
+    with open_page() as page:
+        working(page, app)
+        page.route("**/api/jobs", lambda route: route.fulfill(
+            status=403, content_type="application/json", body='{"error": "Open the app again."}'))
+        page.get_by_text("Open the app again.").wait_for()
+        page.wait_for_timeout(5000)
+        assert page.locator("#message").inner_text() == "Open the app again."
