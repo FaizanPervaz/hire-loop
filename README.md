@@ -49,6 +49,12 @@ All numbers, with their evidence, are in `docs/report.md`. Until the counted run
 - **SmartRecruiters:** it restricted our network after too much testing, so it is not tested to the end.
 - **Completed does not mean correct.** In trials one question was answered wrongly on every Lever form. The cause is fixed; look at the picture of the filled form before you apply.
 
+## Known limits of `run --assist` (the browser window in the terminal run)
+
+- After a second window, a box the agent filled in between may be called "answered by you". The value is right, only the word is not.
+- On later pages every value the site chose by itself is named for you to check, also harmless ones. The run is then not "ready".
+- What the browser fills in by itself would count as yours. Every run starts with an empty browser profile, so there is normally nothing to fill in.
+
 ## Where things are
 
 - Test and experiment run logs: `runs/` (one `.jsonl` per run, never edited). The app's own run logs: `%LOCALAPPDATA%\hireloop\runs`.
