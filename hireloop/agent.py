@@ -2411,7 +2411,8 @@ class Run:
             answer = Answer(figure, figure)
         elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
             asked = " ".join([field.label, field.help, *(o.label for o in field.options)])
-            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country)
+            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country,
+                                  page=self.job_text)
             if found is None:  # currency, period or the person's choice is not certain
                 if field.required:
                     self.leave_open(field, meaning, salary.missing(self.profile.facts, asked, job.country))
@@ -2420,9 +2421,16 @@ class Run:
             if found[1]:
                 self.because[field.key] = found[1]
         elif meaning.meaning == "salary_expectation" and how == "profile" and not field.options:
-            line = salary.line_for(self.profile.facts, f"{field.label} {field.help}", job.country, figure=False)
-            if line:  # a text box says the currency and the period itself
-                answer = Answer(salary.said(line), salary.said(line))
+            asked = f"{field.label} {field.help}"
+            text = salary.text_for(self.profile.facts, asked, job.country, page=self.job_text)
+            room = self.room_in(field) if text else None
+            if text and not (room and len(text) > room):  # never cut: a cut amount says something else
+                answer = Answer(text, text)
+            elif any(isinstance(self.profile.facts.get(name), dict) for name in salary.LINES):
+                if field.required:
+                    self.leave_open(field, meaning, "your salary does not fit into this box without being cut" if text
+                                    else salary.missing(self.profile.facts, asked, job.country))
+                return
         started = time.monotonic()
         if self.kept_after_window(field, meaning):
             return
