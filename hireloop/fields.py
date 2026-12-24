@@ -105,6 +105,7 @@ ENTRIES = (
     _legal("noncompete", "Bound by a non-compete or another agreement"),
     # Facts about one employer are lists, never one yes or no: "no" needs the person to say the list is complete.
     _cv("Work", "prior_employers", "Companies you have worked for", "list", ("prior_employment",)),
+    _cv("Work", "employment_history", "Your jobs, with title and dates", "list", ()),
     _fact("Work", "prior_employers_complete", "That list is complete", "yes_no", ()),
     _fact("Work", "interviewed_companies", "Companies you have interviewed with", "list", ("prior_interview",)),
     _fact("Work", "interviewed_companies_complete", "That list is complete", "yes_no", ()),
