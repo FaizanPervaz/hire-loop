@@ -38,6 +38,23 @@ def keeps(label: str, key: str, understood: tuple | None, options: list | None =
     return "nothing", None
 
 
+# What a failure of the browser or the site means, said without its own words.
+_FAILURES = (
+    (r"ERR_NAME_NOT_RESOLVED|ERR_ADDRESS|ERR_CONNECTION|ERR_INTERNET|invalid URL",
+     "this address could not be opened. Check the link."),
+    (r"ERR_CERT|ERR_SSL", "the site's secure connection failed, so nothing was filled."),
+    (r"Timeout", "the page did not answer in time. Try again later."),
+    (r"^no form|no form fields", "there is no application form at this link."),
+    (r"^checks failed", "something on the form could not be filled. Check the picture."),
+    (r"^ai not available", "the AI could not be reached. Try again later."),
+    (r"Error:|Exception", "something went wrong on this page."),
+)
+
+
+def plain_failure(reason: str) -> str:
+    return next((said for pattern, said in _FAILURES if re.search(pattern, reason)), reason[:200])
+
+
 def summary(lines: list[dict]) -> dict:
     """What the screen shows of one run: what it does now, the events, what was filled and what is open."""
     out = {"company": None, "site": None, "host": None, "now": "Opening the page", "state": "working",
@@ -86,7 +103,7 @@ def summary(lines: list[dict]) -> dict:
             event(line, "done", {"ready": "Filled and ready for you to check",
                                  "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
             if out["state"] == "could_not":
-                out["now"] = "Could not finish: " + reason[:200]
+                out["now"] = "Could not finish: " + plain_failure(reason)
     for number, ((key, _), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
         why = detail.get("why") or "no answer"

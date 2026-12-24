@@ -347,3 +347,43 @@ def test_bonus_if_is_not_about_pay():
         assert not wording_may_be_saved(place, ""), place
     for pay in ("What bonus do you expect?", "Is a signing bonus required?", "Current salary and bonus"):
         assert not wording_may_be_saved(pay, ""), pay
+
+
+@pytest.mark.parametrize("path, given, stored", [
+    ("facts.country_of_residence", "United States", "US"), ("facts.country_of_residence", "pk", "PK"),
+    ("facts.country_of_residence", "Narnia", None), ("facts.citizenship", ["US", "Pakistan"], ["US", "PK"]),
+    ("facts.citizenship", ["XX"], None), ("facts.email", "a@example.com", "a@example.com"),
+    ("facts.email", "not an address", None), ("facts.phone", "+1 415 555 0132", "+1 415 555 0132"),
+    ("facts.phone", "call me", None), ("facts.website", "example.com/me", "example.com/me"),
+    ("facts.linkedin", "my linkedin", None), ("facts.github", "javascript:alert(1)", None),
+    ("facts.graduation_year", 2021, "2021"), ("facts.graduation_year", 12, None),
+])
+def test_a_fixed_field_takes_only_a_value_of_its_kind(path, given, stored):
+    empty = home.new_profile(True)
+    if stored is None:
+        with pytest.raises(home.Refused):
+            home.apply(empty, {path: given})
+    else:
+        assert home.values(home.apply(empty, {path: given}))[path] == stored
+
+
+@pytest.mark.parametrize("reason, said", [
+    ("Error: Page.goto: net::ERR_NAME_NOT_RESOLVED at https://x", "this address could not be opened"),
+    ("TimeoutError: Page.goto: Timeout 45000ms exceeded.", "did not answer in time"),
+    ("no form fields found", "no application form"),
+    ("KeyError: 'x'", "something went wrong"),
+])
+def test_a_failure_is_said_without_the_browsers_words(reason, said):
+    from hireloop.app import view
+
+    shown = view.summary([{"event": "run_end", "outcome": "failed", "reason": reason}])
+    assert said in shown["now"] and "Page.goto" not in shown["now"] and "Error" not in shown["now"]
+
+
+def test_the_same_link_is_not_run_twice_by_accident(app, monkeypatch):
+    app.put_profile({"facts.city": "Austin"})
+    monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
+    app.jobs.start = lambda link: None
+    first = app.add_jobs(["https://jobs.example.test/1", "https://jobs.example.test/1"])["jobs"]
+    second = app.add_jobs(["https://jobs.example.test/1"])["jobs"]
+    assert len(first) == 1 and second[0]["id"] is None and len(app.jobs.items) == 1
