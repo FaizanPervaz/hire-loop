@@ -152,6 +152,9 @@ class Jobs:
         job["state"], job["started"] = "working", time.monotonic()
         hosts = job.get("hosts") or ()
         self._forget_stale(job)
+        # What this run's picks are picked for is what the profile says now, not when the person answers.
+        profile = home.load_profile(self.folder)
+        job["picked_for"] = home.basis(profile, home.PICK) if profile else None
         lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
         self._lend(job.get("once"), True)
         try:  # what was lent is taken back however the run ends, or fails to start
