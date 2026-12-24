@@ -160,16 +160,13 @@ def saving(job2: dict, before: dict, name: str) -> dict:
 
 
 def kind_of(jobs: list, listed: str | None) -> str | None:
-    """S1 for two jobs at one company, S2 for two companies; None when the logs do not say.
+    """S1 for two jobs at one company, S2 for two companies; None when nobody says.
 
-    A stated name decides, else the company the address names. ``listed`` is the sealed list's word.
+    The names the postings state decide; without them ``listed``, the sealed list's word, decides alone. A piece of
+    an address is never taken for a company: many companies share /jobs/.
     """
-    found = None
-    for field in ("company_name", "company"):
-        first, second = (job.get(field) for job in jobs)
-        if first and second:
-            found = "S1" if normalise(str(first), "") == normalise(str(second), "") else "S2"
-            break
+    names = [normalise(str(job.get("company_name") or ""), "") for job in jobs]
+    found = ("S1" if names[0] == names[1] else "S2") if all(names) else None
     if listed and found and listed != found:
         raise Refused(f"the list says {listed}, the logs say {found}")
     return listed or found
