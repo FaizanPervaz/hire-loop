@@ -1391,17 +1391,77 @@ class Run:
         if on_page:  # only after the terminal replies, so the two never type at the same time
             print("Nothing can be sent while you work in the browser: a search box that needs to send will "
                   "not work.", file=sys.stderr)
+            stood = self.hand_over(on_page)
             self.person.wait_in_browser(on_page)
             self.check_wall()
-            for question in on_page:  # what the person did is not judged by what the agent filled
-                self.filled.pop((question.field.key, question.field.occurrence), None)
-                if self.holds_something(question.field):
-                    self.step("answer", question.field.key, "person", field=question.field)
-                else:
-                    self.leave_unanswered(question)
+            self.take_back(on_page, stood)
         self.log.write("human_help", reason=f"asked {len(batch)} questions",
                        waited_ms=int((time.monotonic() - started) * 1000))
         self.page.wait_for_timeout(500)
+
+    def boxes_of(self, field) -> list[list[dict]]:
+        if field.control in ("radio", "checkbox_group"):
+            return [[{"by": "id", "value": o.dom_id}] for o in field.options if o.dom_id]
+        return [self.spec(field)]
+
+    def hand_over(self, on_page: list) -> dict:
+        """Before the person gets the window: watch every box left open, and remember what stands in it."""
+        places = {(q.field.key, q.field.occurrence): q.field for q in on_page}
+        places.update({place: field for place, (field, _) in self.untouched.items()})
+        stood = {}
+        for place, field in places.items():
+            try:
+                for box in self.boxes_of(field):
+                    self.controls.watch(box, self.frame)
+            except Exception:
+                pass  # a box that cannot be watched is judged by whether it changed
+            stood[place] = (field, self.shown_in(field))
+        return stood
+
+    def who_filled(self, field, before: str) -> str:
+        """Whose is what stands in this box after the window: "person", "site", or "unsure".
+
+        A hand on the box makes it the person's. Without one it is the site's, except where a hand cannot
+        be seen: a list the page draws and writes itself, a locked box filled by a picker, a box the page
+        replaced. There the person may have done it, so it stays and they are asked to look.
+        """
+        if not self.holds_something(field):
+            return "site"
+        if field.control == "file":  # a site cannot pick a file from this disk, and files are never swept
+            return "person"
+        changed = self.shown_in(field) != before
+        try:
+            marks = [self.controls.touched(box, self.frame) for box in self.boxes_of(field)]
+            if any(seen for seen, _, _ in marks):
+                return "person"
+            drawn = field.control in ("combobox", "multiselect", "typeahead", "unsupported") \
+                or field.control not in ("radio", "checkbox_group", "file") \
+                and self.controls.locked(field.control, self.spec(field), self.frame)
+            hidden = any(lost for _, _, lost in marks) or drawn and any(acted for _, acted, _ in marks)
+        except Exception:
+            hidden = True
+        return "unsure" if hidden and changed else "site"
+
+    def take_back(self, on_page: list, stood: dict) -> None:
+        """After the window: what the person did is theirs and is never swept, asked for or not."""
+        asked = {(q.field.key, q.field.occurrence): q for q in on_page}
+        for place, (field, before) in stood.items():
+            question = asked.get(place)
+            if question:  # not judged by what the agent filled
+                self.filled.pop(place, None)
+            whose = self.who_filled(field, before)
+            if whose == "site":  # as before: taken out at the last look, or left open and named
+                if question:
+                    self.leave_unanswered(question)
+                continue
+            self.untouched.pop(place, None)
+            self.left = [q for q in self.left if (q.field.key, q.field.occurrence) != place]
+            if whose == "person":
+                self.step("answer", field.key, "person", field=field)
+            else:
+                why = "I cannot tell whether you or the site chose this: please check it"
+                self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
+                self.left.append(Question(field, why, False, ()))
 
     def search_matches(self, question: Question, typed: str) -> list[str]:
         """What the search box offers for the words the person typed."""
