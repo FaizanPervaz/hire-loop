@@ -318,11 +318,17 @@ def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> s
 
 
 # Words by which a question speaks of the company whose form it is, without naming it.
-# "here" and "us" mean this company only right after the work verb: "describe your role here" proves nothing.
+# A question means this company only when it (or "us", "our company", "here") is what the work verb points at.
+# Named anywhere else it proves nothing: "worked for Beta, an Acme company?". In doubt the person is asked.
+# The words after it are listed because "Acme Health" is not Acme.
+_ITSELF = (r"(?:\{company\}|us\b|(?:this|our|the) (?:company|organi[sz]ation|firm)\b)"
+           r"(?=$|[^\w ]| (?:before|previously|in|or|and|as|either|company)\b)")
 _THIS_COMPANY = re.compile(
-    r"\{company\}|\b(?:this|our|the) (?:company|organi[sz]ation|firm)\b"
-    r"|\b(?:work|works|worked|working|employed|employment|applied|interviewed|interned)"
-    r"(?: before| previously)? (?:here\b|(?:for|at|by|with) us\b)")
+    r"\b(?:work|works|worked|working|employed|employment|interned|applied|interviewed|use|used|using)"
+    r"(?: before| previously)?(?: here\b| (?:(?:for|at|by|with|to) )?" + _ITSELF + ")"
+    r"|\{company\} employee\b|\bemployee (?:of|at) " + _ITSELF +
+    r"|\breferred (?:to us )?by (?:(?:a|an) )?(?:(?:current|former) )?(?:(?:employee|someone|somebody|anyone) "
+    r"(?:at|from|of) )?" + _ITSELF)
 # A referrer who is described and not named: "by a current employee".
 _SOMEONE = re.compile(r"\bby (?:(?:a|an) )?(?:(?:current|former) )?(?:employee|someone|anyone|somebody)\b", re.I)
 

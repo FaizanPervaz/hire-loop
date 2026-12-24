@@ -263,8 +263,9 @@ def kept_under(table: dict, what: str, key: str):
     if found is not None or not bar:
         return found
     start = f"{what}|{host}|"
-    return next((value for saved, value in table.items()
-                 if saved.startswith(start) and company_words(saved[len(start):]) == name), None)
+    old = [value for saved, value in table.items()
+           if saved.startswith(start) and company_words(saved[len(start):]) == name]
+    return old[0] if len(old) == 1 else None  # "acme inc" and "acme gmbh": which one is unknown, so ask
 
 
 def about_one_company(name: str) -> bool:

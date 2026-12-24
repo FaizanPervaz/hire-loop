@@ -188,3 +188,21 @@ def test_answers_saved_under_the_name_with_its_legal_form_are_still_found():
     old = {"q|a.test|acme inc": "kept"}
     assert kept_under(old, "q", "a.test|acme") == "kept"
     assert kept_under(old, "q", "b.test|acme") is None and kept_under(old, "q", "a.test|acme health") is None
+
+
+@pytest.mark.parametrize("question,open_", [
+    ("Have you ever worked for Beta Health? If so, what was your position at the company?", True),
+    ("Have you ever worked for Beta Health, a subsidiary of our company?", True),
+    ("Have you ever worked for Beta Health, an Acme company?", True),
+    ("Have you ever worked for Acme Health?", True),
+    ("Have you ever worked for Acme?", False), ("Have you been employed by this company?", False),
+    ("Have you worked here before?", False), ("Are you a former Acme employee?", False),
+])
+def test_this_company_counts_only_as_what_the_work_verb_points_at(question, open_):
+    meaning = agent.Meaning("prior_employment", polarity="positive")
+    assert agent.Run.names_another_company(meaning, question, "Acme") is open_
+
+
+def test_two_old_keys_for_one_name_answer_nothing():
+    from hireloop.profile import kept_under
+    assert kept_under({"q|a.test|acme inc": "one", "q|a.test|acme gmbh": "two"}, "q", "a.test|acme") is None
