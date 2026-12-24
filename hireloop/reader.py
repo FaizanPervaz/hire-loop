@@ -164,14 +164,16 @@ _SCAN = r"""() => {
   };
   const taken = new Set();
   for (const e of document.querySelectorAll(OPENS)) {
-    if (!shown(e) || near(e, 'input:not([type=hidden]):not([type=file]), textarea, select')) continue;
+    // A screen-reader proxy input beside the button is not a box anyone types in.
+    const box = near(e, 'input:not([type=hidden]):not([type=file]), textarea, select');
+    if (!shown(e) || (box && visible(box))) continue;
     const named = (e.getAttribute('aria-labelledby') || '').split(' ').filter(i => i && i !== e.id).join(' ');
     const tag = (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) || near(e, 'label, legend');
     const label = clean(textOf(named) || (tag || {}).textContent);
     if (!label) continue;  // a menu or an accordion, not a question
     if (tag) taken.add(tag);
     if (!e.id) e.id = 'hireloop-list-' + out.length;
-    if (!('hireloopBlank' in e.dataset)) e.dataset.hireloopBlank = clean(e.innerText);  // before anything is filled
+    if (!('hireloopBlank' in e.dataset)) e.dataset.hireloopBlank = e.innerText;  // before anything is filled
     out.push({label, control: 'combobox', placed: true, required: e.getAttribute('aria-required') === 'true'
             || ENDS.test(label) || marked(ownBlock([e])), options: [], section: '', help: '', id: e.id, name: '',
         accept: null, max: null});

@@ -32,8 +32,10 @@ _DESCRIBE = """el => {
 _READ_COMBOBOX = """e => {
   const box = e.closest('.select__control');
   if (!box && 'hireloopBlank' in e.dataset) {  // a button that opens a list: what it says now, unless unchanged
-    const now = e.innerText.split('\\n').join(' ').trim();
-    return now === e.dataset.hireloopBlank ? '' : now;
+    // The lines it showed empty ("Select an option") stay beside a choice on some pages: they are not part of it.
+    const lines = text => text.split('\\n').map(l => l.trim()).filter(Boolean);
+    const blank = new Set(lines(e.dataset.hireloopBlank));
+    return lines(e.innerText).filter(l => !blank.has(l)).join(' ');
   }
   if (!box) return e.value;
   const many = [...box.querySelectorAll('.select__multi-value__label')].map(n => n.innerText.trim());
@@ -67,6 +69,9 @@ _MARK_NEW = """box => {
   fresh.forEach(e => e.setAttribute('data-hireloop-offered', ''));
   return fresh.length;
 }"""
+
+
+_MENU_ITEMS = "[role^=menuitem]:visible, [role=treeitem]:visible"
 
 
 class SubmitRefused(Exception):
@@ -271,8 +276,9 @@ class Controls:
         began is the one thing they share.
         """
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        if listbox:
-            return scope.locator(f'[id="{listbox}"]').get_by_role("option")
+        if listbox:  # a list, or a menu: its choices go by several names
+            within = scope.locator(f'[id="{listbox}"]')
+            return within.get_by_role("option").or_(within.locator(_MENU_ITEMS))
         if box.evaluate(_MARK_NEW):
             return scope.locator("[data-hireloop-offered]")
         return scope.get_by_role("option")
@@ -289,9 +295,7 @@ class Controls:
         for tick in range(int(max(self.timeout_ms, 4000) / 100)):  # a slow list is waited for, not read as empty
             self.page.wait_for_timeout(100)
             listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-            if listbox:
-                labels = self.scope(frame).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
-            elif button:  # no list is named: what opened is what there is
+            if listbox or button:  # a named list, or for a button whatever opened
                 labels = self._offered(box, self.scope(frame)).all_inner_texts()
             if labels:
                 break
