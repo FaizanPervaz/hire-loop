@@ -181,6 +181,25 @@ function q_link(job) {
   return /^https?:/.test(job.link) ? el("p", {}, el("a", { href: job.link, target: "_blank", rel: "noreferrer noopener", textContent: "Open the job page" })) : null;
 }
 
+// Pictures and text only: nothing here can send anything to the job site.
+async function filledForm(run, into) {
+  const data = await api("GET", `runs/${run}/pages`);
+  const warning = () => el("div", {},
+    el("p", {}, el("b", { textContent: "This is a picture. Nothing was submitted. To apply, go to the job site and enter your answers there." })),
+    /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
+  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value }),
+    el("td", {}, el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
+  const pages = [];
+  for (let n = 1; n <= data.pages.length; n++) {
+    if (!data.pages[n - 1]) { pages.push(el("div", {}, warning(), el("p", { textContent: `No picture of page ${n}` }))); continue; }
+    const img = el("img", { alt: `Page ${n} as filled` });
+    const reply = await fetch(`/api/runs/${run}/pages/${n}`, { headers: { "X-Token": token } });
+    if (reply.ok) img.src = URL.createObjectURL(await reply.blob());
+    pages.push(el("div", {}, el("h2", { textContent: `Page ${n}` }), warning(), img));
+  }
+  into.replaceChildren(warning(), el("h2", { textContent: "What was filled in" }), values, ...pages);
+}
+
 function draw(job, card) {
   const done = !["waiting", "working"].includes(job.state);
   const stamp = JSON.stringify([job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
@@ -223,6 +242,8 @@ function draw(job, card) {
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
     done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
+    done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
+    card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
       : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) })];
   card.body.replaceChildren(...parts.filter(Boolean));
@@ -249,7 +270,7 @@ async function applyScreen() {
     for (const job of await api("GET", "jobs")) {
       let card = cards.get(job.id);
       if (!card) {
-        card = { body: el("div"), img: el("img", { alt: "The page as it is now", hidden: true }), shown: "" };
+        card = { body: el("div"), img: el("img", { alt: "The page as it is now", hidden: true }), shown: "", form: el("div", { class: "filled-form" }) };
         list.prepend(el("div", { class: "card job" }, card.body, card.img));
         cards.set(job.id, card);
       }

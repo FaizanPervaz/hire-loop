@@ -781,6 +781,16 @@ class Run:
         if not self.real_person and hosts != {"127.0.0.1"}:
             raise Stop("failed", f"several pages: tested up to page {self.page_number + 1}")
 
+    def picture_page(self) -> None:
+        """The whole page as filled, before it is left; the app shows these and never a live form."""
+        if self.helped:  # it would hold what the person typed
+            return
+        try:
+            self.page.screenshot(path=self.log.path.with_suffix("") / f"page-{self.page_number + 1}.png",
+                                 full_page=True)
+        except Exception as failure:  # the app says which page has none
+            self.log.write("error", message=f"no picture of page {self.page_number + 1}: {type(failure).__name__}")
+
     def go_on(self, job: Job) -> bool:
         """Press Next when this page is done. True only when another page really came."""
         if self.page_number + 1 >= MAX_PAGES:
@@ -825,6 +835,7 @@ class Run:
             self.refused.add((request.method, request.url.split("?")[0]))
             route.abort("aborted")
         name = " ".join((button.inner_text() or button.get_attribute("value") or "next").split())
+        self.picture_page()
         try:
             self.page.context.route("**/*", watch)
             self.page.route("**/*", watch)

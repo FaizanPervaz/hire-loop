@@ -7,6 +7,7 @@ carry no value.
 
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -241,6 +242,28 @@ class App:
             row["compared_with"] = None if base is row else base["run_id"]
         return found
 
+    def run_lines(self, run_id: str) -> list[dict]:
+        """The log of a run of this folder; anything but a known run id is not found."""
+        path = self.folder / "runs" / f"{run_id}.jsonl"
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,200}", run_id) or not path.is_file():
+            raise Problem(404, "There is no such run.")
+        return read_run(path)[0]
+
+    def pages(self, run_id: str) -> dict:
+        """What "Look at the filled form" shows: which pages have a picture, and every value filled."""
+        lines = self.run_lines(run_id)
+        shown = view.summary(lines)
+        start = next((x for x in lines if x.get("event") == "run_start"), {})
+        return {"pages": [p is not None for p in jobs.page_pictures(self.folder, run_id, lines)],
+                "filled": shown["filled"], "link": start.get("url", "")}
+
+    def page_picture(self, run_id: str, number: str) -> Path:
+        pictures = jobs.page_pictures(self.folder, run_id, self.run_lines(run_id))
+        if not (number.isascii() and number.isdecimal() and 1 <= int(number) <= len(pictures)) \
+                or pictures[int(number) - 1] is None:
+            raise Problem(404, "There is no such picture.")
+        return pictures[int(number) - 1]
+
     def results(self) -> dict:
         rows = self._applications()
         baseline = []
@@ -378,6 +401,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.allow(ident))
             case ("POST", "jobs", ident, "again"):
                 return self._json(app.again(ident))
+            case ("GET", "runs", run_id, "pages"):
+                return self._json(app.pages(run_id))
+            case ("GET", "runs", run_id, "pages", number):
+                return self._send(200, app.page_picture(run_id, number).read_bytes(), "image/png")
             case ("GET", "results"):
                 return self._json(app.results())
             case ("GET", "portals"):
