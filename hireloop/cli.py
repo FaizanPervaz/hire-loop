@@ -7,6 +7,7 @@ Each subcommand imports its module only when it runs and calls that module's
 
 import argparse
 import importlib
+import signal
 import sys
 from pathlib import Path
 
@@ -70,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
+    if args.command == "run" and getattr(args, "home", None) and hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)  # the app's Stop ends the run cleanly
     name = f"hireloop.{_MODULES[args.command]}"
     try:
         module = importlib.import_module(name)

@@ -26,6 +26,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' 
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 MAX_CV = 10 * 1024 * 1024
 MAX_JSON = 256 * 1024
+_EMPLOYER_LISTS = ("prior_employers", "interviewed_companies", "relative_companies")
 
 
 class Problem(Exception):
@@ -52,6 +53,8 @@ class App:
     def upload(self, data: bytes) -> None:
         if not data.startswith(b"%PDF"):
             raise Problem(400, "That file is not a PDF.")
+        if self.cv["state"] == "reading":
+            raise Problem(409, "Your CV is still being read.")
         (self.folder / "cv.pdf").write_bytes(data)
         self.cv = self.cv | {"state": "reading", "message": "Reading your CV", "found": [], "dropped": 0}
         threading.Thread(target=self._read_cv, daemon=True).start()
@@ -135,13 +138,7 @@ class App:
                 continue
             where = question["keeps"]
             if where == "profile":
-                entry = home.entry_for(question["path"])
-                typed = value.lower() in ("yes", "y") if entry.control == "yes_no" else \
-                    [v.strip() for v in value.split(",")] if entry.control in ("list", "many_of", "countries") else value
-                try:
-                    self.put_profile({question["path"]: typed})
-                except Problem:
-                    where = "company"
+                where = "profile" if self._keep_in_profile(question, value, start) else "nothing"
             if where == "company":
                 with self.lock:
                     profile = self.profile()
@@ -151,6 +148,37 @@ class App:
                                   json.dumps(question["options"]), value, jobs.now())
             saved.append({"question": question["question"], "saved": where})
         return {"saved": saved}
+
+    def _keep_in_profile(self, question: dict, value: str, start: dict) -> bool:
+        """Put a typed answer into its field only when that cannot state something the person did not say."""
+        path, polarity = question["path"], question.get("polarity")
+        entry = home.entry_for(path)
+        said = {"yes": True, "no": False}.get(value.strip().lower())
+        if polarity == "negative" and said is not None:
+            said = not said  # "Are you free of any agreement?" asks the opposite
+        current = home.values(self.profile()).get(path)
+        if path.startswith("facts.") and path[6:] in _EMPLOYER_LISTS:
+            company = start["job"].get("company_name") or start["job"]["company"]
+            if said is not True or polarity not in ("positive", "negative"):
+                return False
+            typed = [*(current or []), company] if company not in (current or []) else current
+        elif entry.control == "yes_no":
+            if said is None or polarity not in ("positive", "negative"):
+                return False
+            typed = said
+        elif polarity is not None:
+            return False  # a yes or no says nothing about a text field
+        elif entry.control in ("list", "many_of", "countries"):
+            if current:
+                return False  # a list is never replaced from here
+            typed = [v.strip() for v in value.split(",") if v.strip()]
+        else:
+            typed = value
+        try:
+            self.put_profile({path: typed})
+        except Problem:
+            return False
+        return True
 
     def results(self) -> dict:
         rows = store.applications(self.folder / "hireloop.db")
@@ -281,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise Problem(404, "No picture yet.")
                 return self._send(200, picture.read_bytes(), "image/png")
             case ("POST", "jobs", ident, "stop"):
-                app.job(ident)["stop"] = True
+                app.jobs.stop(app.job(ident))
                 return self._json({})
             case ("POST", "jobs", ident, "answers"):
                 return self._json(app.answers(ident, self._data().get("answers")))

@@ -8,6 +8,12 @@ from pathlib import Path
 from hireloop import fields
 
 
+MARK = ".hireloop"
+# Everything the app and its runs make. Nothing else is ever deleted.
+OURS = (MARK, "profile.json", "profile.json.tmp", "cv.pdf", "hireloop.db", "hireloop.db-journal", "last-run.txt",
+        "cache", "runs", "cv-runs", "pages", "structures")
+
+
 def resolve(chosen: str | None = None) -> Path:
     """Create and return the folder. Refused inside a git working tree or OneDrive."""
     if chosen:
@@ -22,6 +28,11 @@ def resolve(chosen: str | None = None) -> Path:
     if any((above / ".git").exists() for above in (folder, *folder.parents)):
         raise SystemExit("The private folder may not be inside a git folder. Choose another with --home.")
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    mark = folder / MARK
+    if not mark.exists():
+        if any(child.name not in OURS for child in folder.iterdir()):
+            raise SystemExit("That folder holds other files. Choose an empty one with --home.")
+        mark.write_text("hireloop private folder\n", encoding="utf-8")
     return folder
 
 
@@ -67,10 +78,12 @@ def check(path: str, value):
         raise Refused(path, "There is no such field.")
     control = entry.control
     if path == "skills":
-        if isinstance(value, list) and len(value) <= 200 and all(
-                isinstance(s, dict) and _text(s.get("name"), 80) and isinstance(s.get("years"), int)
-                and 0 <= s["years"] <= 80 for s in value):
-            return [{"name": s["name"].strip(), "aliases": [], "years": s["years"]} for s in value]
+        if isinstance(value, list) and len(value) <= 200:
+            given = [{"name": s} if isinstance(s, str) else s for s in value]  # a CV names skills without years
+            if all(isinstance(s, dict) and _text(s.get("name"), 80)
+                   and (s.get("years") is None or isinstance(s["years"], int) and 0 <= s["years"] <= 80)
+                   for s in given):
+                return [{"name": s["name"].strip(), "aliases": [], "years": s.get("years")} for s in given]
     elif control == "yes_no":
         if isinstance(value, bool):
             return value
@@ -141,7 +154,11 @@ def missing(profile: dict) -> list[str]:
 
 
 def delete_everything(folder: Path) -> None:
-    for child in folder.iterdir():
+    """Delete what the app made, by name. Other files and the folder itself stay."""
+    for name in OURS:
+        child = folder / name
+        if name == MARK or not child.exists():
+            continue
         if child.is_dir():
             shutil.rmtree(child)
         else:

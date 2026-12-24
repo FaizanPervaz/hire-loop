@@ -103,7 +103,8 @@ class Threaded:
 def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
     def read(path, log, **kwargs):
         return {"found": [{"path": "facts.first_name", "value": "Robin", "quote": "Robin Example"},
-                          {"path": "facts.email", "value": "robin@example.com", "quote": "robin@example.com"}],
+                          {"path": "facts.email", "value": "robin@example.com", "quote": "robin@example.com"},
+                          {"path": "skills", "value": ["R", "Excel"], "quote": "R, Excel"}],
                 "dropped": 0}
 
     def ask(**kwargs):
@@ -122,8 +123,11 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         page.get_by_role("button", name="Read my CV").click()
         page.get_by_role("button", name="Next: check your details").click()
         page.get_by_text("From your CV: “Robin Example”").wait_for()
+        screen = page.locator("main").inner_text()
+        assert "null" not in screen and "undefined" not in screen
         page.get_by_role("button", name="Save", exact=True).click()
         page.get_by_placeholder("Paste job links, one per line").fill("https://jobs.example.test/acme/1")
+        page.get_by_text("Your details and your CV go to jobs.example.test while the form is filled.").wait_for()
         page.get_by_role("button", name="Fill these applications").click()
         page.get_by_text("Still needed from you").wait_for(timeout=60000)
         card = page.locator(".card")
@@ -141,6 +145,71 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         assert "needed you" in page.locator("main").inner_text() and "filled" in page.locator("main").inner_text()
     time.sleep(0.2)
     saved = json.loads((app.folder / "profile.json").read_text(encoding="utf-8"))
+    assert [s["name"] for s in saved["skills"]] == ["R", "Excel"] and saved["skills"][0]["years"] is None
     assert saved["facts"]["first_name"] == "Robin" and saved["origin"]["facts.first_name"]["from"] == "cv"
     database = (app.folder / "hireloop.db").read_bytes()
     assert b"robin@example.com" not in database
+
+
+def test_delete_everything_removes_only_our_own_files(tmp_path):
+    folder = home.resolve(str(tmp_path / "private"))
+    (folder / "profile.json").write_text("{}", encoding="utf-8")
+    (folder / "runs").mkdir()
+    (folder / "holiday.jpg").write_bytes(b"x")
+    (folder / "documents").mkdir()
+    home.delete_everything(folder)
+    assert sorted(p.name for p in folder.iterdir()) == [home.MARK, "documents", "holiday.jpg"]
+
+
+def test_a_folder_with_other_files_is_refused(tmp_path):
+    (tmp_path / "holiday.jpg").write_bytes(b"x")
+    with pytest.raises(SystemExit):
+        home.resolve(str(tmp_path))
+    assert [p.name for p in tmp_path.iterdir()] == ["holiday.jpg"]
+
+
+def question(path, polarity="positive"):
+    return {"path": path, "polarity": polarity}
+
+
+@pytest.mark.parametrize("path, polarity, value, saved", [
+    ("facts.noncompete", "positive", "maybe", None),
+    ("facts.noncompete", "positive", "yes, since 2020", None),
+    ("facts.noncompete", "positive", "Yes", True),
+    ("facts.noncompete", "negative", "Yes", False),
+    ("facts.noncompete", None, "Yes", None),
+    ("facts.city", "positive", "Yes", None),
+    ("facts.prior_employers", "positive", "Yes", ["Old Co", "Acme"]),
+    ("facts.prior_employers", "positive", "No", ["Old Co"]),
+    ("facts.years_experience", None, "lots", None),
+])
+def test_a_typed_answer_states_no_more_than_was_said(app, path, polarity, value, saved):
+    if path == "facts.prior_employers":
+        app.put_profile({path: ["Old Co"]})
+    app._keep_in_profile(question(path, polarity), value, {"job": {"company_name": "Acme", "company": "acme"}})
+    assert home.values(app.profile()).get(path) == saved
+
+
+def test_a_waiting_job_that_is_stopped_never_starts(app):
+    started = []
+    app.jobs.start = lambda link: started.append(link)
+    app.jobs.items.append({"id": "j9", "link": "x", "host": "x", "problem": None, "state": "waiting",
+                           "run_id": None, "stop": False})
+    app.jobs.stop(app.jobs.items[0])
+    time.sleep(1.2)
+    assert app.jobs.items[0]["state"] == "stopped" and not started
+
+
+def test_a_test_person_may_use_this_pc_but_not_the_network():
+    assert jobs.link_problem("http://127.0.0.1:8790/", test_person=True) is None
+    assert jobs.link_problem("https://192.168.1.1/x", test_person=True)
+
+
+def test_a_real_profile_is_refused_inside_a_coding_session(tmp_path, monkeypatch):
+    from hireloop import profile
+
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": False}), encoding="utf-8")
+    monkeypatch.setenv("CLAUDECODE", "1")
+    with pytest.raises(ValueError):
+        profile.load_real(path)

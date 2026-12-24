@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
+from hireloop import private
 from hireloop.runlog import TOKEN_FIELDS, RunLog
 
 MODEL = "claude-opus-5-6"
@@ -60,6 +61,7 @@ _MESSAGES = {
     "empty": "the reply is empty",
     "schema": "the reply does not match the schema",
     "other": "the call failed",
+    "private": "the text holds a personal detail of the applicant; it was not sent",
 }
 
 
@@ -112,6 +114,11 @@ def ask(
     if purpose not in PURPOSES:
         raise ValueError(f"unknown purpose: {purpose}")
     _check_schema(schema)
+    # The applicant's details travel with no call but the one that reads the CV.
+    held = private.find(prompt, getattr(log, "private", None) or []) if purpose != "cv" else []
+    if held:
+        log.write("ai_refused", purpose=purpose, fields=held)
+        raise AIError("private")
 
     route = os.environ.get("HIRELOOP_AI_ROUTE") or "cli"
     key = os.environ.get("ANTHROPIC_API_KEY", "") if route == "api" else ""

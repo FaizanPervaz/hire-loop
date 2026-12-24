@@ -14,11 +14,11 @@ def _field_path(meaning: str) -> str | None:
     return found[0] if found else None
 
 
-def keeps(label: str, key: str, understood: tuple[str, str] | None) -> tuple[str, str | None]:
+def keeps(label: str, key: str, understood: tuple | None) -> tuple[str, str | None]:
     """Where an answer typed at the end goes: ``("profile", path)``, ``("company", None)`` or ``("nothing", None)``."""
-    meaning, method = understood or ("unknown", "")
+    meaning, method, country = (*(understood or ("unknown", "")), None)[:3]
     path = _field_path(meaning)
-    if path and method in ("rule", "standard"):
+    if path and method in ("rule", "standard") and country is None:
         return "profile", path
     if _wording_may_be_saved(Field(key=key, label=label, control="text")):
         return "company", None
@@ -50,7 +50,8 @@ def summary(lines: list[dict]) -> dict:
         elif name == "step" and kind == "read":
             event(line, "reading", f"Read {detail.get('fields', 0)} questions")
         elif name == "step" and kind == "understand":
-            understood[line["target"]] = (detail.get("meaning", "unknown"), line.get("method"))
+            understood[line["target"]] = (detail.get("meaning", "unknown"), line.get("method"), detail.get("country"),
+                                          detail.get("polarity"))
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
             out["filled"].append({"label": label, "value": str(detail.get("actual", "")),
@@ -73,7 +74,7 @@ def summary(lines: list[dict]) -> dict:
         why = detail.get("why") or "no answer"
         out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
                             "options": detail.get("options", []), "why": plain_why(why), "keeps": where,
-                            "path": path})
+                            "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
     if out["state"] == "open" and not out["open"]:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
     used = totals(lines)

@@ -1,6 +1,8 @@
 """The queue: one run at a time, each a process of its own, followed through its raw log."""
 
 import ipaddress
+import os
+import signal
 import socket
 import subprocess
 import sys
@@ -19,7 +21,7 @@ def link_problem(link: str, test_person: bool) -> str | None:
     """Why this link is not opened, else None. Only https, and nothing on this PC or a private network."""
     parts = urlsplit(link)
     local = parts.hostname in ("127.0.0.1", "localhost")
-    if test_person and local and parts.scheme in ("http", "https"):
+    if test_person and local and parts.scheme in ("http", "https"):  # practice pages on this PC
         return None
     if parts.scheme != "https" or not parts.hostname:
         return "Only https links can be opened."
@@ -27,7 +29,7 @@ def link_problem(link: str, test_person: bool) -> str | None:
         addresses = {info[4][0] for info in socket.getaddrinfo(parts.hostname, 443)}
     except OSError:
         return "This address could not be found."
-    if not test_person and any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in addresses):
+    if any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in addresses):
         return "This address points to this PC or a private network."
     return None
 
@@ -55,7 +57,9 @@ class Jobs:
     def _process(self, link: str) -> subprocess.Popen:
         command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
         with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
-            return subprocess.Popen(command, stdout=out, stderr=subprocess.DEVNULL)
+            return subprocess.Popen(command, stdout=out, stderr=subprocess.DEVNULL,
+                                    creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+                                    start_new_session=os.name != "nt")
 
     def _run_id(self, before: set) -> str | None:
         output = self.folder / "last-run.txt"
@@ -65,6 +69,28 @@ class Jobs:
             return ident
         new = set((self.folder / "runs").glob("*.jsonl")) - before
         return min(new).stem if new else None
+
+    def stop(self, job: dict) -> None:
+        with self.lock:
+            job["stop"] = True
+            if job["state"] == "waiting":  # it is never started
+                job["state"] = "stopped"
+        self.wake.set()
+
+    def _end(self, process) -> None:
+        """Ask the run to end; after 5 seconds end it and the browser it started, by its own process id."""
+        try:
+            process.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
+            process.wait(5)
+            return
+        except (AttributeError, OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+        if os.name == "nt" and getattr(process, "pid", None):
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
+        elif getattr(process, "pid", None):
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.terminate()
 
     def _work(self) -> None:
         while True:
@@ -88,7 +114,8 @@ class Jobs:
         while process.poll() is None:
             job["run_id"] = job["run_id"] or self._run_id(before)
             if job["stop"]:
-                process.terminate()
+                self._end(process)
+                break
             time.sleep(0.5)
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended

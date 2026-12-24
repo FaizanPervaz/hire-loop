@@ -15,7 +15,8 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary
+import hireloop.private as personal
+from hireloop import ai, ai_ban, cache, cookies, meanings, posting, private, profile as profiles, success, summary
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
@@ -430,6 +431,13 @@ class Run:
             return []  # nothing is read: the required ones become the person's questions
         if self.no_ai:
             raise Stop("failed", "ai needed: " + "; ".join(f.label for f in fields)[:300])
+        guard = getattr(self.log, "private", None) or []
+        kept = [f for f in fields if not private.find(
+            "\n".join([f.label, f.help, *(o.label for o in f.options)]), guard)]
+        if len(kept) < len(fields):  # the others are still read; these are left to the person
+            self.log.write("ai_refused", purpose="understand", questions=len(fields) - len(kept))
+            read = iter(self.ask_ai(kept) if kept else [])
+            return [next(read) if f in kept else (meanings.UNKNOWN, {}) for f in fields]
         questions = [{"n": n, "label": f.label, "help": f.help,
                       "options": [o.label for o in f.options] if f.options_complete else []}
                      for n, f in enumerate(fields)]
@@ -1117,6 +1125,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     profile = getattr(profiles, "load_real", profiles.load)(profile_path) if private else profiles.load(profile_path)
     guess = job_of(url)
     log = RunLog(runs_dir, site=guess.site_type, company=guess.company, counter=counter)
+    if private:
+        log.private = personal.values(profile)
     (log.path.with_suffix("")).mkdir(parents=True, exist_ok=True)
     if private:
         print(log.run_id, flush=True)  # the app's first line: which log to follow

@@ -63,10 +63,11 @@ async function cvScreen() {
 function control(entry, value) {
   const c = entry.control;
   if (entry.path === "skills") {
-    const box = el("textarea", { value: (value || []).map(s => `${s.name}: ${s.years}`).join("\n"), placeholder: "Python: 5" });
+    const lines = (value || []).map(s => typeof s === "string" ? s : s.years === null || s.years === undefined ? s.name : `${s.name}: ${s.years}`);
+    const box = el("textarea", { value: lines.join("\n"), placeholder: "One per line, e.g. Python: 5" });
     return [box, () => box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-      const at = l.lastIndexOf(":"); const years = parseInt(l.slice(at + 1), 10);
-      return { name: (at < 0 ? l : l.slice(0, at)).trim(), years: Number.isNaN(years) ? 0 : years };
+      const at = l.lastIndexOf(":"); const years = at < 0 ? NaN : parseInt(l.slice(at + 1), 10);
+      return { name: (at < 0 ? l : l.slice(0, at)).trim(), years: Number.isNaN(years) ? null : years };
     })];
   }
   if (c === "yes_no" || (c === "one_of" && entry.choices.length < 3)) {
@@ -114,7 +115,7 @@ async function profileScreen(countries) {
   const values = profile.values;
   countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1])])];
   const inputs = [];
-  const declined = values["facts.decline_voluntary"] !== false;
+  const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
   const all = entries.flatMap(e => e.path.includes("{country}")
     ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c), label: `${e.label} (${c})` })) : [e])
     .filter(e => e.path !== "facts.resume" && !(e.group === "voluntary" && e.path !== "facts.decline_voluntary" && declined));
@@ -129,13 +130,21 @@ async function profileScreen(countries) {
   const cv = (await api("GET", "cv"));
   for (const item of cv.found || []) if (!(item.path in values)) { values[item.path] = item.value; profile.origin[item.path] = { from: "cv", quote: item.quote }; }
   const answered = e => e.path in values;
+  all.forEach((e, i) => { if (e.path.endsWith("_complete") && i) e.label = `${all[i - 1].label}: that list is complete`; });
   const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...list.map(row)) : null;
   const sections = [...new Set(all.map(e => e.section))];
+  const needed = ["You", "Right to work", "Standing answers", "Agreements", "Voluntary questions"];
   const add = el("input", { type: "text", placeholder: "Another country, two letters", maxLength: 2 });
-  main.append(el("h1", { textContent: "Your details" }),
-    el("p", { textContent: "Check what was found and answer what is missing. Anything left as “Not answered” is never sent as “no”." }),
-    ...sections.map(s => block(s + " — still needed", all.filter(e => e.section === s && !answered(e)))),
-    ...sections.map(s => block(s, all.filter(e => e.section === s && answered(e)))),
+  const found = all.filter(answered);
+  const open = sections.filter(s => needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
+  const optional = sections.filter(s => !needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
+  const parts = [el("h1", { textContent: "Your details" }),
+    el("p", { textContent: "Check what we have, then answer what is missing. Anything left as “Not answered” is never sent as “no”." }),
+    found.length ? el("h2", { textContent: `What we have (${found.length})` }) : null,
+    ...sections.map(s => block(s, found.filter(e => e.section === s))),
+    el("h2", { textContent: "What application forms often ask" }), ...open,
+    el("details", {}, el("summary", { textContent: "More you can add (optional)" }), ...optional.filter(Boolean))];
+  main.append(...parts.filter(Boolean),
     el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
       const code = add.value.trim().toUpperCase();
       if (/^[A-Z]{2}$/.test(code)) { main.replaceChildren(); await profileScreen([...countries, code]); }
@@ -148,8 +157,9 @@ async function profileScreen(countries) {
         if (now !== null && !(Array.isArray(now) && !now.length)) changes[path] = now;
         else if (saved !== undefined) changes[path] = null;
       }
-      await api("PUT", "profile", { changes });
-      show("apply");
+      const saved = await api("PUT", "profile", { changes });
+      await show("apply");
+      say(`Saved. ${saved.missing.length} details are not answered; a form that needs one will ask you.`);
     } }),
     el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
       if (confirm("Delete your details, CV, learned sites and history?")) { await api("DELETE", "everything", { confirm: "delete" }); show("cv"); }

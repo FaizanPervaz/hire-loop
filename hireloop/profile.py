@@ -1,6 +1,7 @@
 """The applicant's facts, and the answers computed from them at run time. Nothing here is cached."""
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -161,6 +162,8 @@ class Profile:
             return MissingFact(f"skill not listed: {asked[1]}")  # never a No
         if meaning.meaning == "skill_experience":
             return MissingFact("polarity") if meaning.polarity is None else _yes_no(True, meaning.polarity)
+        if skill.get("years") is None:
+            return MissingFact(f"years of {asked[1]} not given")
         if not options:
             return _text(str(skill["years"]))
         option = skill_list.years_option(list(options), skill["years"])
@@ -216,6 +219,8 @@ def load_real(path: Path | str) -> Profile:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema") != 1 or not isinstance(data.get("fictional"), bool):
         raise ValueError("unknown profile schema")
+    if not data["fictional"] and os.environ.get("CLAUDECODE"):
+        raise ValueError("a real person's details are not used inside an AI coding session")
     facts = dict(data.get("facts", {}))
     for name, value in list(facts.items()):
         if isinstance(value, list) and name not in _LIST_FACTS:
