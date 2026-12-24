@@ -176,3 +176,39 @@ def test_a_date_or_a_start_is_asked_when_no_fact_proves_it(meaning, text):
 ])
 def test_a_plain_question_about_a_place_is_still_answered(meaning, text):
     assert limits.judge(Meaning(meaning, polarity="positive"), text, "yes", NO_LIMIT) == "yes"
+
+
+# arch: a place must be proven (the job's or the person's, before "office" and its like, after "relocate to"); any
+# other name is left over, so that a time needs no list.
+@pytest.mark.parametrize("text", [
+    "Can you work on site from Ramadan?",
+    "Can you work on site from H2?",
+    "Are you able to work in our office from Sept?",
+    "Can you work in the office from Michaelmas?",
+    "Are you able to work from our September office?",
+    "Are you able to work in our office after Diwali?",
+    "Are you able to work in Leeds?",
+])
+def test_a_capital_word_is_no_place_until_proven(text):
+    assert limits.judge(Meaning("willing_onsite", polarity="positive"), text, "yes", NO_LIMIT) is None
+
+
+US = NO_LIMIT | {"country_of_residence": "United States"}
+
+
+@pytest.mark.parametrize("meaning, text, place", [
+    ("willing_to_relocate", "Are you currently based in the SF Bay Area? If not, would you be open to relocate?", ""),
+    ("willing_to_relocate", "Are you planning to relocate for this position?", ""),
+    ("willing_to_relocate", "Do you currently live in, or plan to relocate to, the specified location to meet this "
+                            "in-office requirement?", ""),
+    ("willing_to_relocate", "This position is based in the United States. Do you currently reside in commutable "
+                            "proximity to a Lyft Office located in San Francisco or are you open to relocating?",
+     "San Francisco, CA"),
+    ("willing_onsite", "Are you able to work in Leeds?", "Leeds, United Kingdom"),  # the job's own place
+    ("willing_onsite", "Are you able to work in Austin?", ""),  # the person's
+    ("willing_onsite", "Are you able to work from our Leeds office?", ""),  # before "office"
+    ("willing_to_relocate", "Are you willing to relocate to Leeds?", ""),  # after "relocate to"
+    ("willing_to_relocate", "Could you move to Kuala Lumpur, Malaysia?", ""),
+])
+def test_a_proven_place_is_answered(meaning, text, place):
+    assert limits.judge(Meaning(meaning, polarity="positive"), text, "yes", US, place) == "yes"

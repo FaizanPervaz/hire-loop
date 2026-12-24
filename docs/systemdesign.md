@@ -230,7 +230,7 @@ The guard checks that a question is on the right topic and that nothing contradi
 ### Yes only when proven
 
 A yes or no from the profile passes `limits.judge()` last. It can only take a Yes back: it never says No.
-- **Days on site, moving, age, years of experience, travel:** Yes only if every figure and place in the question is covered by something the person gave, and every other word is a plain one that asks for nothing more. Whatever is left over goes to the person, with their own limit beside it ("You said at most 2 days a week on site"). For on site and moving this holds with no day limit and no places too, since nothing of the person says from when: a date or a start is asked, and a place counts when it is written as a name.
+- **Days on site, moving, age, years of experience, travel:** Yes only if every figure and place in the question is covered by something the person gave, and every other word is a plain one that asks for nothing more. Whatever is left over goes to the person, with their own limit beside it ("You said at most 2 days a week on site"). For on site and moving this holds with no day limit and no places too, since nothing of the person says from when: a date or a start is asked, and a name counts as a place only when it is the job's or one the person gave, stands right before "office" and its like, or follows "relocate to".
 - **Everything else, permission to work included:** a number, a weekday or a month beside the question means the person is asked. For "do you need sponsorship" the names of visas and a time span are allowed.
 - There is no list of risky wordings: a wording nobody thought of is left over, not let through.
 - Such an answer is kept for this company, never for all.
