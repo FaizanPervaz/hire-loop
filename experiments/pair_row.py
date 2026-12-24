@@ -113,7 +113,8 @@ def side(paths: list, sheets: list, baseline: bool = False) -> dict:
     if end.get("outcome") == "ready":
         result = "completed with help" if helped else "completed alone"
     else:
-        result = "page 1 of several" if str(reason).startswith("Next not pressed") else "not completed"
+        several = str(reason).startswith("Next not pressed") or "tested up to page" in str(reason)
+        result = "page 1 of several" if several else "not completed"
     scored = score_run(paths[-1], sheets)
     wrong = None
     if scored["counts"] is not None:
@@ -158,7 +159,24 @@ def saving(job2: dict, before: dict, name: str) -> dict:
     return {"percent": round(100 * (1 - job2["tokens"]["sum"] / before["tokens"]["sum"]), 1), "why_not": None}
 
 
-def row(folder: Path, repeat: Path, baseline1: Path, baseline2: Path, sheet_dir: Path) -> dict:
+def kind_of(jobs: list, listed: str | None) -> str | None:
+    """S1 for two jobs at one company, S2 for two companies; None when the logs do not say.
+
+    A stated name decides, else the company the address names. ``listed`` is the sealed list's word.
+    """
+    found = None
+    for field in ("company_name", "company"):
+        first, second = (job.get(field) for job in jobs)
+        if first and second:
+            found = "S1" if normalise(str(first), "") == normalise(str(second), "") else "S2"
+            break
+    if listed and found and listed != found:
+        raise Refused(f"the list says {listed}, the logs say {found}")
+    return listed or found
+
+
+def row(folder: Path, repeat: Path, baseline1: Path, baseline2: Path, sheet_dir: Path,
+        kind: str | None = None) -> dict:
     extra = {"repeat": [Path(repeat)], "baseline1": [Path(baseline1)], "baseline2": [Path(baseline2)]}
     missing = [str(p) for paths in extra.values() for p in paths if not p.is_file()]
     if missing:
@@ -172,17 +190,22 @@ def row(folder: Path, repeat: Path, baseline1: Path, baseline2: Path, sheet_dir:
         if _sheet_for(starts[name][-1], sheets) is None:
             raise Refused(f"no answer sheet for {name}: {starts[name][-1].get('url')}")
     shas = {s.get("git_sha") for every in starts.values() for s in every}
-    if len(shas) != 1 or None in shas:
+    if len(shas) != 1 or shas & {None, "unknown"}:
         raise Refused("the runs are not all of one version: " + ", ".join(sorted(map(str, shas))))
     for name, of in (("repeat", "job2"), ("baseline1", "job1"), ("baseline2", "job2")):
-        if starts[name][0].get("url") != starts[of][0].get("url") and name != "repeat":
+        if starts[name][0].get("url") != starts[of][0].get("url"):
             raise Refused(f"{name} is not a run of {of}")
+    for name in SIDES:
+        wanted = "baseline" if name.startswith("baseline") else "learn"
+        others = {s.get("agent") for s in starts[name]} - {wanted}
+        if others:
+            raise Refused(f"{name} holds a run of another agent: {', '.join(sorted(map(str, others)))}")
     sides = {name: side(paths, sheets, name.startswith("baseline")) for name, paths in logs.items()}
     one, two = sides["job1"], sides["job2"]
     companies = [one["job"].get("company_name"), two["job"].get("company_name")]
     against_first = saving(two, one, "job 1")
     return {
-        "pair": None if None in companies else "S1" if companies[0] == companies[1] else "S2",
+        "pair": kind_of([one["job"], two["job"]], kind),
         "system": one["job"].get("site_type"), "host": urlsplit(one["url"]).hostname, "companies": companies,
         "urls": [one["url"], two["url"]], "git_sha": shas.pop(),
         "sha256": {"profile": sorted({s.get("profile_sha256") for every in starts.values() for s in every} - {None}),
@@ -222,9 +245,10 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("folder", type=Path)
     for name in ("repeat", "baseline1", "baseline2", "sheets"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--kind", choices=("S1", "S2"), help="as the sealed list names this pair")
     args = parser.parse_args(argv)
     try:
-        found = row(args.folder, args.repeat, args.baseline1, args.baseline2, args.sheets)
+        found = row(args.folder, args.repeat, args.baseline1, args.baseline2, args.sheets, args.kind)
     except Refused as why:
         print(f"refused: {why}")
         return 1
