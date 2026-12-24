@@ -1620,6 +1620,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent.picture()
         keys = agent.fill_page(job)
         if not keys:
+            agent.page.wait_for_timeout(2000)  # a bot check can draw itself after the empty page
+            agent.check_wall()
             raise Stop("failed", "no form fields found" if agent.controls.has_form()
                        else "no application form, and no plain Apply or Application control found")
     except Stop as stop:

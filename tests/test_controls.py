@@ -133,6 +133,7 @@ def test_page_barrier_cancels_a_submit_the_guard_never_saw(controls, script):
     ('<iframe src="https://www.recaptcha.net/recaptcha/enterprise/bframe?k=x"></iframe>', True),
     ('<iframe src="https://www.recaptcha.net/recaptcha/enterprise/bframe?k=x" style="visibility:hidden"></iframe>', False),
     ('<iframe src="https://www.recaptcha.net/recaptcha/enterprise/anchor?k=x"></iframe>', False),
+    ('<iframe src="https://geo.captcha-delivery.com/captcha/?initialCid=x"></iframe>', True),
 ])
 def test_captcha_challenge_is_detected_but_not_the_badge(controls, html, shown):
     controls.page.set_content(html)
