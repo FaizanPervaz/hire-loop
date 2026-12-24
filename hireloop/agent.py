@@ -122,6 +122,7 @@ _CHECK_MARKS = """e => {
   return e.getAttribute('autocomplete') === 'one-time-code' || [e, ...pictures].some(n =>
     /captcha/i.test([n.id, n.getAttribute('name'), n.getAttribute('class'), n.getAttribute('src')].join(' ')));
 }"""
+UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in yourself on the site."
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -466,6 +467,7 @@ class Run:
         self.emptied: set = set()  # places we filled that were empty after the window
         self.unsure: set = set()  # places where the person or the site may have chosen what stands there
         self.patience = [LOOKS_AGAIN]  # looks still allowed at a page that cannot be read
+        self.unread_boxes: set = set()  # places whose check mark could not be read
         self.handed_over = False  # the person had the window: from then on nothing is emptied or filled over
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -679,18 +681,25 @@ class Run:
 
     # understand
 
-    def marked_check(self, field) -> bool:
-        """Whether the page itself marks this typed box as a check for humans."""
+    def marked_check(self, field):
+        """Whether the page itself marks this typed box as a check for humans; UNKNOWN when the box stays
+        unreadable for three looks, which is never "no mark"."""
         if field.control not in ("text", "textarea", "typeahead"):
             return False
-        try:
-            return bool(self.controls.find(self.spec(field), self.frame).evaluate(_CHECK_MARKS))
-        except Exception:
-            return False
+        for attempt in (1, 2, 3):
+            try:
+                return bool(self.controls.find(self.spec(field), self.frame).evaluate(_CHECK_MARKS))
+            except Exception:
+                if attempt < 3:
+                    self.page.wait_for_timeout(1000)
+        return UNKNOWN
 
     def lookup(self, job: Job, field) -> tuple[Meaning | None, str, str | None, dict]:
         """(meaning, method, cache level, saved options) from the first method the guard accepts."""
-        if self.marked_check(field):  # before the cache and the AI: it is asked of nobody
+        marked = self.marked_check(field)  # before the cache and the AI: it is asked of nobody
+        if marked is not False:
+            if marked is UNKNOWN:
+                self.unread_boxes.add((field.key, field.occurrence))
             return Meaning("human_check"), "rule", None, {}
         entry = self.snap.question(field)
         standard = self.snap.standard(job.site_type, field)
@@ -1658,8 +1667,9 @@ class Run:
         empty and that no hand touched. An emptied box was emptied by someone. Unreadable counts as full."""
         if not self.handed_over:
             return True
-        try:
-            return not self.stands(field) and not self.hand_touched(field)
+        try:  # not hand_touched(): it answers "no" when it cannot read
+            return not self.stands(field) \
+                and not any(self.controls.touched(box, self.frame)[0] for box in self.boxes_of(field))
         except Exception:
             return False
 
@@ -1852,6 +1862,7 @@ class Run:
                 held = self.controls.held(field.control, self.spec(field), self.frame) \
                     if field.control in ("select", "combobox") else self.stands(field)
             except Exception:
+                self.step("holds", field.key, "rule", field=field, detail={"by": "unread"})
                 continue
             if held or place in self.emptied:
                 by = "gone" if not held else "unsure" if place in self.unsure else "site"
@@ -1993,10 +2004,11 @@ class Run:
         if self.kept_after_window(field, meaning):
             return
         if meaning.meaning == "human_check":  # whatever is saved or lent: nothing of ours goes into it
+            why = UNREAD_BOX if (field.key, field.occurrence) in self.unread_boxes else CHECK_FOR_YOU
             self.step("understand", field.key, method, level=level, detail=asdict(meaning))
             self.step("answer", field.key, "skip", ok=False, field=field,
-                      detail={"why": CHECK_FOR_YOU, "note": CHECK_FOR_YOU, "check": True})
-            self.left.append(Question(field, CHECK_FOR_YOU, False, ()))
+                      detail={"why": why, "note": why, "check": True})
+            self.left.append(Question(field, why, False, ()))
             return
         suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
         if suggested:

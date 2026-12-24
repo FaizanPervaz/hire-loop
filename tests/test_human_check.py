@@ -67,3 +67,23 @@ def test_ordinary_boxes_with_code_or_a_number_in_their_label_are_still_filled(tm
     body = PERSON + '<label for="q0">Years of experience*</label><input id="q0" required>'
     end, typed, _, _ = once(tmp_path, monkeypatch, body, "years_experience")
     assert typed and end["outcome"] == "ready", end["reason"]
+
+
+def test_a_box_that_stays_unreadable_is_the_persons_and_is_not_called_a_check(tmp_path, monkeypatch):
+    from hireloop.controls import Controls
+    real = Controls.find
+    marked = agent.Run.marked_check
+
+    def never(self, field):
+        def slow(controls, *args, **kwargs):
+            raise TimeoutError("planted")
+        monkeypatch.setattr(Controls, "find", slow if field.label.startswith("What is") else real)
+        try:
+            return marked(self, field)
+        finally:
+            monkeypatch.setattr(Controls, "find", real)
+
+    monkeypatch.setattr(agent.Run, "marked_check", never)
+    end, typed, got, _ = once(tmp_path, monkeypatch, PERSON + boxes(["What is 3 + 4?"]), "years_experience")
+    assert typed == [] and got == [] and end["outcome"] == "needs_person"
+    assert agent.UNREAD_BOX in end["reason"] and agent.CHECK_FOR_YOU not in end["reason"]

@@ -98,7 +98,7 @@ class Baseline(Run):
         """The fields on the page and the compact view of them that is sent."""
         fields = []
         for field in self.read(job):
-            if self.marked_check(field):  # a check for humans is never the AI's
+            if self.marked_check(field) is not False:  # a check, or a box nobody could read: never the AI's
                 continue
             ident = (self.page_number, field.key, field.occurrence)
             if ident not in self._options:
