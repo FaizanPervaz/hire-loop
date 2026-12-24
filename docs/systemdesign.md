@@ -309,6 +309,14 @@ cache/versions/12.json   never edited after it is written
 
 **Rollback** points `CURRENT` at an older version. No version file is deleted.
 
+**Shared between people on one PC.** `shared/systems.json` is `{schema, version, systems, questions}`: no field for a company, a job, a run, a time or a person, and `shared.publish` is its only writer. It is built field by field, never copied from a cache.
+
+- `systems`: only Greenhouse, Lever, Ashby and Workday, by name. Page marks (assets from the system's own domain, field name patterns, form ids, no words of an address) and standard contact and document fields. A site known by its own address is never shared, and no locator, address or policy is.
+- `questions`: only a meaning of the fixed list other than `custom` and `unknown`, keyed with `{company}` in place of the name, and only when the job names a company. Options only from a list that stood on the page.
+- A wording that holds a value of the person is withheld. Free are yes and no, fixed choices, countries, state, numbers of up to 4 digits, skills, languages, job title, degree and field of study; every other value blocks, a new field too. A name of up to four letters blocks only written with a capital inside a sentence.
+- A run reads the person's own cache first and this file second. Jobs, companies, recipes, structures and questions of a portal stay with the person. A system known only from here is logged with `known_from` and is never counted as a first run or a repeat.
+- The guard that keeps a person's words out of the person's own cache holds for invented people too.
+
 ## 6. Run log
 
 `runs/<run_id>.jsonl`: one JSON object per line, flushed as it happens, never edited. `run_id` is `<UTC start>-<site or "unknown">-<company or "unknown">-<4 hex>`.
@@ -516,7 +524,23 @@ hireloop/fields.py       the list of profile fields: the only place that names t
 
 ### Where things live
 
-One private folder, `%LOCALAPPDATA%\hireloop` (elsewhere `~/.local/share/hireloop`, mode 700): `profile.json`, `cv.pdf`, `cache/`, `runs/`, `hireloop.db`. `--home DIR` chooses another one, for tests. The folder is resolved first and refused when it lies in a git working tree, where `.git` is a folder or a file, or under OneDrive. The app never reads or writes a profile elsewhere.
+One private folder, `%LOCALAPPDATA%\hireloop` (elsewhere `~/.local/share/hireloop`, mode 700). `--home DIR` chooses another one, for tests. It is resolved first and refused when it lies in a git working tree, where `.git` is a folder or a file, or under OneDrive. The app never reads or writes a profile elsewhere.
+
+### Several people
+
+```
+people.json          [{id, name, added}], id random: "p-" and 12 hex
+people/<id>/         one person: profile.json, profile.answers.json, cv.pdf, cv-runs/, runs/, cache/, structures/, hireloop.db
+shared/systems.json  what may be shared (section 5)
+app.lock             one app at a time for this folder
+```
+
+- **One person per app process,** chosen or added before anything else is answered. To change the person the app is closed and started again, so no job, lent answer or CV being read can pass from one to the other.
+- Every `/api` request after the choice carries `X-Person`. A missing or unknown id is refused, in the app and on the command line (`--home ROOT --person ID`); nobody is ever the default.
+- The id is also the profile's `id`. A profile with another id is not opened. Whether a person is invented or real is read from their own profile.
+- **Moving one person's data:** a folder with a profile and no `people.json` is moved, whole, to the first person, after the screen said so and got a yes. `moving.json` holds the new id until `people.json` is written, last, so an interrupted move goes on as the same person. Logs are not edited. The root keeps no `.hireloop` mark, so a version that knows one person refuses it.
+- **Deleting** removes the person's whole folder and their line in the list; `deleting.json` makes an interrupted delete finish at the next start. The process then ends.
+- **What this is not:** people are kept apart in the app, not protected from each other. Whoever uses the same Windows user can open every folder. One AI account pays for all. The screen says so.
 
 ### Profile fields
 
@@ -612,7 +636,8 @@ All under `/api`, JSON in and out, except the two marked. Errors are `{"error": 
 | `GET /results` | the table and the four averages, for the agent and, where run, the baseline |
 | `GET /portals` | "How we apply here": one entry per portal, with its applications |
 | `GET /applications/<run_id>` | one application, step by step |
-| `DELETE /everything` | deletes the private folder's contents after `{"confirm": "delete"}` |
+| `DELETE /everything` | deletes the chosen person after `{"confirm": "delete"}` |
+| `GET /people` | `{people, chosen, move_needed}`; `POST /people` `{name}` adds and chooses; `POST /people/choose` `{id}`; `POST /people/move` `{name, confirm: "move"}` |
 
 ```json
 {"id": "j7", "link": "https://...", "company": "Acme", "title": "Engineer", "host": "boards.greenhouse.io",

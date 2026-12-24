@@ -97,6 +97,8 @@ python -m hireloop cache show | rollback <version>
 | `--cache DIR` | run, cache | default `cache/` |
 | `--no-ai` | run | any need for AI fails the run; proves a free repeat. With `--assist` those questions go to the person |
 | `--assist` | run | shows the browser, asks open questions in the terminal, then a closing list, and keeps the window open until Enter. Without a terminal it has no effect |
+| `--home DIR` | app, run, baseline | the private folder; not in git, not under OneDrive |
+| `--person ID` | app, run, baseline | whose folder, when `--home` holds several people; required then, and unknown ids are refused |
 | `--profile FILE` | run, baseline | default `profiles/test.json`; refused unless `fictional` is true |
 | `--headed` | run, baseline | show the browser |
 | `--runs DIR` | run, baseline | default `runs/` |
