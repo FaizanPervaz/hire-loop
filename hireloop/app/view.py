@@ -8,6 +8,7 @@ from hireloop.person import _wording_may_be_saved, plain_why
 from hireloop.runlog import totals
 from hireloop.types import Field
 
+_SITE_FILLED = "The site filled this in, please check"
 _STATE = {"ready": "ready", "needs_person": "open", "failed": "could_not"}
 
 
@@ -112,6 +113,8 @@ def summary(lines: list[dict]) -> dict:
            "filled": [], "open": [], "events": [], "saving": None}
     understood, questions = {}, {}
 
+    places: list = []  # the box of each entry of out["filled"]
+
     def event(line, kind, text):
         out["events"].append({"n": line.get("seq", 0), "at": line.get("ts"), "kind": kind, "text": text})
         out["now"] = text
@@ -137,11 +140,29 @@ def summary(lines: list[dict]) -> dict:
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
             value = f"agreed by you on {detail['agreed']}" if detail.get("agreed") else str(detail.get("actual", ""))
+            places.append((line["target"], detail.get("occurrence", 0)))
             out["filled"].append({"label": label, "value": value, "check": detail.get("control") != "file"
                                   and understood.get(line["target"], ("", ""))[1] == "ai"})
             event(line, "filling", f"Filled {label}")
         elif name == "step" and kind == "fill" and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "could not fill"})
+            event(line, "open_question", f"Left for you: {label}")
+        elif name == "step" and kind == "answer" and line.get("method") == "person" \
+                and (line["target"], detail.get("occurrence", 0)) in places:
+            # The person corrected or took out what we filled: our old value is not in the form any more.
+            at = places.index((line["target"], detail.get("occurrence", 0)))
+            del places[at], out["filled"][at]
+            if not line.get("ok") and detail.get("required"):
+                questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "you emptied it"})
+        elif name == "step" and kind == "holds" and detail.get("by") == "site" \
+                and (line["target"], detail.get("occurrence", 0)) in questions:
+            at = (line["target"], detail.get("occurrence", 0))
+            questions[at] = (questions[at][0], questions[at][1] | {"why": _SITE_FILLED})
+        elif name == "step" and kind == "answer" and not line.get("ok") \
+                and any(word in str(detail.get("why")) for word in ("could not empty", "neither you nor I", "cannot tell")):
+            # A value we did not put there and leave standing is the person's to check, required or not.
+            said = detail["why"] if "cannot tell" in str(detail.get("why")) else _SITE_FILLED
+            questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": said})
             event(line, "open_question", f"Left for you: {label}")
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
