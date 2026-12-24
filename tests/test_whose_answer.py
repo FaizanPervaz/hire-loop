@@ -77,3 +77,48 @@ def test_a_piece_of_the_address_never_becomes_a_former_employer(tmp_path, piece)
     question = {"path": "facts.prior_employers", "polarity": "positive"}
     app._keep_in_profile(question, "Yes", {"job": {"company": piece, "company_name": piece}})
     assert home.load_profile(folder)["facts"]["prior_employers"] == ["Foo"]
+
+
+# an answer written for one company, saved as a fact about the person
+
+@pytest.mark.parametrize("label", ["Why do you want to work at Alpha Bank?", "Why Alpha Bank?",
+                                   "How did you hear about us?"])
+def test_an_answer_about_one_company_typed_on_its_form_never_goes_to_the_profile(label):
+    from hireloop import meanings
+    from hireloop.app import view
+    from hireloop.text import normalise
+    from hireloop.types import Field
+
+    key = normalise(label, "Alpha Bank")
+    [meaning] = meanings.propose(Field(key=key, label=label, control="text", required=True), "Alpha Bank")
+    assert view.keeps(label, key, (meaning.meaning, "rule", None, meaning.polarity))[0] != "profile"
+
+
+# the job posting data of another job on the page
+
+LEGAL = "Are you legally authorized to work in the country where this job is located?"
+WORK = {"US": {"authorized": True, "needs_sponsorship_now": False, "needs_sponsorship_future": False}}
+
+
+def posting(title, url, company):
+    data = {"@context": "https://schema.org", "@type": "JobPosting", "title": title, "url": url,
+            "hiringOrganization": {"@type": "Organization", "name": company},
+            "jobLocation": {"@type": "Place", "address": {"addressCountry": "US", "addressLocality": "Austin"}}}
+    return f'<script type="application/ld+json">{json.dumps(data)}</script>'
+
+
+@pytest.mark.parametrize("title,url,company,expected", [
+    ("Join us", "https://jobs.example.test/acme/jobs/1", "Acme", "y"),
+    ("Barista", "https://other.test/jobs/99", "Coffee Corp", None)])
+def test_only_the_posting_of_this_very_job_says_where_the_job_is(page, tmp_path, title, url, company, expected):
+    """One posting on the page is not proof that it is this job's: it may be a "similar job"."""
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "work_status": WORK, "consents": {},
+                                   "answer_book": {}, "facts": {"first_name": "Robin"}}), encoding="utf-8")
+    body = posting(title, url, company) + FORM.format(question=LEGAL)
+    page.unroute_all()
+    page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
+    agent.run(page, "https://jobs.example.test/acme/jobs/1", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+              profile_path=profile, no_ai=True)
+    chosen = page.locator("input[name=q]:checked")
+    assert (chosen.get_attribute("value") if chosen.count() else None) == expected
