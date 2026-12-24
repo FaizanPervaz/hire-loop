@@ -1,3 +1,5 @@
 *.pdf binary
 # A run records the hash of the profile: the same bytes on every machine.
 profiles/*.json text eol=lf
+# Its result file holds the hash of this script.
+experiments/bandit_compare.py text eol=lf
