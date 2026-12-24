@@ -1,6 +1,7 @@
 """A known site and an AI that does not answer: no further call, a true reason, read on the next visit (ini-51r.46)."""
 
 import json
+import shutil
 
 import pytest
 
@@ -28,7 +29,9 @@ def site(tmp_path, monkeypatch, fails, kind):
             return {"a": [0] * len(sent)}
         if call["purpose"] != "understand":
             return {"drafts": []}
-        return {"answers": [{"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}} for q in sent["questions"]]}
+        return {"answers": [{"n": q["n"], "options": {},
+                             "meaning": {"meaning": "why_company" if q["label"].startswith("Why") else "unknown"}}
+                            for q in sent["questions"]]}
 
     monkeypatch.setattr(agent.ai, "ask", ask)
     line = {"n": 1, "text": "Built zorp tools", "kind": "job", "not_done": False}
@@ -100,9 +103,14 @@ def test_a_failed_work_out_switches_the_ai_off_for_the_run(tmp_path, monkeypatch
 
 
 def test_an_essay_question_does_not_say_not_in_your_profile_when_the_ai_was_down(tmp_path, monkeypatch):
-    visit, calls = site(tmp_path, monkeypatch, {"understand"}, "timeout")
+    fails = set()
+    visit, calls = site(tmp_path, monkeypatch, fails, "timeout")
     monkeypatch.setattr(agent.cvlines, "stored", lambda folder: [])
     why = '<label for="y">Why do you want to work here?*</label><textarea id="y" required></textarea>'
+    shutil.rmtree(tmp_path / "cache", ignore_errors=True)
+    visit("acme", why)  # an essay question already read, on a site that is known from here
+    fails.add("understand")
+    calls.clear()
     _, _, card = visit("other", NEW + why)
     assert "essay" not in calls
     assert sorted(q["why"] for q in card["open"]) == sorted([SAID, LOST]), card["open"]
