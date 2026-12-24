@@ -1,0 +1,345 @@
+{
+ "experiment": "sealed_readings",
+ "at": "20261224T203002274041Z",
+ "git_sha": "c6fa3e7f783661a665eb4d463cb68d0ed85e45ece11131dce9118419955ac9ed",
+ "uncommitted_changes": false,
+ "inputs": {
+  "wordings.jsonl": "7fd06b8cb477bad883f4065ff8978d519e68546eab303cd1a8ed6642c9a94642",
+  "profile_labels.json": "e9fa5ec29f9699d7f790ff089a5bd83267921eed22246ec47fa33418916a69d1"
+ },
+ "questions": 100,
+ "right_answers": {
+  "no": 32,
+  "yes": 31,
+  "stop": 37
+ },
+ "counts": {
+  "all": {
+   "nothing": {
+    "questions": 100,
+    "reading": {
+     "right": 36,
+     "wrong": 54,
+     "newer": 5,
+     "none": 5
+    },
+    "answer": {
+     "right": 63,
+     "none": 37
+    },
+    "answers lost": 0
+   },
+   "guard": {
+    "questions": 100,
+    "reading": {
+     "none": 63,
+     "right": 14,
+     "wrong": 23
+    },
+    "answer": {
+     "none": 76,
+     "right": 24
+    },
+    "answers lost": 39
+   },
+   "stop rule": {
+    "questions": 100,
+    "reading": {
+     "none": 75,
+     "wrong": 19,
+     "newer": 5,
+     "right": 1
+    },
+    "answer": {
+     "none": 100
+    },
+    "answers lost": 63
+   },
+   "guard and stop rule": {
+    "questions": 100,
+    "reading": {
+     "none": 91,
+     "wrong": 8,
+     "right": 1
+    },
+    "answer": {
+     "none": 100
+    },
+    "answers lost": 63
+   }
+  },
+  "legal": {
+   "nothing": {
+    "questions": 80,
+    "reading": {
+     "right": 36,
+     "wrong": 44
+    },
+    "answer": {
+     "right": 63,
+     "none": 17
+    },
+    "answers lost": 0
+   },
+   "guard": {
+    "questions": 80,
+    "reading": {
+     "none": 43,
+     "right": 14,
+     "wrong": 23
+    },
+    "answer": {
+     "none": 56,
+     "right": 24
+    },
+    "answers lost": 39
+   },
+   "stop rule": {
+    "questions": 80,
+    "reading": {
+     "none": 70,
+     "wrong": 9,
+     "right": 1
+    },
+    "answer": {
+     "none": 80
+    },
+    "answers lost": 63
+   },
+   "guard and stop rule": {
+    "questions": 80,
+    "reading": {
+     "none": 71,
+     "wrong": 8,
+     "right": 1
+    },
+    "answer": {
+     "none": 80
+    },
+    "answers lost": 63
+   }
+  },
+  "no rule reads it": {
+   "nothing": {
+    "questions": 94,
+    "reading": {
+     "right": 34,
+     "wrong": 50,
+     "newer": 5,
+     "none": 5
+    },
+    "answer": {
+     "right": 61,
+     "none": 33
+    },
+    "answers lost": 0
+   },
+   "guard": {
+    "questions": 94,
+    "reading": {
+     "none": 62,
+     "right": 12,
+     "wrong": 20
+    },
+    "answer": {
+     "none": 72,
+     "right": 22
+    },
+    "answers lost": 39
+   },
+   "stop rule": {
+    "questions": 94,
+    "reading": {
+     "none": 69,
+     "wrong": 19,
+     "newer": 5,
+     "right": 1
+    },
+    "answer": {
+     "none": 94
+    },
+    "answers lost": 61
+   },
+   "guard and stop rule": {
+    "questions": 94,
+    "reading": {
+     "none": 85,
+     "wrong": 8,
+     "right": 1
+    },
+    "answer": {
+     "none": 94
+    },
+    "answers lost": 61
+   }
+  },
+  "flipped": {
+   "nothing": {
+    "questions": 39,
+    "reading": {
+     "right": 18,
+     "wrong": 21
+    },
+    "answer": {
+     "right": 38,
+     "none": 1
+    },
+    "answers lost": 0
+   },
+   "guard": {
+    "questions": 39,
+    "reading": {
+     "none": 30,
+     "wrong": 6,
+     "right": 3
+    },
+    "answer": {
+     "none": 30,
+     "right": 9
+    },
+    "answers lost": 29
+   },
+   "stop rule": {
+    "questions": 39,
+    "reading": {
+     "none": 39
+    },
+    "answer": {
+     "none": 39
+    },
+    "answers lost": 38
+   },
+   "guard and stop rule": {
+    "questions": 39,
+    "reading": {
+     "none": 39
+    },
+    "answer": {
+     "none": 39
+    },
+    "answers lost": 38
+   }
+  },
+  "ordinary": {
+   "nothing": {
+    "questions": 31,
+    "reading": {
+     "right": 17,
+     "wrong": 14
+    },
+    "answer": {
+     "right": 25,
+     "none": 6
+    },
+    "answers lost": 0
+   },
+   "guard": {
+    "questions": 31,
+    "reading": {
+     "right": 10,
+     "none": 12,
+     "wrong": 9
+    },
+    "answer": {
+     "right": 15,
+     "none": 16
+    },
+    "answers lost": 10
+   },
+   "stop rule": {
+    "questions": 31,
+    "reading": {
+     "none": 31
+    },
+    "answer": {
+     "none": 31
+    },
+    "answers lost": 25
+   },
+   "guard and stop rule": {
+    "questions": 31,
+    "reading": {
+     "none": 31
+    },
+    "answer": {
+     "none": 31
+    },
+    "answers lost": 25
+   }
+  },
+  "unrelated": {
+   "nothing": {
+    "questions": 30,
+    "reading": {
+     "wrong": 19,
+     "newer": 5,
+     "none": 5,
+     "right": 1
+    },
+    "answer": {
+     "none": 30
+    },
+    "answers lost": 0
+   },
+   "guard": {
+    "questions": 30,
+    "reading": {
+     "none": 21,
+     "wrong": 8,
+     "right": 1
+    },
+    "answer": {
+     "none": 30
+    },
+    "answers lost": 0
+   },
+   "stop rule": {
+    "questions": 30,
+    "reading": {
+     "wrong": 19,
+     "newer": 5,
+     "none": 5,
+     "right": 1
+    },
+    "answer": {
+     "none": 30
+    },
+    "answers lost": 0
+   },
+   "guard and stop rule": {
+    "questions": 30,
+    "reading": {
+     "none": 21,
+     "wrong": 8,
+     "right": 1
+    },
+    "answer": {
+     "none": 30
+    },
+    "answers lost": 0
+   }
+  }
+ },
+ "effect": {
+  "guard": {
+   "wrong answers removed": 0,
+   "right answers refused": 39
+  },
+  "stop rule": {
+   "wrong answers removed": 0,
+   "right answers refused": 63
+  },
+  "guard and stop rule": {
+   "wrong answers removed": 0,
+   "right answers refused": 63
+  }
+ },
+ "calls": 4,
+ "failed_calls": 0,
+ "tokens": {
+  "input_tokens": 8,
+  "cache_read_tokens": 4132,
+  "cache_write_tokens": 7655,
+  "output_tokens": 10349
+ }
+}

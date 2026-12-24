@@ -118,6 +118,28 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+class AIDown(Stop):
+    """A reading call that did not answer: the end of a run that cannot do without it."""
+
+    def __init__(self, kind: str):
+        super().__init__("failed", f"ai not available: {kind}")
+        self.kind = kind
+
+
+_NOT_SET_UP = ("logged_out", "not_installed")  # "later" would not help: the person has to do something
+
+
+def reading_version() -> str:
+    """What makes a reading: the list, rules and guard, the words the lock takes, and both reading calls.
+
+    A question the AI could not place is read once more after any of them changes, and only then.
+    """
+    folder = Path(__file__).parent
+    said = "\n".join([meanings.VERSION, UNDERSTAND,
+                      *((folder / name).read_text(encoding="utf-8") for name in ("text.py", "tiny.py"))])
+    return "sha256:" + hashlib.sha256(said.encode("utf-8")).hexdigest()
+
+
 def seen_before(cache_dir: Path, site: str) -> bool:
     """Whether a run of this folder was on this kind of site before, learned or not; notes that one is now."""
     path = Path(cache_dir) / "seen-sites.json"
@@ -531,6 +553,8 @@ class Run:
         self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
         self.job_text = ""  # what the job page says, for a draft
         self.not_read: set = set()  # places of required questions that no call read
+        self.ai_down = ""  # the kind of a failed reading: this run makes no further AI call
+        self.unanswered: set = set()  # places of questions left unread because the AI did not answer
         self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
         self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
@@ -588,7 +612,7 @@ class Run:
 
     def choose_opener(self, names: list[str]) -> int | None:
         """One call: which of these controls opens the application."""
-        if self.no_ai:
+        if self.no_ai or self.ai_down:
             return None
         try:
             reply = ai.ask(purpose="layout", system=OPENER, log=self.log,
@@ -835,7 +859,7 @@ class Run:
         try:
             found = tiny.read(fields, job.wording_name, self.log)
         except ai.AIError as error:
-            raise Stop("failed", f"ai not available: {error.kind}") from error
+            raise AIDown(error.kind) from error
         readings = [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
                     for field, (meaning, why) in zip(fields, found)]
         split = [n for n, (meaning, _) in enumerate(readings) if meaning and meaning.meaning in tiny.SPLIT]
@@ -867,7 +891,7 @@ class Run:
                 if attempt == 2 and self.person:
                     return []
                 if attempt == 2:
-                    raise Stop("failed", f"ai not available: {error.kind}") from error
+                    raise AIDown(error.kind) from error
         found = {a["n"]: a for a in reply["answers"]}
         result = []
         for n, field in enumerate(fields):
@@ -1036,13 +1060,19 @@ class Run:
         self.cv_source[field.key] = [n for n in shown if n != "skills"]
         return Answer("yes", "Yes"), "profile"
 
+    def note_down(self, failure: Exception) -> None:
+        """A call that did not answer is the last of the run. A text not to be sent, or a bad CV, is no such thing."""
+        if isinstance(failure, ai.AIError) and failure.kind != "private":
+            self.ai_down = failure.kind
+
     def cv_lines(self) -> list[dict]:
         """The lines of the person's CV; made once, when a question first needs them."""
         if self._cv_lines is None:
             folder = self.profile_path.parent
             try:
-                self._cv_lines = cvlines.stored(folder) if self.no_ai else cvlines.lines(folder, self.log)
+                self._cv_lines = cvlines.stored(folder) if self.no_ai or self.ai_down else cvlines.lines(folder, self.log)
             except (ai.AIError, cv.CvError) as failure:  # then nothing is proven by the CV, and it is asked
+                self.note_down(failure)
                 self.log.write("error", message=f"the CV lines could not be read: {type(failure).__name__}")
                 self._cv_lines = []
         return self._cv_lines
@@ -1364,15 +1394,18 @@ class Run:
         for question in self.waiting:
             field = question.field
             meaning = self.read_as.get((field.key, field.occurrence))
-            if self.may_work_out(field, meaning):
+            if (field.key, field.occurrence) not in self.not_read and self.may_work_out(field, meaning):
                 open_now[len(open_now)] = field
         if not any(field.required for field in open_now.values()):
             return
+        lost = ""  # why the work-out could not be done, when it could not
         try:
-            lines = cvlines.lines(self.drafting, self.log)
+            lines = cvlines.stored(self.drafting) if self.ai_down else cvlines.lines(self.drafting, self.log)
         except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             lines = []
+            lost = getattr(failure, "kind", "cv")  # a CV that is missing or broken is not the AI's failure
+            self.note_down(failure)  # the writing call of this page must not wait for it again
         for field in self.optional_written:  # free in the same call
             open_now[len(open_now)] = field
         self.optional_written = []
@@ -1400,10 +1433,13 @@ class Run:
             elif kept_answer:
                 found[entry["q"]] = kept_answer
         failed: list = []
+        wanted = list(new)  # what was to be worked out, whether or not a call is made for all of it
         # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
         if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
+        if self.ai_down:  # what was worked out before still stands; nothing new is bought
+            new, lost = [], self.ai_down
         if any(entry["required"] for entry in new):
             fresh = drafts.write(lines, about, new, self.log, details, failed, close)
             found |= fresh
@@ -1412,6 +1448,11 @@ class Run:
                     memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]),
                                 close.get(entry["q"]))
                 memory.save()
+        lost = failed[-1] if failed else lost
+        if lost not in ("", "private", "cv", "check", "call"):
+            self.ai_down = lost  # the AI did not answer: the next page does not wait for it again
+        if lost:  # nothing was looked for in the CV, so the card must not say it was
+            self.say_not_worked_out([open_now[entry["q"]] for entry in wanted if entry["q"] not in found], lost)
         if found:  # "did you use AI" is then true, and code says so
             for question in self.waiting:
                 yes = [o.label for o in question.field.options if canonical_of(o.label) == "yes"]
@@ -1630,6 +1671,17 @@ class Run:
         if meaning.meaning == "willing_to_relocate" and places:
             return (f"You said you would move to: {places if isinstance(places, str) else ', '.join(places)}.",)
         return ()
+
+    def say_not_worked_out(self, fields: list, lost: str) -> None:
+        """The open questions among ``fields`` that were to be worked out get the true reason."""
+        why = "work-out not sent" if lost == "private" else "work-out without CV" if lost == "cv" \
+            else "work-out not set up" if lost in _NOT_SET_UP else "work-out lost"
+        for n, question in enumerate(self.waiting):
+            # "not in your profile" would not be true of these either, an essay question among them.
+            if question.field in fields and question.why.startswith(("not answered", "no answer")):
+                self.waiting[n] = replace(question, why=why)
+                self.step("answer", question.field.key, "skip", ok=False, field=question.field,
+                          detail={"why": why, "options": [o.label for o in question.field.options][:MAX_OPTIONS]})
 
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
         may_save = bool(self.person and field.control != "file" and meanings.is_question(field)
@@ -2371,11 +2423,29 @@ class Run:
             return
         self.bought = self.bought or self.site_known
         asked = [fields[i] for i in ask]
+        places = {(field.key, field.occurrence) for field in asked}
+        if self.ai_down:  # it did not answer a moment ago: nobody waits for it a second time
+            self.unanswered |= places
+            return
         # The short call names harmless questions only. When one of them is not, all go in one full reading,
         # the same a first visit gets, with its rules: a work-status reading answers nothing.
         short = self.site_known and all(self.harmless(field) and not tiny.refused(field) for field in asked)
-        readings = self.ask_compact(job, asked) if short else self.ask_ai(asked)
+        try:
+            readings = self.ask_compact(job, asked) if short else self.ask_ai(asked)
+        except AIDown as down:
+            if not self.site_known:
+                raise  # nothing is known of the site: there is no form to fill without the reading
+            # The rest is filled from what is known; these are left to the person, as "not read".
+            self.log.write("error", message=down.reason)
+            if down.kind == "private":  # not a failure: this text was not to be sent, the AI is there
+                return
+            self.ai_down = down.kind
+            self.unanswered |= places
+            return
         readings = list(readings) or [(None, {})] * len(asked)
+        for field, (meaning, _) in zip(asked, readings):  # counted apart: the update bought these, not the form
+            if meaning is not None and self.snap.outdated(field):
+                self.log.write("read_again", reason="read again after update", question=field.key)
         for index, (meaning, options) in zip(ask, readings):
             field = fields[index]
             known, method, level, _ = found[index]
@@ -2511,11 +2581,13 @@ class Run:
                 why = f"{why} for required {kind} question"
                 if (field.key, field.occurrence) in self.not_read and not answer:
                     why = "question not read"
+                    if (field.key, field.occurrence) in self.unanswered:
+                        why = "ai not set up, unread" if self.ai_down in _NOT_SET_UP else "ai did not answer"
                 elif kind in ("unknown", "open") and not answer and LEGAL_OR_PERSONAL.search(decode("\n".join(
                         [field.label, field.help, *(o.label for o in field.options)]))):
                     why = "sensitive question"  # read or not understood, it is never "not in your profile"
-                elif kind == "unknown" and not answer:
-                    why = "not understood"  # nor is one nobody understood: the profile was never looked at
+                elif kind in ("unknown", "open") and not answer:
+                    why = "not answered"  # nor one the work-out call could not answer from the CV
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
                     # The true reason, in arch's words: it is the page that does not say, or the countries differ.
                     silent = [code for code in job.countries if self.profile.status_in(code) is None]
@@ -2676,7 +2748,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, shared_dir=None, n
         print(log.run_id, flush=True)  # the app's first line: which log to follow
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
-        snap = cache.load(cache_dir, log, meanings.VERSION, shared.load(shared_dir) if shared_dir else None)
+        snap = cache.load(cache_dir, log, reading_version(), shared.load(shared_dir) if shared_dir else None)
         if lent == MISSING:  # filling without them would ask the person the same again, for ever
             raise Stop("needs_person", "your answers did not arrive, so nothing was filled. Run it again.")
         hidden = None  # the browser context after a help window, with its cookies

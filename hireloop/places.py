@@ -25,6 +25,12 @@ _STATES = dict(zip(
      "or pa ri sc sd tn tx ut vt va wa wv wi wy dc").split()))
 
 
+def state_forms(state: str) -> set[str]:
+    """A US state as its name and its two letters, lower case; any other text only as it is."""
+    said = state.strip().casefold()
+    return {said} | {form for name, code in _STATES.items() if said in (name, code) for form in (name, code)}
+
+
 def same_place(offered: str, wanted: str) -> bool:
     """Both written "city, region, country"; the region may be left out of one only if both leave it out."""
     a, b = ([normalise(part, "") for part in text.split(",")] for text in (offered, wanted))

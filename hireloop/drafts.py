@@ -236,8 +236,8 @@ def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: d
         checked = ai.ask(purpose="essay_check", system=CHECK, schema=CHECK_SCHEMA, log=log, timeout_s=60,
                          prompt=json.dumps({"items": items} | ({"cv": [{"n": n, "text": x} for n, x in lines.items()]}
                                                                if any("by_absence" in i for i in items) else {}), ensure_ascii=False))
-    except (ai.AIError, TypeError, AttributeError, KeyError):
-        failed.append("call")
+    except (ai.AIError, TypeError, AttributeError, KeyError) as error:
+        failed.append(getattr(error, "kind", "call"))
         return {}
     verdicts = checked["ok"]
     private = checked.get("private") if unread else [False] * len(items)

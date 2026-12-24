@@ -39,7 +39,9 @@ The agent goes on filling everything else, so that one run shows **all** open qu
 - **Nobody is there:** nothing waits. The run ends as `needs_person` and lists every open question.
 - A question left open also ends the run as `needs_person`. The rest of the form stays filled.
 
-The person's choice is filled exactly as given. For a question about work status they see the profile's facts and not the AI's reading. Answers about work status, law, consent, personal characteristics or the use of AI are never saved and are asked every time; answers special to one company may be saved for that applicant and that company only (`systemdesign.md` §12). The AI never writes an answer. The agent never guesses a legal answer, never infers one from another fact, and never picks "decline" unless the profile says so.
+The person's choice is filled exactly as given. For a question about work status they see the profile's facts and not the AI's reading. Answers about work status, law, consent, personal characteristics or the use of AI are never saved and are asked every time; answers special to one company may be saved for that applicant and that company only (`systemdesign.md` §12). In terminal and counted runs the AI never writes an answer. The agent never guesses a legal answer, never infers one from another fact, and never picks "decline" unless the profile says so.
+
+**In the app nobody is asked during a run.** The person answers one list of questions at the start. For a required question that the details, the CV and earlier answers do not settle, the AI works out an answer from the CV and the details, a second call checks it against its sources, and it stands on top of the end screen as worked out (`systemdesign.md`, "Worked out for the person"). Work status, law, consent, personal characteristics and salary are never worked out. What stays empty is named at the end, each with a reason that is true.
 
 A fact that is present is used for optional questions too.
 
@@ -50,7 +52,7 @@ A question about work status (`systemdesign.md` §3) that only the AI could read
 - **Fields that appear after an answer:** after each filling pass the page is read again; only new or emptied fields are handled, and fields that vanished are dropped from the success check. At most 5 passes per page, then the run fails.
 - **Several pages:** each page is read, filled and checked before "next". An error shown after "next" belongs to that page. A page the site recipe does not list is handled like any new page, then added to the recipe. At most 12 pages.
 - **Iframes:** fields inside iframes are treated like any other. An iframe that cannot be read, and that holds the form, fails the run with that reason.
-- **Required essays:** the person writes them. A saved one is offered again only for the same wording at the same company.
+- **Required essays:** in a terminal run the person writes them; in the app they are worked out (section 3). A saved one is offered again only for the same wording at the same company.
 - **The person closes the window or the terminal:** the run still gets its end line. If questions were open, it ends as `needs_person`.
 - **Assist and AI not available, or `--no-ai`:** what the AI would have been asked goes to the person.
 - **"The locations you selected":** the country comes from the answer to that earlier question. If it has several countries whose answers differ, stop.
@@ -59,7 +61,9 @@ A question about work status (`systemdesign.md` §3) that only the AI could read
 - **Autofill from resume:** never used. The resume goes only in the resume field.
 - **CAPTCHA:** never solved or avoided. The person does it in a help window, then the form is filled from its first page; the run logs `human_help`. If nobody helps, or the check comes back, the run ends as `needs_person`.
 - **Account, e-mail code:** only after the person's yes for that portal, otherwise as `needs_person`. The application itself is never submitted.
-- **AI not available, nobody there:** a run that needs no AI still completes. One that does fails and says why.
+- **AI not available, nobody there:** a run that needs no AI still completes. When a call that should read questions gets no usable reply:
+  - **On a known site** everything that needs no new reading is filled as always. The required questions of that call stay empty and are named as not read, never as "not in your profile", and nothing is guessed for them. The run ends as `needs_person`. The wordings are not saved as understood, so the next run reads them.
+  - **On a new site** there is nothing to fill from without the reading: the run ends as `failed` and says that the AI did not answer.
 
 ## 5. Success
 

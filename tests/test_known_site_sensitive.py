@@ -108,6 +108,27 @@ def test_read_once_and_never_answered_by_the_ai(tmp_path, monkeypatch, label, co
     ("Are you a blorp government official?", True),
     ("Will you need a visa to work in the United States?", True),
     ("Do you hold a security clearance?", True),
+    # real labels (arch's reason_labels.json), ten of each
+    ('Are you currently, or have you previously, worked at Instacart?', False),
+    ('Are you open to relocation for this role?', False),
+    ('Are you open to working in-person in one of our offices 25% of the time?', False),
+    ('Are you willing to work from the office(s) listed on the job description?', False),
+    ('Based on the job description, which team are you most interested in? (Please note this does not guarantee team placement.)', False),
+    ('Current Location', False),
+    ('Do you currently live in, or plan to relocate to, the specified location to meet this in-office requirement?', False),
+    ('Do you currently or have you previously worked for Databricks in the past?', False),
+    ('Do you currently, or have you previously, worked at Capital One or a company acquired by Capital One as an employee, contractor, consultant, or temp? (For example Capital One Bank, N.A., Capital One Services, Inc., Chevy Chase Bank, Discover, Hibernia, ING Direct, North Fork Bank)', False),
+    ('Do you have practical fluency across the LLM ecosystem? hands-on experience with models from Anthropic, OpenAI, open-source alternatives, and the judgment to know which to reach for and when?', False),
+    ('AI Policy for Application', True),
+    ('AI Policy for Interviewers', True),
+    ('After the OPT, are you eligible for a 24-month OPT extension or are currently in a 24-month OPT extension based upon a degree from a qualifying U.S. institution in Science, Technology, Engineering, or Mathematics after the Optional Practical Training (OPT)?', True),
+    ('Agreement to Arbitrate', True),
+    ('Airbnb Candidate Privacy Policy', True),
+    ('Are you Hispanic/Latino?', True),
+    ('Are you a close relative of a government official (i.e., child/step-child, spouse/partner, parent/guardian, aunt/uncle, first cousin, in-law)?', True),
+    ('Are you a current government official or were you a government official in the last five years (e.g., employee of a government agency or a government owned/controlled company, holder of public office or a civil service position)?', True),
+    ('Are you a current or former civilian or military employee of the United States Government? (If yes, when/where were you last employed and what was your highest grade/rank and title?)', True),
+    ('Are you a person of transgender experience?', True),
 ])
 def test_only_law_and_the_person_are_called_legal_or_personal(label, law_or_person):
     """Job words stand in SENSITIVE for another purpose; as a reason on the card they would not be true."""

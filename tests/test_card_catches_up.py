@@ -136,7 +136,7 @@ def test_opening_the_screen_again_while_an_answer_is_on_the_way_leaves_one_live_
         ends_and_is_seen(page, running)
 
 
-GONE = "The app is not answering. Is its start window still open? This page goes on by itself when it is back."
+GONE = "The app is not answering. Is its start window still open? If not, start it again and use the page it opens."
 
 
 def test_when_the_app_is_gone_the_page_says_so_asks_seldom_and_goes_on_when_it_is_back(app, running):
