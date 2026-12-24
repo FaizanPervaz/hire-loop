@@ -111,7 +111,7 @@ About 72 live runs. Done already and not repeated: H, record and replay (E6), an
 ### E3. Same input, same path
 - **Claim:** exact repeats give one path; the AI-every-time agent does not.
 - **Runs:** the second job of each P1 pair once more, "Run again" with `--no-ai`: 8 runs. On a local copy, 10 runs of one job. The baseline runs once per live job, so its own changes of path are shown on the local copy only: 5 runs of one job.
-- **Command:** `python -m hireloop run <url> --cache cache-e2-r3 --no-ai`
+- **Command:** `python -m hireloop run <url> --home DIR --no-ai`, with the folder that pair left
 - **Report:** distinct path hashes per job for both agents, and whether the answers differed.
 - **Disproved if:** any job has more than one hash with the same cache version. If the baseline also shows one path, that is reported.
 - **Task:** Repeat jobs; Best path (local copy).
