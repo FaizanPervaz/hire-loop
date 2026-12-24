@@ -256,5 +256,6 @@ def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: d
             found[q] = {"text": text, "lines": list(dict.fromkeys(line for s in said for line in s["lines"])),
                         "used_lines": sorted({x["text"] for s in said for x in s["sources"] if x["owner"] == "cv"}),
                         "used_details": sorted({d for s in said for d in s["details"]}),
-                        "page": any(x["owner"] == _PAGE for s in said for x in s["sources"])}
+                        "page": any(x["owner"] == _PAGE for s in said for x in s["sources"]),
+                        "absent": any(s.get("absent") for s in said)}  # a "No" because nothing shows it
     return found
