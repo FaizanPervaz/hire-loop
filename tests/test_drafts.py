@@ -428,8 +428,8 @@ def test_interest_is_for_why_questions_only(monkeypatch):
 
 # Boundaries the mutation table found bare.
 @pytest.mark.parametrize("sentence", [
-    {"text": "Acme builds speech APIs for call centres."},
-    {"text": "Acme builds speech APIs for call centres.", "job": ["words that are not on the page"]},
+    {"text": "The company builds speech tools for call centres."},
+    {"text": "The company builds speech tools for call centres.", "job": ["words that are not on the page"]},
 ], ids=["no source at all", "job words not on the page"])
 def test_why_us_needs_a_real_source(monkeypatch, sentence):
     assert one(WHY, {"sentences": [sentence]}, monkeypatch=monkeypatch, job=SPEECH) == {}
@@ -451,3 +451,12 @@ def test_only_whole_sentences_within_the_box(monkeypatch):
 def test_the_kind_of_a_question_alone_shuts_it_out(meaning):
     field = SimpleNamespace(control="radio", label="Please choose one", help="", options=("a",), options_complete=True)
     assert agent.Run.may_work_out(None, field, meaning) is False
+
+
+def test_interest_names_only_what_the_page_names(monkeypatch):
+    assert why(monkeypatch, "What interests me is building speech tools for hospitals.") == ""
+
+
+def test_no_word_of_the_person_after_the_opening_even_when_the_page_has_it(monkeypatch):
+    job = SPEECH | {"text": "Acme builds real-time speech APIs. I lead the speech team."}
+    assert why(monkeypatch, "What interests me is that I lead the speech team.", job=job) == ""
