@@ -60,7 +60,6 @@ def test_on_a_form_with_no_sign_at_all_nothing_is_called_optional(page):
     '<fieldset><legend>Status</legend><label><input type="radio" name="s">Visa Required</label>'
     '<label><input type="radio" name="s">Not needed</label></fieldset>',
     '<label for="a">Please say what visa support is required</label><input id="a">',
-    '<label for="a">Sponsorship required</label><input id="a">',
 ])
 def test_the_word_in_an_option_or_a_sentence_is_no_mark(page, html):
     page.set_content(f'<form><label for="m">Name *</label><input id="m">{html}</form>')
@@ -93,3 +92,15 @@ def test_a_mark_on_a_named_group_holds_for_the_boxes_in_it(page):
                         '<label for="p">Phone</label><input id="p">')
     assert [(n, fields[n].required) for n in ("First", "Last", "Phone")] == [("First", True), ("Last", True), ("Phone", False)]
     assert fields["First"].help == "Name* (required)"
+
+
+@pytest.mark.parametrize("html", [
+    '<label for="a">Phone required</label><input id="a">', '<label for="a">Portfolio - required</label><input id="a">',
+    '<label for="a">Sponsorship required</label><input id="a">',
+    '<fieldset><legend>Office required</legend><label><input type="radio" name="o">A</label>'
+    '<label><input type="radio" name="o">B</label></fieldset>',
+])
+def test_the_word_at_the_end_of_a_short_label_marks_it(page, html):
+    page.set_content(f"<form>{html}</form>")
+    assert read_fields(page, "acme")[0].required
+    assert len(success.unread_labels(page, [])) == 1

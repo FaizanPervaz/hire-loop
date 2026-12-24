@@ -60,7 +60,9 @@ _COUNT = r"""listed => {
   // A required mark with nothing listed beside it: a question that is there and was not read.
   for (const tag of all.filter(e => e.matches('label,legend'))) {
     const text = clean(tag.textContent);
-    if (!MARK.test(text) || !drawn(tag)) continue;
+    const option = (tag.control && /radio|checkbox/.test(tag.control.type)) || !!tag.querySelector('input[type=radio],input[type=checkbox]');
+    const short = !option && /\brequired\s*[:.]?\s*$/i.test(text) && text.split(' ').length <= 5;
+    if (!(MARK.test(text) || short) || !drawn(tag)) continue;
     let block = tag, holds = false;
     for (let i = 0; block && i < 4 && !holds && block.tagName !== 'FORM' && block !== document.body; i++) {
       holds = accounted(block) || (!!tag.control && covered.has(tag.control));

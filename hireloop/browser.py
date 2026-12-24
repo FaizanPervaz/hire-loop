@@ -19,14 +19,23 @@ SUBMIT_BARRIER = """
   // A form of several pages posts itself to go on: only when the button that does it is plainly Next.
   const goesOn = e => !!window.__hireloopGo && !!e.submitter && onward.test(
       (e.submitter.getAttribute('aria-label') || e.submitter.innerText || e.submitter.value || '').trim());
-  window.addEventListener('submit', e => { if (!goesOn(e)) stop(e); }, true);
+  const onSubmit = e => { if (!goesOn(e)) stop(e); };
+  window.addEventListener('submit', onSubmit, true);
   // A plain Next may post only from this PC or for a real person. Otherwise the page's own script still runs,
   // and what it leaves to the browser to send is cancelled here.
-  window.addEventListener('submit', e => {
+  const onPage = e => {
     if (e.defaultPrevented || location.hostname === '127.0.0.1' || window.__hireloopMayPost) return;
     e.preventDefault();
     window.__hireloopStoppedPages = (window.__hireloopStoppedPages || 0) + 1;
-  });
+  };
+  window.addEventListener('submit', onPage);
+  // A submit event does not leave a shadow root, so the window never hears it: every root gets the same two,
+  // the roots a script makes and the ones the page is served with.
+  const guard = root => { root.addEventListener('submit', onSubmit, true); root.addEventListener('submit', onPage); };
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function (init) { const root = attach.call(this, init); guard(root); return root; };
+  const served = root => { for (const e of root.querySelectorAll('*')) if (e.shadowRoot) { guard(e.shadowRoot); served(e.shadowRoot); } };
+  document.addEventListener('DOMContentLoaded', () => served(document));
   // A button can also send by script, with no submit event: its clicks and keys are cancelled too.
   const sends = /submit|finish|complete|confirm|\\bsend\\b|\\bapply\\b|\\bhand in\\b/i, onward = /^\\s*(next|next step|continue|save and continue|save & continue|proceed)\\s*$/i;
   const submitLike = e => {

@@ -37,9 +37,10 @@ _EMPTY_REQUIRED = """() => {
 _MARKED = r"""() => [...document.querySelectorAll('label, legend')].filter(e => e.checkVisibility())
   .map(e => { const copy = e.cloneNode(true); copy.querySelectorAll('svg, textarea, select, [contenteditable]').forEach(s => s.remove());
               const alone = [...copy.querySelectorAll('*')].some(n => !n.children.length && /^\s*required\s*$/i.test(n.textContent));
-              return {text: copy.textContent.replace(/\s+/g, ' ').trim(), alone}; })
+              const option = (e.control && /radio|checkbox/.test(e.control.type)) || !!e.querySelector('input[type=radio],input[type=checkbox]');
+              return {text: copy.textContent.replace(/\s+/g, ' ').trim(), alone, option}; })
   // The word counts on its own or in brackets beside a label, never inside an option or a sentence.
-  .filter(t => t.alone || /(^\s*[*✱∗＊])|([*✱∗＊]\s*(required)?|\(required\)|\[required\])\s*[:.]?\s*$/i.test(t.text))
+  .filter(t => t.alone || (!t.option && /\brequired\s*[:.]?\s*$/i.test(t.text) && t.text.split(' ').length <= 5) || /(^\s*[*✱∗＊])|([*✱∗＊]\s*(required)?|\(required\)|\[required\])\s*[:.]?\s*$/i.test(t.text))
   .map(t => t.text)"""
 
 _BUTTONS = """() => [...document.querySelectorAll('button, input[type=submit], input[type=button], [role=button]')]
