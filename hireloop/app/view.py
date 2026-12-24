@@ -82,6 +82,21 @@ _LISTS = {"facts.prior_employers": "companies you have worked for",
 
 
 _ASKS = {"captcha": "This site wants to check that you are a person."}
+# A run that ended at a wall: the reason is a word of the program, the card says what happened and what to do.
+_WALLS = {
+    "captcha": "This site wants to check that you are a person. {}I stopped. Nothing was submitted. Try again.",
+    "this portal wants a human all the way": "This site keeps asking to check that you are a person, so I "
+                                             "stopped. Nothing was submitted. Try again.",
+    "account wall": "This site asks you to sign in, so I stopped. Nothing was submitted. Apply on the site yourself.",
+}
+_ENDED = {"closed": "You closed the window, so ", "nobody": "Nobody answered in time, so "}
+
+
+def at_a_wall(reason: str, lines: list[dict]) -> str | None:
+    """The card's words for a run that ended at a wall, else None."""
+    ended = next((x.get("ended") for x in reversed(lines) if x.get("event") == "human_help" and "ended" in x), None)
+    said = _WALLS.get(reason)
+    return said and said.format(_ENDED.get(ended, "So "))
 
 
 def waits(lines: list[dict]) -> dict | None:
@@ -207,6 +222,9 @@ def summary(lines: list[dict]) -> dict:
     out["other_site"] = moved[1] if moved else None
     if moved:
         out["state"], out["now"] = "open", f"The form is on {moved[1]}."
+    walled = at_a_wall(end.get("reason") or "", lines)
+    if walled:
+        out["now"] = walled
     out["more_pages"] = (end.get("success") or {}).get("last_page") is False
     # Things a person must know even when the run is ready, such as a form with no place for a CV.
     out["notes"] = [line["detail"]["note"] for line in lines

@@ -13,7 +13,7 @@ from playwright.sync_api import Error as PlaywrightError
 
 from hireloop.browser import HELP_BARRIER
 from hireloop.controls import Controls
-from hireloop.restricted import restriction
+from hireloop.restricted import UNKNOWN, restriction
 
 WAIT_S = 600  # for the person to come, and again for them to finish
 CLEAR_S = 3  # a check that was seen must stay gone this long
@@ -25,8 +25,8 @@ class Restricted(Exception):
     """The portal said in the help window that it has restricted us: the job ends there."""
 
 
-def look(page) -> str | None:
-    """"check", "account" (a password box) or "clear"; None for a page that cannot be read now."""
+def look(page):
+    """"check", "account" (a password box) or "clear"; UNKNOWN for a page that cannot be read now."""
     try:
         if Controls(page).captcha_shown():
             return "check"
@@ -37,13 +37,17 @@ def look(page) -> str | None:
             if any(words in text for words in _CHECK_WORDS):
                 return "check"
         return "clear"
-    except Exception:  # a page on its way elsewhere says nothing
-        return None
+    except Exception:  # a page on its way elsewhere, or too slow: that says nothing
+        if page.is_closed():
+            raise
+        return UNKNOWN
 
 
-def wall(page) -> str | None:
-    """"check" for a check for humans, "account" for a password box, else None."""
+def wall(page):
+    """"check" for a check for humans, "account" for a password box, else None; UNKNOWN when not readable."""
     kind = look(page)
+    if kind is UNKNOWN:
+        return UNKNOWN
     return kind if kind in ("check", "account") else None
 
 
@@ -76,6 +80,7 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None, job_u
     started = time.monotonic()
     channel.drop_waiting()  # before the card can show a button: a quick click is not lost
     log.write("human_help", reason=why, need="check", waiting=True)
+    ended = "nobody"  # for the card: nobody came or finished in time, or "closed": the window was closed
     try:
         answer = channel.expect(("show", "go_on"), WAIT_S)
         if answer is None:
@@ -101,8 +106,9 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None, job_u
 
             page.on("response", answered)
             page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            seen = look(page) == "check"  # a check clicked at once was still seen
             page.wait_for_timeout(1500)
-            seen, clear_since = look(page) == "check", None
+            seen, clear_since = seen or look(page) == "check", None
             if at_window:
                 at_window(page)
             until = time.monotonic() + WAIT_S
@@ -111,6 +117,9 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None, job_u
                     return _kept(context, [url, *job_urls])
                 page.wait_for_timeout(200)
                 said = restriction(page, last.get("response"))
+                if said is UNKNOWN:  # nobody has read this page: it does not count as clear
+                    clear_since = None
+                    continue
                 if said:
                     raise Restricted(said)
                 kind = look(page)
@@ -122,10 +131,13 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None, job_u
                         return _kept(context, [url, *job_urls])
                 else:
                     clear_since = None
+            ended = "closed" if page.is_closed() else "nobody"
             return None
         except PlaywrightError:  # the window was closed under us
+            ended = "closed"
             return None
         finally:
             window.close()
     finally:
-        log.write("human_help", reason=why, waiting=False, waited_ms=int((time.monotonic() - started) * 1000))
+        log.write("human_help", reason=why, waiting=False, ended=ended,
+                  waited_ms=int((time.monotonic() - started) * 1000))

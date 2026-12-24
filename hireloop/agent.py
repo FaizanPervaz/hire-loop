@@ -21,7 +21,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, pause, prepared
-from hireloop.restricted import restriction
+from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.channel import Channel, own_input
 from hireloop.places import is_address, same_address, same_place
@@ -455,6 +455,7 @@ class Run:
         self.window_places: set = set()  # places the person chose or typed in the window
         self.emptied: set = set()  # places we filled that were empty after the window
         self.unsure: set = set()  # places where the person or the site may have chosen what stands there
+        self.patience = [LOOKS_AGAIN]  # looks still allowed at a page that cannot be read
         self.handed_over = False  # the person had the window: from then on nothing is emptied or filled over
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -524,6 +525,7 @@ class Run:
         pressable = known and not self.controls.has_form() and self.controls.offers(known[0])
         if not pressable and self.wait_for_form(6):
             return
+        self.known(self.controls.form_shows)  # nothing is pressed on a page whose form may only be late
         here = job_of(self.url)
         name = self.controls.open_form(known[0] if known else None, self.choose_opener)
         if name is None:
@@ -589,8 +591,12 @@ class Run:
                            detail={"found": found}, ok=found, ms=0)
         self.opening = []
 
+    def known(self, ask):
+        """The answer of one look at the page, waiting out "could not read" (restricted.settle)."""
+        return settle(self.page, ask, self.patience)
+
     def stop_if_restricted(self, response=None) -> None:
-        said = restriction(self.page, response)
+        said = self.known(lambda: restriction(self.page, response))
         if said:
             self.log.write("human_help", reason="the site shows a restriction")
             raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
@@ -598,11 +604,14 @@ class Run:
 
 
     def check_wall(self) -> None:
-        self.stop_if_restricted()
-        if self.controls.captcha_shown():
+        said = restriction(self.page)
+        if said is not UNKNOWN and said:  # a known restriction wins over everything
+            self.stop_if_restricted()
+        if self.controls.captcha_shown():  # a known check, over a page not yet read
             self.log.write("human_help", reason="captcha shown")
             raise Wall("captcha", self.page.url)
-        kind = pause.wall(self.page)
+        self.stop_if_restricted()
+        kind = self.known(lambda: pause.wall(self.page))
         if kind:
             self.log.write("human_help", reason="account wall" if kind == "account" else "a check for humans")
             raise Wall("account wall" if kind == "account" else "captcha", self.page.url)
@@ -2203,8 +2212,10 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                                   host="container" if Path("/.dockerenv").exists() else "local")
 
                 # What the record states is read from the page behind a check, not from the check.
-                if channel is None or attempt == 2 or restriction(agent.page) \
-                        or not (agent.controls.captcha_shown() or pause.wall(agent.page) == "check"):
+                # Which page the record is read from must be known first: an unread one may be the check.
+                if channel is None or attempt == 2 or agent.known(lambda: restriction(agent.page)) \
+                        or not (agent.controls.captcha_shown()
+                                or agent.known(lambda: pause.wall(agent.page)) == "check"):
                     record()
                 agent.log_opening()
                 agent.step("recognise", job.site_type, "cache" if known else "rule",
@@ -2220,7 +2231,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 if not keys:
                     agent.page.wait_for_timeout(2000)  # a bot check can draw itself after the empty page
                     agent.check_wall()
-                    raise Stop("failed", "no form fields found" if agent.controls.has_form()
+                    raise Stop("failed", "no form fields found" if agent.known(agent.controls.form_shows)
                                else "no application form, and no plain Apply or Application control found")
                 break
             except Wall as wall:
@@ -2249,6 +2260,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 page = hidden.new_page()
     except Stop as stop:
         outcome, reason = stop.outcome, stop.reason
+    except Unread:  # the person's to try again, not failed
+        outcome, reason = "needs_person", UNREAD
     except KeyboardInterrupt:
         outcome, reason = "needs_person", STOPPED
     except Exception as failure:  # the log must still get its end line

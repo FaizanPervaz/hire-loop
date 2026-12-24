@@ -8,6 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
+from hireloop.restricted import UNKNOWN
 from hireloop.places import is_address, queries, same_address, same_place
 
 _CAPTCHA = ('iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"], '
@@ -326,6 +327,11 @@ class Controls:
 
     def has_form(self) -> bool:
         """Whether application fields show, in the page or a visible frame."""
+        return self.form_shows() is True
+
+    def form_shows(self):
+        """True or False; UNKNOWN when nothing shows but a frame that is still there could not be read."""
+        unread = False
         for frame in self.page.frames:
             try:
                 if frame.parent_frame and not frame.frame_element().is_visible():
@@ -334,9 +340,11 @@ class Controls:
                 if any(box.is_visible() or box.get_attribute("type") == "file" and box.evaluate(
                         "e => e.parentElement.checkVisibility()") for box in found.all()):
                     return True
-            except Exception:  # a frame that went away
-                continue
-        return False
+            except Exception:
+                if self.page.is_closed():
+                    raise
+                unread = unread or not frame.is_detached()  # a frame that went away says nothing more
+        return UNKNOWN if unread else False
 
     def _openers(self) -> list[tuple[str, ElementHandle]]:
         """Visible controls that may be clicked to reach a form: in no form, submitting nothing."""
