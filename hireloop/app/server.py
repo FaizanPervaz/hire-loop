@@ -99,7 +99,7 @@ class App:
         facts = (home.load_profile(self.folder) or {}).get("facts", {}) | (seen or {})
         with self.lock:
             if self.making or not (self.folder / "cv.pdf").exists() or cvlines.stored(self.folder) \
-                    or not any(facts.get(name) for name in ("first_name", "last_name", "full_name")):
+                    or not (facts.get("full_name") or facts.get("first_name") and facts.get("last_name")):  # half is none
                 return
             self.making = True
 

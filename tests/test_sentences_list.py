@@ -3,6 +3,8 @@
 import json
 import re
 
+import pytest
+
 from hireloop import cv, cvlines, sentences
 from hireloop.app import home
 from hireloop.browser import open_page
@@ -12,7 +14,7 @@ from tests.test_sentences_store import cv as files
 
 def test_the_lines_are_made_when_the_cv_is_uploaded(app, monkeypatch):
     made = []
-    found = [{"path": "facts.first_name", "value": "Robin", "quote": "Robin"}]
+    found = [{"path": "facts.full_name", "value": "Robin Example", "quote": "Robin Example"}]
     monkeypatch.setattr(cv, "read", lambda path, log, **k: {"found": found, "dropped": 0})
     monkeypatch.setattr(cvlines, "lines", lambda folder, log, person: made.append(folder))
     (app.folder / "cv.pdf").write_bytes(b"%PDF")
@@ -90,3 +92,14 @@ def test_no_run_starts_while_the_lines_are_being_made(app):
     app.making = False
     assert app.jobs._next() is not None
     app.jobs.items.clear()
+
+
+@pytest.mark.parametrize("found", [NAMED[:1], NAMED[1:]], ids=["first name only", "last name only"])
+def test_half_a_name_is_no_name_the_lines_wait(app, monkeypatch, found):
+    """arch on 18d12c7: with only the first name found, the last name stayed in every line."""
+    assert upload(app, monkeypatch, found) == [] and not (app.folder / "cv.lines.json").exists()
+
+
+def test_a_full_name_is_enough(app, monkeypatch):
+    upload(app, monkeypatch, [{"path": "facts.full_name", "value": "Hamza Qureshi", "quote": "Hamza Qureshi"}])
+    assert "Qureshi" not in (app.folder / "cv.lines.json").read_text(encoding="utf-8")
