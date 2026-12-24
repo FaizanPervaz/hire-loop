@@ -768,6 +768,7 @@ class Run:
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
             self.read_through = True  # the questions were read: the site may count as known
+            self.keep_questions(job, fields, [meaning for meaning, *_ in found])
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
@@ -896,6 +897,18 @@ class Run:
             if not place.search(field.label) or place.search(label):
                 return (f"Above, on “{label.strip()[:90]}”, the form has: {text}",)
         return ()
+
+    def keep_questions(self, job: Job, fields: list, understood: list) -> None:
+        """What this portal asks on this page, for the app to put to the person before the next run."""
+        if self.pages_dir is None:
+            return
+        rows = [{"page": self.page_number, "label": field.label, "required": field.required,
+                 "options": [option.label for option in field.options][:MAX_OPTIONS], "meaning": meaning.meaning}
+                for field, meaning in zip(fields, understood) if field.label and self.may_learn(field)]
+        try:
+            pages.remember_questions(self.pages_dir / pages.portal_folder(job.site_type), rows)
+        except OSError as failure:  # the record is never worth a run
+            self.log.write("error", message=f"questions not kept: {type(failure).__name__}")
 
     def keep_structure(self, job: Job) -> str | None:
         """Save the cleaned structure of this page; the file's name, or None when nothing was saved."""
