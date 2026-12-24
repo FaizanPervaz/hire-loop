@@ -1,32 +1,33 @@
-"""One row per pair, from the app's folder and the raw logs alone (experiments.md 3). Never writes to them.
+"""One row per pair, or one job, from the app's folder, the raw logs and the sheets (experiments.md 3).
 
-    python -m experiments.pair_row APP_FOLDER --repeat R.jsonl --baseline1 B1.jsonl --baseline2 B2.jsonl \\
-        --sheets DIR
+    python -m experiments.pair_row APP_FOLDER --sheets DIR [--repeat R.jsonl] [--baseline2 B2.jsonl]
+    python -m experiments.pair_row --one RUN.jsonl --sheets DIR
+    either with [--testers VERDICTS.json]
 
-Job 1 and job 2 are the two applications the app's record holds, with all their rounds. What cannot be computed
-is null, shown as "?", never 0. A pair that cannot be judged is refused with the reason, never guessed.
+Never writes to what it reads. What cannot be computed is null, shown as "?", never 0. A pair that cannot be
+judged is refused with the reason, never guessed.
 """
 
 import argparse
 import hashlib
 import json
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from experiments.score import _sheet_for, score_run
+from experiments import judge
+from experiments.judge import Refused
+from experiments.score import _sheet_for
 from hireloop import store
 from hireloop.app import view
-from hireloop.runlog import TOKEN_FIELDS, read_run, totals
+from hireloop.runlog import TOKEN_FIELDS, read_run
 from hireloop.text import normalise
 
-SIDES = ("job1", "job2", "repeat", "baseline1", "baseline2")
-DONE = ("completed alone", "completed with help", "completed with the answers given")
-
-
-class Refused(Exception):
-    """The logs do not allow an honest row."""
+# The parts tokens stand in. A purpose in none of them stops the script: nothing is left out of a sum.
+PARTS = {"reading": ("understand", "layout"), "work_out": ("essay",), "check": ("essay_check",), "cv": ("cv",),
+         "repair": ("repair",), "baseline": ("baseline_step",)}
+NOT_PLANNED = "not planned"
+NO_SUCH_PART = "the baseline has no such part"
 
 
 def _start(lines: list) -> dict:
@@ -39,6 +40,13 @@ def _end(lines: list) -> dict | None:
 
 def _file_hash(path: Path) -> str:
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _read(path: Path) -> list:
+    lines, damaged = read_run(path)
+    if damaged or _end(lines) is None:
+        raise Refused(f"a run without run_end: {path.name}")
+    return lines
 
 
 def applications(folder: Path, apart: set) -> list[list[Path]]:
@@ -71,92 +79,104 @@ def applications(folder: Path, apart: set) -> list[list[Path]]:
     return [paths for _, paths in found]
 
 
-def person_answers(rounds: list) -> set[str]:
-    """The questions open after a round and no longer after the next: the person answered them."""
-    open_ = [{question["label"] for question in view.summary(lines)["open"]} for lines in rounds]
-    return {label for before, after in zip(open_, open_[1:]) for label in before - after}
+def tokens(calls: list) -> dict:
+    """The sum first, then its parts. A call of a purpose nobody named is never dropped: it stops the script."""
+    part_of = {purpose: part for part, purposes in PARTS.items() for purpose in purposes}
+    unknown = sorted({str(c.get("purpose")) for c in calls} - set(part_of))
+    if unknown:
+        raise Refused("tokens of a purpose this script does not know: " + ", ".join(unknown))
+    parts = dict.fromkeys(PARTS, 0)
+    for call in calls:
+        parts[part_of[call["purpose"]]] += sum(call.get(name) or 0 for name in TOKEN_FIELDS)
+    known = all(c.get("tokens_known") is True and all(c.get(n) is not None for n in TOKEN_FIELDS) for c in calls)
+    return {"sum": sum(parts.values())} | parts | {"at_least": not known}
 
 
-def _required(lines: list) -> tuple[int, int] | None:
-    """(filled, all) of the required fields the run read; None when its log does not say which were required."""
-    held: dict = {}
-    for step in (x for x in lines if x.get("event") == "step"):
-        detail = step.get("detail") or {}
-        if detail.get("required") is True:
-            key = (step.get("page"), step.get("target"), detail.get("occurrence", 0))
-            if step.get("kind") in ("fill", "rescan"):
-                held[key] = bool(step.get("ok"))
-            else:
-                held.setdefault(key, False)
-    return (sum(held.values()), len(held)) if held else None
+def lost_calls(lines: list) -> list[str]:
+    """The kinds of call that got no usable reply and no later one that did."""
+    last = {x.get("purpose"): x.get("ok") is True for x in lines if x.get("event") == "ai_call"}
+    return sorted(str(purpose) for purpose, fine in last.items() if not fine)
 
 
-def _seconds_between(before: list, after: list) -> float:
-    stamp = lambda line: datetime.fromisoformat(line["ts"].replace("Z", "+00:00"))  # noqa: E731
-    return (stamp(after[0]) - stamp(before[-1])).total_seconds()
-
-
-def side(paths: list, sheets: list, baseline: bool = False) -> dict:
-    """One application (or one baseline run) over all its rounds."""
-    rounds = []
-    for path in paths:
-        lines, damaged = read_run(path)
-        if damaged or _end(lines) is None:
-            raise Refused(f"a run without run_end: {path.name}")
-        rounds.append(lines)
-    last, every = rounds[-1], [line for lines in rounds for line in lines]
-    start, end, used = _start(last), _end(last), totals(every)
+def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), testers: dict | None = None) -> dict:
+    """One application (or one baseline run). ``extra``: calls paid for it outside its own runs."""
+    rounds = [(path, _read(path)) for path in paths]
+    # A run the AI was not there for is repeated once; neither its tokens nor its boxes count.
+    repeated = [path.name for path, lines in rounds[:-1] if lost_calls(lines)]
+    counted = [(path, lines) for path, lines in rounds if path.name not in repeated]
+    path, last = counted[-1]
+    start, end = _start(last), _end(last)
+    every = [line for _, lines in counted for line in lines]
     job = start.get("job") or {}
-    answered = set() if baseline else person_answers(rounds)
-    helped = bool(answered) or any(x.get("event") == "human_help" for x in every)
-    reason = end.get("reason")
-    if end.get("outcome") == "ready":
-        result = "completed with help" if helped else \
-            "completed with the answers given" if start.get("answers_given") else "completed alone"
+    sheet = _sheet_for(start, sheets)
+    if sheet is None:
+        raise Refused(f"no answer sheet for {path.name}: {start.get('url')}")
+    company = job.get("company_name") or sheet.get("company") or ""
+    outside = []
+    if len(counted) > 1:
+        outside.append(f"{len(counted)} rounds")
+    if start.get("answers_given"):
+        outside.append(f"{start['answers_given']} answers given for this job")
+    if baseline:
+        given = (start.get("given") or {}).get("cv_lines")
+        if not given:
+            raise Refused(f"a baseline run that was not given the lines of the CV is not used: {path.name}")
+        boxes = judge.baseline_boxes(last, company)
     else:
-        several = str(reason).startswith("Next not pressed") or "tested up to page" in str(reason)
-        result = "page 1 of several" if several else "not completed"
-    scores = [score_run(path, sheets) for path in paths]  # a wrong value of any round counts, once per question
-    wrong = None
-    if scores[-1]["counts"] is not None:
-        theirs = {normalise(label, "") for label in answered}
-        rows = {normalise(r["label"], "") for scored in scores for r in scored["rows"] if r["verdict"] == "wrong"}
-        wrong = {"agent": len(rows - theirs), "person": len(rows & theirs)}
-    required = _required(last)
-    reused = {x.get("target") for x in last if x.get("event") == "step" and x.get("kind") == "fill" and x.get("ok")} \
-        & {x.get("target") for x in last if x.get("event") == "step" and x.get("kind") == "answer"
-           and x.get("method") == "answer_book"}
-    reused = {t for t in reused if normalise(str(t), "") not in {normalise(a, "") for a in answered}}
-    durations = [_end(lines).get("duration_ms") for lines in rounds]
-    try:
-        waiting = round(sum(_seconds_between(a, b) for a, b in zip(rounds, rounds[1:])))
-    except (KeyError, ValueError):
-        waiting = None
-    calls = [x for x in every if x.get("event") == "ai_call"]
-    return {
-        "job": job, "url": start.get("url"), "result": result, "reason": reason, "rounds": len(rounds),
-        "tokens": {name: sum(c.get(name) or 0 for c in calls) for name in TOKEN_FIELDS}
-        | {"sum": used["total_tokens"], "at_least": not used["tokens_known"]},
-        "list_cost_usd": used["list_cost_usd"] if used["tokens_known"] else None,
-        "ai_calls": used["ai_calls"], "purposes": dict(Counter(c.get("purpose") for c in calls)),
-        "seconds": None if None in durations else round(sum(durations) / 1000), "seconds_waiting": waiting,
-        "required_filled": required and required[0], "required_all": required and required[1],
-        # The baseline cannot ask anybody: not a number of answers.
-        "new_answers": None if baseline else len(answered), "answers_used_again": None if baseline else len(reused),
-        "wrong": wrong, "path_hash": end.get("path_hash"),
+        boxes = judge.agent_boxes(last, judge.drafts_of(path))
+        if any(b.get("person") for b in boxes):
+            outside.append("a person answered")
+    said = (testers or {}).get(path.stem)
+    judged = judge.job(sheet, boxes, company, judge.to_the_end(last), said)
+    reason = str(end.get("reason") or "")
+    if not judged["wrong"] and (reason.startswith("Next not pressed") or "tested up to page" in reason):
+        judged["result"] = "page 1 of several"  # a page is never sent for a fictional person
+    calls = [x for x in every if x.get("event") == "ai_call"] + list(extra)
+    used = tokens(calls)
+    costs = [c.get("list_cost_usd") for c in calls]
+    durations = [_end(lines).get("duration_ms") for _, lines in counted]
+    return judged | {
+        "run_ids": [p.stem for p, _ in counted], "job": job, "url": start.get("url"), "reason": end.get("reason"),
+        "program_says": end.get("outcome"), "tokens": used,
+        "list_cost_usd": None if None in costs or used["at_least"] else sum(costs),
+        "ai_calls": len(calls), "purposes": dict(Counter(c.get("purpose") for c in calls)),
+        "calls_failed": sum(c.get("ok") is not True for c in calls), "ai_lost": lost_calls(every + list(extra)),
+        "repeated_without_ai": repeated, "outside_the_plan": outside,
+        "seconds": None if None in durations else round(sum(durations) / 1000),
+        "human_help": sum(x.get("event") == "human_help" for x in every), "path_hash": end.get("path_hash"),
     }
 
 
-def saving(job2: dict, before: dict, name: str) -> dict:
-    """Only between two completed runs whose tokens are all counted."""
-    for label, run in (("job 2", job2), (name, before)):
-        if run["result"] not in DONE:
-            return {"percent": None, "why_not": f"{label} is not completed"}
-        if run["tokens"]["at_least"]:
-            return {"percent": None, "why_not": f"not every token of {label} is counted"}
-    if not before["tokens"]["sum"]:
+def _percent(job2: int, before: int, name: str) -> dict:
+    if not before:
         return {"percent": None, "why_not": f"{name} used no tokens"}
-    return {"percent": round(100 * (1 - job2["tokens"]["sum"] / before["tokens"]["sum"]), 1), "why_not": None}
+    return {"percent": round(100 * (1 - job2 / before), 1), "why_not": None}
+
+
+def saving(job2: dict, before: dict | None, name: str, baseline: bool = False) -> dict:
+    """Three ways, only between two jobs filled to the end with the AI there and every token counted."""
+    ways = ("whole", "without_cv", "reading")
+
+    def none(why: str) -> dict:
+        return {way: {"percent": None, "why_not": why} for way in ways}
+    if before is None:
+        return none(NOT_PLANNED)
+    for label, run in (("job 2", job2), (name, before)):
+        if not run["to_the_end"]:
+            return none(f"{label} was not filled to the end")
+        if run["ai_lost"]:
+            return none(f"{label}: the AI was not available")
+        if run["outside_the_plan"]:
+            return none(f"{label} is outside the plan: " + ", ".join(run["outside_the_plan"]))
+        if run["tokens"]["at_least"]:
+            return none(f"not every token of {label} is counted")
+    mine, theirs = job2["tokens"], before["tokens"]
+    found = {"whole": _percent(mine["sum"], theirs["sum"], name),
+             "without_cv": _percent(mine["sum"] - mine["cv"], theirs["sum"] - theirs["cv"], name)}
+    # The baseline reads and writes in one call: our reading alone against its whole would flatter us.
+    found["reading"] = {"percent": None, "why_not": NO_SUCH_PART} if baseline \
+        else _percent(mine["reading"], theirs["reading"], name)
+    return found
 
 
 def kind_of(jobs: list, listed: str | None) -> str | None:
@@ -172,57 +192,115 @@ def kind_of(jobs: list, listed: str | None) -> str | None:
     return listed or found
 
 
-def row(folder: Path, repeat: Path, baseline1: Path, baseline2: Path, sheet_dir: Path,
-        kind: str | None = None) -> dict:
-    extra = {"repeat": [Path(repeat)], "baseline1": [Path(baseline1)], "baseline2": [Path(baseline2)]}
+def _sheets(sheet_dir: Path) -> tuple[list, list]:
+    files = sorted(Path(sheet_dir).glob("*.json"))
+    read = [json.loads(p.read_text(encoding="utf-8")) for p in files]
+    # SEAL.json lies beside the sheets and is none.
+    return files, [s for s in read if "questions" in s]
+
+
+def _inputs(paths: list) -> dict:
+    """Every file a number came from: the logs and the worked-out values beside them."""
+    beside = [p.with_suffix("") / "drafts.json" for p in paths]
+    return {p.name if p.suffix == ".jsonl" else f"{p.parent.name}/{p.name}": _file_hash(p)
+            for p in paths + [b for b in beside if b.is_file()]}
+
+
+def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Path | None = None,
+        baseline2: Path | None = None, kind: str | None = None, testers: dict | None = None) -> dict:
+    folder = Path(folder)
+    extra = {name: [Path(given)] for name, given in
+             (("repeat", repeat), ("baseline1", baseline1), ("baseline2", baseline2)) if given}
     missing = [str(p) for paths in extra.values() for p in paths if not p.is_file()]
     if missing:
         raise Refused("no such log: " + ", ".join(missing))
-    job1, job2 = applications(Path(folder), {p.stem for paths in extra.values() for p in paths})
+    job1, job2 = applications(folder, {p.stem for paths in extra.values() for p in paths})
     logs = {"job1": job1, "job2": job2} | extra
-    sheet_files = sorted(Path(sheet_dir).glob("*.json"))
-    sheets = [json.loads(p.read_text(encoding="utf-8")) for p in sheet_files]
-    starts = {name: [_start(read_run(p)[0]) for p in paths] for name, paths in logs.items()}
-    for name in SIDES:
-        if _sheet_for(starts[name][-1], sheets) is None:
-            raise Refused(f"no answer sheet for {name}: {starts[name][-1].get('url')}")
+    sheet_files, sheets = _sheets(sheet_dir)
+    starts = {name: [_start(_read(p)) for p in paths] for name, paths in logs.items()}
     shas = {s.get("git_sha") for every in starts.values() for s in every}
     if len(shas) != 1 or shas & {None, "unknown"}:
         raise Refused("the runs are not all of one version: " + ", ".join(sorted(map(str, shas))))
     for name, of in (("repeat", "job2"), ("baseline1", "job1"), ("baseline2", "job2")):
-        if starts[name][0].get("url") != starts[of][0].get("url"):
+        if name in logs and starts[name][0].get("url") != starts[of][0].get("url"):
             raise Refused(f"{name} is not a run of {of}")
-    for name in SIDES:
+    for name in logs:
         wanted = "baseline" if name.startswith("baseline") else "learn"
         others = {s.get("agent") for s in starts[name]} - {wanted}
         if others:
             raise Refused(f"{name} holds a run of another agent: {', '.join(sorted(map(str, others)))}")
-    sides = {name: side(paths, sheets, name.startswith("baseline")) for name, paths in logs.items()}
+    # The CV read when it was uploaded has a log of its own; it is part of what the first job cost.
+    cv_logs = sorted((folder / "cv-runs").glob("*.jsonl"))
+    cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call"]
+    sides = {name: side(paths, sheets, name.startswith("baseline"), cv_calls if name == "job1" else (), testers)
+             for name, paths in logs.items()}
     one, two = sides["job1"], sides["job2"]
     companies = [one["job"].get("company_name"), two["job"].get("company_name")]
-    against_first = saving(two, one, "job 1")
+    savings = {"against_job1": saving(two, one, "job 1"),
+               "against_baseline2": saving(two, sides.get("baseline2"), "baseline 2", baseline=True)}
+    main = savings["against_job1"]["without_cv"]["percent"]
+    paid = "in these logs" if one["tokens"]["cv"] + two["tokens"]["cv"] else \
+        "paid earlier, not in these logs" if (folder / "cv.lines.json").is_file() else "no CV was read"
     return {
-        "pair": kind_of([one["job"], two["job"]], kind),
-        "system": one["job"].get("site_type"), "host": urlsplit(one["url"]).hostname, "companies": companies,
-        "urls": [one["url"], two["url"]], "git_sha": shas.pop(),
+        "pair": kind_of([one["job"], two["job"]], kind), "system": one["job"].get("site_type"),
+        "host": urlsplit(one["url"]).hostname, "companies": companies, "urls": [one["url"], two["url"]],
+        "git_sha": shas.pop(), "cv_reading": paid,
         "sha256": {"profile": sorted({s.get("profile_sha256") for every in starts.values() for s in every} - {None}),
                    "sheets": {p.name: _file_hash(p) for p in sheet_files},
-                   "logs": {p.name: _file_hash(p) for paths in logs.values() for p in paths}},
+                   "logs": _inputs([p for paths in logs.values() for p in paths] + cv_logs)},
         "sides": {name: {k: v for k, v in run.items() if k != "job"} for name, run in sides.items()},
-        "saving": {"against_job1": against_first, "against_baseline2": saving(two, sides["baseline2"], "baseline 2"),
-                   "job2_calls": two["ai_calls"], "job2_new_answers": two["new_answers"]},
-        "goal_95": "not counted" if against_first["percent"] is None
-        else "yes" if against_first["percent"] >= 95 else "no",
+        "saving": savings | {"job2_calls": two["ai_calls"]},
+        "goal_95": "not counted" if main is None else "yes" if main >= 95 else "no",
         "zero_calls": "yes" if two["ai_calls"] == 0 else "no",
+        # 0 tokens with an empty box is not a success of learning: these stand apart.
+        "zero_calls_nothing_empty": "yes" if two["ai_calls"] == 0 and not two["empty"] and two["to_the_end"]
+        else "no",
     }
+
+
+def one_job(path: Path, sheet_dir: Path, testers: dict | None = None) -> dict:
+    """One run on its own (a first day, a link of its own): the same judge and the same count."""
+    path = Path(path)
+    if not path.is_file():
+        raise Refused(f"no such log: {path}")
+    sheet_files, sheets = _sheets(sheet_dir)
+    baseline = _start(_read(path)).get("agent") == "baseline"
+    found = side([path], sheets, baseline, testers=testers)
+    return {k: v for k, v in found.items() if k != "job"} | {
+        "sha256": {"sheets": {p.name: _file_hash(p) for p in sheet_files}, "logs": _inputs([path])}}
 
 
 def _show(value) -> str:
     return "?" if value is None else str(value)
 
 
+def cell(run: dict | None) -> str:
+    """One job in one cell: the result, then the sum and its parts, then the boxes."""
+    if run is None:
+        return NOT_PLANNED
+    used, how = run["tokens"], run["how"]
+    parts = ", ".join(f"{name} {used[name]}" for name in PARTS if used[name])
+    said = [run["result"], ("at least " if used["at_least"] else "") + f"{used['sum']} tok"
+            + (f" ({parts})" if parts else ""), f"{run['ai_calls']} calls, {run['calls_failed']} failed",
+            f"${_show(run['list_cost_usd'])}", f"{_show(run['seconds'])} s"]
+    if how["proven"] or how["worked out"] or how["saved"]:  # the baseline's log does not say
+        said.append(f"proven {how['proven']}, worked out {how['worked out']} "
+                    f"({how['worked out used again']} used again), saved {how['saved']}")
+    if run["empty"]:
+        said.append("empty: " + "; ".join(f"{e['label']} [{e['why']}]" for e in run["empty"]))
+    if run["ai_lost"]:
+        said.append("AI not available: " + ", ".join(run["ai_lost"]))
+    said += run["outside_the_plan"]
+    if run["repeated_without_ai"]:
+        said.append(f"repeated once, {len(run['repeated_without_ai'])} run without the AI not counted")
+    if run["not_on_sheet"]:
+        said.append("not on the sheet: " + "; ".join(r["label"] for r in run["not_on_sheet"]))
+    return ", ".join(said).replace("|", "/")
+
+
 HEADER = ("pair", "system", "companies", "job 1", "job 2", "repeat", "baseline 1", "baseline 2",
-          "saving vs job 1 %", "saving vs baseline 2 %", "95 % goal", "zero calls")
+          "saving vs job 1 %: without CV / whole / reading", "saving vs baseline 2 %: without CV / whole",
+          "95 % goal", "zero calls", "zero calls, nothing empty")
 
 
 def table(found: dict) -> str:
@@ -232,33 +310,36 @@ def table(found: dict) -> str:
 
 def line(found: dict) -> str:
     cells = [_show(found["pair"]), _show(found["system"]), " / ".join(_show(c) for c in found["companies"])]
-    for name in SIDES:
-        run = found["sides"][name]
-        least = "at least " if run["tokens"]["at_least"] else ""
-        wrong = run["wrong"] or {"agent": None, "person": None}
-        cells.append(f"{run['result']}, {least}{run['tokens']['sum']} tok, ${_show(run['list_cost_usd'])}, "
-                     f"{run['ai_calls']} calls, {_show(run['seconds'])} s, rounds {run['rounds']}, "
-                     f"required {_show(run['required_filled'])}/{_show(run['required_all'])}, "
-                     f"answers {_show(run['new_answers'])} new {_show(run['answers_used_again'])} again, "
-                     f"wrong {_show(wrong['agent'])} + {_show(wrong['person'])}")
-    cells += [_show(found["saving"][k]["percent"]) for k in ("against_job1", "against_baseline2")]
-    cells += [found["goal_95"], found["zero_calls"]]
+    cells += [cell(found["sides"].get(name)) for name in ("job1", "job2", "repeat", "baseline1", "baseline2")]
+    for name, ways in (("against_job1", ("without_cv", "whole", "reading")),
+                       ("against_baseline2", ("without_cv", "whole"))):
+        cells.append(" / ".join(_show(found["saving"][name][way]["percent"]) for way in ways))
+    cells += [found["goal_95"], found["zero_calls"], found["zero_calls_nothing_empty"]]
     return "| " + " | ".join(cells) + " |"
 
 
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pair_row", description=__doc__.splitlines()[0])
-    parser.add_argument("folder", type=Path)
-    for name in ("repeat", "baseline1", "baseline2", "sheets"):
-        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("folder", type=Path, nargs="?")
+    parser.add_argument("--one", type=Path, help="one run's log on its own")
+    for name in ("repeat", "baseline1", "baseline2", "testers"):
+        parser.add_argument("--" + name, type=Path)
+    parser.add_argument("--sheets", type=Path, required=True)
     parser.add_argument("--kind", choices=("S1", "S2"), help="as the sealed list names this pair")
     args = parser.parse_args(argv)
+    if (args.folder is None) == (args.one is None):
+        parser.error("give the app's folder of a pair, or --one with a run's log")
     try:
-        found = row(args.folder, args.repeat, args.baseline1, args.baseline2, args.sheets, args.kind)
+        testers = json.loads(args.testers.read_text(encoding="utf-8")) if args.testers else None
+        if args.one:
+            found = one_job(args.one, args.sheets, testers)
+            print(cell(found))
+        else:
+            found = row(args.folder, args.sheets, args.repeat, args.baseline1, args.baseline2, args.kind, testers)
+            print(table(found))
     except Refused as why:
         print(f"refused: {why}")
         return 1
-    print(table(found))
     print(json.dumps(found, ensure_ascii=False))
     return 0
 
