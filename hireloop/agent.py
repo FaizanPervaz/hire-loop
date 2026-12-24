@@ -1069,7 +1069,8 @@ class Run:
             return ticked, ticked
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
-            return str(expected).replace(" ", "").endswith(actual), actual
+            # A closed box may show only the code of the picked line, wherever the line writes it.
+            return bool(re.search(rf"{re.escape(actual)}(?!\d)", str(expected))), actual
         if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
             return True, actual  # the site's own spelling of the same place ("CA, USA")
         if isinstance(actual, str) and isinstance(expected, str) and is_address(expected) \
@@ -2207,6 +2208,8 @@ class Run:
                 self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
+                          # the site's own choices, so that the end screen can offer them for a change
+                          "options": [o.label for o in field.options][:MAX_OPTIONS] if field.options_complete else [],
                           "expected": expected, "actual": actual, "error": error}, field=field)
         if cv_not_taken:  # a note on the card: no question and no field
             self.step("answer", field.key, "skip", ok=False, field=field,

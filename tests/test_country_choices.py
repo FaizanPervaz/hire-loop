@@ -126,3 +126,14 @@ def test_the_code_first_or_last_and_a_wrong_saved_answer(tmp_path, monkeypatch, 
                         profile_path=tmp_path / "p.json")
         held = page.evaluate("() => { const e = document.getElementById('c'); return e.options[e.selectedIndex].text; }")
     assert held == options[2] and end["outcome"] == "ready", (held, end["reason"])
+
+
+@pytest.mark.parametrize("line, shown, held", [
+    ("Pakistan +92", "+92", True), ("+92 Pakistan", "+92", True), ("PK (+92)", "+92", True),
+    ("+1 Canada", "+12", False), ("+92 Pakistan", "+9", False), ("India +91", "+92", False)])
+def test_a_closed_box_that_shows_only_the_code_holds_its_line(line, shown, held):
+    run = agent.Run.__new__(agent.Run)
+    run.controls = type("C", (), {"read": lambda *a: shown})()
+    run.spec, run.frame = (lambda field: []), []
+    field = type("F", (), {"control": "combobox"})()
+    assert run.read_back(field, agent.Answer(line, line), None, line)[0] is held
