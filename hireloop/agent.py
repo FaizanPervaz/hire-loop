@@ -382,6 +382,7 @@ class Run:
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
+        self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
@@ -1397,6 +1398,21 @@ class Run:
                 offered = f"; the site suggests: {late[:80]}" if late else ""
                 self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
 
+    def need_country_code(self) -> None:
+        """The country that belongs to a number we typed is never optional: without it the number is wrong."""
+        number = str(self.profile.facts.get("phone", "")).strip()
+        if not number or all(entry[1].text != number for entry in self.filled.values()):
+            return
+        for place, (field, meaning) in self.untouched.items():
+            codes = [o.label for o in field.options if o.label.strip().lower() not in ("", "select", "select...")]
+            dial = meaning.meaning == "phone_country" or field.control in ("select", "combobox") and codes \
+                and all(re.search(r"\+\d{1,4}\)?\s*$", label) for label in codes)
+            label = field.label.strip(" *✱")[:60]
+            if dial and place not in self.filled and label not in self.no_code and not self.holds_something(field):
+                self.no_code.append(label)
+                if all(q.field is not field for q in self.waiting + self.left):
+                    self.leave_open(field, meaning, "your phone number needs its country code")
+
     def holds_something(self, field) -> bool:
         """Whether the page has a value in this field; a placeholder choice is not one."""
         try:
@@ -1487,6 +1503,7 @@ class Run:
         if self.untouched:
             self._read_all()  # leaving the last box lets a page fill others: look after that, not before
             self.empty_again()
+            self.need_country_code()
         if not self.filled:
             return {}
         first = self._read_all()
@@ -1876,6 +1893,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         elif boxes and not has_cv and keys:  # ready as far as it can be: the person is told what is missing
             agent.step("read", "cv", "rule", detail={"note": "No CV is attached: you have not uploaded one, "
                                                              "and this form has a place for it"})
+        if agent.no_code:
+            judged["required_filled"] = False
+            if reason is None:
+                outcome, reason = "needs_person", ("your phone number needs its country code: "
+                                                   + "; ".join(agent.no_code))[:300]
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
         if not judged["submit_not_pressed"]:

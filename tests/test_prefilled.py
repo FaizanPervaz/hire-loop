@@ -106,3 +106,15 @@ def test_the_country_code_the_page_sets_from_the_number_stays(page, tmp_path, mo
             + f"<script>first_name.addEventListener('change', () => c.value = '{guess}')</script>")
     run(page, tmp_path, monkeypatch, body)
     assert page.locator("#c").input_value() == kept
+
+
+def test_a_typed_number_without_its_country_code_is_not_ready(page, tmp_path, monkeypatch):
+    """The box is optional on the page, but without it the number is wrong."""
+    body = ("<title>Job at Acme</title><form><label for='c'>Zorp code</label><select id='c'><option value=''>Select"
+            "</option><option selected>United States +1</option><option>Canada +1</option></select>"
+            "<label for='first_name'>First Name*</label><input id='first_name' required>"
+            "<label for='phone'>Phone*</label><input id='phone' type='tel' required>" + SUBMIT)
+    end, log = run(page, tmp_path, monkeypatch, body)
+    assert page.locator("#c").input_value() == "" and page.locator("#phone").input_value() == "+92 300 1234567"
+    assert end["outcome"] == "needs_person" and "country code" in end["reason"] and "Zorp code" in end["reason"]
+    assert not end["success"]["required_filled"]
