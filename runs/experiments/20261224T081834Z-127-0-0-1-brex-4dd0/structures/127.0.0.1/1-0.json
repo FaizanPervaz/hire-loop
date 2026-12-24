@@ -1,0 +1,498 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51673/brex",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51673/brex",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone"
+       },
+       {
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV"
+       },
+       {
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409156002",
+        "id": "~",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_35409156002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409157002",
+        "id": "~",
+        "tag": "label",
+        "text": "Website or GitHub"
+       },
+       {
+        "id": "question_35409157002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409158002",
+        "id": "~",
+        "tag": "label",
+        "text": "What are your preferred gender pronouns? (She/Her/Hers; He/Him/His; They/Them/Theirs, etc.)"
+       },
+       {
+        "id": "question_35409158002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409159002",
+        "id": "~",
+        "tag": "label",
+        "text": "How did you hear about us?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35409159002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409160002",
+        "id": "~",
+        "tag": "label",
+        "text": "If you heard about us through a referral, please state the Brex employee's name."
+       },
+       {
+        "id": "question_35409160002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409162002",
+        "id": "~",
+        "tag": "label",
+        "text": "What country are you based in?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35409162002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409163002",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you authorized to work in the stated location of this role?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35409163002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409164002",
+        "id": "~",
+        "tag": "label",
+        "text": "If you're not authorized to work at the stated location, what sponsorship would you require for the role?"
+       },
+       {
+        "id": "question_35409164002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409165002",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you currently live in, or plan to relocate to, the specified location to meet this in-office requirement?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35409165002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35409166002",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you consent to Brex processing your personal information for the purpose of assessing your candidacy for this position in accordance with Brex’s Applicant Privacy Policy?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35409166002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "To read Brex's Applicant Privacy Policy, please click this link here ."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35686589002",
+        "id": "~",
+        "tag": "label",
+        "text": "This role requires in-office work three days per week (Mon, Wed, Thurs). Do you acknowledge and agree to this requirement?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35686589002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36313283002",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you currently, or have you previously, worked at Capital One or a company acquired by Capital One as an employee, contractor, consultant, or temp? (For example Capital One Bank, N.A., Capital One Services, Inc., Chevy Chase Bank, Discover, Hibernia, ING Direct, North Fork Bank)*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36313283002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36313289002",
+        "id": "~",
+        "tag": "label",
+        "text": "If you currently work, or have previously worked, at Capital One or a company acquired by Capital One, please provide your Employee ID (EID). This information is required for former/current employees.*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_36313289002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_39409841002",
+        "id": "~",
+        "tag": "label",
+        "text": "Have you previously worked at Brex?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_39409841002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

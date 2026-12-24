@@ -1,0 +1,499 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:63891/dropbox",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:63891/dropbox",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093093",
+        "id": "question_71093093-label",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_71093093",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093094",
+        "id": "question_71093094-label",
+        "tag": "label",
+        "text": "Website"
+       },
+       {
+        "id": "question_71093094",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093095",
+        "id": "question_71093095-label",
+        "tag": "label",
+        "text": "What is your legal first name?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-required": "true",
+        "id": "question_71093095",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please confirm your legal first name."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093096",
+        "id": "question_71093096-label",
+        "tag": "label",
+        "text": "What are your personal pronouns?"
+       },
+       {
+        "aria-labelledby": "question_71093096-label",
+        "autocomplete": "off",
+        "id": "question_71093096",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093096-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093097",
+        "id": "question_71093097-label",
+        "tag": "label",
+        "text": "Current Location*"
+       },
+       {
+        "aria-labelledby": "question_71093097-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_71093097",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093097-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093098",
+        "id": "question_71093098-label",
+        "tag": "label",
+        "text": "Please provide the zip code of your primary residence.*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_71093098",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093099",
+        "id": "question_71093099-label",
+        "tag": "label",
+        "text": "Will you now or in the future require sponsorship or a visa transfer for employment visa status (ie: H-1B visa)?*"
+       },
+       {
+        "aria-labelledby": "question_71093099-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_71093099",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093099-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093100",
+        "id": "question_71093100-label",
+        "tag": "label",
+        "text": "How did you hear about this role? (Please select all that apply)*"
+       },
+       {
+        "aria-labelledby": "question_71093100-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_71093100",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093100-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093101",
+        "id": "question_71093101-label",
+        "tag": "label",
+        "text": "Have you previously worked for Dropbox?*"
+       },
+       {
+        "aria-labelledby": "question_71093101-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_71093101",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093101-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093102",
+        "id": "question_71093102-label",
+        "tag": "label",
+        "text": "Do you have at least 5 years of full time relevant working experience?*"
+       },
+       {
+        "aria-labelledby": "question_71093102-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_71093102",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093102-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093103",
+        "id": "question_71093103-label",
+        "tag": "label",
+        "text": "Please email me about future job openings*"
+       },
+       {
+        "aria-labelledby": "question_71093103-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_71093103",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093103-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093104",
+        "id": "question_71093104-label",
+        "tag": "label",
+        "text": "Location Cost Tier"
+       },
+       {
+        "aria-labelledby": "question_71093104-label",
+        "autocomplete": "off",
+        "id": "question_71093104",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_71093104-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_71093105",
+        "id": "question_71093105-label",
+        "tag": "label",
+        "text": "Fingerprint"
+       },
+       {
+        "id": "question_71093105",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

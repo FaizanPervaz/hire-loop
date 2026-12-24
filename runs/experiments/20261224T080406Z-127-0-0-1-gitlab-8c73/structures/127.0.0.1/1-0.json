@@ -1,0 +1,460 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:63934/gitlab",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:63934/gitlab",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622854002",
+        "id": "~",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_36622854002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622855002",
+        "id": "~",
+        "tag": "label",
+        "text": "What's the name you'd prefer us to use throughout the interview process?"
+       },
+       {
+        "id": "question_36622855002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622856002",
+        "id": "~",
+        "tag": "label",
+        "text": "Please choose the country in which you are located."
+       },
+       {
+        "aria-labelledby": "~",
+        "autocomplete": "off",
+        "id": "question_36622856002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622861002",
+        "id": "~",
+        "tag": "label",
+        "text": "What is your current country of residence?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36622861002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36667493002",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you currently located in the United States of America?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36667493002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36667494002",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you have strong proficiency in at least one modern scripting language (Python, JavaScript/TypeScript, or similar) and a solid understanding of REST APIs, GraphQL, and integration patterns?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36667494002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36667495002",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you have practical fluency across the LLM ecosystem? hands-on experience with models from Anthropic, OpenAI, open-source alternatives, and the judgment to know which to reach for and when?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36667495002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622857002",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you subject to any employment agreements and/or post-employment restrictions with your current employer or a past employer?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36622857002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622858002",
+        "id": "~",
+        "tag": "label",
+        "text": "It is important to us to create an accessible and inclusive interview experience. Please let us know if there are any adjustments we can make to assist you during the hiring and interview process."
+       },
+       {
+        "id": "question_36622858002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622859002",
+        "id": "~",
+        "tag": "label",
+        "text": "Will you now or in the future require sponsorship for a visa to remain in your current location?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36622859002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36622860002",
+        "id": "~",
+        "tag": "label",
+        "text": "Have you previously worked at or consulted for GitLab?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36622860002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

@@ -1,0 +1,190 @@
+[
+ {
+  "page": 0,
+  "label": "Are you located in one of the following countries or regions: Belarus, Cuba, Iran, North Korea (DPRK), Syria, or Russia, including the Ukrainian territories annexed by Russia (The Crimea region of Ukraine, The Donetsk People's Republic (DNR), The Luhansk People's Republic (LNR), Kherson or Zaporizhzhia)*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "By selecting 'I acknowledge' and submitting this application, you confirm that you have read Elastic's Candidate Privacy Statement and understand how your data will be processed to evaluate your candidacy. In jurisdictions where consent is legally required, your submission constitutes express consent to the processing of your personal data for recruitment purposes.*",
+  "required": true,
+  "options": [
+   "I acknowledge"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Gender Pronouns (She/Her/Hers, He/Him/His, They/Them/Theirs, etc.)",
+  "required": false,
+  "options": [],
+  "meaning": "pronouns"
+ },
+ {
+  "page": 0,
+  "label": "How should we communicate with you?*",
+  "required": true,
+  "options": [
+   "Email",
+   "Phone Call",
+   "Text Message",
+   "WhatsApp"
+  ],
+  "meaning": "contact_preference"
+ },
+ {
+  "page": 0,
+  "label": "In what countries do you have the unrestricted right to work?*",
+  "required": true,
+  "options": [],
+  "meaning": "authorized_countries"
+ },
+ {
+  "page": 0,
+  "label": "Is your most recent country of citizenship one of the following countries: Cuba, Iran, North Korea (DPRK), or Syria?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Is your most recent legal permanent residency in one of the following countries: Cuba, Iran, North Korea (DPRK), or Syria?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Preferred First Name",
+  "required": false,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Professional Profile (LinkedIn, Github, Website, etc)",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "What is your experience with data intensive systems (like a database, search engine, or data storage system)? Please focus on your experience building a data intensive systems (internals), rather than making use of off-the-shelf services. Please also highlight any experience with analytical query engines in planning and query optimization?*",
+  "required": true,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Will you require Elastic's sponsorship to continue or extend your work authorization status?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ }
+]

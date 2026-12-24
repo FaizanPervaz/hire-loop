@@ -1,0 +1,446 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:63975/pinterest",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:63975/pinterest",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843789",
+        "id": "question_61843789-label",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_61843789",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843790",
+        "id": "question_61843790-label",
+        "tag": "label",
+        "text": "Website"
+       },
+       {
+        "id": "question_61843790",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843791",
+        "id": "question_61843791-label",
+        "tag": "label",
+        "text": "Work Experience: Current/Previous Employer"
+       },
+       {
+        "id": "question_61843791",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843792",
+        "id": "question_61843792-label",
+        "tag": "label",
+        "text": "Education: Last University Attended"
+       },
+       {
+        "id": "question_61843792",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843793",
+        "id": "question_61843793-label",
+        "tag": "label",
+        "text": "How did you first hear about this opportunity?"
+       },
+       {
+        "aria-labelledby": "question_61843793-label",
+        "autocomplete": "off",
+        "id": "question_61843793",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_61843793-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843794",
+        "id": "question_61843794-label",
+        "tag": "label",
+        "text": "What U.S State do you currently reside in?*"
+       },
+       {
+        "aria-labelledby": "question_61843794-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_61843794",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_61843794-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843795",
+        "id": "question_61843795-label",
+        "tag": "label",
+        "text": "Are you currently authorized to work for Pinterest in the country in which you are applying for a position?*"
+       },
+       {
+        "aria-labelledby": "question_61843795-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_61843795",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_61843795-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61843796",
+        "id": "question_61843796-label",
+        "tag": "label",
+        "text": "Will you require our assistance with work authorization now or in the future?*"
+       },
+       {
+        "aria-labelledby": "question_61843796-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_61843796",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_61843796-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_70234446",
+        "id": "question_70234446-label",
+        "tag": "label",
+        "text": "Are you legally authorized to work in the country in which you are applying for a position?*"
+       },
+       {
+        "aria-labelledby": "question_70234446-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_70234446",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_70234446-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_70234471",
+        "id": "question_70234471-label",
+        "tag": "label",
+        "text": "If you do require employee sponsorship or assistance for work authorization, please list the type of support you may require."
+       },
+       {
+        "id": "question_70234471",
+        "tag": "textarea"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_70234486",
+        "id": "question_70234486-label",
+        "tag": "label",
+        "text": "Will you now or in the future require employer sponsorship or other employer assistance to obtain, extend, or maintain authorization to work in the country in which you are applying for a position?*"
+       },
+       {
+        "aria-labelledby": "question_70234486-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_70234486",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_70234486-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "29783",
+        "id": "29783-label",
+        "tag": "label",
+        "text": "Gender*"
+       },
+       {
+        "aria-labelledby": "29783-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "29783",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "29783-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "29784",
+        "id": "29784-label",
+        "tag": "label",
+        "text": "Race/Ethnicity*"
+       },
+       {
+        "aria-labelledby": "29784-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "29784",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "29784-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "29785",
+        "id": "29785-label",
+        "tag": "label",
+        "text": "Veteran Status*"
+       },
+       {
+        "aria-labelledby": "29785-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "29785",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "29785-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

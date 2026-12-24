@@ -1,0 +1,230 @@
+[
+ {
+  "page": 0,
+  "label": "Are you authorized to work in the United States?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Are you currently, or have you previously, worked at Instacart?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Disability Status*",
+  "required": true,
+  "options": [
+   "Yes, I have a disability, or have a history/record of having a disability",
+   "No, I don't have a disability, or a history/record of having a disability",
+   "I am unsure of my disability status",
+   "I don't wish to answer"
+  ],
+  "meaning": "disability_status"
+ },
+ {
+  "page": 0,
+  "label": "Do you identify as a member of the LGBT2QIA+ community?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Do you, now or in the future, require sponsorship to work in the United States?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about this job?*",
+  "required": true,
+  "options": [],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile:*",
+  "required": true,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Military Veteran Status*",
+  "required": true,
+  "options": [
+   "I am not a Protected Veteran",
+   "I am a Protected Veteran",
+   "I am an Active Military Person",
+   "I identify as One or More of the Classifications of a Protected Veteran",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV",
+  "required": false,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "Website(s)",
+  "required": false,
+  "options": [],
+  "meaning": "website"
+ },
+ {
+  "page": 0,
+  "label": "What is your gender or gender identity?*",
+  "required": true,
+  "options": [
+   "Woman",
+   "Man",
+   "Non-Conforming/Non Binary",
+   "Not Listed",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "What is your race and/or ethnicity? Please check all that apply.*",
+  "required": true,
+  "options": [
+   "White / Caucasian (A person having origins in any of the original peoples of Europe, the Middle East, or North Africa)",
+   "Hispanic or Latinx (A person of Cuban, Mexican, Puerto Rican, South or Central American or other Spanish culture or origin regardless of race)",
+   "Black or African-American (A person of African, Caribbean, West Indian descent)",
+   "Asian or Asian-American (A person having origins in any of the original peoples of Asia and the Indian subcontinent including all 48 Asian countries - ie. Cambodia, China, India, Japan, Korea, Malaysia, Pakistan, the Philippine Islands, Thailand, Vietnam)",
+   "Native Hawaiian or other Pacific Islander (A person having origins in any of the original peoples of Hawaii, Guam, Samoa, or other Pacific Islands)",
+   "Indigenous Peoples (A person having origins in any of the original peoples including Aboriginal People, American Indian, Alaska Native, First Nations, Native American, or Alaska Native, Indigenous peoples from non-US countries)",
+   "A race, ethnicity, or origin not shown",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Which state or province do you currently live in?*",
+  "required": true,
+  "options": [
+   "(US) Alabama",
+   "(US) Alaska",
+   "(US) Arizona",
+   "(US) Arkansas",
+   "(US) California",
+   "(US) Colorado",
+   "(US) Connecticut",
+   "(US) Delaware",
+   "(US) Florida",
+   "(US) Georgia",
+   "(US) Hawaii",
+   "(US) Idaho",
+   "(US) Illinois",
+   "(US) Indiana",
+   "(US) Iowa",
+   "(US) Kansas",
+   "(US) Kentucky",
+   "(US) Louisiana",
+   "(US) Maine",
+   "(US) Maryland",
+   "(US) Massachusetts",
+   "(US) Michigan",
+   "(US) Minnesota",
+   "(US) Mississippi",
+   "(US) Missouri",
+   "(US) Montana",
+   "(US) Nebraska",
+   "(US) Nevada",
+   "(US) New Hampshire",
+   "(US) New Jersey",
+   "(US) New Mexico",
+   "(US) New York",
+   "(US) North Carolina",
+   "(US) North Dakota",
+   "(US) Ohio",
+   "(US) Oklahoma",
+   "(US) Oregon",
+   "(US) Pennsylvania",
+   "(US) Rhode Island",
+   "(US) South Carolina",
+   "(US) South Dakota",
+   "(US) Tennessee",
+   "(US) Texas",
+   "(US) Utah",
+   "(US) Vermont",
+   "(US) Virginia",
+   "(US) Washington",
+   "(US) Washington, D.C.",
+   "(US) West Virginia",
+   "(US) Wisconsin"
+  ],
+  "meaning": "state"
+ }
+]

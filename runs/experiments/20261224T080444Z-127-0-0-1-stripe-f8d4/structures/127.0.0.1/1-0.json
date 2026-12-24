@@ -1,0 +1,457 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:64014/stripe",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:64014/stripe",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV"
+       },
+       {
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407725",
+        "id": "question_67407725-label",
+        "tag": "label",
+        "text": "Please select the country where you currently reside.*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_67407725-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407725",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407725-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "If you don't see your country in the list, please select 'Other'."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407726",
+        "id": "question_67407726-label",
+        "tag": "label",
+        "text": "Please select the country or countries you anticipate working in for the role in which you are applying.*"
+       },
+       {
+        "aria-labelledby": "question_67407726-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407726",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407726-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407727",
+        "id": "question_67407727-label",
+        "tag": "label",
+        "text": "Are you authorized to work in the location(s) you selected in your previous response?*"
+       },
+       {
+        "aria-labelledby": "question_67407727-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407727",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407727-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407728",
+        "id": "question_67407728-label",
+        "tag": "label",
+        "text": "Will you require Stripe to sponsor you for a work permit now or in the future for the location(s) you selected in in your previous response?*"
+       },
+       {
+        "aria-labelledby": "question_67407728-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407728",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407728-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407729",
+        "id": "question_67407729-label",
+        "tag": "label",
+        "text": "If this role offers the option to work from a remote location, do you plan to work remotely?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_67407729-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407729",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407729-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "This role is available either in an office or a remote location (typically, 35+ miles or 56+ km from a Stripe office). Office-assigned Stripes spend at least 50% of the time in a given month in their local office or with users. This hits a balance between bringing people together for in-person colla"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407730",
+        "id": "question_67407730-label",
+        "tag": "label",
+        "text": "Have you ever been employed by Stripe or a Stripe affiliate?*"
+       },
+       {
+        "aria-labelledby": "question_67407730-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407730",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407730-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407731",
+        "id": "question_67407731-label",
+        "tag": "label",
+        "text": "Who is your current or previous employer?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_67407731",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407732",
+        "id": "question_67407732-label",
+        "tag": "label",
+        "text": "What is your current or previous job title?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_67407732",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67407735",
+        "id": "question_67407735-label",
+        "tag": "label",
+        "text": "Do you opt-in to receive WhatsApp messages from Stripe Recruiting?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_67407735-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67407735",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67407735-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Messages will only be sent regarding your candidacy with Stripe."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67655591",
+        "id": "question_67655591-label",
+        "tag": "label",
+        "text": "If located in the US, in what city and state do you reside?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_67655591",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

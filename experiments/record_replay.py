@@ -122,7 +122,9 @@ def replay(page, url: str, steps: list, runs) -> dict:
             ok, actual, error = False, None, type(failure).__name__
         done.append({"step": number, "label": step["label"], "ok": ok, "error": error})
         run.step("fill", step["key"], "replay", ok=ok, detail={"expected": text, "actual": actual, "error": error})
-    judged = success.evaluate(run.controls, run.controls.submit_locators, [d["ok"] for d in done if d["ok"]], run.frame)
+    # In its favour: every field on the page counts as read, though a recording knows only its own.
+    judged = success.evaluate(run.controls, run.controls.submit_locators, [d["ok"] for d in done if d["ok"]], run.frame,
+                              read=[field.label for field in run.read(job)])
     log.end(outcome="ready" if judged["ok"] else "failed", success=judged)
     return {"run_id": log.run_id, "completed": judged["ok"], "steps": done, "run": run, "job": job}
 

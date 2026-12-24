@@ -1,0 +1,212 @@
+[
+ {
+  "page": 0,
+  "label": "Are you currently based in the SF Bay Area? If not, would you be open to relocate?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you currently located in the US?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Are you legally authorized to work in the United States for our Company?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Disability Status*",
+  "required": true,
+  "options": [
+   "Yes, I have a disability, or have had one in the past",
+   "No, I do not have a disability and have not had one in the past",
+   "I don't wish to answer"
+  ],
+  "meaning": "disability_status"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender Identity (optional)",
+  "required": false,
+  "options": [
+   "Man",
+   "Woman",
+   "Non-binary or third gender",
+   "Genderqueer",
+   "I don't wish to answer"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Gender*",
+  "required": true,
+  "options": [
+   "Male",
+   "Female",
+   "I don't wish to answer"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about this job?",
+  "required": false,
+  "options": [],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "I consider myself a member of the LGBTQ+ community. (optional)",
+  "required": false,
+  "options": [
+   "Yes",
+   "No",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Race and Ethnicity*",
+  "required": true,
+  "options": [
+   "American Indian or Alaska Native",
+   "I don't wish to answer",
+   "Asian",
+   "Black or African American",
+   "Hispanic or Latino",
+   "Native Hawaiian or Other Pacific Islander",
+   "Two or More Races",
+   "White"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Race or Ethnicity (optional)",
+  "required": false,
+  "options": [
+   "Black or of African descent",
+   "East Asian",
+   "Hispanic, Latine or of Spanish Origin",
+   "Indigenous, American Indian or Alaska Native",
+   "Middle Eastern or North African Native",
+   "Hawaiian or Pacific Islander",
+   "South Asian",
+   "Southeast Asian",
+   "White or European",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV",
+  "required": false,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "Tell us about your experience leading, building, and shipping large-scale ML-powered Ranking & Recommendation initiatives!*",
+  "required": true,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Veteran Status*",
+  "required": true,
+  "options": [
+   "I am not a protected veteran",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I don't wish to answer"
+  ],
+  "meaning": "veteran_status"
+ },
+ {
+  "page": 0,
+  "label": "Website",
+  "required": false,
+  "options": [],
+  "meaning": "website"
+ },
+ {
+  "page": 0,
+  "label": "Why do you want to work at Discord?*",
+  "required": true,
+  "options": [],
+  "meaning": "why_company"
+ }
+]
