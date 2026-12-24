@@ -409,7 +409,13 @@ class Controls:
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
-        box = self.find(locators, frame)
+        box = self.find(locators, frame, hidden_ok=True)
+        drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
+        if drawn.count() == 1 and drawn.is_visible() and not box.is_visible():  # the real input is hidden
+            if not box.is_checked():
+                self._guard(drawn.element_handle(timeout=self.timeout_ms))
+                drawn.click(timeout=self.timeout_ms)
+            return
         self._guard(box.element_handle(timeout=self.timeout_ms))
         if box.evaluate(_IS_CHOICE_BUTTON):  # a Yes/No pair made of buttons
             box.click(timeout=self.timeout_ms)
@@ -426,7 +432,7 @@ class Controls:
         """Return what the page now holds for a field."""
         if control == "file":
             return self.find(locators, frame, hidden_ok=True).evaluate("e => [...e.files].map(f => f.name)")
-        field = self.find(locators, frame)
+        field = self.find(locators, frame, hidden_ok=control in ("radio", "checkbox"))  # drawn over, often
         if control in ("radio", "checkbox"):
             if field.evaluate(_IS_CHOICE_BUTTON):
                 return field.evaluate(_PRESSED)
