@@ -104,7 +104,8 @@ _SCAN = r"""() => {
           ? (e.closest('.select__value-container--is-multi') ? 'multiselect' : 'combobox')
         : ['file', 'radio', 'checkbox', 'date'].includes(e.type) ? e.type : 'text';
     // A text box with a list of its own takes only what is picked from it, whatever can be typed.
-    if (control === 'text' && (['list', 'both'].includes(e.getAttribute('aria-autocomplete'))
+    // A phone, e-mail or number box is typed: the list beside a phone box is its country picker.
+    if (control === 'text' && ['text', 'search'].includes(e.type) && (['list', 'both'].includes(e.getAttribute('aria-autocomplete'))
         || (tag === 'input' && ownBlockOf(e).querySelector('[role=listbox]')))) control = 'typeahead';
     let label = labelOf(e), members = [e];
     if (control === 'radio' || control === 'checkbox') {

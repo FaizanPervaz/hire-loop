@@ -67,3 +67,43 @@ def years_option(options: list[str], years: int) -> str | None:
                     fits.append(option)
                 break
     return fits[0] if len(fits) == 1 else None
+
+
+_NUMBERS = dict(zip("zero one two three four five six seven eight nine ten eleven twelve".split(), range(13)))
+_UNIT_DAYS = {"day": 1, "week": 7, "month": 30}
+_AMOUNT = r"(\d+|" + "|".join(_NUMBERS) + r")"
+
+
+def _days(number: str, unit: str) -> int:
+    return (int(number) if number.isdigit() else _NUMBERS[number]) * _UNIT_DAYS[unit]
+
+
+def duration_option(options: list[str], held: str) -> str | None:
+    """The one offered time span that holds the person's notice ("Two weeks"), else None.
+
+    "Within N" holds it when it is no longer than N, and the shortest such span is taken.
+    """
+    own = re.fullmatch(rf"{_AMOUNT} (day|week|month)s?", _plain(held))
+    if own:
+        days = _days(*own.groups())
+    elif _plain(held) in ("immediately", "available immediately"):
+        days = 0
+    else:
+        return None
+    within, exact = [], []
+    for option in options:
+        text = _plain(option)
+        if match := re.fullmatch(rf"(?:with)?in {_AMOUNT} (day|week|month)s?(?: or less)?", text):
+            if days <= _days(*match.groups()):
+                within.append((_days(*match.groups()), option))
+        elif match := re.fullmatch(rf"{_AMOUNT} ?(?:-|–|to) ?{_AMOUNT} (day|week|month)s?", text):
+            if _days(match[1], match[3]) <= days <= _days(match[2], match[3]):
+                exact.append(option)
+        elif match := re.fullmatch(rf"{_AMOUNT} (day|week|month)s?", text):
+            if days == _days(*match.groups()):
+                exact.append(option)
+        elif text == "immediately" and days == 0:
+            exact.append(option)
+    if exact:
+        return exact[0] if len(exact) == 1 else None
+    return min(within)[1] if within else None

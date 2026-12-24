@@ -184,3 +184,16 @@ def test_do_you_live_in_a_country_follows_the_profile_country(label, expected):
 def test_work_location_is_offered_word_for_word(options, expected):
     found = PROFILE.answer(Meaning("work_location"), JOB, "Work location", options)
     assert getattr(found, "text", None) == expected
+
+
+@pytest.mark.parametrize("options, held, chosen", [
+    (("Within 2 weeks", "Within 1 month", "Later"), "Two weeks", "Within 2 weeks"),
+    (("Within 2 weeks", "Within 1 month", "Later"), "3 weeks", "Within 1 month"),
+    (("Within 2 weeks", "Within 1 month", "Later"), "3 months", None),
+    (("Immediately", "2 weeks", "1 month"), "Two weeks", "2 weeks"),
+    (("1-2 weeks", "2-4 weeks"), "Two weeks", None),
+    (("Within 2 weeks",), "after my thesis", None),
+    (("Yes", "No"), "Two weeks", None),
+])
+def test_a_notice_period_picks_the_one_time_span_that_holds_it(options, held, chosen):
+    assert skills.duration_option(list(options), held) == chosen
