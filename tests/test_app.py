@@ -137,12 +137,21 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         assert "Robin" in card.inner_text()
         assert "The application was not submitted" in card.inner_text()
         assert "Left empty" in card.inner_text() and "Still needed" not in card.inner_text()
-        assert not page.locator(".card .row input[type=text]").is_visible()  # nothing is asked
+        assert not page.locator("details", has_text="Add an answer, if you like").locator(".row input[type=text]").is_visible()  # nothing is asked
+        page.get_by_text("Change a filled value").click()
+        first = page.locator("details", has_text="Change a filled value").locator(".row input[type=text]").first
+        assert first.input_value() == "Robin"
+        first.fill("Rob")
+        page.get_by_role("button", name="Save changes and run again").click()
+        page.get_by_text("2 rounds").wait_for(timeout=60000)
+        page.get_by_text("Filled for you:").wait_for(timeout=60000)
+        page.get_by_text("Filled: ").click()
+        assert "Rob" in card.inner_text() and "Robin" not in card.locator("table").last.inner_text()
         page.get_by_text("Add an answer, if you like").click()
-        page.locator(".card .row input[type=text]").fill("Quux")
+        page.locator("details", has_text="Add an answer, if you like").locator(".row input[type=text]").fill("Quux")
         page.get_by_role("button", name="Save and run again").click()
         page.get_by_text("Filled and ready for you to check").wait_for(timeout=60000)
-        assert page.locator(".card").count() == 1 and "2 rounds" in page.locator(".card").inner_text()
+        assert page.locator(".card").count() == 1 and "3 rounds" in page.locator(".card").inner_text()
         for _ in range(100):  # the screen reads the log a moment before the job is recorded
             if app.jobs.items[0]["state"] == "ready":
                 break
@@ -154,7 +163,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
     time.sleep(0.2)
     saved = json.loads((app.folder / "profile.json").read_text(encoding="utf-8"))
     assert [s["name"] for s in saved["skills"]] == ["R", "Excel"] and saved["skills"][0]["years"] is None
-    assert saved["facts"]["first_name"] == "Robin" and saved["origin"]["facts.first_name"]["from"] == "cv"
+    assert saved["facts"]["first_name"] == "Rob"  # the change at the end is kept for all jobs
     database = (app.folder / "hireloop.db").read_bytes()
     assert b"robin@example.com" not in database
 

@@ -194,7 +194,9 @@ class App:
     def answers(self, ident: str, given) -> dict:
         job = self.job(ident)
         lines = self.jobs.lines(job)
-        open_questions = {q["question"]: q for q in view.summary(lines)["open"]}
+        shown_now = view.summary(lines)
+        # Empty boxes, and filled ones the person wants otherwise: both are answers of theirs.
+        open_questions = {q["question"]: q for q in [*shown_now["open"], *shown_now["filled"]] if q.get("question")}
         start = next((x for x in lines if x.get("event") == "run_start"), None)
         if not isinstance(given, list) or not start:
             raise Problem(400, "Nothing to save.")

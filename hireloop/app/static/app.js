@@ -345,6 +345,10 @@ function draw(job, card) {
   const rows = list => el("table", {}, ...list.map(f => el("tr", {}, el("td", { textContent: f.label }),
     el("td", { textContent: f.value === "True" ? "Ticked" : f.value }))));
   const blank = done ? (job.blank || []) : [];
+  const changes = (done ? job.filled.filter(f => f.question) : []).map(f => {
+    const offered = f.options.length && f.options.includes(f.value);
+    return [f, ...control({ control: offered ? "one_of" : "text", choices: f.options, path: f.question }, f.value)];
+  });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
     job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
@@ -360,6 +364,15 @@ function draw(job, card) {
     blank.length ? el("details", {}, el("summary", { textContent: `Left blank, not required: ${blank.length}` }),
       el("p", { textContent: blank.join("; ") })) : null,
     plain.length ? el("details", {}, el("summary", { textContent: `Filled: ${plain.length}` }), rows(plain)) : null,
+    changes.length ? el("details", {}, el("summary", { textContent: "Change a filled value" }),
+      ...changes.map(([f, node]) => el("div", { class: "row" }, el("div", { textContent: f.label }), el("div", {}, node))),
+      el("p", { class: "note", textContent: "A change is saved as your answer and used when the form is filled again. Your CV changes only by uploading a new one." }),
+      el("button", { class: "primary", textContent: "Save changes and run again", onclick: async () => {
+        const answers = changes.map(([f, , read]) => ({ question: f.question, value: read(), old: f.value }))
+          .filter(a => a.value && String(a.value) !== a.old).map(({ question, value }) => ({ question, value }));
+        if (!answers.length) return say("Change at least one value first.");
+        await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
+      } })) : null,
     done && job.other_site ? el("div", {}, el("p", { textContent: `The form is on ${job.other_site}, not the site of your link. Your details and your CV would go there. Go on?` }),
       el("button", { class: "primary", textContent: "Yes, go on", onclick: () => api("POST", `jobs/${job.id}/allow`) })) : null,
     ...(done ? job.notes : []).map(note => el("p", {}, el("b", { textContent: note }))),
