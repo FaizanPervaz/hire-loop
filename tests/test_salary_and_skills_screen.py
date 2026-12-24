@@ -1,0 +1,97 @@
+"""What the details screen asks and takes: the salary by slider or typed, and skills one line each."""
+
+import pytest
+
+from hireloop.app import home
+from hireloop.browser import open_page
+from tests.test_app import app  # noqa: F401  (fixtures)
+
+
+def stored(path, value):
+    return home.values(home.apply(home.new_profile(True), {path: value}))[path]
+
+
+def salary(low, high="", currency="PKR", period="year"):
+    return stored("facts.salary_expectation", {"min": low, "max": high, "currency": currency, "period": period})
+
+
+@pytest.mark.parametrize("typed, figure", [
+    ("150k", 150_000), ("150K", 150_000), ("1.5 lakh", 150_000), ("12 lacs", 1_200_000), ("2 crore", 20_000_000),
+    ("1.5m", 1_500_000), ("1,500,000", 1_500_000), ("1,50,000", 150_000), ("90000", 90_000), (90000, 90_000),
+])
+def test_an_amount_is_taken_as_people_write_it(typed, figure):
+    assert salary(typed, typed) == {"min": figure, "max": figure, "currency": "PKR", "period": "year"}
+
+
+def test_one_amount_alone_is_both_ends():
+    assert salary("150k")["max"] == 150_000 and salary("", "150k")["min"] == 150_000
+
+
+@pytest.mark.parametrize("low, high", [("lots", "lots"), ("150.000", "150.000"), ("5", "1"), ("", ""), ("-3", "4")])
+def test_an_amount_that_could_be_misread_is_refused_with_an_example(low, high):
+    with pytest.raises(home.Refused, match="For example: 40000 to 60000 USD per year"):
+        salary(low, high)
+
+
+def names(lines):
+    return [(s["name"], s["years"]) for s in stored("skills", lines)]
+
+
+@pytest.mark.parametrize("line, kept", [
+    ("AWS (S3, EC2, Lambda)", [("AWS (S3, EC2, Lambda)", None)]),
+    ("AWS (S3, EC2, Lambda): 4", [("AWS (S3, EC2, Lambda)", 4)]),
+    ("Python: 5, R: 3 years", [("Python", 5), ("R", 3)]),
+    ("Ratio 1:2", [("Ratio 1:2", None)]),
+    ("C/C++, CI/CD", [("C/C++", None), ("CI/CD", None)]),
+    ("Python:5yrs", [("Python", 5)]),
+])
+def test_a_skill_line_is_read_whole(line, kept):
+    assert names([line]) == kept
+
+
+@pytest.mark.parametrize("line", ["Python: five", "Python: 3.5", "Python: 200"])
+def test_years_that_are_not_a_number_of_years_are_refused_not_dropped(line):
+    with pytest.raises(home.Refused, match="For example: Python: 5"):
+        names([line])
+
+
+def test_the_screen_asks_what_you_want_and_takes_what_is_typed(app):
+    app.put_profile({"facts.country_of_residence": "PK", "skills": ["AWS (S3, EC2, Lambda)"]})
+    with open_page() as page:
+        page.goto(f"{app.url}/#{app.token}")
+        page.get_by_role("button", name="2. Your details").click()
+        money = page.locator(".money")
+        money.wait_for()
+        assert money.is_visible(), "not inside the closed fold"
+        assert money.locator("select").first.input_value() == "PKR"
+        low, high = money.locator("input[type=text]").nth(0), money.locator("input[type=text]").nth(1)
+        low.fill("12 lakh")
+        high.fill("2 crore")  # past what a slider made for dollars could hold
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Saved.").wait_for()
+        kept = home.values(app.profile())
+        assert kept["facts.salary_expectation"] == {"min": 1_200_000, "max": 20_000_000, "currency": "PKR",
+                                                    "period": "year"}
+        assert [s["name"] for s in kept["skills"]] == ["AWS (S3, EC2, Lambda)"]
+        # Opened and saved again, nothing is cut or snapped to a step.
+        app.put_profile({"facts.salary_expectation": {"min": 1_234_567, "max": 900_000_000, "currency": "PKR",
+                                                      "period": "year"}})
+        page.get_by_role("button", name="2. Your details").click()
+        money.wait_for()
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Saved.").wait_for()
+    assert home.values(app.profile())["facts.salary_expectation"]["min"] == 1_234_567
+    assert home.values(app.profile())["facts.salary_expectation"]["max"] == 900_000_000
+
+
+def test_on_the_screen_a_refused_skill_line_is_said_and_stays_typed(app):
+    app.put_profile({"skills": ["AWS (S3, EC2, Lambda)", "Ratio 1:2"]})
+    with open_page() as page:
+        page.goto(f"{app.url}/#{app.token}")
+        page.get_by_role("button", name="2. Your details").click()
+        box = page.locator(".row").filter(has_text="Skills, with years").locator("textarea")
+        box.fill("AWS (S3, EC2, Lambda)\nRatio 1:2\nPython: five")
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("For example: Python: 5").wait_for()
+        assert "Python: five" in box.input_value()
+    assert [s["name"] for s in home.values(app.profile())["skills"]] == ["AWS (S3, EC2, Lambda)", "Ratio 1:2"]
