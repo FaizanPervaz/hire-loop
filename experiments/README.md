@@ -9,6 +9,7 @@ Each script writes a new result file into `evidence/experiments/` with the commi
 | `second_job.py` | how many questions of a second job stood word for word on the first | `python -m experiments.second_job` | no |
 | `reuse_count.py` | how many wordings repeat at another company | `python -m experiments.reuse_count tests/data/questions_tuning.jsonl` | no |
 | `guard_replay.py` | what the do-not-reuse guard changes on recorded AI replies | `python -m experiments.guard_replay` | no |
+| `sealed_readings.py` | the AI's own readings of a sealed file, judged with and without guard and stop rule; totals only | `python -m experiments.sealed_readings FILE --profile P --private DIR` | yes, once |
 | `apprentice.py` (uses `patterns.py`) | a small model trained on questions the AI labelled | **cannot be started again as it was**: see below | `label` calls the AI and spends tokens; `test` downloads a language model |
 
 **Run logs** are in `runs/experiments/`: `*-greenhouse-local-find-*` and `*-fill-*` for the best path, `*-experiment-record-replay-*` and `*-127-0-0-1-<company>-*` for record and replay.
