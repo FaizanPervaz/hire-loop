@@ -713,7 +713,7 @@ class Run:
                     ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
         try:
             path = pages.save(pages.structure(self.controls.scope(self.frame)),
-                              self.pages_dir / re.sub(r"[^a-z0-9.-]+", "-", job.site_type.casefold()), personal)
+                              self.pages_dir / re.sub(r"[^a-z0-9.-]+", "-", job.site_type.casefold()), 0, personal)
         except Exception as failure:  # the record is never worth a run
             self.log.write("error", message=f"page not kept: {type(failure).__name__}")
             return None
@@ -1126,7 +1126,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
         # The private folder keeps one file per portal and shape; otherwise it goes with the run's own files.
-        agent.pages_dir = Path(runs_dir).parent / "pages" if private else log.path.with_suffix("") / "pages"
+        agent.pages_dir = Path(runs_dir).parent / "structures" if private else log.path.with_suffix("") / "structures"
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None

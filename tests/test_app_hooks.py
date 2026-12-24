@@ -53,7 +53,7 @@ def test_the_run_id_is_the_first_line_and_the_picture_is_there(tmp_path, capsys,
     first = capsys.readouterr().out.splitlines()[0]
     assert (home / "runs" / f"{first}.jsonl").is_file() and (home / "runs" / first / "live.png").is_file()
     assert offline
-    kept = list((home / "pages" / "greenhouse").glob("*.json"))
+    kept = list((home / "structures" / "greenhouse").glob("*.json"))
     assert len(kept) == 1 and "First Name" in kept[0].read_text(encoding="utf-8")
     steps = [json.loads(line) for line in (home / "runs" / f"{first}.jsonl").read_text(encoding="utf-8").splitlines()]
     opened = [s["detail"] for s in steps if s.get("kind") == "answer" and s["detail"].get("why")]

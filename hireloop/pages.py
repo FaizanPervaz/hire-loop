@@ -1,46 +1,75 @@
-"""The structure of a portal's page, cleaned: what is there and in what order, never what is in it."""
+"""The structure of a portal's page: what is there and in what order, never what is in it (systemdesign §14).
 
-import hashlib
+Kept by a list of what IS allowed. No value, no checked state, no script, no address query.
+The capture and the check for personal values follow arch's prototype.
+"""
+
 import json
+import re
 from pathlib import Path
 
 from playwright.sync_api import Frame
 
-# Attributes that describe a control. Values, links, scripts, styles and hidden inputs are never read.
-_WALK = """() => {
-  const clean = t => (t || '').replace(/\\s+/g, ' ').trim().slice(0, 300);
-  const own = e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ');
-  const out = [];
-  for (const e of document.querySelectorAll('form, fieldset, legend, label, input, select, option, textarea, button, a, h1, h2, h3, [role]')) {
-    const tag = e.tagName.toLowerCase(), item = {tag};
-    if (tag === 'input' && e.type === 'hidden') continue;
-    for (const name of ['id', 'name', 'type', 'role', 'for', 'data-testid', 'data-automation-id'])
-      if (e.hasAttribute(name)) item[name] = clean(e.getAttribute(name)).split('?')[0];
-    if (e.required || e.getAttribute('aria-required') === 'true') item.required = true;
-    if (!['input', 'select', 'textarea', 'form', 'fieldset'].includes(tag)) {
-      const text = clean(['label', 'legend', 'button', 'a', 'option', 'h1', 'h2', 'h3'].includes(tag) ? e.textContent : own(e));
-      if (text) item.text = text;
+_TAKE = r"""() => {
+  const clean = t => (t || '').replace(/\s+/g, ' ').trim();
+  // Long mixed codes are tokens: they say nothing and could be secret.
+  const safe = (v, n = 120) => clean(v).slice(0, n).replace(/[A-Za-z0-9_-]{24,}/g, m => /\d/.test(m) && /[A-Za-z]/.test(m) ? '~' : m);
+  const where = u => { try { const x = new URL(u, location.href); return x.host + x.pathname.replace(/[^/]{24,}/g, '~'); } catch { return ''; } };
+  const host = u => { try { return new URL(u, location.href).host; } catch { return ''; } };
+  const KEEP = ['id', 'name', 'type', 'role', 'for', 'required', 'aria-required', 'aria-label', 'aria-labelledby',
+    'aria-describedby', 'placeholder', 'multiple', 'accept', 'maxlength', 'autocomplete', 'data-qa', 'data-testid', 'data-ui'];
+  const SPEAKS = 'label, legend, option, button, h1, h2, h3, [role=option], [role=button], [role=tab], a[role=button]';
+  const said = new Set([...document.querySelectorAll('[aria-labelledby],[aria-describedby]')].flatMap(e =>
+    ((e.getAttribute('aria-labelledby') || '') + ' ' + (e.getAttribute('aria-describedby') || '')).split(' ')).filter(Boolean));
+  const own = e => clean([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' '));
+  const walk = e => {
+    if (['SCRIPT', 'STYLE', 'SVG', 'NOSCRIPT', 'TEMPLATE', 'IMG', 'VIDEO', 'CANVAS'].includes(e.tagName.toUpperCase())) return null;
+    const node = {tag: e.tagName.toLowerCase()};
+    for (const a of KEEP) if (e.hasAttribute(a)) node[a] = safe(e.getAttribute(a));
+    if (e.tagName === 'FORM') node.action = where(e.action), node.method = e.method;
+    if (e.tagName === 'IFRAME') node.src = where(e.src);
+    if (e.type !== 'hidden' && !e.checkVisibility()) node.unseen = true;
+    if (e.matches(SPEAKS) || said.has(e.id)) {
+      const t = e.matches('option,button,[role=option],[role=button]') || said.has(e.id) ? clean(e.textContent) : own(e) || clean(e.textContent);
+      if (t) node.text = safe(t, 300);
     }
-    out.push(item);
-  }
-  return out;
+    const kids = [...e.children].map(walk).filter(Boolean);
+    // A plain box around one thing says nothing: it is left out, so a new wrapper is no change.
+    if (kids.length) node.kids = kids;
+    return Object.keys(node).length === 1 && !kids.length ? null
+      : Object.keys(node).length === 2 && kids.length === 1 ? kids[0] : node;
+  };
+  return {page: where(location.href), assets: [...new Set([...document.querySelectorAll('script[src],link[href]')]
+    .map(e => host(e.src || e.href)).filter(Boolean))].sort(), tree: walk(document.body)};
 }"""
 
 
 def structure(frame: Frame) -> dict:
-    """The cleaned structure of the frame that holds the form, without its address's query."""
-    return {"schema": 1, "host": frame.url.split("?")[0].split("#")[0][:200], "elements": frame.evaluate(_WALK)}
+    """The structure of one frame. Call it before anything is filled."""
+    return {"schema": 1, **frame.evaluate(_TAKE)}
 
 
-def save(shape: dict, directory: Path | str, personal: list[str]) -> Path | None:
-    """One file per distinct shape. None, and nothing written, when a personal value stands in it."""
-    text = json.dumps(shape, ensure_ascii=False, indent=1, sort_keys=True)
-    lowered = text.casefold()
-    if any(value and value.casefold() in lowered for value in personal):
+def holds_personal(shape: dict, personal: list[str]) -> bool:
+    """Whether a value of the applicant stands in it. With no values to look for, it counts as holding one."""
+    text = json.dumps(shape, ensure_ascii=False).casefold()
+    digits = re.sub(r"\D", "", text)
+    wanted = [value.strip().casefold() for value in personal if value and len(value.strip()) >= 5]
+    return not wanted or any(
+        value in text or (len(number := re.sub(r"\D", "", value)) >= 9 and number in digits) for value in wanted)
+
+
+def save(shape: dict, portal: Path | str, page: int, personal: list[str]) -> Path | None:
+    """``<portal>/<version>-<page>.json``: the same shape again keeps its file. None when nothing may be saved."""
+    if holds_personal(shape, personal):
         return None
-    directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]}.json"
-    if not path.exists():
-        path.write_text(text, encoding="utf-8", newline="\n")
+    portal = Path(portal)
+    portal.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(shape, ensure_ascii=False, indent=1, sort_keys=True)
+    versions = [(int(path.stem.split("-")[0]), path) for path in portal.glob(f"*-{page}.json")
+                if path.stem.split("-")[0].isdigit()]
+    for _, path in versions:
+        if path.read_text(encoding="utf-8") == text:
+            return path
+    path = portal / f"{1 + max((number for number, _ in versions), default=0)}-{page}.json"
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path

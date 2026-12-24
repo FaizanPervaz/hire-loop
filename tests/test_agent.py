@@ -420,3 +420,15 @@ def test_success_is_not_claimed_while_a_marked_or_unplaced_field_is_empty(page, 
     end = apply(page, "acme", tmp_path)
     assert end["outcome"] != "ready"
     assert not end["success"]["required_filled"] and end["success"]["required_unknown"] == unknown
+
+
+def test_a_work_status_question_bought_on_job_one_costs_nothing_on_job_two(page, monkeypatch, tmp_path):
+    """qa2, Lever pair: the AI's reading is not trusted, but the same wording is not paid for again."""
+    asked = counting(monkeypatch, "needs_sponsorship", {"Yes": "yes", "No": "no"})
+    monkeypatch.setattr(agent.meanings, "guard", lambda field, proposed: proposed)
+    serve(page, FORM.replace("<button>Submit application</button>",
+                             select("q12", "Zorp sponsorship?", ["Yes", "No"]) + "<button>Submit application</button>"))
+    first = apply(page, "acme", tmp_path)
+    second = apply(page, "acme", tmp_path)
+    assert first["outcome"] == second["outcome"] == "needs_person" and len(asked) == 1
+    assert page.locator("#q12").input_value() == ""
