@@ -553,6 +553,10 @@ CREATE TABLE steps (
 CREATE TABLE answers (              -- personal: the person's own answers for one company
   company TEXT NOT NULL, wording TEXT NOT NULL, options TEXT NOT NULL, value TEXT NOT NULL, given TEXT NOT NULL,
   PRIMARY KEY (company, wording, options));
+CREATE TABLE structures (           -- which saved page structures exist; the files hold them
+  portal_id INTEGER NOT NULL REFERENCES portals, version INTEGER NOT NULL, page INTEGER NOT NULL,
+  run_id TEXT NOT NULL REFERENCES applications, taken TEXT NOT NULL, file TEXT NOT NULL,
+  PRIMARY KEY (portal_id, version, page));
 ```
 
 - `store.record(log_path, snapshot)` writes one finished run in one transaction. A log without an end is recorded at the next start, with the result `stopped unexpectedly`.
@@ -561,6 +565,26 @@ CREATE TABLE answers (              -- personal: the person's own answers for on
 - The command line writes to the same database when `--home` is given.
 
 "How we apply here" then reads, for example: *Workable, known since 5 January. We recognise it by its scripts and field names. We press "Apply for this job"; the form opens in the same page. 3 applications: the first used 5,210 tokens, the next two none.*
+
+### The structure of a page
+
+For every page of a form the agent keeps its structure, taken **before anything is filled**: `structures/<portal>/<version>-<page>.json` in the private folder, listed in the database (`structures(portal_id, version, page, run_id, taken, file)`).
+
+**Kept, by a list of what is allowed:** the tree of tags; `id`, `name`, `type`, `role`, `for`, the required and `aria-` naming attributes, `placeholder`, `multiple`, `accept`, `maxlength`, `autocomplete`, `data-qa`, `data-testid`, `data-ui`; the text of labels, legends, options, buttons and headings, and of what a control names as its label or help; a form's method and address, an iframe's address, the hosts of scripts and styles. **Never kept:** any value or checked state, scripts, other text, the query part of an address, hidden values. A code of 24 or more mixed letters and digits becomes `~`. A structure that contains one of the applicant's own values is not saved; if there are no values to look for, it is not saved either.
+
+**Comparing two pages.** Questions are paired by their **wording**; the rest follows from that:
+
+| Found | Meaning | What happens |
+|---|---|---|
+| same wording | the same question | what was learned is used; a changed id, control, option list or required mark is noted, and only that part is learned again |
+| same steady id, other wording | **another question** | understood afresh; nothing learned is carried over |
+| only on the new page | new | understood; nothing else on the page is touched |
+| only on the old page | gone | nothing |
+| same questions, other order | moved | nothing |
+
+Numbers and long codes in ids are looked past, so that `question_123` and `question_987` are the same kind but never the same question. Options read by opening a list are part of the comparison.
+
+**Recognising a portal.** From the same structure come three kinds of marks: hosts of scripts and styles; names and ids of fields, with numbers replaced; the form's id and the words of its address. A mark that stands on more than one known portal counts for none. A kind agrees when at least half of the portal's own marks are present, field names only with three or more. A page belongs to a known portal when **two kinds agree** and no other portal has as many; otherwise it is new.
 
 ### Reading the CV
 
