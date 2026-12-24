@@ -43,8 +43,7 @@ _HELD = r"""e => {
 
 # Emptied the way the page notices: with the events a person's own change would send.
 _EMPTY = r"""e => {
-  if (e.type === 'checkbox' || e.type === 'radio') e.checked = false;
-  else if (e.tagName === 'SELECT') {
+  if (e.tagName === 'SELECT') {
     const blank = [...e.options].findIndex(o => !o.value || /^\s*(-+|—+|select\b|choose\b|please\b)/i.test(o.label));
     e.selectedIndex = blank;  // -1 shows nothing when the list has no blank
   } else {
@@ -516,9 +515,13 @@ class Controls:
 
     def empty(self, control: str, locators: list[dict], frame: list[str] | None = None) -> bool:
         """Take out what stands in a box; True when nothing is left in it."""
-        self._seal()
         try:
             box = self.find(locators, frame, hidden_ok=control == "checkbox")
+            if control == "checkbox":  # a click is what a page listens to; setting .checked is not heard
+                if self.read(control, locators, frame):
+                    self._guard(box.element_handle(timeout=self.timeout_ms))
+                    box.evaluate("e => e.click()")
+                return not self.read(control, locators, frame)
             if control in ("combobox", "multiselect"):
                 clear = box.locator("xpath=ancestor::*[contains(@class,'select__control')][1]").locator(
                     ".select__clear-indicator, .select__multi-value__remove")

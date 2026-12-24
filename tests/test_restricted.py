@@ -33,3 +33,17 @@ def test_the_run_stops_after_one_load_and_says_so(tmp_path):
     assert len([u for u in loads if u.endswith("/j")]) == 1
     shown = view.summary(read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0])
     assert "will not try it again by myself" in shown["now"]
+
+
+WORDS = "<p>You will investigate unusual activity and too many requests.</p>"
+
+
+@pytest.mark.parametrize("body", [
+    WORDS + "<a href='/apply'>Apply now</a>",
+    WORDS + '<script type="application/ld+json">{"@type": "JobPosting"}</script>',
+    WORDS + "<p>About the role.</p>" * 200,
+], ids=["apply", "posting", "long"])
+def test_a_job_page_that_talks_about_it_is_not_a_restriction(body):
+    with open_page() as page:
+        page.route("**/*", lambda r: r.fulfill(body=body, content_type="text/html"))
+        assert restriction(page, page.goto("http://127.0.0.1:9/j")) is None

@@ -136,8 +136,6 @@ def summary(lines: list[dict]) -> dict:
                                  "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
             if out["state"] == "could_not":
                 out["now"] = "Could not finish: " + plain_failure(reason)
-            elif reason.startswith("this site shows a restriction"):
-                out["now"] = plain_failure(reason).capitalize()
     for number, ((key, _), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
         hint = "Type one number, with no currency sign." if detail.get("number") else ""
@@ -149,6 +147,10 @@ def summary(lines: list[dict]) -> dict:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
     if out["state"] == "could_not" and out["open"] and out["filled"]:
         out["state"], out["now"] = "open", "Filled, except for a short list"
+    ended = next((x.get("reason") or "" for x in lines if x.get("event") == "run_end"), "")
+    if ended.startswith("this site shows a restriction"):  # said over anything else the card would say
+        said = plain_failure(ended)
+        out["now"] = said[0].upper() + said[1:]
     # Whose answer it is: without a sure company key nothing may be kept for "this company".
     out["answer_key"] = next((x.get("answer_key") for x in lines if x.get("event") == "run_start"), None)
     for question in out["open"]:

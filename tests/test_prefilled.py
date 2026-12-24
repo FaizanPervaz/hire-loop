@@ -59,3 +59,39 @@ def test_the_phone_country_fits_the_persons_number(tmp_path, phone, home, expect
     options = ("Pakistan (+92)", "Canada (+1)", "United States (+1)")
     found = profile.load(path).answer(Meaning("phone_country"), Job("u", "g", "c", "1", "US", "C"), "Country", options)
     assert getattr(found, "text", None) == expected
+
+
+SUBMIT = "<button type='submit'>Submit application</button></form>"
+NAME = "<title>Job at Acme</title><form><label for='first_name'>First Name*</label><input id='first_name' required>"
+
+
+def test_a_tick_the_page_keeps_by_click_is_really_taken_out(page, tmp_path, monkeypatch):
+    """A React form keeps its own state and hears only the click."""
+    body = (NAME + "<label><input type='checkbox' id='news' checked> Send me offers</label>" + SUBMIT
+            + "<script>window.state = true; news.addEventListener('click', () => state = news.checked)</script>")
+    run(page, tmp_path, monkeypatch, body)
+    assert page.evaluate("state") is False
+
+
+def test_a_default_radio_choice_is_put_to_the_person(page, tmp_path, monkeypatch):
+    body = (NAME + "<fieldset><legend>Zorp channel</legend><label><input type='radio' name='z' checked> Partner"
+            "</label><label><input type='radio' name='z'> Other</label></fieldset>" + SUBMIT)
+    end, log = run(page, tmp_path, monkeypatch, body)
+    assert end["outcome"] != "ready" and "could not empty it; the site suggests: Partner" in log
+
+
+def test_a_box_the_site_fills_later_is_emptied_again(page, tmp_path, monkeypatch):
+    body = ("<title>Job at Acme</title><form><label for='z'>Zorp town</label><input id='z'>"
+            "<label for='first_name'>First Name*</label><input id='first_name' required>" + SUBMIT
+            + "<script>first_name.addEventListener('change', () => z.value = 'Lahore')</script>")
+    end, log = run(page, tmp_path, monkeypatch, body)
+    assert page.locator("#z").input_value() == "" and "filled in Zorp town later" in log
+
+
+def test_a_box_that_cannot_be_checked_is_not_called_empty(page, tmp_path, monkeypatch):
+    def broken(self, *args):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(agent.Controls, "held", broken)
+    end, log = run(page, tmp_path, monkeypatch)
+    assert end["outcome"] != "ready" and "box not checked: zorp town: RuntimeError" in log

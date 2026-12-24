@@ -379,6 +379,7 @@ class Run:
         self.left_held = False
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
+        self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
@@ -1002,6 +1003,7 @@ class Run:
         self.readbacks.extend(kept.values())
         boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
+        self.untouched.clear()
         before = [f.key for f in self.read(job)]
         shown = self.controls.scope(self.frame)
         host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
@@ -1334,10 +1336,11 @@ class Run:
         self.left.append(question)
 
     def site_filled(self, field) -> tuple[str, bool]:
-        """What the site itself put into a box, taken out before we answer: (what it was, whether it is gone).
+        """What the site itself put into a box, taken out: (what it was, whether nothing of it is left).
 
         What stands in a box and does not come from the person is not an answer (a guess from where
-        this PC is, a ticked box, a default choice).
+        this PC is, a ticked box, a default choice). A box that cannot be read is not known to be
+        empty. A chosen radio button cannot be taken back by a click, so it is never called gone.
         """
         if field.control in ("file", "unsupported"):
             return "", True
@@ -1345,12 +1348,33 @@ class Run:
             if field.control in ("radio", "checkbox_group"):
                 chosen = [(o.label, [{"by": "id", "value": o.dom_id}]) for o in field.options
                           if o.dom_id and self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame)]
+                if field.control == "radio":
+                    return ", ".join(label for label, _ in chosen), not chosen
                 gone = [self.controls.empty("checkbox", at, self.frame) for _, at in chosen]
                 return ", ".join(label for label, _ in chosen), all(gone)
+            if field.control == "checkbox":
+                if not self.controls.read("checkbox", self.spec(field), self.frame):
+                    return "", True
+                return "ticked", self.controls.empty("checkbox", self.spec(field), self.frame)
             held = self.controls.held(field.control, self.spec(field), self.frame)
             return held, not held or self.controls.empty(field.control, self.spec(field), self.frame)
-        except Exception:  # a box that cannot be read holds nothing we can name
-            return "", True
+        except Exception as failure:
+            self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
+            return "", False
+
+    def empty_again(self) -> None:
+        """A box left unfilled must still be empty: a site can fill it after we passed it."""
+        for place, (field, meaning) in self.untouched.items():
+            if place in self.filled:  # the person's reply filled it
+                continue
+            late, gone = self.site_filled(field)
+            if late:
+                self.step("read", field.key, "rule", field=field,
+                          detail={"note": f"The site filled in {field.label.strip(' *✱')[:60]} later; "
+                                          + ("I took it out." if gone else "I could not take it out.")})
+            if not gone and all(q.field is not field for q in self.waiting + self.left):
+                offered = f"; the site suggests: {late[:80]}" if late else ""
+                self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
 
     def holds_something(self, field) -> bool:
         """Whether the page has a value in this field; a placeholder choice is not one."""
@@ -1439,6 +1463,9 @@ class Run:
         another field is filled). An emptied field is filled once more, then all are read again.
         One that holds something else is not overwritten: the person may have changed it.
         """
+        if self.untouched:
+            self._read_all()  # leaving the last box lets a page fill others: look after that, not before
+            self.empty_again()
         if not self.filled:
             return {}
         first = self._read_all()
@@ -1588,6 +1615,9 @@ class Run:
             answer = None  # a typed search could pick a longer, untrue option
         self.step("answer", field.key, how, ok=answer is not None, field=field)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            if not gone:
+                self.leave_open(field, meaning, "the site filled this in and I could not empty it")
             return
         school = self.profile.facts.get("school")
         if meaning.meaning == "school" and school and option is None and not field.options_complete \
@@ -1599,6 +1629,7 @@ class Run:
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
             return
         if answer is None or (self.needs_options(field) and option is None):
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
             offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
                 self.leave_open(field, meaning, "question text not read" + offered)
