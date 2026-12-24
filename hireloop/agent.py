@@ -142,6 +142,14 @@ class Wall(Stop):
         self.url = url
 
 
+def split_of(meaning: dict, answer: dict) -> dict | None:
+    """How the AI split a question. It writes this beside "meaning" as often as inside it: both are read."""
+    if meaning.get("meaning") not in tiny.SPLIT:
+        return None
+    found = meaning.get("detail") or answer.get("detail")
+    return found if isinstance(found, dict) else None
+
+
 def site_type_of(url: str) -> str:
     """The site type from the host of the frame that holds the form."""
     host = urlsplit(url).hostname or ""
@@ -798,7 +806,7 @@ class Run:
                 result.append((meanings.UNKNOWN, {}))
                 continue
             parts = answer["meaning"]
-            split = parts.get("detail") if parts["meaning"] in ("has_skill", "located_in") else None
+            split = split_of(parts, answer)
             proposed = Meaning(parts["meaning"], parts.get("country"), parts.get("when"),
                                parts.get("polarity"), parts.get("employer"),
                                json.dumps(split, ensure_ascii=False, sort_keys=True) if isinstance(split, dict) else None)

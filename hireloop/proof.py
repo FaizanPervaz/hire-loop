@@ -20,6 +20,19 @@ def _words(part: str, text: str, *, exact: bool = False) -> bool:
                           0 if exact else re.I))
 
 
+def _shows(part: str, text: str, listed: set, *, exact: bool) -> bool:
+    """Whether a line of the CV shows the part: as whole words, its capitals where the part has them, and not as
+    the first word of the line unless the person's skills list holds it ("React quickly to incidents")."""
+    stem = part[:-1] if not exact and part.lower().endswith("s") else part
+    for found in re.finditer(rf"(?<!\w){re.escape(stem)}{'' if exact else 's?'}(?![\w+#])", text,
+                             0 if exact else re.I):
+        same_capitals = all(there.isupper() for here, there in zip(stem, found[0]) if here.isupper())
+        first_word = not re.search(r"\w", text[: found.start()])
+        if same_capitals and (not first_word or part.casefold() in listed):
+            return True
+    return False
+
+
 def has_skill(detail: dict, label: str, skills, lines: list[dict]) -> list | None:
     """The CV lines (their numbers, or "skills" for the list) that prove a Yes, else None."""
     parts, need, degree = detail.get("parts"), detail.get("need"), detail.get("degree")
@@ -38,7 +51,7 @@ def has_skill(detail: dict, label: str, skills, lines: list[dict]) -> list | Non
         if short and part not in listed:
             continue
         found = next((line["n"] for line in lines if line["kind"] in kinds and not line["not_done"]
-                      and _words(part, line["text"], exact=short)), None)
+                      and _shows(part, line["text"], {name.casefold() for name in listed}, exact=short)), None)
         if found is None and degree == "none" and any(part.casefold() == name.casefold() for name in listed):
             found = "skills"
         if found is not None:
