@@ -23,7 +23,7 @@ def visits(tmp_path, monkeypatch, steps, question, box, meaning, writes):
             return {"answers": [{"n": q["n"], "meaning": {"meaning": meaning, "country": None, "when": None, "polarity": "positive" if meaning == "custom" else None,
                                                           "employer": None}, "options": {}} for q in sent["questions"]]}
         if "items" in sent:
-            return {"ok": [True] * len(sent["items"]), "private": [False] * len(sent["items"])}
+            return {"ok": [True] * len(sent["items"]), "private": [False] * len(sent["items"]), "near": [[]] * len(sent["items"])}
         return {"drafts": writes(sent)}
     monkeypatch.setattr(agent.ai, "ask", ask)
     monkeypatch.setattr(agent.cvlines, "lines", lambda *a: [{"n": 0, "text": "Made a small website for a bakery with HTML", "kind": "project", "not_done": False}])

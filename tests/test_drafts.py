@@ -39,7 +39,7 @@ def standin(monkeypatch, sentences, verdicts=None):
         if len(prompts) == 1:
             return {"drafts": [{"q": 0, "sentences": sentences}]}
         count = call["prompt"].count('"claim"')
-        return {"ok": [True] * count if verdicts is None else verdicts}
+        return {"ok": [True] * count if verdicts is None else verdicts, "private": [False] * count, "near": [[] for _ in range(count)]}
 
     monkeypatch.setattr(drafts.ai, "ask", ask)
     return prompts
@@ -240,7 +240,7 @@ def works_out(monkeypatch, answers, verdicts=None, private=None):
         if len(prompts) == 1:
             return {"drafts": answers}
         count = call["prompt"].count('"claim"')
-        return {"ok": verdicts or [True] * count, "private": private if private is not None else [False] * count}
+        return {"ok": verdicts or [True] * count, "private": private if private is not None else [False] * count, "near": [[] for _ in json.loads(call["prompt"])["items"]]}
 
     monkeypatch.setattr(drafts.ai, "ask", ask)
     return prompts
@@ -307,7 +307,7 @@ def test_a_choice_in_a_whole_run(tmp_path, monkeypatch):
                                 for q in json.loads(call["prompt"])["questions"]]}
         if '"claim"' in call["prompt"]:
             count = call["prompt"].count('"claim"')
-            return {"ok": [True] * count, "private": [False] * count}
+            return {"ok": [True] * count, "private": [False] * count, "near": [[] for _ in range(count)]}
         asked = json.loads(call["prompt"])["questions"]
         return {"drafts": [pick(q["q"], "Yes", lines=[1]) if q.get("options") else
                            {"q": q["q"], "sentences": [{"text": TEXT, "lines": [1], "details": [], "job": []}]}
@@ -479,7 +479,7 @@ def test_a_no_by_the_closing_statement_shows_the_checker_the_whole_cv(monkeypatc
     assert drafts.write(LINES, JOB, [{"q": 0} | OWNED], Log(), CLOSED)[0]["text"] == "No"
     item = json.loads(prompts[1])["items"][0]
     assert item["by_absence"] is True
-    assert {LINES[0]["text"], LINES[3]["text"]} <= {s["text"] for s in item["sources"] if s["owner"] == "cv"}
+    assert {LINES[0]["text"], LINES[3]["text"]} <= {line["text"] for line in json.loads(prompts[1])["cv"]}
 
 
 def test_without_cv_lines_the_statement_says_no_nothing(monkeypatch):

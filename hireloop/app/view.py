@@ -211,11 +211,11 @@ def summary(lines: list[dict]) -> dict:
                                  "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
             if out["state"] == "could_not":
                 out["now"] = "Could not finish: " + plain_failure(reason)
-    for number, ((key, _), (label, detail)) in enumerate(questions.items()):
+    for number, ((key, occurrence), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
         hint = "Type one number, with no currency sign." if detail.get("number") else ""
         why = detail.get("why") or "no answer"
-        out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
+        out["open"].append({"question": f"q{number}", "key": key, "at": f"{key}|{occurrence}", "label": label, "help": "",
                             "options": detail.get("options", []), "why": plain_why(why), "keeps": where, "hint": hint,
                             "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
     # One box stands in one list: what is still open is not also said to be filled, or left blank.
