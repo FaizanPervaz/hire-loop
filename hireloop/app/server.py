@@ -47,6 +47,7 @@ class App:
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
         self.lock = self.jobs.lock
+        home.forget_lent(folder)  # an older version lent through the profile and could leave entries behind
 
     def profile(self) -> dict:
         return home.load_profile(self.folder) or home.new_profile(self.test_person)

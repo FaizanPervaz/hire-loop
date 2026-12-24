@@ -56,3 +56,34 @@ def test_lent_answers_go_over_the_runs_input_and_never_into_the_profile(app):
     line = child.communicate(timeout=20)[0].decode("ascii")
     assert json.loads(line)["answer_book"] == {"q|*run": "Zélie"}
     assert (app.folder / "profile.json").read_bytes() == before
+
+
+def test_long_answers_in_any_script_arrive(app):
+    """arch C1: three answers of 5,000 Urdu letters, and fourteen long English ones, all on one line."""
+    urdu = {f"q{n}|*run": "ک" * 5000 for n in range(3)}
+    english = {f"e{n}|*run": "a" * 5000 for n in range(14)}
+    child = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdout.buffer.write(sys.stdin.buffer.readline())"],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    app.jobs._send(child, {"do": "lent", "answer_book": urdu | english, "agreed": {}})
+    line = child.communicate(timeout=30)[0]
+    message = Channel(io.BytesIO(line)).expect("lent", 5)
+    assert message["answer_book"] == urdu | english
+
+
+def test_answers_that_were_announced_and_did_not_arrive_stop_the_run(tmp_path):
+    from hireloop import agent
+    from hireloop.browser import open_page
+
+    with open_page() as page:
+        page.route("**/*", lambda r: r.abort())
+        end = agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "c", runs_dir=tmp_path / "runs",
+                        profile_path="profiles/test.json", lent=agent.MISSING)
+    assert end["outcome"] == "needs_person" and "did not arrive" in end["reason"]
+
+
+def test_old_lent_entries_go_and_a_company_called_run_stays(tmp_path):
+    book = {"q|run": "old lent", "w|*run": "lent", "q|acme.test|run": "for the company Run", "q|acme.test|acme": "x"}
+    home.save_profile(tmp_path, home.new_profile(True) | {"answer_book": book, "once": ["q|run"]})
+    home.forget_lent(tmp_path)
+    saved = home.load_profile(tmp_path)
+    assert sorted(saved["answer_book"]) == ["q|acme.test|acme", "q|acme.test|run"] and "once" not in saved

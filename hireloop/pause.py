@@ -50,6 +50,7 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None) -> di
         try:
             context = window.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
             context.add_init_script(SUBMIT_BARRIER)
+            context.add_init_script("window.__hireloopSeal()")  # no "Apply" is let through here at all
             page = context.new_page()
             page.goto(url, wait_until="domcontentloaded", timeout=45000)
             page.wait_for_timeout(1500)

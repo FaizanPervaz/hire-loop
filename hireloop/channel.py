@@ -11,7 +11,7 @@ import time
 
 from hireloop.profile import LENT
 
-LIMIT = 64 * 1024  # characters in one line
+LIMIT = 1024 * 1024  # bytes in one line: long answers in any script
 
 
 def _lent_part(value, texts: bool) -> bool:
@@ -42,12 +42,13 @@ class Channel:
             pass
         self._lines.put(None)
 
-    def _parse(self, line: str) -> dict | None:
-        if len(line) > LIMIT:
+    def _parse(self, line) -> dict | None:
+        """One line, UTF-8 when it comes as bytes (the pipe's own encoding is never trusted)."""
+        if len(line if isinstance(line, bytes) else line.encode("utf-8")) > LIMIT:
             self.ignored.append("too long")
             return None
         try:
-            message = json.loads(line)
+            message = json.loads(line.decode("utf-8") if isinstance(line, bytes) else line)
             shape = KINDS.get(message.get("do"))
         except (ValueError, AttributeError, TypeError, RecursionError):
             self.ignored.append("broken")

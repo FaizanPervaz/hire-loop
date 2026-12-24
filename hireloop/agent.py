@@ -87,6 +87,9 @@ SCHEMA = {
 }
 
 
+MISSING = "missing"  # lent answers were announced and never came
+
+
 class Wall(Exception):
     """A portal wants a human: the run may wait for the person, once."""
 
@@ -1618,6 +1621,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
+        if lent == MISSING:  # filling without them would ask the person the same again, for ever
+            raise Stop("needs_person", "your answers did not arrive, so nothing was filled. Run it again.")
         hidden = None  # the browser context after a help window, with its cookies
         for attempt in (1, 2):
             try:
@@ -1792,10 +1797,10 @@ def command(args) -> int:
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
     lent, ignored, channel = None, [], None
     if getattr(args, "lent", False) or getattr(args, "ask", False):
-        channel = Channel(sys.stdin)
+        channel = Channel(sys.stdin.buffer)
         ignored = channel.ignored
     if getattr(args, "lent", False):  # one line from the app, before anything else
-        lent = channel.expect("lent", 30)
+        lent = channel.expect("lent", 30) or MISSING
     with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai, counter=sys.stderr, person=person,

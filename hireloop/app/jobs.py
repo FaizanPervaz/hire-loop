@@ -76,7 +76,7 @@ class Jobs:
     def _send(self, process, message: dict) -> None:
         """One line on the run's standard input. A run that is gone simply does not get it."""
         try:
-            process.stdin.write((json.dumps(message) + "\n").encode("ascii"))
+            process.stdin.write((json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"))
             process.stdin.flush()
         except (OSError, ValueError, AttributeError):
             pass
