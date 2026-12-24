@@ -58,7 +58,7 @@ _SCAN = r"""() => {
       .querySelector('.application-label')) || {}).textContent);
   // An option is ticked by id. One without an id would otherwise be named by its value ("Yes"), which names nothing.
   const identify = (m, n) => m.id || (m.name && (m.id = 'hireloop-' + m.name + '-' + n)) || m.value;
-  const STAR = /[*✱∗＊]/, ENDS = /([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$|^\s*[*✱∗＊]/i;
+  const STAR = /[*✱∗＊]/, ENDS = /([*✱∗＊]\s*(required)?|\(required\)|\[required\])\s*[:.]?\s*$|^\s*[*✱∗＊]/i;
   const flagged = n => /(^|[\s_-])(is-)?required($|[\s_-])/i.test(typeof n.className === 'string' ? n.className : '')
       || n.getAttribute('aria-required') === 'true';
   const starAfter = n => ['::before', '::after'].some(side => STAR.test(getComputedStyle(n, side).content));

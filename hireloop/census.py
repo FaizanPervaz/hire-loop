@@ -9,7 +9,7 @@ _COUNT = r"""listed => {
   const FILLABLE = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),'
       + 'select,textarea,[contenteditable=true],button[aria-haspopup=listbox],'
       + ['checkbox', 'radio', 'switch', 'textbox', 'combobox', 'spinbutton', 'slider'].map(r => '[role=' + r + ']').join(',');
-  const MARK = /[*✱∗＊]\s*(required)?\s*$|\(required\)\s*$|^\s*[*✱∗＊]/i;
+  const MARK = /[*✱∗＊]\s*(required)?\s*[:.]?\s*$|(\(required\)|\[required\])\s*[:.]?\s*$|^\s*[*✱∗＊]/i;
   const drawn = e => {
     if (!e.checkVisibility({visibilityProperty: true})) return false;
     const r = e.getBoundingClientRect();
