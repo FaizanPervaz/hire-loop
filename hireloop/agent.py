@@ -721,9 +721,8 @@ class Run:
 
     def lookup(self, job: Job, field) -> tuple[Meaning | None, str, str | None, dict]:
         """(meaning, method, cache level, saved options) from the first method the guard accepts."""
-        codes = [o.label for o in field.options if o.label.strip().lower() not in ("", "select", "select...")]
-        if len(codes) > 1 and all(re.search(r"\+\d{1,4}\)?\s*$", label) for label in codes):
-            # Every choice ends in a dial code: it is the phone's country, whatever it was read as.
+        if countries.dial_list([o.label for o in field.options]):
+            # The choices are dial codes: it is the phone's country, whatever it was read as.
             return Meaning("phone_country"), "rule", None, {}
         marked = self.marked_check(field)  # before the cache and the AI: it is asked of nobody
         if marked is not False:
@@ -945,6 +944,11 @@ class Run:
 
         A yes or no about work status is picked only when everything the option says is true.
         """
+        # The one place every way passes (first visit, known site, saved or card answer, later jobs).
+        if meaning.meaning in ("phone_country", "country_of_residence") and meaning.country is None:
+            chosen = self.profile.country_choice(tuple(o.label for o in field.options))
+            if chosen is not None:
+                return next((o for o in field.options if o.label == chosen), None)
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
             return meanings.work_status_option(field, answer, self.profile.status_in(country) or {})
@@ -1036,9 +1040,9 @@ class Run:
                 self.page.wait_for_timeout(300)  # what the page does with a file starts just after naming it
                 return
             if tick >= 30:
-                try:  # a box that is still there holds the file or has dropped it: waiting changes neither
-                    self.controls.read("file", self.spec(field), self.frame)
-                    return
+                try:  # an emptied box says nothing: many a page takes the file, empties the box and names it later
+                    if self.controls.read("file", self.spec(field), self.frame) == [name]:
+                        return
                 except Exception:  # the box is gone: the name is all there will be
                     pass
 
@@ -1429,14 +1433,17 @@ class Run:
         return ()
 
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
-        may_save = bool(self.person and meanings.is_question(field) and self.person.may_save(field, meaning))
+        may_save = bool(self.person and field.control != "file" and meanings.is_question(field)
+                        and self.person.may_save(field, meaning))
         facts = tuple(f"{country}: {name.replace('_', ' ')}: {'yes' if value else 'no'}"
                       for country, status in self.profile.work_status.items()
                       for name, value in status.items()) if meaning.meaning in WORK_STATUS else ()
         facts += self.said_limits(meaning)
         if refers_back(field.label):
             facts += self.said_above(field)
-        if field.control == "file":  # said, never asked: there is nothing to type and nothing to keep
+        # In the app: said, never asked, there is nothing to type and nothing to keep. A person at the terminal is
+        # still asked, as they can put the file in the window; a text they type is refused by own_file().
+        if field.control == "file" and not self.person:
             said = f"{field.label.strip(' *✱')[:90]}: this box takes a file, and I did not put one in ({why})."
             self.left.append(Question(field, why, False, ()))
             self.step("answer", field.key, "skip", ok=False, field=field,
@@ -2310,8 +2317,8 @@ class Run:
             error = f"{type(failure).__name__}: {str(failure)[:300]}"
         cv_not_taken = False
         if not ok and field.control == "file" and meaning.meaning == "resume":
-            try:  # once more, only into a box that is still there and empty
-                if self.controls.read("file", self.spec(field), self.frame) == []:
+            try:  # once more, only if the file never got in: a page that took it would get it twice
+                if self.controls.read("file", self.spec(field), self.frame) == [] and error:
                     ok, how, expected, actual = self.fill(field, answer, option)
             except Exception as failure:  # the page took the box: what is left of the CV cannot be seen
                 error = f"{type(failure).__name__}: {str(failure)[:300]}"

@@ -132,7 +132,8 @@ def field(control="text", help=""):
 def test_help_text_is_sent_when_there_is_some(page):
     page.set_content("<p>form</p>")
     for text in ("Select all that apply.", ""):
-        agent = stub(page, read=lambda job: [field(help=text)], list_options=lambda job, f: f, current=lambda f: "")
+        agent = stub(page, read=lambda job: [field(help=text)], list_options=lambda job, f: f, current=lambda f: "",
+                     marked_check=lambda f: False)  # the field is made up: there is no box on the page to look at
         item = agent.observe(None)[1]["fields"][0]
         assert item.get("help") == (text or None)
 
