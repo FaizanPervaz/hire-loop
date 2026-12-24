@@ -42,3 +42,32 @@ def is_question(label: str, options: list[str]) -> bool:
     if _PLACEHOLDER.fullmatch(key) or (key.startswith("enter") and label.rstrip().endswith(("...", "…"))):
         return False
     return key not in {"", "yes", "no", "other", "yes no"} and key not in {normalise(o, "") for o in options}
+
+
+# Wording about work status, law, consent, or the person: never saved and never bought on a known site.
+SENSITIVE = re.compile(
+    r"(?i:\b(?:"
+    # work status
+    r"authori[sz]\w*|sponsor\w*|visas?|immigration|citizen\w*|nationality|permits?|green card|residen\w*"
+    r"|eligib\w*|right to work|work status"
+    # law
+    r"|legal\w*|laws?|lawsuit|court|non.?compet\w*|non.?solicit\w*|agreements?|contracts?|government|officials?"
+    r"|sanction\w*|export|restrict\w*|obligat\w*"
+    # consent
+    r"|consent\w*|agree\w*|acknowledg\w*|certif\w*|attest\w*|confirm\w*|accept\w*|privacy|polic(?:y|ies)|terms"
+    r"|record(?:ed|ing)?|opt.?(?:in|out)|subscribe|contact you|messages?|sms|whatsapp"
+    # personal characteristics, relatives
+    r"|gender|sex\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military|disabilit\w*|disabled|pronouns?"
+    r"|transgender|orientation|lgbt\w*|age|years old|18|birth\w*|religio\w*|marital|married|pregnan\w*|identify"
+    r"|relatives?|family|related|spouse|partner|friends?|relationship|household|refer\w*|know anyone"
+    # health, criminal record, clearance, AI
+    r"|health\w*|medical|accommodat\w*|vaccin\w*|covid|drug\w*|convict\w*|felony|misdemeano\w*|crim\w*|arrest\w*"
+    r"|background check|clearance|artificial intelligence|llms?|chatgpt|automated|generative"
+    # another question, this role, its place or pay
+    r"|if (?:yes|no|so|other)|above|previous\w*|following|below|roles?|positions?|jobs?|locations?|offices?"
+    r"|city|sites?|teams?|listed|salary|pay|compensation|rate|wages?|bonus|equity|range)\b)"
+    r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
+)
+_SAVABLE = ("custom", "unknown")
+_SEARCHABLE = ("typeahead", "combobox", "multiselect")
+_SHOWN = 10

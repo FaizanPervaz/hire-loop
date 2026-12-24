@@ -8,6 +8,7 @@ Each subcommand imports its module only when it runs and calls that module's
 import argparse
 import importlib
 import sys
+from pathlib import Path
 
 EXIT_READY, EXIT_FAILED, EXIT_NEEDS_PERSON, EXIT_USAGE = 0, 1, 2, 3
 
@@ -31,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("url")
     run.add_argument("--cache", default="cache", metavar="DIR")
     run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
+    run.add_argument("--home", metavar="DIR", help="private folder with profile.json, cache and runs")
     run.add_argument("--assist", action="store_true",
                      help="show the browser, ask you what it cannot answer, leave the form open")
 
@@ -75,4 +77,10 @@ def main(argv: list[str] | None = None) -> int:
     if getattr(args, "assist", False) and at_terminal(sys.stdin):  # nobody to ask without a terminal
 
         args.person = Person(args.profile)
+    if getattr(args, "home", None):
+        home = Path(args.home).resolve()
+        if any((folder / ".git").exists() for folder in (home, *home.parents)) or "onedrive" in str(home).casefold():
+            print("hireloop: --home must be a private folder, outside git and OneDrive", file=sys.stderr)
+            return EXIT_USAGE
+        args.profile, args.cache, args.runs = str(home / "profile.json"), str(home / "cache"), str(home / "runs")
     return module.command(args)

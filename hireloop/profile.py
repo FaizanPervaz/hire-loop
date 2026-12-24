@@ -15,6 +15,8 @@ _CONSENTS = ("privacy_ack", "truth_certification", "arbitration_agreement", "ai_
 # Facts about one employer, and which employer the profile's fact is about.
 # Exact option labels that say "my school is not on the list".
 _NOT_LISTED = ("other", "other not listed", "not listed", "other school not listed")
+_EMPLOYER_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
+                   "conflict_of_interest": "relative_companies"}
 _EMPLOYER = {"prior_employment": "this", "prior_interview": "this", "product_user": "this", "noncompete": "other"}
 
 
@@ -53,6 +55,8 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
+        if name in _COMPANY_LISTS and _COMPANY_LISTS[name] in self.facts:
+            return self._at_company(meaning, job, _COMPANY_LISTS[name])
         if name == "preferred_name":
             name = _name_part(label)
         if name in ("skill_experience", "skill_years"):
@@ -84,6 +88,8 @@ class Profile:
             return _yes_no(held == meaning.country, meaning.polarity)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
+        if name in _EMPLOYER_LISTS and _EMPLOYER_LISTS[name] in self.facts:
+            return self._employer(meaning, job)
         if meaning.country is not None:
             return MissingFact(f"{name} for one country")
         if name in _EMPLOYER and meaning.employer != _EMPLOYER[name]:
@@ -120,6 +126,19 @@ class Profile:
             return MissingFact(f"{meaning.meaning} for {country}")
         return _yes_no(value, meaning.polarity)
 
+    def _employer(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
+        """In the person's list: yes. Not in it: no, only when the person says the list is complete."""
+        key = _EMPLOYER_LISTS[meaning.meaning]
+        company = normalise(job.company_name or job.company, "")
+        if meaning.polarity not in ("positive", "negative") or not company \
+                or meaning.employer not in (None, "this"):
+            return MissingFact(f"{meaning.meaning} about another employer")
+        listed = any(f" {company} " in f" {normalise(name, '')} " or f" {normalise(name, '')} " in f" {company} "
+                     for name in self.facts[key] if normalise(name, ""))
+        if not listed and self.facts.get(f"{key}_complete") is not True:
+            return MissingFact(f"{meaning.meaning}: the list may not be complete")
+        return _yes_no(listed, meaning.polarity)
+
     def _first_offered(self, wanted, options: tuple, otherwise: tuple) -> Answer | MissingFact:
         """The first true answer offered word for word, else an exact "other" option, else nothing."""
         wanted = [wanted] if isinstance(wanted, str) else list(wanted or [])
@@ -147,10 +166,33 @@ class Profile:
         option = skill_list.years_option(list(options), skill["years"])
         return _text(option) if option else MissingFact(f"no option for {skill['years']} years")
 
+    def _at_company(self, meaning: Meaning, job: Job, listed: str) -> Answer | MissingFact:
+        """Yes when this employer is on the list. No only when the list is complete and nothing comes near."""
+        company = _company_words(job.company_name or job.company)
+        if meaning.employer != "this" or meaning.polarity not in ("positive", "negative") or not company:
+            return MissingFact(f"{meaning.meaning} about that employer")
+        names = [_company_words(name) for name in self.facts[listed]]
+        if company in names:
+            return _yes_no(True, meaning.polarity)
+        near = any(set(company.split()) & set(name.split()) for name in names)
+        if self.facts.get(f"{listed}_complete") is True and not near:
+            return _yes_no(False, meaning.polarity)
+        return MissingFact(f"whether {job.company_name or job.company} is on the list")
+
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
         value = self.answer_book.get(f"{field_key}|{company}")
         return None if value is None else _text(value)
+
+
+# The meaning about one employer, and the list of companies it is looked up in.
+_COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
+                  "conflict_of_interest": "relative_companies"}
+_LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
+
+
+def _company_words(name: str) -> str:
+    return " ".join(re.sub(_LEGAL_FORMS, " ", normalise(name, "")).split())
 
 
 def _name_part(label: str) -> str:
@@ -161,6 +203,32 @@ def _name_part(label: str) -> str:
     if re.search(r"\b(?:last|family|surname)\b", asked) and not re.search(r"\bfirst\b", asked):
         return "last_name"
     return "preferred_name"
+
+
+# Facts the agent takes as a list; any other list is joined into one line.
+_LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
+               "relative_companies")
+_VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
+
+
+def load_real(path: Path | str) -> Profile:
+    """The app's own profile, which may be a real person's. Only the app's runs call this."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if data.get("schema") != 1 or not isinstance(data.get("fictional"), bool):
+        raise ValueError("unknown profile schema")
+    facts = dict(data.get("facts", {}))
+    for name, value in list(facts.items()):
+        if isinstance(value, list) and name not in _LIST_FACTS:
+            facts[name] = ", ".join(value)
+    salary = facts.get("salary_expectation")
+    if isinstance(salary, dict):
+        facts["salary_expectation"] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
+    if facts.get("decline_voluntary"):
+        facts |= dict.fromkeys(_VOLUNTARY, "decline")
+    if not facts.get("full_name") and facts.get("first_name") and facts.get("last_name"):
+        facts["full_name"] = f"{facts['first_name']} {facts['last_name']}"
+    return Profile(data["id"], facts, data.get("work_status", {}), data.get("consents", {}),
+                   data.get("answer_book", {}), tuple(data.get("skills", ())))
 
 
 def load(path: Path | str) -> Profile:

@@ -94,7 +94,8 @@ def test_a_work_status_meaning_from_the_ai_alone_stops_unanswered_and_unsaved(pa
     assert end["outcome"] == "needs_person" and "Sponsorship zorp?" in end["reason"]
     assert page.locator("#question_3").input_value() == ""
     saved = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "cache" / "versions").glob("*.json"))
-    assert "sponsorship zorp" not in json.dumps(json.loads(saved or "{}").get("questions", {}))
+    kept = json.loads(saved or "{}").get("questions", {}).get("sponsorship zorp", [])
+    assert [entry["meaning"]["meaning"] for entry in kept] in ([], ["unknown"])  # never the AI's reading
 
 
 def test_the_same_kind_of_question_matched_by_a_rule_is_filled(page, calls, tmp_path):
@@ -165,14 +166,12 @@ def test_a_consent_box_is_ticked_however_the_ai_words_its_polarity(page, monkeyp
     assert page.locator("#consent").is_checked()
 
 
-def test_a_refused_reading_of_a_required_question_is_asked_again(page, monkeypatch, tmp_path):
-    # Not a consent box: the rules tick every box the AI may, so the AI is never asked about one.
-    question = '<label for="q9">Blorp consent role*</label><input id="q9" required><button>Submit application</button>'
-    serve(page, FORM.replace("<button>Submit application</button>", question))
+def test_a_reading_once_bought_is_not_bought_again_even_when_it_was_no_help(page, monkeypatch, tmp_path):
+    serve(page, FORM.replace("<button>Submit application</button>", CONSENT))
     monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "unknown"}))
     assert apply(page, "acme", tmp_path)["outcome"] == "needs_person"
-    monkeypatch.setattr(agent.ai, "ask", answering({"meaning": "current_title"}))
-    assert apply(page, "globex", tmp_path)["outcome"] == "ready"
+    end = apply(page, "globex", tmp_path, no_ai=True)
+    assert end["outcome"] == "needs_person" and end["ai_calls"] == 0
 
 
 @pytest.mark.parametrize("required,outcome", [(" required", "needs_person"), ("", "ready")])
@@ -252,7 +251,7 @@ def test_a_reading_already_paid_for_is_saved_when_the_run_stops_before_reaching_
                    '<label for="q4">Which zorp team told you?</label><input id="q4"><button>Submit application</button>'))
     assert apply(page, "acme", tmp_path)["outcome"] == "needs_person"
     assert apply(page, "globex", tmp_path)["outcome"] == "needs_person"
-    assert len(asked) == 2 and not any("team" in label for label in asked[1])
+    assert len(asked) == 1
 
 
 def select(ident, label, options, required=" required"):
@@ -393,6 +392,26 @@ def test_a_box_cleared_once_by_another_field_is_filled_again(page, calls, tmp_pa
     assert page.locator("#location_x").input_value() == "San Francisco, California, United States"
 
 
+@pytest.mark.parametrize("label", ["Do you hold a blorp security clearance?", "Blorp ethnicity",
+                                   "I agree to the blorp terms", "Are you a blorp government official?"])
+def test_a_new_sensitive_question_on_a_known_site_is_never_in_the_call(page, monkeypatch, tmp_path, label):
+    asked = counting(monkeypatch, "unknown", {})
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
+    serve(page, with_extra(f'<label for="q11">{label}*</label><input id="q11" required>'))
+    end = apply(page, "globex", tmp_path)
+    assert end["outcome"] == "needs_person" and len(asked) == 1
+
+
+def test_a_run_that_could_not_read_the_form_does_not_make_the_site_known(page, monkeypatch, tmp_path):
+    def fail(**kwargs):
+        raise agent.ai.AIError("other")
+
+    monkeypatch.setattr(agent.ai, "ask", fail)
+    assert apply(page, "acme", tmp_path)["outcome"] == "failed"
+    asked = counting(monkeypatch, "unknown", {})
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready" and len(asked) == 1
+
+
 @pytest.mark.parametrize("box,unknown", [
     ('<label for="s">Zorp skills*Required</label><input id="s">', 0),
     ('<input id="s" placeholder="Zorp skills">', 1),
@@ -417,3 +436,15 @@ def test_a_box_that_drops_typed_text_is_learned_as_one_to_pick_from(page, calls,
     methods = [line["method"] for line in read_run(tmp_path / "runs" / f"{second['run_id']}.jsonl")[0]
                if line["event"] == "step" and line["kind"] in ("fill", "rescan") and "location" in line["target"]]
     assert methods == ["type_then_pick"], "picked at once, nothing lost and filled again"
+
+
+def test_a_work_status_question_bought_on_job_one_costs_nothing_on_job_two(page, monkeypatch, tmp_path):
+    """qa2, Lever pair: the AI's reading is not trusted, but the same wording is not paid for again."""
+    asked = counting(monkeypatch, "needs_sponsorship", {"Yes": "yes", "No": "no"})
+    monkeypatch.setattr(agent.meanings, "guard", lambda field, proposed: proposed)
+    serve(page, FORM.replace("<button>Submit application</button>",
+                             select("q12", "Zorp sponsorship?", ["Yes", "No"]) + "<button>Submit application</button>"))
+    first = apply(page, "acme", tmp_path)
+    second = apply(page, "acme", tmp_path)
+    assert first["outcome"] == second["outcome"] == "needs_person" and len(asked) == 1
+    assert page.locator("#q12").input_value() == ""
