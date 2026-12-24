@@ -40,6 +40,11 @@ _SCAN = r"""() => {
   const clear = e => e.checkVisibility({opacityProperty: true}) && e.getBoundingClientRect().width > 1;
   // Styled file, radio and checkbox inputs are hidden on purpose; their label or wrapper is what shows.
   const visible = e => {
+    // "Autofill from resume" boxes fill other fields from a file: never used, so not a question.
+    if (e.type === 'file') for (let n = e.parentElement, i = 0; n && i < 3; n = n.parentElement, i++) {
+      if (n.querySelectorAll('input:not([type=hidden]),textarea,select').length > 1) break;
+      if (/auto-?fill/i.test(n.textContent)) return false;
+    }
     if (e.type === 'file') return !e.closest('[aria-hidden=true]') && !!e.parentElement
         && (groupOf(e) || e.parentElement).checkVisibility({visibilityProperty: true});
     const box = drawn(e);

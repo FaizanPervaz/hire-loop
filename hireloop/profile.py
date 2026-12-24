@@ -211,6 +211,37 @@ _LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "int
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 
 
+_CURRENCIES = {"USD": r"\busd\b|us ?\$|\bus dollars?\b", "EUR": r"\beur\b|\u20ac|\beuros?\b",
+               "GBP": r"\bgbp\b|\u00a3|\bpounds? sterling\b", "INR": r"\binr\b|\u20b9|\brupees?\b|\blpa\b|\blakhs?\b",
+               "CAD": r"\bcad\b|\bc\$", "AUD": r"\baud\b|\ba\$", "CHF": r"\bchf\b", "SGD": r"\bsgd\b"}
+_USED_IN = {"USD": {"US"}, "GBP": {"GB"}, "INR": {"IN"}, "CAD": {"CA"}, "AUD": {"AU"}, "CHF": {"CH"}, "SGD": {"SG"},
+            "EUR": {"DE", "FR", "NL", "ES", "IT", "IE", "AT", "BE", "FI", "PT", "GR"}}
+_PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\.?)(?!\w)",
+            "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b"}
+
+
+def salary_number(salary, choice, question: str, job_country: str | None) -> str | None:
+    """The one figure for a number box, or None: then the person answers. Nothing is ever converted.
+
+    The figure is the end of the range the person chose. The currency must be the person's, named by the
+    question or used where the job is; the period must be stated by the question and be the person's.
+    """
+    if not isinstance(salary, dict):
+        return None
+    currency, period = str(salary.get("currency", "")).upper(), str(salary.get("period", "")).lower()
+    named = {code for code, words in _CURRENCIES.items() if re.search(words, question, re.I)}
+    if not named and "$" in question:  # a bare dollar sign means the dollar of the job's country
+        named = {"USD"} if job_country == "US" else {"?"}
+    if named != ({currency} if named else set()) or (not named and job_country not in _USED_IN.get(currency, set())):
+        return None
+    if {name for name, words in _PERIODS.items() if re.search(words, question, re.I)} != {period}:
+        return None
+    low, high = salary.get("min"), salary.get("max")
+    figures = {"lower": low, "middle": None if low is None or high is None else (low + high) // 2, "upper": high}
+    figure = choice if isinstance(choice, int) and not isinstance(choice, bool) else figures.get(str(choice))
+    return None if figure is None else str(int(figure))
+
+
 def load_real(path: Path | str) -> Profile:
     """The app's own profile, which may be a real person's. Only the app's runs call this."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -222,6 +253,7 @@ def load_real(path: Path | str) -> Profile:
             facts[name] = ", ".join(value)
     salary = facts.get("salary_expectation")
     if isinstance(salary, dict):
+        facts["salary_range"] = salary
         facts["salary_expectation"] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
     if facts.get("decline_voluntary"):
         facts |= dict.fromkeys(_VOLUNTARY, "decline")
@@ -238,5 +270,9 @@ def load(path: Path | str) -> Profile:
         raise ValueError("unknown profile schema")
     if data.get("fictional") is not True:
         raise ValueError("profile is not marked fictional")
-    return Profile(data["id"], data["facts"], data["work_status"], data["consents"], data["answer_book"],
+    facts = dict(data["facts"])
+    if isinstance(salary := facts.get("salary_expectation"), dict):
+        facts |= {"salary_range": salary, "salary_expectation":
+                  f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"}
+    return Profile(data["id"], facts, data["work_status"], data["consents"], data["answer_book"],
                    tuple(data.get("skills", ())))
