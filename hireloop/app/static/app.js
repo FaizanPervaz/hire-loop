@@ -284,7 +284,7 @@ function draw(job, card) {
 }
 
 const SAID = { "sent": "Sent: the site took it and said so.", "not sent": "You did not press the button in this window.",
-  "pressed, nothing left": "You pressed a button, but nothing left the window. The form may want a correction.",
+  "pressed, nothing left": "You pressed a button, and I heard nothing leave the window. The form may want a correction.",
   "cannot tell": "I cannot tell whether it was sent. Check your e-mail or the site before you send again." };
 
 function sendPart(job) {

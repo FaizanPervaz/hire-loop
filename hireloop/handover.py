@@ -127,17 +127,36 @@ class Ear:
     def hand(self, what: str) -> None:
         if what == "sending":
             self.sends += 1
+        elif what == "socket":
+            self.socket_frame()
         else:
             self.hands += 1
 
+    def socket_opened(self) -> None:
+        if self.hands:  # its address can carry what was typed
+            self.left += 1
+
+    def socket_frame(self) -> None:
+        """A frame sent after a hand, also on a socket opened before it. Its content is not read."""
+        if self.hands:
+            self.left += 1
+
     def leaves(self, method: str, url: str, navigation: bool) -> None:
-        if method in ("GET", "HEAD", "OPTIONS"):
+        """Whatever kind of request it is (a beacon, a picture, a script, a fetch): can it carry the form?
+
+        A method with a body counts, whatever the host. A GET with a query counts after a hand, and to the
+        form's own hosts also without one (or every tracking picture would make "cannot tell").
+        """
+        body = method not in ("GET", "HEAD", "OPTIONS")
+        if not body and not urlsplit(url).query:
             return
-        self.navigated = self.navigated or navigation
+        self.navigated = self.navigated or navigation and body
         self.to_form += self.own(url)  # a page may send by its own fetch, also on Enter in a box
         if self.hands:
             self.left += 1
-            self.waiting += self.own(url)
+            self.waiting += body and self.own(url)  # only these are answered for in heard()
+        elif body:
+            self.left += 1
 
     def heard(self, method: str, url: str, status: int | None) -> None:
         """``status`` None: it failed on the way, which says nothing about whether it arrived."""
@@ -220,10 +239,10 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
                       host=urlsplit(url).hostname, status=status)
 
     def on_request(request):
-        if request.resource_type in ("document", "xhr", "fetch"):
-            ear.leaves(request.method, request.url, request.is_navigation_request())
-            if ear.waiting and not request.is_navigation_request():  # at once: the next press must not get in
-                _in_every_frame(page, "() => window.__hireloopPending && window.__hireloopPending()")
+        before = ear.waiting
+        ear.leaves(request.method, request.url, request.is_navigation_request())
+        if ear.waiting > before and not request.is_navigation_request():  # at once: no next press gets in
+            _in_every_frame(page, "() => window.__hireloopPending && window.__hireloopPending()")
 
     def arm_all():
         for frame in page.frames:
@@ -244,6 +263,13 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
     # somebody listens; we listen and answer nothing. Untried in a visible window (with H2).
     context.on("dialog", lambda dialog: log.write(state="the site asked a question"))
     context.on("request", on_request)
+
+    def on_socket(socket):
+        ear.socket_opened()
+        socket.on("framesent", lambda payload: ear.socket_frame())
+
+    page.on("websocket", on_socket)
+    context.on("page", lambda opened: opened.on("websocket", on_socket))
     context.on("response", lambda response: told(response.request.method, response.request.url, response.status))
     context.on("requestfailed", lambda request: told(request.method, request.url, None))
     page.on("domcontentloaded", lambda _: arm_all())  # a next page of the form

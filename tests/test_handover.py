@@ -1,5 +1,7 @@
 """The person sends it themselves (ini-51r.42): only a real hand, our own hand shut, "sent" only when seen."""
 
+import base64
+import hashlib
 import inspect
 import json
 import threading
@@ -449,3 +451,48 @@ def test_something_sent_to_the_form_without_a_hand_is_never_not_sent():
     ear = handover.Ear({"a.test"})
     ear.leaves("POST", "https://a.test/x", False)
     assert ear.state(False, True) == handover.CANNOT_TELL
+
+
+def test_a_frame_on_a_socket_opened_before_the_hand_over_counts(tmp_path):
+    """arch Z1, condition 3: nothing outside the page hears that socket any more."""
+    frames = []
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            key = self.headers.get("Sec-WebSocket-Key")
+            if key:
+                accept = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest())
+                self.send_response(101)
+                for name, value in (("Upgrade", "websocket"), ("Connection", "Upgrade"),
+                                    ("Sec-WebSocket-Accept", accept.decode())):
+                    self.send_header(name, value)
+                self.end_headers()
+                frames.append(self.rfile.read(2))  # the first bytes of a frame
+                self.close_connection = True
+                return
+            body = ('<form><input type="email"><button id="go" type="button">Submit application</button></form>'
+                    "<script>const w = new WebSocket('ws://' + location.host + '/s'); "
+                    "go.onclick = () => w.send('typed')</script>").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        token = handover.new_token()
+        with open_page(barrier=send_barrier(token)) as page:
+            page.goto(f"http://127.0.0.1:{server.server_port}/f")
+            page.wait_for_timeout(800)  # the socket is open before anything listens for new ones
+            said = handover.hand_over(page, token, handover.Record(tmp_path, "r1"), lambda url: True, at_window=mouse)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert frames and said == handover.CANNOT_TELL

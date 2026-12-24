@@ -34,6 +34,9 @@ SUBMIT_BARRIER = """
     Object.defineProperty(window, '__hireloopShut', {value: () => { shut = true; }});  // it can only tighten
     Object.defineProperty(window, '__hireloopPending', {value: () => { pending = Date.now(); }});  // likewise
     Object.defineProperty(window, '__hireloopSay', {value: words => say(words)});
+    // A socket opened while the form was filled is not heard from outside: its sending is told from here.
+    const post = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) { if (armed && lastHand) tell('socket'); return post.call(this, data); };
     window.addEventListener('keydown', e => { if (e.isTrusted) { lastKey = {key: e.key, on: e.composedPath()[0], at: Date.now()}; tell('key'); } }, true);
   }
   const recentKey = () => lastKey && Date.now() - lastKey.at < 1000 ? lastKey : null;
