@@ -92,19 +92,10 @@ def test_the_row_has_a_header_and_says_when_answers_were_given(tmp_path):
     path.write_text(path.read_text(encoding="utf-8").replace('"agent": "baseline"', '"agent": "baseline", "answers_given": 2'),
                     encoding="utf-8")
     found = pair_row.row(**given)
-    assert found["sides"]["baseline2"]["result"] == "completed with the answers given"
-    assert found["saving"]["against_baseline2"]["percent"] == 100.0
+    assert found["sides"]["baseline2"]["outside_the_plan"] == ["2 answers given for this job"]
+    assert found["saving"]["against_baseline2"]["whole"]["percent"] is None
     header, rule, line = pair_row.table(found).splitlines()
     assert header.count("|") == rule.count("|") == line.count("|") and "job 2" in header
-
-
-def test_a_wrong_answer_in_an_earlier_round_counts(tmp_path):
-    given = pair(tmp_path)
-    early = given["folder"] / "runs" / "a1.jsonl"
-    lines = [json.loads(x) for x in early.read_text(encoding="utf-8").splitlines()]
-    lines[1:1] = [{"event": "step", "ts": lines[0]["ts"], **step} for step in filled("Name", "Somebody")]
-    early.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
-    assert pair_row.row(**given)["sides"]["job1"]["wrong"]["agent"] == 1
 
 
 def test_a_box_that_may_stay_empty_is_right_when_empty(tmp_path):

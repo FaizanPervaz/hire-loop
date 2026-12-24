@@ -70,7 +70,7 @@ def test_runs_whose_version_nobody_knows_are_refused(tmp_path):
 
 def test_a_sound_pair_still_gives_a_row(tmp_path):
     found = pair_row.row(**pair(tmp_path))
-    assert found["pair"] == "S1" and found["sides"]["job2"]["result"] == "completed alone"
+    assert found["pair"] == "S1" and found["sides"]["job2"]["result"] == "completed, 0 worked out"
 
 
 def test_without_stated_names_the_sealed_list_alone_decides(tmp_path):

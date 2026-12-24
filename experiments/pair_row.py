@@ -128,6 +128,9 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
             outside.append("a person answered")
     said = (testers or {}).get(path.stem)
     judged = judge.job(sheet, boxes, company, judge.to_the_end(last), said)
+    reason = str(end.get("reason") or "")
+    if not judged["wrong"] and (reason.startswith("Next not pressed") or "tested up to page" in reason):
+        judged["result"] = "page 1 of several"  # a page is never sent for a fictional person
     calls = [x for x in every if x.get("event") == "ai_call"] + list(extra)
     used = tokens(calls)
     costs = [c.get("list_cost_usd") for c in calls]
