@@ -214,6 +214,7 @@ def take(root: Path):
 
     The system holds it for as long as this process runs and lets go when it ends, however it ends: there is no
     dead lock to judge or take over, so two starts can never both get in.
+    The caller must keep what it gets: a hold that is thrown away lets go at once.
     """
     hold = held_alone(root / LOCK)
     if not hold.__enter__():

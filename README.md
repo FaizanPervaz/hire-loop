@@ -49,6 +49,12 @@ All numbers, with their evidence, are in `docs/report.md`. Until the counted run
 - **SmartRecruiters:** it restricted our network after too much testing, so it is not tested to the end.
 - **Completed does not mean correct.** In trials one question was answered wrongly on every Lever form. The cause is fixed; look at the picture of the filled form before you apply.
 
+## Known limits of `run --assist` (the browser window in the terminal run)
+
+- On later pages every value the site chose by itself is named for you to check, also harmless ones. The run is then not "ready".
+- What the browser fills in by itself would count as yours. Every run starts with an empty browser profile, so there is normally nothing to fill in.
+- With `--home DIR`, the answers you save in the terminal are in `DIR/profile.answers.json`, and "Delete everything" removes them. An earlier version put them into `profiles/test.answers.json` in the program folder instead. If you used `--assist` with `--home` before, delete that file yourself: nothing else removes it, and a run with `--home` does not read it.
+
 ## Where things are
 
 - Test and experiment run logs: `runs/` (one `.jsonl` per run, never edited). The app's own run logs: `%LOCALAPPDATA%\hireloop\runs`.

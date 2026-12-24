@@ -136,7 +136,10 @@ def is_next(name: str) -> bool:
 # A click into a text box is not a choice, so clicks count only on things that are chosen by clicking.
 _WATCH = """e => {
   e.__hireloopSeen = true;  // gone when the page replaces the box
-  if (window.__hireloop) return;
+  // Leave the box the agent typed in last: else its "change" comes when the person clicks elsewhere, as theirs.
+  e.ownerDocument.activeElement?.blur?.();
+  // A new window starts a clean note: what was typed since the last one was the agent's own.
+  if (window.__hireloop) { window.__hireloop.seen.clear(); window.__hireloop.acted = false; return; }
   const w = window.__hireloop = {seen: new Set(), acted: false};
   const note = t => { if (t) { w.seen.add(t); if (t.id) w.seen.add(t.id); } };
   for (const type of ['input', 'change'])

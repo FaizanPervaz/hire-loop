@@ -84,7 +84,8 @@ class Baseline(Run):
                 agreed.add(question)
         return answers, sorted(agreed)
 
-    def step(self, kind, target, method, *, ok=True, level=None, detail=None, ms=0):
+    def step(self, kind, target, method, *, ok=True, level=None, detail=None, ms=0, field=None):
+        # ``field`` comes from the shared code and is left out: the comparison logs what it always did.
         self.log.write("step", kind=kind, page=self.page_number, target=target, method=method, level=level,
                        detail=detail or {}, ok=ok, ms=ms)
 
