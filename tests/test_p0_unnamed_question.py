@@ -78,9 +78,15 @@ def apply(page, tmp_path, body, **extra):
 
 @pytest.mark.parametrize("second", [LEGAL, SPONSOR], ids=["authorization", "sponsorship"])
 def test_a_reading_of_a_bare_yes_is_never_made_or_carried_over(page, asked, tmp_path, second):
-    for body in (OFFICE, second):
-        end, ticked = apply(page, tmp_path, body)
-        assert (end["outcome"], ticked) == ("needs_person", [])
+    apply(page, tmp_path, OFFICE)  # its question is read now, so it may be answered
+    first = set((tmp_path / "runs").glob("*.jsonl"))
+    end, ticked = apply(page, tmp_path, second)
+    log = next(f for f in (tmp_path / "runs").glob("*.jsonl") if f not in first)
+    read = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    used = [(line["method"], line["detail"].get("meaning")) for line in read if line.get("kind") == "understand"]
+    # The office reading never reaches the legal question: it is read by a written rule, from its own words.
+    assert used and all(method == "rule" and meaning != "willing_onsite" for method, meaning in used)
+    assert ticked in ([], ["legal0"], ["sponsor1"])  # what the test profile says
     assert not [label for label in asked if label.strip().lower() in ("yes", "no", "")]
 
 
@@ -106,7 +112,7 @@ def test_a_bad_entry_already_in_the_cache_is_ignored(page, asked, tmp_path, body
     # The page's question is read now, so it may be answered; never from the cache, never as the bad entry says.
     assert [(method, meaning) for method, meaning in readings(tmp_path)
             if method == "cache" or meaning == "willing_onsite"] == []
-    assert all(method == "rule" for method, _ in readings(tmp_path))
+    assert readings(tmp_path) and all(method == "rule" for method, _ in readings(tmp_path))
     assert ticked in ([], ["legal0"], ["sponsor1"])  # what the test profile says: authorized, needs no sponsorship
 
 
@@ -114,6 +120,7 @@ def test_the_bad_cache_never_ticks_yes_for_a_person_who_is_not_authorized(page, 
     shutil.copytree(BAD_CACHE, tmp_path / "cache")
     end, ticked = apply(page, tmp_path, LEGAL, no_ai=True, profile=profile_without_authorization(tmp_path))
     assert "legal0" not in ticked
+    assert readings(tmp_path)
     assert all(method == "rule" and meaning == "work_authorized" for method, meaning in readings(tmp_path))
 
 

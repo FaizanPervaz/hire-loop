@@ -909,13 +909,21 @@ class Run:
         except Exception:  # a picture is never worth a run
             pass
 
+    def words_of(self, field) -> str:
+        """The question as searched for the person's details.
+
+        An option the form offers that the person once saved as an answer is the form's wording, not theirs.
+        """
+        saved = {str(value).strip().casefold() for value in self.profile.answer_book.values()}
+        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved]
+        return " ".join([field.label, field.help, *offered])
+
     def carries_applicant(self, field) -> bool:
         """Whether the question's text or options hold a name, e-mail, phone, street or link of the applicant.
 
         Such a question is never sent to the AI; it stays open.
         """
-        words = " ".join([field.label, field.help, *(option.label for option in field.options)])
-        return bool(private.find(words, private.values(self.profile)))
+        return bool(private.find(self.words_of(field), private.values(self.profile)))
 
     def check_where(self) -> None:
         """A real person's details go only to the site they were shown, or one they then allowed.
@@ -940,8 +948,7 @@ class Run:
         """Whether nothing of a real person stands in this question's words, so that it may be saved."""
         if not self.real_person:
             return True
-        words = " ".join([field.label, field.help, field.key, *(option.label for option in field.options)])
-        return not private.find(words, private.values(self.profile))
+        return not private.find(f"{self.words_of(field)} {field.key}", private.values(self.profile))
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
