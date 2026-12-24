@@ -45,7 +45,7 @@ def test_broken_data_another_job_and_two_postings():
     assert picked(other, mine)["title"] == "Engineer"
     assert picked(other, job_posting("Writer", "https://jobs.example.test/acme/8")) is None
     assert picked(job_posting(locations=("Austin",)), job_posting(locations=("Boston",))) is None
-    assert len(picked(job_posting(title="x" * 500))["title"]) == posting.LIMIT
+    assert len(picked(job_posting(title="x" * 500, url=URL))["title"]) == posting.LIMIT
 
 
 def test_microdata_is_read_from_a_page(page):

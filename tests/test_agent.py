@@ -315,7 +315,7 @@ def test_a_required_unknown_question_the_answer_book_covers_is_bought_only_once(
     profile = tmp_path / "profile.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     ends = [agent.run(page, url("acme"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
-                      profile_path=profile, no_ai=no_ai) for no_ai in (False, True)]
+                      profile_path=profile, no_ai=no_ai, lent=True) for no_ai in (False, True)]
     assert [e["outcome"] for e in ends] == ["ready", "ready"], ends[-1]["reason"]
     assert len(asked) == 1
 

@@ -247,12 +247,30 @@ class _OnTheirTurn:
         setattr(self.person, name, value)
 
 
+# What stands where an employer is not named: many share it, so nothing may hang on it.
+_NOBODY = {"confidential", "anonymous", "company", "client", "our client", "employer", "undisclosed", "private",
+           "stealth", "startup", "n a", "na", "tbd", "hiring"}
+
+
+def _names_nobody(name: str) -> bool:
+    return all(word in _NOBODY for word in normalise(name, "").split()) or normalise(name, "") in _NOBODY
+
+
+def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> str | None:
+    """The job's country when everything that says something agrees, else None."""
+    said = [posted_country(data["places"]) for data in (job_page, form_page) if data and data["places"]]
+    if said and any(country is None for country in said):
+        return None  # a posting of several countries: not one country
+    found = set(said) | ({country_of(shown)} - {None})
+    return found.pop() if len(found) == 1 else None
+
+
 def stated_name(posted_job, posted_form) -> str:
     """The company name this job's own posting data states, or "" when there is none that is sure.
 
     A page title proves nothing about who employs.
     """
-    posted = [name for name in (posted_job, posted_form) if name and normalise(name, "")]
+    posted = [name for name in (posted_job, posted_form) if name and normalise(name, "") and not _names_nobody(name)]
     return posted[0] if posted and len({normalise(name, "") for name in posted}) == 1 else ""
 
 
@@ -292,6 +310,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.lent = False  # this application was lent answers ("|run" keys in the profile)
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
@@ -377,7 +396,6 @@ class Run:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
-        posted_job = (posted or {}).get("company")
         self.reach_form()
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
@@ -390,18 +408,17 @@ class Run:
         location = frame.locator(".job__location")
         listed, description = listed_job(self.page, job)
         place = location.first.inner_text() if location.count() else listed
-        country = country_of(place)
-        posted = posted or posting.read(frame)
-        if posted and posted["places"]:  # the posting's own data comes first
-            country = posted_country(posted["places"])
+        job_page, form_page = posted, posting.read(frame)
+        country = sure_country(job_page, form_page, place)
+        posted = job_page or form_page
+        if posted and posted["places"]:  # the posting's own words name the place
             place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
-        posted_form = (posting.read(frame) or {}).get("company")
-        said = (posted_job, posted_form)
+        said = ((job_page or {}).get("company"), (form_page or {}).get("company"))
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
@@ -557,12 +574,29 @@ class Run:
             return None
         wording = normalise(field.label, job.company_name)
         kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
-        return kept or self.profile.agreed.get(f"{wording}|run")  # "run": lent for this application only
+        # "run": lent for this application only, and read only when the app says it lent something.
+        return (self.lent and self.profile.agreed.get(f"{wording}|run")) or kept
+
+    def names_a_company(self, text: str) -> bool:
+        """Whether the text names an employer of the person or a company applied to before."""
+        names = [name for fact in ("prior_employers", "interviewed_companies", "relative_companies")
+                 for name in self.profile.facts.get(fact) or []]
+        names.append(str(self.profile.facts.get("current_company") or ""))
+        keys = [*self.profile.answer_book, *self.profile.agreed]
+        names += [key.rsplit("|", 1)[1] for key in keys if key.count("|") >= 2]  # ...|host|company
+        for path in self.log.path.parent.glob("*.jsonl"):
+            for line in read_run(path)[0]:
+                if line.get("event") == "run_start":
+                    names.append((line.get("job") or {}).get("company_name") or "")
+        words = f" {normalise(text, '')} "
+        legal = re.compile(r"\b(?:inc|llc|ltd|limited|gmbh|corp|co|plc|ag)\b")
+        return any(plain and f" {plain} " in words
+                   for plain in (" ".join(legal.sub(" ", normalise(name, "")).split()) for name in names))
 
     def booked(self, job: Job, field):
-        """The person's own answer for this company, else one lent for this application; else None."""
+        """The answer typed for this application, else the person's own for this company; else None."""
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
-        return kept or self.profile.book_answer(field.key, "run")
+        return (self.lent and self.profile.book_answer(field.key, "run")) or kept
 
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
@@ -578,6 +612,9 @@ class Run:
         if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
             return None, "skip"  # no right to work there is on file: the person says
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
+        if meaning.meaning == "why_company" and not isinstance(found, profiles.MissingFact) \
+                and self.names_a_company(found.text):
+            return None, "skip"
         return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
 
     def may_relocate(self, job: Job, label: str, meaning: Meaning) -> bool:
@@ -1410,7 +1447,8 @@ CLOSED = "you closed the window"
 
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
-        person=None, private: bool = False, allow_hosts=()) -> dict:
+        person=None, private: bool = False, allow_hosts=(),
+        lent: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -1428,6 +1466,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
         agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
+        agent.lent = lent
         agent.real_person = private and json.loads(profile_path.read_text(encoding="utf-8")).get("fictional") is False
         if agent.real_person:
             page.context.add_init_script("window.__hireloopMayPost = true")
@@ -1539,7 +1578,8 @@ def command(args) -> int:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
-                  allow_hosts=getattr(args, "allow_host", None) or ())
+                  allow_hosts=getattr(args, "allow_host", None) or (),
+                  lent=bool(getattr(args, "lent", False)))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

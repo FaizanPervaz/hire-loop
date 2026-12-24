@@ -96,7 +96,9 @@ def test_false_is_an_answer(tmp_path):
 
 def test_a_fact_about_this_employer_does_not_answer_about_another(tmp_path):
     p = profile(tmp_path, facts={"prior_employment": False})
-    assert p.answer(m("prior_employment", None, "past", employer="this"), JOB).canonical == "no"
+    named = replace(JOB, company_name="Acme")  # a company the posting names
+    assert p.answer(m("prior_employment", None, "past", employer="this"), named).canonical == "no"
+    assert isinstance(p.answer(m("prior_employment", None, "past", employer="this"), JOB), MissingFact)
     assert isinstance(p.answer(m("prior_employment", None, "past", employer="any"), JOB), MissingFact)
 
 
