@@ -91,11 +91,31 @@ function amount(typed, currency) {
   return Math.abs(number - Math.round(number)) < 1e-6 && number < 1e11 ? Math.round(number) : null;
 }
 
+const currencyOf = code => CURRENCY_OF[code] || (EURO.includes(code) ? "EUR" : "");
+let followCountry = () => {};  // set by the salary row while it is on the screen
+
+// The country typed on this screen picks the currency before anything is saved.
+function watchCountry(box) {
+  let waiting;
+  box.addEventListener("input", () => {
+    clearTimeout(waiting);
+    waiting = setTimeout(async () => {
+      const asked = box.value;
+      const { code } = asked.trim() ? await api("GET", "country?name=" + encodeURIComponent(asked)) : { code: null };
+      if (box.value === asked) followCountry(code || "");
+    }, 300);
+  });
+}
+
 function salaryControl(value) {
-  const first = value ? value.currency : CURRENCY_OF[lives] || (EURO.includes(lives) ? "EUR" : "USD");
+  // Nothing is chosen for a person whose country we do not know, and year or month is always theirs to say.
+  const first = value ? value.currency : currencyOf(lives);
+  let chosen = !!value;  // a currency the person chose, now or at an earlier save, is never changed
   const known = ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"];
-  const currency = el("select", {}, ...(known.includes(first) ? known : [first, ...known]).map(v => el("option", { value: v, textContent: v })));
-  const period = el("select", {}, el("option", { value: "year", textContent: "per year" }), el("option", { value: "month", textContent: "per month" }));
+  const currency = el("select", {}, el("option", { value: "", textContent: "Which currency?" }),
+    ...(!first || known.includes(first) ? known : [first, ...known]).map(v => el("option", { value: v, textContent: v })));
+  const period = el("select", {}, el("option", { value: "", textContent: "Per year or month?" }),
+    el("option", { value: "year", textContent: "per year" }), el("option", { value: "month", textContent: "per month" }));
   currency.value = first;
   if (value) period.value = value.period;
   const ends = ["min", "max"].map(end => ({
@@ -107,6 +127,8 @@ function salaryControl(value) {
     const typed = ends.map(({ box }) => box.value.trim()).filter(Boolean);
     const figures = typed.map(text => amount(text, currency.value));
     if (!typed.length) return "";
+    const missing = [currency.value ? "" : "a currency", period.value ? "" : "per year or month"].filter(Boolean);
+    if (missing.length) return `Choose ${missing.join(" and ")}: the salary is not saved without it.`;
     if (figures.includes(null)) return "Not understood: it will not be saved like this. Write a figure, such as 150000, 150k or 1.5 lakh.";
     const said = [...new Set(figures)].map(n => n.toLocaleString("en-US")).join(" to ");
     return `= ${said} ${currency.value} per ${period.value}`;
@@ -125,7 +147,9 @@ function salaryControl(value) {
     box.addEventListener("input", fit);
     bar.addEventListener("input", () => { box.value = bar.value; understood.textContent = read(); });
   }
-  currency.addEventListener("change", fit); period.addEventListener("change", fit); fit();
+  currency.addEventListener("change", () => { chosen = true; fit(); });
+  period.addEventListener("change", fit); fit();
+  followCountry = code => { if (!chosen) { currency.value = currencyOf(code); fit(); } };
   const [low, high] = ends;
   return [el("div", { class: "money" }, el("div", {}, "From ", low.box, " ", low.bar), el("div", {}, "To ", high.box, " ", high.bar), currency, " ", period, understood),
     () => low.box.value.trim() || high.box.value.trim()
@@ -173,7 +197,7 @@ function control(entry, value) {
 async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
-  lives = values["facts.country_of_residence"] || "";
+  followCountry = () => {};
   countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1])])];
   const inputs = [];
   const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
@@ -188,6 +212,7 @@ async function profileScreen(countries) {
   };
   const row = entry => {
     const [node, read] = control(entry, values[entry.path]);
+    if (entry.path === "facts.country_of_residence") watchCountry(node);
     inputs.push([entry.path, read, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
     return rows[entry.path] = el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
@@ -197,6 +222,7 @@ async function profileScreen(countries) {
   };
   const cv = (await api("GET", "cv"));
   for (const item of cv.found || []) if (!(item.path in values)) { values[item.path] = item.value; profile.origin[item.path] = { from: "cv", quote: item.quote }; }
+  lives = values["facts.country_of_residence"] || "";
   const answered = e => e.path in values;
   all.forEach((e, i) => { if (e.path.endsWith("_complete") && i) e.label = `${all[i - 1].label}: that list is complete`; });
   const salaryFirst = list => [...list].sort((a, b) => (b.path === "facts.salary_expectation") - (a.path === "facts.salary_expectation"));

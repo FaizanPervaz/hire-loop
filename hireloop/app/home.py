@@ -103,6 +103,8 @@ def wanted(path: str, value) -> str:
         what, example = "a lowest and a highest amount, a currency and year or month", "40000 to 60000 USD per year"
         chosen = str(value.get("currency", "")) if isinstance(value, dict) else ""
         signs = [_signed(value.get(end, ""))[1] for end in ("min", "max")] if chosen else []
+        if isinstance(value, dict) and (not chosen or value.get("period") not in ("year", "month")):
+            what = "a currency and year or month with the amounts. Choose the currency and per year or per month"
         if any(sign and chosen not in _SIGNS[sign] for sign in signs):
             what = f"amounts in the currency chosen: you chose {chosen}, and an amount names another"
     elif path == "skills":

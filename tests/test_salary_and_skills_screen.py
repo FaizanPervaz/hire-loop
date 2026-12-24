@@ -65,6 +65,7 @@ def test_the_screen_asks_what_you_want_and_takes_what_is_typed(app):
         assert money.is_visible(), "not inside the closed fold"
         assert money.locator("select").first.input_value() == "PKR"
         low, high = money.locator("input[type=text]").nth(0), money.locator("input[type=text]").nth(1)
+        money.locator("select").nth(1).select_option("year")
         low.fill("12 lakh")
         high.fill("2 crore")  # past what a slider made for dollars could hold
         page.get_by_role("button", name="Save", exact=True).click()
@@ -135,6 +136,7 @@ def test_the_screen_reads_as_the_server_does_and_says_what_it_understood(app):
         for typed, currency, figure in AMOUNTS:
             assert page.evaluate("([t, c]) => amount(t, c)", [typed, currency]) == figure, (typed, currency)
         low, high = money.locator("input[type=text]").nth(0), money.locator("input[type=text]").nth(1)
+        money.locator("select").nth(1).select_option("year")
         low.fill("1,5 lakh")
         money.get_by_text("= 150,000 PKR per year").wait_for()
         high.fill("2 lakh")
