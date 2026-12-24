@@ -1,0 +1,262 @@
+{
+ "source": "https://careers.datadoghq.com/detail/3851927/?gh_jid=3851927",
+ "company": "Datadog",
+ "title": "Senior Software Engineer - Distributed Systems",
+ "location": "Boston, Massachusetts, USA; New York, New York, USA",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "preferred_name",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_50497776",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_50497777",
+   "label": "Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_50497778",
+   "label": "I certify that the information provided in this application is true and correct to the best of my knowledge. I understand that any false statements or omissions may result in disqualification from employment consideration or, if employed, in termination.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_50497779",
+   "label": "I understand my application will be processed in accordance with Datadog’s Candidate Privacy Policy.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": "Read our Applicant and Candidate Privacy Policy ."
+  },
+  {
+   "id": "question_50497780",
+   "label": "Are you legally authorised to work full-time in the country where this job is based?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, no restriction.",
+    "Yes, but I will need sponsorship in the future.",
+    "No, I need sponsorship now."
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_50497781",
+   "label": "In what cities are you available to work?",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Amsterdam",
+    "Atlanta",
+    "Bangalore",
+    "Barcelona",
+    "Barueri São Paulo",
+    "Bordeaux",
+    "Boston",
+    "Chicago",
+    "Copenhagen",
+    "Denver",
+    "Dubai",
+    "Dublin",
+    "Grenoble",
+    "Hamburg",
+    "Jakarta",
+    "Lisbon",
+    "London",
+    "Lyon",
+    "Madrid",
+    "Melbourne",
+    "Mexico City",
+    "Montpellier",
+    "Mumbai",
+    "Nantes",
+    "New York City",
+    "Nice",
+    "Osaka",
+    "Paris",
+    "Pittsburgh",
+    "Remote",
+    "Riyadh",
+    "Salt Lake City",
+    "San Francisco",
+    "San Jose (Campbell)",
+    "San Sebastian",
+    "São Paulo",
+    "Seattle",
+    "Seoul",
+    "Singapore",
+    "Sophia Antipolis",
+    "Stockholm",
+    "Sydney",
+    "Tel Aviv",
+    "Tokyo",
+    "Toronto"
+   ],
+   "help": "This job requires you to be in the office 3 days a week. All open locations for this role are listed at the top of this page. For accommodations, you can submit a request here ."
+  },
+  {
+   "id": "question_50497782",
+   "label": "How did you hear about this opportunity?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Advisor or Faculty referral",
+    "AfroTech",
+    "Angelist",
+    "Attended a talk or conference",
+    "Blind App",
+    "Break Through Tech",
+    "BuiltIn Boston",
+    "BuiltIn NYC",
+    "ColorStack",
+    "Campus Event",
+    "Carnegie Mellon University department or mailing list",
+    "Datadog Employee",
+    "Datadog's Careers Page",
+    "Event",
+    "Flexjobs",
+    "Girls Who Code",
+    "Github",
+    "Glassdoor",
+    "Hacker News",
+    "Hired",
+    "Hiretual",
+    "I love Datadog's product!",
+    "Instagram",
+    "JobTeaser",
+    "LinkedIn (Datadog Page)",
+    "LinkedIn (Job Posting)",
+    "MLT (Management Leadership for Tomorrow)",
+    "Rewriting the Code",
+    "School job board",
+    "SHPE (Society of Hispanic Professional Engineers)",
+    "The Muse",
+    "Thrive",
+    "Underdog",
+    "Welcome to the Jungle",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "veteran_status",
+   "label": "VeteranStatus",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I don't wish to answer",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I am not a protected veteran"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "race",
+   "label": "Race",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Two or More Races",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Hispanic or Latino",
+    "Black or African American",
+    "Asian",
+    "American Indian or Alaskan Native"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "gender",
+   "label": "Gender",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Female",
+    "Male"
+   ],
+   "help": "",
+   "group": "compliance"
+  }
+ ]
+}

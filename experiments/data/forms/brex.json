@@ -1,0 +1,256 @@
+{
+ "source": "https://www.brex.com/careers/8430182002?gh_jid=8430182002",
+ "company": "Brex",
+ "title": "Staff Software Engineer, Product Data Platform",
+ "location": "San Francisco, California, United States",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35409156002",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35409157002",
+   "label": "Website or GitHub",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35409158002",
+   "label": "What are your preferred gender pronouns? (She/Her/Hers; He/Him/His; They/Them/Theirs, etc.)",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35409159002",
+   "label": "How did you hear about us?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Career Page",
+    "Referral",
+    "LinkedIn",
+    "Social Media (Instagram, X)",
+    "Glassdoor",
+    "RepVue",
+    "Brex Blog / Employee Stories",
+    "Brex Video / Ad",
+    "Event / Conference",
+    "News / Media / Podcast",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35409160002",
+   "label": "If you heard about us through a referral, please state the Brex employee's name.",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35409162002",
+   "label": "What country are you based in?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Brazil",
+    "Canada",
+    "USA",
+    "Netherlands",
+    "United Kingdom",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35409163002",
+   "label": "Are you authorized to work in the stated location of this role?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35409164002",
+   "label": "If you're not authorized to work at the stated location, what sponsorship would you require for the role?",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_35409165002",
+   "label": "Do you currently live in, or plan to relocate to, the specified location to meet this in-office requirement?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I live here",
+    "Yes, I plan to relocate",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35409166002",
+   "label": "Do you consent to Brex processing your personal information for the purpose of assessing your candidacy for this position in accordance with Brex’s Applicant Privacy Policy?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Consent"
+   ],
+   "help": "To read Brex's Applicant Privacy Policy, please click this link here ."
+  },
+  {
+   "id": "question_35686589002",
+   "label": "This role requires in-office work three days per week (Mon, Wed, Thurs). Do you acknowledge and agree to this requirement?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes, I’m currently located here",
+    "Yes, I’d relocate prior to the start of the role",
+    "No, I’m not located nearby"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36313283002",
+   "label": "Do you currently, or have you previously, worked at Capital One or a company acquired by Capital One as an employee, contractor, consultant, or temp? (For example Capital One Bank, N.A., Capital One Services, Inc., Chevy Chase Bank, Discover, Hibernia, ING Direct, North Fork Bank)",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36313289002",
+   "label": "If you currently work, or have previously worked, at Capital One or a company acquired by Capital One, please provide your Employee ID (EID). This information is required for former/current employees.",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_39409841002",
+   "label": "Have you previously worked at Brex?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "veteran_status",
+   "label": "VeteranStatus",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I don't wish to answer",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I am not a protected veteran"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "race",
+   "label": "Race",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Two or More Races",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Hispanic or Latino",
+    "Black or African American",
+    "Asian",
+    "American Indian or Alaskan Native"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "gender",
+   "label": "Gender",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Female",
+    "Male"
+   ],
+   "help": "",
+   "group": "compliance"
+  }
+ ]
+}

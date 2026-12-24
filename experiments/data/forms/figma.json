@@ -1,0 +1,189 @@
+{
+ "source": "https://boards.greenhouse.io/figma/jobs/5551532004?gh_jid=5551532004",
+ "company": "Figma",
+ "title": "Software Engineer - Machine Learning",
+ "location": "San Francisco, CA • New York, NY • United States",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_13364333004",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_13364334004",
+   "label": "Other Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_13364335004",
+   "label": "Why do you want to join Figma?",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": "Please share 3-4 sentences on why you want to join Figma"
+  },
+  {
+   "id": "question_13364336004",
+   "label": "Pronouns",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "she/her/hers",
+    "he/him/his",
+    "they/them/theirs",
+    "self-describe"
+   ],
+   "help": "If you'd like to, please let us know your pronouns."
+  },
+  {
+   "id": "question_13364337004",
+   "label": "Additional Information",
+   "control": "textarea",
+   "required": false,
+   "options": [],
+   "help": "Add a cover letter or anything else you'd like to share"
+  },
+  {
+   "id": "question_13364338004",
+   "label": "From where do you intend to work?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": "Please list city and state. (ie: San Francisco, CA)"
+  },
+  {
+   "id": "question_13364339004",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_13364340004",
+   "label": "Are you authorized to work in the country for which you applied?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_13364341004",
+   "label": "Have you ever worked for Figma before, as an employee or a contractor/consultant?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "veteran_status",
+   "label": "VeteranStatus",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I don't wish to answer",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I am not a protected veteran"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "race",
+   "label": "Race",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Two or More Races",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Hispanic or Latino",
+    "Black or African American",
+    "Asian",
+    "American Indian or Alaskan Native"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "gender",
+   "label": "Gender",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Female",
+    "Male"
+   ],
+   "help": "",
+   "group": "compliance"
+  }
+ ]
+}
