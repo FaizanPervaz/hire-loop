@@ -132,3 +132,14 @@ def test_the_card_names_the_near_line_and_the_log_does_not(tmp_path, monkeypatch
     monkeypatch.setattr(app, "_applications", lambda: [])
     why = [q["why"] for q in app.show({})["open"] if "website project" in q["label"]]
     assert why == [f"Your CV comes near this, but does not say it: “{CV[0]}”. For you to answer."], why
+
+
+def test_a_held_back_no_costs_nothing_at_the_next_job_and_company(tmp_path):
+    """qa2's gate on H4: kept for one job address only, so every new job paid two calls for it again."""
+    first = worked.Memory(tmp_path, LINES, CLOSED, "page:acme/1", "page:acme/1", "page one")
+    first.keep("q?", ["Yes", "No"], False, None, near=CV[0])
+    first.save()
+    later = worked.Memory(tmp_path, LINES, CLOSED, "page:beta/4", "page:beta/4", "page four")
+    assert later.recall("q?", ["Yes", "No"]) == {"near": CV[0]}
+    changed = worked.Memory(tmp_path, LINES[1:], CLOSED, "page:beta/4", "page:beta/4", "page four")
+    assert changed.recall("q?", ["Yes", "No"]) is None  # another CV: the line may be gone
