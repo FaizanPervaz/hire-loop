@@ -13,6 +13,7 @@ from hireloop.runlog import read_run
 ROOT = Path(__file__).resolve().parents[1]
 URL = "https://jobs.example.test/jobs/1"
 FORM = ('<form><label for=email>Email*</label><input id=email required>'
+        '<label for=alt>Other email</label><input id=alt><label for=third>Spare email</label><input id=third>'
         '<button>Submit application</button></form>')
 
 
