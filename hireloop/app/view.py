@@ -149,6 +149,9 @@ def summary(lines: list[dict]) -> dict:
             said = detail["why"] if "cannot tell" in str(detail.get("why")) else _SITE_FILLED
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": said})
             event(line, "open_question", f"Left for you: {label}")
+        elif name == "step" and kind == "answer" and detail.get("check"):  # said, never asked
+            questions.pop((line["target"], detail.get("occurrence", 0)), None)
+            event(line, "open_question", detail.get("note") or detail["why"])
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
             event(line, "open_question", f"Left for you: {label}")
