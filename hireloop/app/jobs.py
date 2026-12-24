@@ -1,6 +1,7 @@
 """The queue: one run at a time, each a process of its own, followed through its raw log."""
 
 import ipaddress
+import json
 import os
 import signal
 import socket
@@ -14,8 +15,9 @@ from urllib.parse import urlsplit
 
 from hireloop import store
 from hireloop.app import child, home, view
-from hireloop.profile import LENT
 from hireloop.runlog import read_run
+
+MAX_WAITING = 3  # runs waiting for the person while another one works
 
 
 def link_problem(link: str, test_person: bool) -> str | None:
@@ -43,7 +45,8 @@ class Jobs:
         self.folder, self.items = folder, []
         self.whose = whose  # (root, person id) when the folder is one of several people's
         self.start = start or self._process
-        self.running = None
+        self.processes: dict = {}  # job id -> its run, working or waiting for the person
+        self._local = threading.local()  # the job a thread is starting
         self.lock = threading.RLock()  # also held by whoever writes the profile
         self.wake = threading.Event()
         threading.Thread(target=self._work, daemon=True).start()
@@ -74,47 +77,60 @@ class Jobs:
                 job["once"]["answer_book"].pop(key, None)
                 del job["belongs"][key]
 
-    def _lend(self, once: dict, give: bool) -> None:
-        """Answers that may not be kept are in the profile only while their own application runs."""
-        with self.lock:
-            saved = home.load_profile(self.folder)
-            if saved is None:
-                return
-            # "|*run" marks what was lent: it is taken back after every run, and by the next start.
-            for part in ("answer_book", "agreed"):
-                kept = {key: value for key, value in saved.get(part, {}).items() if not key.endswith("|" + LENT)}
-                if give and once:
-                    kept |= once.get(part, {})
-                if kept != saved.get(part, {}):
-                    saved[part] = kept
-                    home.save_profile(self.folder, saved)
+    def _send(self, process, message: dict) -> None:
+        """One line on the run's standard input. A run that is gone simply does not get it."""
+        try:
+            process.stdin.write((json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"))
+            process.stdin.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
 
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
 
-    def _process(self, link: str, hosts: tuple = (), lent: bool = False) -> subprocess.Popen:
+    def _process(self, link: str, hosts: tuple = (), lent: dict | None = None) -> subprocess.Popen:
         where = ["--home", str(self.whose[0]), "--person", self.whose[1]] if self.whose else ["--home", str(self.folder)]
-        command = [sys.executable, "-m", "hireloop", "run", link, *where]
+        command = [sys.executable, "-m", "hireloop", "run", link, *where, "--ask"]
         if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
-        with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
-            return child.start(command, out)
+        with self._output(getattr(self._local, "job", "run")).open("wb") as out:  # its first line is the run id
+            process = child.start(command, out)
+        if lent:
+            self._send(process, {"do": "lent"} | lent)
+        return process
 
-    def _run_id(self, before: set) -> str | None:
-        output = self.folder / "last-run.txt"
+    def _output(self, ident: str) -> Path:
+        folder = self.folder / "out"
+        folder.mkdir(exist_ok=True)
+        return folder / f"{ident}.txt"
+
+    def _run_id(self, job: dict, before: set) -> str | None:
+        """The id the run prints first. Guessed from the new logs only while no other run could have made one."""
+        output = self._output(job["id"])
         first = output.read_text(encoding="utf-8", errors="replace").split("\n") if output.exists() else [""]
         ident = first[0].strip()
         if len(first) > 1 and (self.folder / "runs" / f"{ident}.jsonl").exists():
             return ident
+        if len(self.processes) > 1:
+            return None
         new = set((self.folder / "runs").glob("*.jsonl")) - before
         return min(new).stem if new else None
 
     def close(self) -> None:
-        """The app is ending: the running job ends with it."""
-        if self.running and self.running.poll() is None:
-            self._end(self.running)
+        """The app is ending: every run ends with it, working or waiting."""
+        for process in list(self.processes.values()):
+            if process.poll() is None:
+                self._end(process)
+
+    def tell(self, job: dict, message: dict) -> bool:
+        """A line to a run that waits for the person; False when it does not wait."""
+        process = self.processes.get(job["id"])
+        if job["state"] != "needs_you" or process is None:
+            return False
+        self._send(process, message)
+        return True
 
     def stop(self, job: dict) -> None:
         with self.lock:
@@ -138,24 +154,46 @@ class Jobs:
         else:
             process.terminate()
 
+    def _next(self) -> dict | None:
+        """One run works; up to MAX_WAITING more wait for the person; never two on one site at once.
+
+        A run that goes on after the person has helped works beside the next one: two at once then.
+        A site is the host of the link and, once a run has reached it, the host of the form. The form
+        host of a company page not opened before is not known until it is.
+        """
+        states = [j["state"] for j in self.items]
+        if "working" in states or states.count("needs_you") >= MAX_WAITING:
+            return None
+        forms = {j["host"]: j["form_host"] for j in self.items if j.get("form_host")}  # link host -> form host
+        busy = {host for j in self.items if j["state"] == "needs_you" for host in (j["host"], j.get("form_host"))}
+        return next((j for j in self.items if j["state"] == "waiting"
+                     and j["host"] not in busy and forms.get(j["host"], j["host"]) not in busy), None)
+
     def _work(self) -> None:
         while True:
-            job = next((j for j in self.items if j["state"] == "waiting"), None)
-            if job is None:
-                self.wake.wait(1)
-                self.wake.clear()
-                continue
-            try:
-                self._run(job)
-            except Exception as failure:  # one job never ends the queue
-                job["state"], job["problem"] = "could_not", f"It could not be started ({type(failure).__name__})."
+            with self.lock:
+                job = self._next()
+                if job:
+                    job["state"], job["started"] = "working", time.monotonic()
+                    threading.Thread(target=self._guarded, args=(job,), daemon=True).start()
+                    continue
+            self.wake.wait(0.5)
+            self.wake.clear()
+
+    def _guarded(self, job: dict) -> None:
+        try:
+            self._run(job)
+        except Exception as failure:  # one job never ends the queue
+            job["state"], job["problem"] = "could_not", f"It could not be started ({type(failure).__name__})."
+        finally:
+            self.processes.pop(job["id"], None)
+            self.wake.set()
 
     def _run(self, job: dict) -> None:
         runs = self.folder / "runs"
         runs.mkdir(exist_ok=True)
         before = set(runs.glob("*.jsonl"))
-        (self.folder / "last-run.txt").unlink(missing_ok=True)
-        job["state"], job["started"] = "working", time.monotonic()
+        self._output(job["id"]).unlink(missing_ok=True)
         hosts = job.get("hosts") or ()
         with self.lock:
             home.use_cv(self.folder)
@@ -163,20 +201,25 @@ class Jobs:
         # What this run's picks are picked for is what the profile says now, not when the person answers.
         profile = home.load_profile(self.folder)
         job["picked_for"] = home.basis(profile, home.PICK) if profile else None
-        lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
-        self._lend(job.get("once"), True)
-        try:  # what was lent is taken back however the run ends, or fails to start
-            process = self.start(job["link"], *([hosts] if hosts else []), **lent)
-            self.running = process
-            while process.poll() is None:
-                job["run_id"] = job["run_id"] or self._run_id(before)
-                if job["stop"]:
-                    self._end(process)
-                    break
-                time.sleep(0.5)
-        finally:
-            self._lend(job.get("once"), False)
-        job["run_id"] = job["run_id"] or self._run_id(before)
+        once = job.get("once") or {}
+        lent = {"lent": once} if any(once.values()) else {}
+        self._local.job = job["id"]
+        process = self.start(job["link"], *([hosts] if hosts else []), **lent)
+        self.processes[job["id"]] = process
+        while process.poll() is None:
+            job["run_id"] = job["run_id"] or self._run_id(job, before)
+            if job["stop"]:
+                self._end(process)
+                break
+            lines = self.lines(job)
+            job["form_host"] = next((x.get("form_host") for x in lines if x.get("event") == "run_start"), None) \
+                or job.get("form_host")
+            state = "needs_you" if view.waits(lines) else "working"
+            if state != job["state"]:
+                job["state"] = state
+                self.wake.set()
+            time.sleep(0.5)
+        job["run_id"] = job["run_id"] or self._run_id(job, before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
         if job["stop"]:
@@ -206,7 +249,7 @@ class Jobs:
         if state == "stopped":
             summary["now"] = "Stopped"
         if summary["seconds"] is None:
-            summary["seconds"] = round(time.monotonic() - job["started"]) if state == "working" else 0
+            summary["seconds"] = round(time.monotonic() - job["started"]) if state in ("working", "needs_you") else 0
         for earlier in job.get("earlier", []):  # one application, however many runs it took
             for name in ("tokens", "ai_calls", "seconds"):
                 summary[name] += earlier[name] or 0

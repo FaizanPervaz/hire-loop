@@ -172,10 +172,13 @@ def _is_country(text: str) -> bool:
     return bool(valid.country(text))
 
 
-def person_words(profile_path, runs_dir, job=None) -> Private:
+def person_words(profile_path, runs_dir, job=None, lent: tuple = ({}, {})) -> Private:
     """What of this person must be kept out: details, saved answers, and every company of their applications."""
     profile_path, runs_dir = Path(profile_path), Path(runs_dir)
     profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    # ``lent``: what this run holds in memory only, the answers for this application and the agreements.
+    for part, given in zip(("answer_book", "agreed"), lent):
+        profile[part] = profile.get(part, {}) | dict(given)
     answers = profile_path.with_name(f"{profile_path.stem}.answers.json")
     answers = json.loads(answers.read_text(encoding="utf-8"))["answers"] if answers.exists() else {}
     companies = set()

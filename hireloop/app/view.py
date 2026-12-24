@@ -81,6 +81,36 @@ _LISTS = {"facts.prior_employers": "companies you have worked for",
           "facts.relative_companies": "companies where a relative or close contact works"}
 
 
+_ASKS = {"captcha": "This site wants to check that you are a person."}
+# A run that ended at a wall: the reason is a word of the program, the card says what happened and what to do.
+_WALLS = {
+    "captcha": "This site wants to check that you are a person. {}I stopped. Nothing was submitted. Try again.",
+    "this portal wants a human all the way": "This site keeps asking to check that you are a person, so I "
+                                             "stopped. Nothing was submitted. Try again.",
+    "account wall": "This site asks you to sign in, so I stopped. Nothing was submitted. Apply on the site yourself.",
+}
+_ENDED = {"closed": "You closed the window, so ", "nobody": "Nobody answered in time, so "}
+
+
+def at_a_wall(reason: str, lines: list[dict]) -> str | None:
+    """The card's words for a run that ended at a wall, else None."""
+    ended = next((x.get("ended") for x in reversed(lines) if x.get("event") == "human_help" and "ended" in x), None)
+    said = _WALLS.get(reason)
+    return said and said.format(_ENDED.get(ended, "So "))
+
+
+def waits(lines: list[dict]) -> dict | None:
+    """What a run that is still going asks of the person right now, if anything."""
+    asked = None
+    for line in lines:
+        if line.get("event") == "human_help" and "waiting" in line:
+            why = _ASKS.get(line.get("reason", ""), line.get("reason", ""))
+            asked = {"need": line.get("need", "check"), "why": why} if line["waiting"] else None
+        elif line.get("event") == "run_end":
+            asked = None
+    return asked
+
+
 def contact(lines: list[dict]) -> str:
     """What may have reached the site in this run: "sent", "opened" (nothing was put in) or "none"."""
     if any(x.get("event") == "step" and x.get("kind") in ("fill", "next_page") for x in lines):
@@ -151,6 +181,8 @@ def summary(lines: list[dict]) -> dict:
             said = detail["why"] if "cannot tell" in str(detail.get("why")) else _SITE_FILLED
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": said})
             event(line, "open_question", f"Left for you: {label}")
+        elif name == "step" and kind == "answer" and detail.get("check"):
+            event(line, "open_question", detail["why"])  # a note on the card, and no field to type into
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
             event(line, "open_question", f"Left for you: {label}")
@@ -194,11 +226,17 @@ def summary(lines: list[dict]) -> dict:
     out["other_site"] = moved[1] if moved else None
     if moved:
         out["state"], out["now"] = "open", f"The form is on {moved[1]}."
+    walled = at_a_wall(end.get("reason") or "", lines)
+    if walled:
+        out["now"] = walled
     out["more_pages"] = (end.get("success") or {}).get("last_page") is False
     # Things a person must know even when the run is ready, such as a form with no place for a CV.
     out["notes"] = [line["detail"]["note"] for line in lines
                     if line.get("event") == "step" and (line.get("detail") or {}).get("note")]
     out["contact"] = contact(lines)
+    out["needs"] = waits(lines)
+    if out["needs"]:
+        out["now"] = "Needs you for a moment"
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
     return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],

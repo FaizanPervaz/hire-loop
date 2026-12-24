@@ -38,6 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="fill one application, learning as it goes")
     run.add_argument("url")
+    run.add_argument("--ask", action="store_true", help="the app can answer: wait for the person at a wall")
     run.add_argument("--cache", default="cache", metavar="DIR")
     run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
     run.add_argument("--home", metavar="DIR", help="private folder with profile.json, cache and runs")

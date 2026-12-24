@@ -75,7 +75,7 @@ def text(path: Path | str) -> str:
     if path.stat().st_size > MAX_BYTES:
         raise CvError("This file is too large. Upload a CV of at most 10 MB.")
     try:
-        done = subprocess.run([sys.executable, "-m", "hireloop.cv", str(path.resolve())], capture_output=True,
+        done = subprocess.run([sys.executable, "-m", "hireloop.cv", str(path.resolve())], stdin=subprocess.DEVNULL, capture_output=True,
                               timeout=READ_SECONDS)
         reply = json.loads(done.stdout.decode("utf-8"))
     except (subprocess.TimeoutExpired, ValueError) as failure:

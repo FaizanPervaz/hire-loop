@@ -187,3 +187,10 @@ def test_data_that_would_not_read_back_is_not_written(tmp_path):
     with pytest.raises(cache.CacheError):
         publish(tmp_path, "Where are you", options={"a": 1})
     assert (tmp_path / shared.FILE).read_bytes() == before
+
+
+def test_an_answer_that_was_only_lent_to_the_run_blocks_too(tmp_path):
+    (tmp_path / "profile.json").write_text(json.dumps({"facts": {}}), encoding="utf-8")
+    words = shared.person_words(tmp_path / "profile.json", tmp_path / "runs",
+                                lent=({"q|*run": "Grey herons"}, {"i agree|*run": "2026-12-24"}))
+    assert words.in_text("Do you like grey herons?") and not words.in_text("Do you like herons?")

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
+from hireloop.restricted import UNKNOWN
 from hireloop.places import is_address, queries, same_address, same_place
 
 _CAPTCHA = ('iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"], '
@@ -173,6 +174,7 @@ class Controls:
         self.page = page
         self.submit_locators = submit_locators or []
         self.timeout_ms = timeout_ms
+        self._sealed = False
 
     # finding
 
@@ -328,17 +330,28 @@ class Controls:
 
     def has_form(self) -> bool:
         """Whether application fields show, in the page or a visible frame."""
+        return self.form_shows() is True
+
+    def form_shows(self):
+        """True or False; UNKNOWN when nothing shows but a frame that is still there could not be read."""
+        unread = False
         for frame in self.page.frames:
             try:
                 if frame.parent_frame and not frame.frame_element().is_visible():
+                    continue
+                # A frame that loads only when scrolled to has not begun: it holds no form, and asking it hangs.
+                if frame.parent_frame and frame.url in ("", "about:blank") \
+                        and frame.frame_element().get_attribute("loading") == "lazy":
                     continue
                 found = frame.locator(_HAS_FORM)
                 if any(box.is_visible() or box.get_attribute("type") == "file" and box.evaluate(
                         "e => e.parentElement.checkVisibility()") for box in found.all()):
                     return True
-            except Exception:  # a frame that went away
-                continue
-        return False
+            except Exception:
+                if self.page.is_closed():
+                    raise
+                unread = unread or not frame.is_detached()  # a frame that went away says nothing more
+        return UNKNOWN if unread else False
 
     def _openers(self) -> list[tuple[str, ElementHandle]]:
         """Visible controls that may be clicked to reach a form: in no form, submitting nothing."""
@@ -388,12 +401,27 @@ class Controls:
 
     # filling
 
+    def _seal(self) -> None:
+        """From the first thing put into a form on, no button called Apply is let through, on any page."""
+        if self._sealed:
+            return
+        self._sealed = True
+        script = "window.__hireloopSeal && window.__hireloopSeal()"
+        self.page.context.add_init_script(script)  # later documents, after the barrier's own script
+        for frame in self.page.frames:
+            try:
+                frame.evaluate(script)
+            except Exception:  # a frame that is gone holds no button
+                pass
+
     def set_value(self, locators: list[dict], value: str, frame: list[str] | None = None) -> None:
         """Type into a text, textarea or date field."""
+        self._seal()
         self.find(locators, frame).fill(value, timeout=self.timeout_ms)
 
     def select_option(self, locators: list[dict], label: str, frame: list[str] | None = None) -> None:
         """Pick from a native select."""
+        self._seal()
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
 
     def _pick(self, box: Locator, option: str, frame: list[str] | None, place: bool = False) -> str:
@@ -466,6 +494,7 @@ class Controls:
 
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
+        self._seal()
         box = self.find(locators, frame)
         box.evaluate(_REMEMBER)
         self.click(box)
@@ -476,6 +505,7 @@ class Controls:
     def type_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None,
                        query: str | None = None, place: bool = False) -> str:
         """Type into a filtering dropdown or typeahead, then click the option."""
+        self._seal()
         box = self.find(locators, frame)
         self.click(box)
         box.evaluate(_REMEMBER)
@@ -510,6 +540,7 @@ class Controls:
 
     def search_options(self, locators: list[dict], typed: str, frame: list[str] | None = None) -> list[str]:
         """Type into a search box, read the offered matches once they hold still, and clear the box."""
+        self._seal()
         box = self.find(locators, frame)
         self.click(box)
         box.fill("", timeout=self.timeout_ms)
@@ -558,6 +589,7 @@ class Controls:
 
     def empty(self, control: str, locators: list[dict], frame: list[str] | None = None) -> bool:
         """Take out what stands in a box; True when nothing is left in it."""
+        self._seal()
         try:
             box = self.find(locators, frame, hidden_ok=control == "checkbox")
             if control == "checkbox":  # a click is what a page listens to; setting .checked is not heard
@@ -578,6 +610,7 @@ class Controls:
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
+        self._seal()
         box = self.find(locators, frame, hidden_ok=True)
         drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
         # Hidden counts as a person sees it: an input of no size or no opacity is not on the screen either.
@@ -595,6 +628,7 @@ class Controls:
 
     def set_file(self, locators: list[dict], path: Path, frame: list[str] | None = None) -> None:
         """Upload a file. File inputs are often visually hidden."""
+        self._seal()
         self.find(locators, frame, hidden_ok=True).set_input_files(path, timeout=self.timeout_ms)
 
     # reading back

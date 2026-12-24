@@ -24,7 +24,6 @@ LIST, PEOPLE, SHARED = "people.json", "people", "shared"
 MOVING, DELETING, LOCK = "moving.json", "deleting.json", "app.lock"
 ID = re.compile(r"p-[0-9a-f]{12}")
 ANSWERS = "profile.answers.json"
-_LENT_BEFORE = ("|run", "|*run")  # what a released version and this one lend under: neither is carried over
 
 
 class PeopleError(ValueError):
@@ -171,11 +170,10 @@ def _finish_move(root: Path) -> None:
 
 
 def _give_id(target: Path, ident: str) -> None:
+    home.forget_lent(target)
     profile = home.load_profile(target)
     if profile is not None:
         profile["id"] = ident
-        for part in ("answer_book", "agreed"):
-            profile[part] = {k: v for k, v in profile.get(part, {}).items() if not k.endswith(_LENT_BEFORE)}
         if (target / "cv.pdf").is_file():
             profile.setdefault("facts", {})["resume"] = str(target / "cv.pdf")
         home.save_profile(target, profile)

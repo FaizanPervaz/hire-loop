@@ -31,6 +31,8 @@ _LIST = {
     "demographic": "gender pronouns race_ethnicity veteran_status disability_status accommodation",
     "essay": "why_company why_role experience_story",
     "open": "custom",
+    # A test that whoever fills the form is a human. Its answer is the person's alone: never filled, never kept.
+    "check": "human_check",
 }
 KINDS = {name: kind for kind, names in _LIST.items() for name in names.split()}
 UNKNOWN = Meaning("unknown")
@@ -523,6 +525,8 @@ def is_question(field: Field) -> bool:
 
 def guard(field: Field, proposed: Meaning) -> Meaning:
     """The proposal if it is safe to use for this field, else `UNKNOWN`. For cache, rule and AI alike."""
+    if proposed.meaning == "human_check":  # it only ever stops a fill, so nothing can make it unsafe
+        return proposed
     if not is_question(field):
         return UNKNOWN
     kind = KINDS.get(proposed.meaning)
