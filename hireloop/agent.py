@@ -1337,6 +1337,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                    detail={"by": "page marks"} if system else None,
                    level="site_type" if known else None)
         agent.check_wall()
+        for what in agent.controls.set_plumbing_apart():  # before anything of ours touches the page
+            agent.step("open", "page", "rule", detail={"cancelled": what, "counted": False})
         agent.picture()
         keys = agent.fill_page(job)
         if not keys:
@@ -1378,6 +1380,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             judged["nothing_unread"] = False
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
+        if not judged["submit_not_pressed"]:
+            try:
+                log.write("error", message=f"cancelled before sending: {'; '.join(agent.controls.blocked_what())}"[:300])
+            except Exception:
+                pass
         if reason is None:
             outcome = "ready" if judged["ok"] else "failed"
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)

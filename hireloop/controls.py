@@ -8,6 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
+from hireloop.places import same_place
+
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
 _SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b|\bhand in\b", re.I)
@@ -126,6 +128,7 @@ class Controls:
         self.page = page
         self.submit_locators = submit_locators or []
         self.timeout_ms = timeout_ms
+        self._plumbing: list[str] = []
 
     # finding
 
@@ -231,7 +234,19 @@ class Controls:
 
     def blocked_submits(self) -> int:
         """Submit events the page barrier had to cancel, over all frames."""
-        return sum(f.evaluate("window.__hireloopBlockedSubmits || 0") for f in self.page.frames)
+        return sum(f.evaluate("window.__hireloopBlockedSubmits || 0") for f in self.page.frames) - len(self._plumbing)
+
+    def set_plumbing_apart(self) -> list[str]:
+        """Call before anything is filled or clicked: what a script has sent from a form with no field
+        by then was the page's own widget, not the application. It stayed cancelled; it is not counted.
+        Clicks, keys, submit events and anything later are never set apart.
+        """
+        self._plumbing = [what for what in self.blocked_what() if " of a form with no field" in what]
+        return [what.strip() for what in self._plumbing]
+
+    def blocked_what(self) -> list[str]:
+        """How and on which element each cancelled submit was tried, over all frames."""
+        return [what for f in self.page.frames for what in f.evaluate("window.__hireloopBlockedWhat || []")]
 
     def captcha_shown(self) -> bool:
         """True when a CAPTCHA challenge is visible. The invisible reCAPTCHA badge is not one."""
@@ -324,7 +339,9 @@ class Controls:
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
             longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
-            hits = exact or longer
+            elsewhere = [] if not place or exact or longer else [
+                i for i, text in enumerate(options.all_inner_texts()) if same_place(text.strip(), option)]
+            hits = exact or longer or elsewhere
             if len(hits) == 1:
                 chosen = options.nth(hits[0])
                 label = chosen.inner_text().strip()

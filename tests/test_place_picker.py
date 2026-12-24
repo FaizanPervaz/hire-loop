@@ -27,7 +27,7 @@ def test_a_suggestion_that_typing_creates_is_picked_and_kept(page):
 
 
 def test_no_suggestion_that_says_the_same_is_picked(page):
-    page.set_content(PAGE)
+    page.set_content("<script>window.PLACES = ['San Francisco, Petén, GTM', 'San Francisco, CO, USA'];</script>" + PAGE)
     with pytest.raises(ControlError):
         Controls(page, timeout_ms=1500).type_then_pick(BOX, "San Francisco, California, United States",
                                                        query="San Francisco", place=True)
@@ -38,3 +38,13 @@ def test_text_that_was_already_on_the_page_is_never_a_suggestion(page):
     page.set_content('<div>San Francisco</div><input id="location-input">')
     with pytest.raises(ControlError):
         Controls(page, timeout_ms=1000).type_then_pick(BOX, "San Francisco")
+
+
+def test_the_same_city_written_short_is_picked_and_no_other(page):
+    fresh = page.context.browser.new_page()  # the fixture's script cannot run twice in one window
+    fresh.set_content(PAGE)
+    picked = Controls(fresh).type_then_pick(BOX, "San Francisco, California, United States", query="San Francisco",
+                                            place=True)
+    assert picked == "San Francisco, CA, USA"
+    assert fresh.locator("#selected-location").input_value() == picked
+    fresh.close()

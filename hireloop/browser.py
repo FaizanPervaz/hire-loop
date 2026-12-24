@@ -8,8 +8,14 @@ from playwright.sync_api import Page, sync_playwright
 
 SUBMIT_BARRIER = """
 (() => {
-  const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
-  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); };
+  // What was cancelled is remembered by kind and element (tag, id, a few words of a button), never a value.
+  const blocked = (how, el) => {
+    window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1;
+    const words = el && /^(BUTTON|A)$/.test(el.tagName) ? (el.innerText || '') : '';
+    (window.__hireloopBlockedWhat = window.__hireloopBlockedWhat || []).push(how + (el && el.tagName
+        ? ' ' + el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + ' ' + words.trim().slice(0, 40) : ''));
+  };
+  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(e.type, e.composedPath()[0]); };
   // A form of several pages posts itself to go on: only when the button that does it is plainly Next.
   const goesOn = e => !!window.__hireloopGo && !!e.submitter && onward.test(
       (e.submitter.getAttribute('aria-label') || e.submitter.innerText || e.submitter.value || '').trim());
@@ -40,8 +46,11 @@ SUBMIT_BARRIER = """
   window.addEventListener('click', e => { if (submitLike(e) && !opens(e)) stop(e); }, true);
   for (const type of ['keydown', 'keyup', 'keypress'])
     window.addEventListener(type, e => { if ((e.key === 'Enter' || e.key === ' ') && submitLike(e)) stop(e); }, true);
-  HTMLFormElement.prototype.submit = blocked;
-  HTMLFormElement.prototype.requestSubmit = blocked;
+  // A form with nothing in it a person could fill is a widget talking to its own site; said so in the record.
+  const bare = form => form.querySelector('input:not([type=hidden]):not([type=submit]):not([type=button]),textarea,select')
+      ? '' : ' of a form with no field';
+  HTMLFormElement.prototype.submit = function () { blocked('script form.submit()' + bare(this), this); };
+  HTMLFormElement.prototype.requestSubmit = function () { blocked('script form.requestSubmit()' + bare(this), this); };
 })();
 """
 
