@@ -40,6 +40,7 @@ class Memory:
         self.cv_lines, self.details, self.company = cv_lines, details, company
         self.job, self.page = job or company, page
         self.kept, self.new = self._read(), {}
+        self.sentences: set = set()  # the sentences that may be said now (pick.py)
 
     def _read(self) -> dict:
         try:
@@ -61,6 +62,8 @@ class Memory:
                     return {}
             elif "all" in entry and entry["all"] != _all(self.cv_lines, self.details):
                 continue  # a "No" by absence: any new line or detail may be the thing that was missing
+            elif not set(entry["answer"].get("sentences") or []) <= self.sentences:
+                continue  # one of them was struck out or changed since
             elif set(entry["rests_on"]["lines"]) <= set(_usable(self.cv_lines)) \
                     and all(self.details.get(name) == value for name, value in entry["rests_on"]["details"].items()) \
                     and not (limit and len(entry["answer"]["text"]) > limit):  # never cut to fit this box

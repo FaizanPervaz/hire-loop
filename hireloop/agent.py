@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import cv, cvlines, drafts, worked, pages, pause, prepared, proof, salary
+from hireloop import cv, cvlines, drafts, worked, pages, pause, pick, prepared, proof, salary, sentences
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
@@ -553,6 +553,8 @@ class Run:
         self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
         self.job_text = ""  # what the job page says, for a draft
         self.not_read: set = set()  # places of required questions that no call read
+        self.picks: dict = {}  # (key, occurrence) -> what the call that read an unread written box picked
+        self.unpicked: set = set()  # places where a pick found nothing: they go the long way
         self.ai_down = ""  # the kind of a failed reading: this run makes no further AI call
         self.unanswered: set = set()  # places of questions left unread because the AI did not answer
         self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
@@ -1366,6 +1368,8 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
+            if self.site_known:  # a first visit reads all in one call anyway
+                self.pick_unread(job, fields, ask, found)
             self.read_asked(job, fields, ask, found)
             # A required question nobody read is said to be that, never "not in your profile".
             self.not_read |= {(field.key, field.occurrence) for field, (m, how, _, _) in zip(fields, found)
@@ -1423,6 +1427,8 @@ class Run:
         # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
         here = f"page:{job.url.split('?')[0]}"
         memory = worked.Memory(self.drafting, lines, details, job.answer_key or here, here, self.job_text)
+        statements = self.statements()
+        memory.sentences = {s["text"] for s in statements}  # a struck or changed one is not said again
         found, new, close = {}, [], {}
         for entry in asked:
             kept_answer = memory.recall(entry["question"], entry["options"], entry["limit"])
@@ -1434,6 +1440,7 @@ class Run:
                 found[entry["q"]] = kept_answer
         failed: list = []
         wanted = list(new)  # what was to be worked out, whether or not a call is made for all of it
+        self.pick_written(job, open_now, new, found, memory, statements)
         # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
         if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
                 and all(entry["about_company"] for entry in new if entry["required"]):
@@ -1476,9 +1483,13 @@ class Run:
             self.waiting = [question for question in self.waiting if question.field is not field]
             self.untouched.pop((field.key, field.occurrence), None)
             self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
-            self.step("fill", field.key, "draft", field=field, detail={"draft": True})
+            self.step("fill", field.key, "draft", field=field,
+                      detail={"draft": True} | ({"picked": True} if draft.get("picked") else {}))
             # By wording and place: two boxes can carry the same words (arch W3).
             kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
+            if draft.get("picked"):  # for "write this one better": what today's way would be asked
+                kept[f"{field.key}|{field.occurrence}"]["better"] = {
+                    "asked": next(entry for entry in asked if entry["q"] == q), "job": about}
         self.come_near(open_now, close, found)
         self.written_count += len(kept)
         if kept:
@@ -2458,6 +2469,91 @@ class Run:
                 # The AI was asked for the options only: the meaning keeps its source.
                 found[index] = (known, method, level, options)
                 self.remember(job, field, known, options)
+
+    def statements(self) -> list[dict]:
+        """The sentences about the person that may go into a box; only in the app's own runs."""
+        if not self.drafting:
+            return []
+        held = getattr(self.log, "private", None) or []  # a typed one with a detail in it would stop every call
+        return [s for s in sentences.sentences(self.drafting) if not private.find(s["text"], held)]
+
+    def pickable(self, job: Job, field, meaning: str | None) -> bool:
+        """A required long box that may be worked out and whose words may go to the AI unread."""
+        return bool(field.control == "textarea" and field.required and meanings.is_question(field)
+                    and self.harmless(field) and not tiny.refused(field) and self.may_work_out(field, meaning)
+                    and not self.booked(job, field) and not self.agreed_on(job, field))
+
+    def pick_call(self, job: Job, fields: list, statements: list[dict]) -> dict | None:
+        """One call for all of ``fields``: {(key, occurrence): picked}. None when it was not answered."""
+        asked = [{"q": q, "question": field.label, "key": field.key} for q, field in enumerate(fields)]
+        about = {"company": job.company_name, "text": self.job_text}
+        self.bought = self.bought or self.site_known
+        try:
+            found = pick.ask(asked, statements, about, self.log)
+        except ai.AIError as failure:
+            self.log.write("error", message=f"no pick: {type(failure).__name__}")
+            self.note_down(failure)
+            return None
+        return {(fields[q].key, fields[q].occurrence): got for q, got in found.items()}
+
+    def pick_unread(self, job: Job, fields: list, ask: list, found: list) -> None:
+        """Long written boxes nobody has read: one call reads them and picks their answer (no reading call)."""
+        if self.no_ai or self.ai_down:
+            return
+        chosen = [i for i in ask if self.pickable(job, fields[i], None)]
+        statements = self.statements() if chosen else []
+        if not statements:
+            return
+        picked = self.pick_call(job, [fields[i] for i in chosen], statements)
+        for index in chosen if picked is not None else []:
+            field = fields[index]
+            place = (field.key, field.occurrence)
+            got = picked.get(place)
+            if got is None:  # a reply out of place: read and answered as ever
+                self.unpicked.add(place)
+                continue
+            meaning = tiny._reading(field, field.key, got["meaning"]) if got["meaning"] else meanings.UNKNOWN
+            ask.remove(index)
+            found[index] = (meaning, "ai", None, {})
+            if meaning != meanings.UNKNOWN and meanings.KINDS.get(meaning.meaning) != "essay":
+                self.unpicked.add(place)  # a detail answers it, as ever
+                continue
+            # From a call that also answers, only "unknown" is ever saved: a wrong meaning would hold everywhere.
+            self.remember(job, field, meanings.UNKNOWN, {})
+            if got["statements"]:
+                self.picks[place] = got
+            else:
+                self.unpicked.add(place)
+
+    def pick_written(self, job: Job, open_now: dict, new: list, found: dict, memory, statements: list) -> None:
+        """Required long boxes still to be worked out are picked first; what gets no text stays in ``new``."""
+        chosen = {}
+        for entry in new:
+            field = open_now[entry["q"]]
+            place = (field.key, field.occurrence)
+            if place not in self.unpicked and statements \
+                    and self.pickable(job, field, self.read_as.get(place)):
+                chosen[place] = entry
+        ready = {place: self.picks[place] for place in chosen if place in self.picks}
+        rest = [open_now[entry["q"]] for place, entry in chosen.items() if place not in ready]
+        if rest and not (self.no_ai or self.ai_down):
+            ready |= self.pick_call(job, rest, statements) or {}
+        lines = {line["n"]: line["text"] for line in cvlines.stored(self.drafting)
+                 if line.get("not_done") is False}
+        for place, got in ready.items():
+            entry, meaning = chosen[place], self.read_as.get(place)
+            said = got["meaning"] if meaning in (None, "unknown", "custom") else meaning
+            why = said in ("why_company", "why_role")  # the page is quoted only where the company is asked about
+            text, used, quote = pick.assemble([s["text"] for s in got["statements"]],
+                                              got["quote"] if why else None, entry["limit"])
+            if not text:
+                continue
+            rests = [lines[s["line"]] for s in got["statements"] if s["text"] in used and s["line"] in lines]
+            found[entry["q"]] = {"text": text, "lines": rests or used, "used_lines": rests, "used_details": [],
+                                 "sentences": used, "picked": True, "page": bool(quote)}
+            memory.keep(entry["question"], entry["options"], entry["about_company"] or why, found[entry["q"]])
+            memory.save()
+            new.remove(entry)
 
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.

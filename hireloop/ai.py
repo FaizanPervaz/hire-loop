@@ -21,7 +21,9 @@ from hireloop import private
 from hireloop.runlog import TOKEN_FIELDS, RunLog
 
 MODEL = "claude-opus-5-6"
-PURPOSES = frozenset({"understand", "layout", "repair", "essay", "essay_check", "custom", "baseline_step", "cv"})
+PURPOSES = frozenset({"understand", "layout", "repair", "essay", "essay_check", "custom", "baseline_step", "cv", "cv_lines", "cv_check"})
+# The calls made from the CV itself: its words are what they are for, so no detail holds them back.
+CV_PURPOSES = ("cv", "cv_lines", "cv_check")
 
 API_URL = "https://api.anthropic.com/v1/messages"
 API_MAX_TOKENS = 16000
@@ -115,7 +117,7 @@ def ask(
         raise ValueError(f"unknown purpose: {purpose}")
     _check_schema(schema)
     # The applicant's details travel with no call but the one that reads the CV.
-    held = private.find(prompt, getattr(log, "private", None) or []) if purpose != "cv" else []
+    held = private.find(prompt, getattr(log, "private", None) or []) if purpose not in CV_PURPOSES else []
     if held:
         log.write("ai_refused", purpose=purpose, fields=held)
         raise AIError("private")
