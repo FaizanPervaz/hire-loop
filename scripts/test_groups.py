@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GROUP_COUNT = 5
+GROUP_COUNT = 8
 DEFAULT = 20
 # Tests collected per file when this was written; only used to spread the files evenly.
 KNOWN = {
