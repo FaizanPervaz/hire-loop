@@ -26,4 +26,7 @@ A question that may stay empty or hold a value lists both: `"check": "one_of", "
 5. For each job: `python -m hireloop baseline URL --home DIR/repeat --answers DIR/answers.json --lent`
 6. `python -m experiments.pair_row DIR/app --repeat ... --baseline1 ... --baseline2 ... --sheets DIR/sheets`
 
+The repeat and both baselines write into `DIR/repeat/runs`. Each command prints its run id: note it as you go. In a
+log's `run_start`, `agent` says `learn` (the repeat) or `baseline`, and `url` says which job.
+
 A baseline that was given answers and finishes reads "completed with the answers given".
