@@ -108,3 +108,13 @@ def test_a_name_that_is_also_a_country_in_a_long_list_does_not_hold_the_question
 def test_a_short_list_that_is_sent_is_still_searched():
     person = SimpleNamespace(facts={"first_name": "Jordan", "last_name": "Sample"}, answer_book={})
     assert agent_for(person).carries_applicant(question("Jordan Sample", "Someone else"))
+
+
+def test_the_full_call_searches_only_what_it_sends(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(agent.ai, "ask", lambda **kwargs: sent.append(kwargs["prompt"]) or {"answers": []})
+    run = agent_for(SimpleNamespace(facts={"first_name": "Jordan", "last_name": "Sample"}, answer_book={}))
+    run.no_ai, run.person, run.log = False, None, RunLog(tmp_path, site="greenhouse", company="acme")
+    run.log.private = private.values(run.profile)
+    run.ask_ai([replace(question(*COUNTRIES, label="Country*"), options_complete=False)])
+    assert len(sent) == 1 and "Country*" in sent[0] and "Jordan" not in sent[0]

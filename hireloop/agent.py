@@ -539,8 +539,7 @@ class Run:
         if self.no_ai:
             raise Stop("failed", "ai needed: " + "; ".join(f.label for f in fields)[:300])
         guard = getattr(self.log, "private", None) or []
-        kept = [f for f in fields if not private.find(
-            "\n".join([f.label, f.help, *(o.label for o in f.options)]), guard)]
+        kept = [f for f in fields if not private.find(self.words_of(f), guard)]
         if len(kept) < len(fields):  # the others are still read; these are left to the person
             self.log.write("ai_refused", purpose="understand", questions=len(fields) - len(kept))
             read = iter(self.ask_ai(kept) if kept else [])
