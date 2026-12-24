@@ -201,6 +201,9 @@ class RunLog:
             duration_ms=round((time.monotonic() - self._started) * 1000),
             human_help=sum(entry["event"] == "human_help" for entry in self.lines),
             path_hash=path_hash(self.lines),
+            # Boxes the product worked out itself: a "ready" with them is told apart in the numbers (arch W2).
+            worked_out=sum(x["event"] == "step" and x.get("kind") == "fill" and bool((x.get("detail") or {}).get("draft"))
+                           for x in self.lines),
         )
         self.close()
         return line

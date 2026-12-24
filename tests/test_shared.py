@@ -201,3 +201,16 @@ def test_a_reading_whose_detail_names_the_company_or_the_person_is_not_shared(tm
     for detail in ("Acme", "Zyxenko", "Orlacorp"):
         assert publish(tmp_path, "First name", meaning=Meaning("first_name", detail=detail)) == {}, detail
     assert publish(tmp_path, "First name", meaning=Meaning("first_name", detail="given"))
+
+
+def test_a_company_that_stands_only_in_what_was_worked_out_is_kept_out(tmp_path):
+    """arch W1 point 3: the runs may be deleted while worked.json still names who was applied to."""
+    (tmp_path / "profile.json").write_text(json.dumps(PROFILE), encoding="utf-8")
+    kept = {json.dumps(["why us", [], "jobs.lever.co|hollowgate"]): {},
+            json.dumps(["why here", [], "page:https://boards.greenhouse.io/quarrystone/jobs/7"]): {},
+            json.dumps(["anything", [], "*"]): {}}
+    (tmp_path / "worked.json").write_text(json.dumps(kept), encoding="utf-8")
+    private = shared.person_words(tmp_path / "profile.json", tmp_path / "runs")
+    for said in ("Have you heard of Hollowgate?", "Do you know Quarrystone?"):
+        assert private.in_text(said), said
+    assert not private.in_text("Have you heard of anything?")

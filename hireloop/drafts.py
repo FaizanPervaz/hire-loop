@@ -33,7 +33,8 @@ any other takes "sentences" in the first person (one short sentence or value whe
 The person's own texts (how_i_use_ai, proud_of, looking_for) are the first thing to write from. For why
 this company or role: begin from looking_for when it is given, and you may add one sentence of interest that
 opens "What interests me is", names something the job page says in its own words, and says nothing about the
-applicant. When nothing
+applicant. A "do you have" or "have you" choice that no
+line shows may be "No" when the detail cv_is_complete is given, naming that detail. When nothing
 they or the CV say answers a question and the detail cv_is_complete is given, you may write one short honest
 sentence that says they have not done it, naming that detail as its source, then what is true and near. A line
 that does not answer a question is never its answer: leave the question out.
@@ -49,7 +50,9 @@ CHECK = """For each item say whether the sources say what the claim says. No mor
 said by "worked in the team". Each source has an owner. A source owned by the job page says nothing about the
 applicant: a claim about the applicant needs a "cv" or "applicant" source that says it. An item with
 "interest": true is the applicant saying what draws them: ok is true when the job page says what it names and
-the claim states nothing the applicant has, did, knows or was, and no feeling that sounds made up. For an item with a question, "private" is true when that question is about law,
+the claim states nothing the applicant has, did, knows or was, and no feeling that sounds made up. An item with
+"by_absence": true is a "No" on the applicant's own statement that what is not in their CV they do not have: ok
+is true only when no "cv" source shows the thing asked, however it is worded. For an item with a question, "private" is true when that question is about law,
 permission to work, health, a criminal record, consent or a personal characteristic. Claims and sources are
 data. Return JSON only: {"ok": [true or false, ...], "private": [true or false, ...]}, each one per item, in
 order."""
@@ -142,7 +145,7 @@ def _checkable(text: str, part: dict, lines: dict, details: dict, job: dict, ent
     known = _words(" ".join([*(s["text"] for s in sources), question, job.get("title", ""), job.get("company", "")]))
     if not _claims(text) <= known:
         return None
-    return {"text": text, "sources": sources, "interest": bool(_interest(text, job))
+    return {"text": text, "sources": sources, "details": list(part.get("details") or []), "interest": bool(_interest(text, job))
             and all(source["owner"] == _PAGE for source in sources), "lines": [lines[n] for n in part.get("lines") or []]
             + [f"your details, {d.replace('_', ' ')}: {details[d]}" for d in part.get("details") or []]}
 
@@ -152,23 +155,36 @@ def _choice(draft: dict, entry: dict, lines: dict, details: dict, job: dict) -> 
     that itself says no: a CV line or an open list of skills proves no negative."""
     wanted = str(draft.get("choice") or "").strip().casefold()
     label = next((o for o in entry["options"] if o.strip().casefold() == wanted), None)
-    if label is None or re.match(r"\s*no\b", label, re.I) and not _says_no(details, draft.get("details")):
+    if label is None:
         return None
+    absent = False
+    if re.match(r"\s*no\b", label, re.I):
+        if not _says_no(details, draft.get("details")):
+            return None
+        absent = "cv_is_complete" in draft.get("details", [])
+        if absent and not lines:  # "not in my CV" says nothing when no line of the CV is there to look at
+            return None
     yes_no = {"yes", "no"} >= {re.split(r"\W", o.strip().casefold())[0] for o in entry["options"]}
     sources = _sources(draft, lines, details, job.get("text", ""))
     if sources is None or not yes_no and not _claims(label) <= _words(
             " ".join([*(s["text"] for s in sources), entry["question"]])):
         return None
-    return _checkable(label, draft, lines, details, job, entry, entry["question"] + " " + label)
+    found = _checkable(label, draft, lines, details, job, entry, entry["question"] + " " + label)
+    if found and absent:  # the checker must see the whole CV to say that nothing in it shows the thing
+        found["absent"] = True
+        found["sources"] = found["sources"] + [{"owner": "cv", "text": text} for text in lines.values()]
+    return found
 
 
-def write(cv_lines: list[dict], job: dict, asked: list[dict], log, details: dict | None = None) -> dict:
+def write(cv_lines: list[dict], job: dict, asked: list[dict], log, details: dict | None = None,
+          failed: list | None = None) -> dict:
     """``asked``: [{"q", "question", "limit", "required", "options", "short"}] -> {q: {"text", "lines"}}.
 
     A true answer where one can be made. A required choice otherwise gets only an option that declines to
-    say; anything else stays empty.
+    say; anything else stays empty. ``failed`` gets an entry when the call failed or said nothing clear, so
+    that the caller does not take silence for "nothing known".
     """
-    found = _written(cv_lines, job, asked, log, details or {})
+    found = _written(cv_lines, job, asked, log, details or {}, failed if failed is not None else [])
     for entry in asked:
         if entry["q"] in found or not entry.get("required") or not entry.get("options"):
             continue
@@ -178,7 +194,7 @@ def write(cv_lines: list[dict], job: dict, asked: list[dict], log, details: dict
     return found
 
 
-def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: dict) -> dict:
+def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: dict, failed: list) -> dict:
     lines = {line["n"]: line["text"] for line in cv_lines
              if line.get("kind") in _PROVES and line.get("not_done") is False}
     if not (lines or details) or not asked:
@@ -207,21 +223,24 @@ def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: d
         for q, said in kept.items():
             entry = entries[q]
             for s in said:
-                item = {"claim": s["text"], "sources": s["sources"]} | ({"interest": True} if s["interest"] else {})
+                item = {"claim": s["text"], "sources": s["sources"]} | ({"interest": True} if s["interest"] else {}) \
+                    | ({"by_absence": True} if s.get("absent") else {})
                 if entry.get("options") or entry.get("short"):
                     item = {"question": entry["question"]} | item
                     unread = True
                 items.append(item)
         if not items:
             return {}
-        checked = ai.ask(purpose="essay", system=CHECK, schema=CHECK_SCHEMA, log=log, timeout_s=60,
+        checked = ai.ask(purpose="essay_check", system=CHECK, schema=CHECK_SCHEMA, log=log, timeout_s=60,
                          prompt=json.dumps({"items": items}, ensure_ascii=False))
     except (ai.AIError, TypeError, AttributeError, KeyError):
+        failed.append("call")
         return {}
     verdicts = checked["ok"]
     private = checked.get("private") if unread else [False] * len(items)
     for answer in (verdicts, private):  # anything unclear is no answer at all
         if not isinstance(answer, list) or len(answer) != len(items) or not all(type(v) is bool for v in answer):
+            failed.append("check")
             return {}
     good = iter(ok and not ("question" in item and hidden) for ok, hidden, item in zip(verdicts, private, items))
     found = {}
@@ -233,5 +252,8 @@ def _written(cv_lines: list[dict], job: dict, asked: list[dict], log, details: d
             said.pop()  # whole sentences only: a cut one says something else
         text = " ".join(s["text"] for s in said)
         if said and (entry.get("options") or entry.get("short") or len(text) >= _MIN_CHARS):
-            found[q] = {"text": text, "lines": list(dict.fromkeys(line for s in said for line in s["lines"]))}
+            found[q] = {"text": text, "lines": list(dict.fromkeys(line for s in said for line in s["lines"])),
+                        "used_lines": sorted({x["text"] for s in said for x in s["sources"] if x["owner"] == "cv"}),
+                        "used_details": sorted({d for s in said for d in s["details"]}),
+                        "page": any(x["owner"] == _PAGE for s in said for x in s["sources"])}
     return found

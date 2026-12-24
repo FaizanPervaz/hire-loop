@@ -12,7 +12,9 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from hireloop import cache, fields, meanings, pages, profile as profiles
+from urllib.parse import urlsplit
+
+from hireloop import cache, fields, meanings, pages, profile as profiles, worked
 from hireloop.runlog import read_run
 from hireloop.text import normalise
 
@@ -174,6 +176,21 @@ def _is_country(text: str) -> bool:
     return bool(valid.country(text))
 
 
+def _worked_for(path: Path) -> set[str]:
+    """The companies named in what was worked out: a key's scope is "host|name", "page:<address>" or "*"."""
+    try:
+        scopes = [json.loads(key)[2] for key in json.loads(path.read_text(encoding="utf-8"))]
+    except (OSError, ValueError, TypeError, IndexError):
+        return set()
+    found = set()
+    for scope in scopes:
+        if scope.startswith("page:"):
+            found.add(urlsplit(scope[5:]).path.strip("/").split("/")[0])
+        elif "|" in scope:
+            found.add(scope.rsplit("|", 1)[1])
+    return found - {""}
+
+
 def person_words(profile_path, runs_dir, job=None, lent: tuple = ({}, {})) -> Private:
     """What of this person must be kept out: details, saved answers, and every company of their applications."""
     profile_path, runs_dir = Path(profile_path), Path(runs_dir)
@@ -190,6 +207,7 @@ def person_words(profile_path, runs_dir, job=None, lent: tuple = ({}, {})) -> Pr
                 found = line.get("job") or {}
                 companies.add(found.get("company_name") or "")
                 companies.add(found.get("company") or "")
+    companies |= _worked_for(profile_path.with_name(worked.FILE))  # also where the runs are gone
     if job is not None:  # this job's own becomes {company}; publish withholds what still names it
         companies -= {job.company_name, job.company}
     return Private(profile, answers, companies)

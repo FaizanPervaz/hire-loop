@@ -38,7 +38,7 @@ def summarise_run(path) -> dict:
         "wrong_answers": None if end is None else end.get("wrong_answers"),
         "path_hash": None if end is None else end.get("path_hash"),
         **totals(lines),
-        "essay_tokens": totals([x for x in lines if x.get("purpose") == "essay"])["total_tokens"],
+        "essay_tokens": totals([x for x in lines if str(x.get("purpose")).startswith("essay")])["total_tokens"],
         # A call in flight when a run died has no line, so its sums are "at least".
         **({"tokens_known": False} if crashed else {}),
     }
