@@ -139,15 +139,13 @@ ENTRIES = (
     _fact("Texts", "how_i_use_ai", "How you use AI in your work", "long_text", ()),
     _fact("Texts", "proud_of", "Something you built or did that you are proud of", "long_text", ()),
     _fact("Texts", "looking_for", "What you look for in your next job", "long_text", ()),
-    _fact("Texts", "new_questions", "When a site we know asks something new", "one_of", (),
-          choices=("Ask me instead of using AI", "Use AI when it saves me a question"),
-          help="Asking costs nothing. It is only used when you are being asked something anyway."),
     Entry("facts.resume", "You", "Your CV file", "text", meanings=("resume",), help="Set by uploading your CV"),
 )
 
 # Meanings no field answers, and why.
 NO_FIELD = {
     "custom": "one company's own question",
+    "has_skill": "proven from the CV and the skills list", "located_in": "proven from where the person lives",
     "cover_letter": "given per job", "why_role": "written per job", "experience_story": "written per job", "additional_info": "left empty",
     "referral": "depends on the job", "product_user": "depends on the company",
     "accommodation": "asked of the person each time", "visa_type": "not asked yet", "visa_expiry": "not asked yet",

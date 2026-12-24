@@ -3,6 +3,9 @@
  "id": "full",
  "fictional": true,
  "facts": {
+  "cv_is_complete": false, "sponsorship_elsewhere": false,
+  "how_i_use_ai": "I use it to check my own code.", "proud_of": "A payments service I rebuilt.",
+  "looking_for": "A backend team that ships weekly.",
   "first_name": "Jordan",
   "last_name": "Sample",
   "full_name": "Jordan Sample",
@@ -109,6 +112,7 @@
   }
  },
  "consents": {
+  "role_terms_ack": false,
   "privacy_ack": true,
   "truth_certification": true,
   "marketing_opt_in": false,

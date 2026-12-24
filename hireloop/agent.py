@@ -61,7 +61,6 @@ _ANSWERED_BY = {name: re.compile(words, re.I) for name, words in (
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
-USE_AI = "Use AI when it saves me a question"  # the setting; the other one is to be asked
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -1189,12 +1188,6 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
-            # On a known site a new question waits: if the person is asked something anyway, it joins that list
-            # and costs nothing. A file box is read at once: an empty one must not pass for the CV.
-            later = []
-            if self.site_known and self.company_known and ask and not any(fields[i].control == "file" for i in ask) \
-                    and self.profile.facts.get("new_questions") != USE_AI:
-                later, ask = ask, []
             self.read_asked(job, fields, ask, found)
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             if self.person and not self.country_asked and job.country is None and any(
@@ -1203,14 +1196,7 @@ class Run:
             self.read_through = True  # the questions were read: the site may count as known
             self.keep_questions(job, fields, [meaning for meaning, *_ in found])
             for index, field in enumerate(fields):
-                if index not in later:
-                    self.one_field(job, field, *found[index])
-            if later:
-                if not (self.waiting or self.left):  # nobody would be asked: the one short call is worth it
-                    self.read_asked(job, fields, later, found)
-                for index in later:
-                    meaning, how, level, saved = found[index]
-                    self.one_field(job, fields[index], meaning or meanings.UNKNOWN, how or "skip", level, saved)
+                self.one_field(job, field, *found[index])
             self.page.wait_for_timeout(500)
             self.picture()
 

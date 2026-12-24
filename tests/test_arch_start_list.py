@@ -22,13 +22,14 @@ def test_none_of_these_changes_nothing_already_said(app):
     assert (kept["facts.noncompete"], kept["facts.security_clearance"], kept["consents.marketing_opt_in"]) == (True, True, True)
 
 
-@pytest.mark.parametrize("citizen, country, wrong", [(["PK"], "PK", "yes"), (["DE"], "FR", "yes")], ids=["at home", "within the EU"])
-def test_the_statement_about_sponsorship_does_not_reach_where_they_may_work(tmp_path, citizen, country, wrong):
+@pytest.mark.parametrize("citizen, country, right", [(["PK"], "PK", "no"), (["DE"], "FR", None), (["PK"], "US", "yes")],
+                         ids=["at home", "within the EU", "elsewhere"])
+def test_the_statement_about_sponsorship_does_not_reach_where_they_may_work(tmp_path, citizen, country, right):
     folder = homes = home.resolve(str(tmp_path / "home"))
     data = home.apply(home.new_profile(True), {"facts.citizenship": citizen, "facts.sponsorship_elsewhere": True})
     home.save_profile(folder, data)
     person = profiles.load(folder / "profile.json")
     fields = Job.__dataclass_fields__
     job = Job(**({"url": "u", "site_type": "x", "company": "c", "job_id": "1"} | {k: country for k in ("country",) if k in fields}))
-    said = person._work(Meaning("needs_sponsorship", country="JOB", polarity="positive"), job)
-    assert getattr(said, "canonical", None) != wrong, said
+    said = person._work(Meaning("needs_sponsorship", country="JOB", when="now", polarity="positive"), job)
+    assert getattr(said, "canonical", None) == right, said

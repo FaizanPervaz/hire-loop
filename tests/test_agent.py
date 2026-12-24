@@ -519,7 +519,6 @@ def test_a_second_companys_own_round_two_still_uses_what_the_system_taught(page,
 
 NEW_ONE = '<label for="q13">Which blorp shift suits you?*</label><input id="q13" required>'
 NEW_LEGAL = '<label for="q14">Are you a blorp government official?*</label><input id="q14" required>'
-USE_AI = "Use AI when it saves me a question"
 
 
 def person_file(tmp_path, **facts):
@@ -540,14 +539,10 @@ def second_run(page, tmp_path, monkeypatch, extra, company="acme", **facts):
     return end, asked[1:]
 
 
-def test_when_the_person_is_asked_anyway_a_new_question_costs_no_call(page, monkeypatch, tmp_path):
+def test_a_new_question_is_read_also_when_the_person_will_be_asked_something_else(page, monkeypatch, tmp_path):
+    """Nobody is asked in the middle of a run, so there is no list a new question could join instead."""
     end, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL)
-    assert sent == [] and "blorp shift" in end["reason"] and "government official" in end["reason"]
-
-
-def test_the_setting_uses_the_ai_to_save_a_question(page, monkeypatch, tmp_path):
-    end, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL, new_questions=USE_AI)
-    assert sent == [["Which blorp shift suits you?*"]] and end["outcome"] == "needs_person"
+    assert sent == [["Which blorp shift suits you?*"]] and "government official" in end["reason"]
 
 
 def test_when_nobody_has_to_be_asked_the_one_short_call_is_made(page, monkeypatch, tmp_path):
