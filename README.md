@@ -36,7 +36,6 @@ Numbers are from the runs on the bead, not re-measured for this README.
 
 - Greenhouse, Lever, Ashby: first run with AI, then repeats with 0 AI calls and 0 tokens on the same kind of form (qa2 round 2: Workable first run 3080 tokens, repeat 0; Lever 3434 to 0, not counted because both runs stopped for a person).
 - Teamtailor and SmartRecruiters: not finished. Personio: a repeat failed after five fills in one run (frame detached), not a saving.
-- Workday: stops at the account wall.
 
 ## What does not work yet
 
