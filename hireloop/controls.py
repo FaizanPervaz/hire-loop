@@ -169,6 +169,19 @@ class Controls:
                 return found
         raise ControlError(f"no locator matches exactly one element: {locators}")
 
+    def find_final(self, locators: list[dict], frame: list[str] | None = None) -> Locator:
+        """The final button: the one match, or of several the only one whose name reads as sending."""
+        try:
+            return self.find(locators, frame)
+        except ControlError:
+            scope = self.scope(frame)
+            for spec in locators:
+                matches = self._locator(scope, spec).filter(visible=True).all()
+                sending = [m for m in matches if any(_SUBMITS.search(n) for n in m.evaluate(_DESCRIBE)["names"])]
+                if len(sending) == 1:
+                    return sending[0]
+            raise
+
     # the guard
 
     def _is_listed_submit(self, element: ElementHandle) -> bool:
@@ -364,6 +377,11 @@ class Controls:
             return scope.locator("[data-hireloop-offered]")
         return scope.get_by_role("option")
 
+    @staticmethod
+    def _choices(where) -> Locator:
+        """The choices of an open list: options, or the menu items some widgets use instead."""
+        return where.get_by_role("option").or_(where.get_by_role("menuitemradio"))
+
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
         box = self.find(locators, frame)
@@ -416,7 +434,7 @@ class Controls:
         self.page.wait_for_timeout(1500)  # a slow list still shows the last search before this
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         scope = self.scope(frame or [])
-        options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
+        options = self._choices(scope.locator(f'[id="{listbox}"]') if listbox else scope)
         labels: list[str] = []
         for _ in range(int(self.timeout_ms / 500)):
             seen, labels = labels, [label.strip() for label in options.all_inner_texts()]

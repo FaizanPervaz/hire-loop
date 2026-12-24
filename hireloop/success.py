@@ -71,7 +71,7 @@ def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: lis
             return False
 
     def submit_reached() -> bool:
-        found = controls.find(submit, frame)
+        found = controls.find_final(submit, frame)
         name = found.evaluate("e => (e.getAttribute('aria-label') || e.value || e.textContent || '').trim()")
         return not _NEXT.fullmatch(" ".join(name.split()))
 
