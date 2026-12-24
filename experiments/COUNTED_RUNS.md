@@ -21,7 +21,9 @@ No answer is given for a single job, before or during it: `--answers` is not use
 ## Steps
 
 `DIR`, `DIR0` and `LIST` lie outside any git folder, which the app refuses. Before every run that loads a page,
-`python -m experiments.pair_folder DIR --check` must say `checked`.
+`python -m experiments.pair_folder DIR --check --links URL1 URL2 --cv-log DIR0/cv-runs --cv-log LIST/cv-runs` must say
+`checked`: the CV and its lines in each folder, one invented profile, a sheet for each link, both CV logs, nothing
+uncommitted. `DIR/repeat` is looked at once it is there, so run it again after step 3.
 
 1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines DIR0/cv.lines.json --sheets S1.json S2.json`
 2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1; job 2 comes at least a day later, from the same folder. At least 2 minutes between two loads of a live page, and each load is written down before it is made.
@@ -30,6 +32,9 @@ No answer is given for a single job, before or during it: `--answers` is not use
 4. Only for the one pair of each system that has a repeat run: `python -m hireloop run URL2 --home DIR/repeat --no-ai`
 5. For job 2 only: `python -m hireloop baseline URL2 --home DIR/repeat`. Its `run_start` says what it was given
    (`given`); a run with `cv_lines` 0 is not used.
+5b. ON LOCAL COPIES ONLY (dry pairs, part F), never on a live page: `python -m hireloop baseline URL1 --home
+   DIR/repeat`, after step 5, from the same folder. Its log goes into step 6 as `--baseline1 B1.jsonl`. On live pairs it
+   is left out: it would be one more visit; the row then assumes the first call of the run on job 2 and says so.
 6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log DIR0/cv-runs --cv-log LIST/cv-runs > rowN.txt`
    Both readings of the CV are named (with one missing, no break-even is counted): `LIST` is the folder in which the list was filled. Save each pair's row to a file
    of its own.

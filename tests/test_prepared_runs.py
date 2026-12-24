@@ -10,6 +10,7 @@ from experiments import pair_folder, pair_row
 from experiments.score import score_run
 from hireloop import agent, baseline, cli, prepared, profile as profiles
 from hireloop.browser import open_page
+from hireloop.runlog import read_run
 from hireloop.types import Job
 from tests.test_counted_runs import ONE, TWO, filled, log, pair
 
@@ -147,7 +148,7 @@ def test_each_folder_of_a_pair_may_upload_its_own_cv(tmp_path, home):
 ])
 def test_the_check_before_a_run_refuses_a_folder_that_would_spoil_it(tmp_path, capsys, home, broken):
     folder = pair_of_folders(tmp_path)
-    assert pair_folder.main([str(folder), "--check"]) == 0
+    assert pair_folder.check(folder) == ["app", "repeat"]
     here = folder / home
     if broken == "no cv":
         (here / "cv.pdf").unlink()
@@ -158,9 +159,93 @@ def test_the_check_before_a_run_refuses_a_folder_that_would_spoil_it(tmp_path, c
         person["facts"]["resume"] = str(folder / ("app" if home == "repeat" else "repeat") / "cv.pdf")
         (here / "profile.json").write_text(json.dumps(person), encoding="utf-8")
     with pytest.raises(SystemExit, match=home):
-        pair_folder.main([str(folder), "--check"])
+        pair_folder.check(folder)
 
 
 def test_the_check_of_no_folder_refuses(tmp_path):
     with pytest.raises(SystemExit):
         pair_folder.main([str(tmp_path / "nothing"), "--check"])
+
+
+FILE_FORM = ('<form><label for="c">Resume/CV*</label><input id="c" type="file" required>'
+             '<button>Submit application</button></form>')
+
+
+def test_the_comparison_uploads_the_cv_in_the_folder_the_repeat_made(tmp_path, monkeypatch):
+    """D2: a real file box, in DIR/repeat as pair_folder --repeat leaves it."""
+    home = pair_of_folders(tmp_path) / "repeat"
+    replies = iter([{"actions": [{"do": "fill", "field": 0, "value": "resume"}, {"do": "done"}]}])
+    monkeypatch.setattr(agent.ai, "ask", lambda **kw: next(replies))
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=FILE_FORM, content_type="text/html"))
+        end = baseline.run(page, "https://jobs.example.test/1", profile_path=home / "profile.json",
+                           runs_dir=home / "runs")
+        assert page.evaluate("document.getElementById('c').files[0].name") == "cv.pdf"
+    lines = read_run(home / "runs" / f"{end['run_id']}.jsonl")[0]
+    filled_ = next(x for x in lines if x.get("event") == "step" and x.get("kind") == "fill")
+    assert filled_["ok"] and not filled_["detail"]["error"]
+
+
+def ready(tmp_path, monkeypatch):
+    """A folder that passes the whole check before a load, and the arguments for it."""
+    folder = pair_of_folders(tmp_path)
+    links = [ONE, TWO]
+    for n, url in enumerate(links):
+        (folder / "sheets" / f"{n}.json").write_text(json.dumps({"url": url, "questions": []}), encoding="utf-8")
+    (folder / "sheets" / "backend.json").unlink()
+    logs = []
+    for name in ("DIR0", "LIST"):
+        path = tmp_path / name / "cv-runs" / "a.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"event": "ai_call", "purpose": "cv", "ok": True}) + "\n", encoding="utf-8")
+        logs.append(path.parent)
+    monkeypatch.setattr(pair_folder, "uncommitted", lambda: "")
+    args = [str(folder), "--check", "--links", *links, "--cv-log", str(logs[0]), "--cv-log", str(logs[1])]
+    return folder, args
+
+
+def test_a_ready_folder_passes_the_check(tmp_path, monkeypatch, capsys):
+    _, args = ready(tmp_path, monkeypatch)
+    assert pair_folder.main(args) == 0
+    assert "checked: app, repeat" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("spoil,why", [
+    ("uncommitted", "uncommitted"), ("in git", "git folder"), ("no sheet", "no sheet"), ("no links", "--links"),
+    ("one log", "--cv-log"), ("empty log", "CV reading"), ("no usable line", "usable"),
+    ("other profile", "not the same"), ("real person", "invented"),
+])
+def test_the_check_before_a_load_stops_and_says_why(tmp_path, monkeypatch, capsys, spoil, why):
+    """D4."""
+    folder, args = ready(tmp_path, monkeypatch)
+    path = folder / "repeat" / "profile.json"
+    person = json.loads(path.read_text(encoding="utf-8"))
+    if spoil == "uncommitted":
+        monkeypatch.setattr(pair_folder, "uncommitted", lambda: " M hireloop/agent.py")
+    elif spoil == "in git":
+        (tmp_path / ".git").mkdir()
+    elif spoil == "no sheet":
+        (folder / "sheets" / "1.json").unlink()
+    elif spoil == "no links":
+        args = [str(folder), "--check"]
+    elif spoil == "one log":
+        args = args[:-2]
+    elif spoil == "empty log":
+        (tmp_path / "LIST" / "cv-runs" / "a.jsonl").write_text("", encoding="utf-8")
+    elif spoil == "no usable line":
+        made = json.loads((folder / "repeat" / "cv.lines.json").read_text(encoding="utf-8"))
+        made["lines"][0]["not_done"] = True
+        (folder / "repeat" / "cv.lines.json").write_text(json.dumps(made), encoding="utf-8")
+    else:
+        if spoil == "real person":
+            person["fictional"] = False
+        else:
+            person["facts"]["city"] = "Elsewhere"
+        path.write_text(json.dumps(person), encoding="utf-8")
+    try:
+        code = pair_folder.main(args)
+    except (SystemExit, ValueError) as stopped:
+        said = f"{stopped} {capsys.readouterr().err}"
+    else:
+        said = f"passed with {code}"
+    assert why in said

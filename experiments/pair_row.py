@@ -132,6 +132,11 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
     # The guard refusing the folder's own CV is a fault of the run's folder, never of who was filling.
     if any("only your own CV" in str((x.get("detail") or {}).get("error")) for x in every if x.get("event") == "step"):
         outside.append("our own guard refused the CV upload (check the folder: pair_folder --check)")
+    ours_stopped = next((str((x.get("detail") or {}).get("error")) for x in every if baseline
+                         and x.get("event") == "step" and "ControlError" in str((x.get("detail") or {}).get("error"))),
+                        None)
+    if ours_stopped:  # its box stayed empty by our fault: nothing of this run may make us look better
+        outside.append(f"void: our tool stopped the comparison ({ours_stopped})")
     said = (testers or {}).get(path.stem)
     judged = judge.job(sheet, boxes, company, judge.to_the_end(last), said)
     reason = str(end.get("reason") or "")
@@ -143,6 +148,11 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
             judged["result"] = "completed, how: not known"
         judged["steps"] = sum(x.get("event") == "ai_call" for x in every)
         judged["given"] = start.get("given")  # sent again at every step: it has no memory
+        first = next((x for x in every if x.get("event") == "ai_call"), None)
+        judged["first_call"] = first and {"tokens": sum(first.get(n) or 0 for n in TOKEN_FIELDS),
+                                          "usd": first.get("list_cost_usd")}
+    if ours_stopped:
+        judged["result"] = "void: our tool stopped the comparison"
     calls = [x for x in every if x.get("event") == "ai_call"] + list(extra)
     used = tokens(calls)
     costs = [c.get("list_cost_usd") for c in calls]
@@ -220,22 +230,26 @@ def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | N
         elif run["ai_lost"]:
             why = f"{label}: the AI was not available"
         elif run["outside_the_plan"]:
-            why = f"{label} is outside the plan"
+            why = f"{label} is outside the plan: " + ", ".join(run["outside_the_plan"])
         elif run["tokens"]["at_least"]:
             why = f"not every token of {label} is counted"
     if why:
         return {"why_not": why}
     assumed = theirs_first is None  # not run: it would cost the portal another visit
-    before = theirs if assumed else theirs_first
+    # Not the whole second run: a first job can be the simpler one, and a dearer opponent on it would flatter us.
+    before = theirs["first_call"] if assumed else {"tokens": theirs_first["tokens"]["sum"],
+                                                   "usd": theirs_first["list_cost_usd"]}
+    if before is None:
+        return {"why_not": "baseline 2 made no call that its first job could be assumed from"}
     out = {"why_not": None, "first_comparison": "assumed" if assumed else "measured"}
     cv = one["tokens"]["cv"] + two["tokens"]["cv"]
     out["cv_readings"] = readings
     money = [(run["list_cost_usd"], run["list_cost_cv_usd"]) for run in (one, two)]
-    priced = all(None not in pair for pair in money) and None not in (before["list_cost_usd"], theirs["list_cost_usd"])
+    priced = all(None not in pair for pair in money) and None not in (before["usd"], theirs["list_cost_usd"])
     measures = {"tokens": (cv, one["tokens"]["sum"] - one["tokens"]["cv"], two["tokens"]["sum"] - two["tokens"]["cv"],
-                           before["tokens"]["sum"], theirs["tokens"]["sum"]),
+                           before["tokens"], theirs["tokens"]["sum"]),
                 "usd": (money[0][1] + money[1][1], money[0][0] - money[0][1], money[1][0] - money[1][1],
-                        before["list_cost_usd"], theirs["list_cost_usd"]) if priced else None}
+                        before["usd"], theirs["list_cost_usd"]) if priced else None}
     for name, found in measures.items():
         if found is None:
             out[name] = None

@@ -502,4 +502,45 @@ def test_a_cv_our_own_guard_refused_is_said_and_gives_no_saving(tmp_path):
     assert error in str(other["empty"]) + str(other["rows"])
     assert any("our own guard" in said for said in other["outside_the_plan"])
     assert found["saving"]["against_baseline2"]["whole"]["percent"] is None
-    assert found["break_even"]["why_not"] == "baseline 2 is outside the plan"
+    assert "void: our tool stopped the comparison" in found["break_even"]["why_not"]
+
+
+def steps_of_the_comparison(path, *tokens):
+    """The comparison's run as it goes: one call a step."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    at = next(n for n, x in enumerate(lines) if '"ai_call"' in x)
+    call = json.loads(lines[at])
+    for n in reversed(tokens[1:]):
+        lines.insert(-1, json.dumps(call | {"input_tokens": n, "list_cost_usd": n / 1000}))
+    lines[at] = json.dumps(call | {"input_tokens": tokens[0], "list_cost_usd": tokens[0] / 1000})
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_the_comparisons_first_job_is_assumed_at_one_call_not_at_its_whole_second_run(tmp_path):
+    """D1: with two calls, only the first counts for a first job that was not run."""
+    given = pair(tmp_path)
+    given.pop("baseline1").unlink()
+    readings(given, 0, 0)
+    steps_of_the_comparison(given["baseline2"], 4735, 4903)
+    even = pair_row.row(**given)["break_even"]
+    assert even["first_comparison"] == "assumed"
+    assert even["tokens"]["theirs"] == [4735, 4735 + 9638] and even["usd"]["theirs"][0] == pytest.approx(4.735)
+    assert even["tokens"]["from"] == 1 and even["tokens"]["ours"][0] == 960
+
+
+@pytest.mark.parametrize("error", ["ControlError: only your own CV goes into a file box",
+                                   "ControlError: a control the agent could not open"])
+def test_a_fill_of_the_comparison_our_tool_stopped_voids_it(tmp_path, error):
+    """D3."""
+    given = pair(tmp_path)
+    readings(given, 0, 0)
+    failed = {"event": "step", "kind": "fill", "target": "name", "method": "set_value", "ok": False,
+              "detail": {"control": "text", "expected": None, "actual": None, "error": error}}
+    path = given["baseline2"]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    lines.insert(-1, json.dumps(failed))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    found = pair_row.row(**given)
+    assert found["sides"]["baseline2"]["result"] == "void: our tool stopped the comparison"
+    assert found["saving"]["against_baseline2"]["whole"]["percent"] is None
+    assert "void" in found["break_even"]["why_not"]
