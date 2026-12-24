@@ -50,14 +50,6 @@ def test_a_consent_is_kept_for_that_company_only(app, monkeypatch):
     assert list(profile["agreed"]) == ["i consent to {company} using my data|jobs.alpha.test|alpha bank"]
 
 
-def test_what_was_lent_is_taken_back(app):
-    home.save_profile(app.folder, home.new_profile(True))
-    app.jobs._lend({"answer_book": {"q|*run": "x"}, "agreed": {"w|*run": "2026-01-05"}}, True)
-    assert app.profile()["answer_book"] == {"q|*run": "x"} and app.profile()["agreed"] == {"w|*run": "2026-01-05"}
-    app.jobs._lend({}, False)
-    assert app.profile()["answer_book"] == {} and app.profile()["agreed"] == {}
-
-
 @pytest.mark.parametrize("key, keeps", [("jobs.alpha.test|alpha bank", "profile"), (None, "nothing")])
 def test_the_card_says_which_company_would_be_added_to_which_list(key, keeps):
     run = lines(key)
@@ -83,19 +75,12 @@ def test_an_answer_about_one_company_never_goes_to_the_profile(meaning):
     assert view.keeps("Tell us", "k", (meaning, "rule"))[0] != "profile"
 
 
-def test_what_a_killed_app_left_lent_is_cleared_before_the_next_run_even_when_nothing_is_lent(app):
-    left = home.new_profile(True) | {"answer_book": {"q|*run": "x", "q|acme.test|acme": "y"}, "agreed": {"w|*run": "d"}}
-    home.save_profile(app.folder, left)
-    app.jobs._lend({"answer_book": {}, "agreed": {}}, True)
-    assert app.profile()["answer_book"] == {"q|acme.test|acme": "y"} and app.profile()["agreed"] == {}
-
-
 def test_only_an_application_that_lent_something_tells_the_run_to_take_it(app, monkeypatch):
     seen = []
 
     class Done:
         def __init__(self, *args, **kwargs):
-            seen.append(kwargs.get("lent", False))
+            seen.append(bool(kwargs.get("lent")))
 
         def poll(self):
             return 0
@@ -107,19 +92,6 @@ def test_only_an_application_that_lent_something_tells_the_run_to_take_it(app, m
     app.jobs.carry_on(job, {"answer_book": {"q|*run": "x"}, "agreed": {}})
     time.sleep(1.5)
     assert seen == [False, True]
-
-
-def test_what_was_lent_is_taken_back_when_the_run_cannot_start(app):
-    def broken(link, **told):
-        raise OSError("no")
-
-    app.jobs.start = broken
-    home.save_profile(app.folder, home.new_profile(True))
-    job = app.jobs.add("https://jobs.example.test/1")
-    time.sleep(1)
-    app.jobs.carry_on(job, {"answer_book": {"q|*run": "x"}, "agreed": {}})
-    time.sleep(1.5)
-    assert job["state"] == "could_not" and app.profile()["answer_book"] == {}
 
 
 @pytest.mark.parametrize("changed, kept", [({}, True), ({"facts.city": "Boston"}, False),
@@ -202,13 +174,6 @@ def test_a_link_that_never_opened_says_nothing_was_sent():
 
     script = (Path(server.__file__).with_name("static") / "app.js").read_text(encoding="utf-8")
     assert '"Nothing was opened, nothing was sent."' in script and script.count("may already have received") == 1
-
-
-def test_a_company_called_run_keeps_its_saved_answers(app):
-    home.save_profile(app.folder, home.new_profile(True) | {"answer_book": {"q|acme.test|run": "Blue"}})
-    app.jobs._lend({"answer_book": {"q|*run": "x"}, "agreed": {}}, True)
-    app.jobs._lend({}, False)
-    assert app.profile()["answer_book"] == {"q|acme.test|run": "Blue"}
 
 
 def test_an_application_over_several_rounds_tells_one_story(app, monkeypatch):

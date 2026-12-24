@@ -47,7 +47,7 @@ class App:
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
         self.lock = self.jobs.lock
-        self.jobs._lend({}, False)  # left by a run that the app did not see end
+        home.forget_lent(folder)  # an older version lent through the profile and could leave entries behind
 
     def profile(self) -> dict:
         return home.load_profile(self.folder) or home.new_profile(self.test_person)
@@ -147,10 +147,16 @@ class App:
             added.append({"id": job["id"], "link": link, "problem": job["problem"]})
         return {"jobs": added}
 
+    def tell(self, ident: str, message: dict) -> dict:
+        """Pass what the person did on the card to the run that waits for it."""
+        if not self.jobs.tell(self.job(ident), message):
+            raise Problem(409, "Nothing is waiting for this.")
+        return {}
+
     def again(self, ident: str) -> dict:
         """The same application once more, on the same card."""
         job = self.job(ident)
-        if job["state"] in ("waiting", "working") or (job["problem"] and not job["run_id"]):
+        if job["state"] in ("waiting", "working", "needs_you") or (job["problem"] and not job["run_id"]):
             raise Problem(409, "This one cannot be run again now.")
         self.jobs.carry_on(job, {})
         return {}
@@ -158,7 +164,7 @@ class App:
     def show(self, job: dict, after: int = -1) -> dict:
         """One application as its card tells it: its saving against the first application on that site."""
         shown = self.jobs.show(job, after)
-        if shown["state"] in ("waiting", "working") or not shown["run_id"]:
+        if shown["state"] in ("waiting", "working", "needs_you") or not shown["run_id"]:
             return shown
         if job.get("compared", (None,))[0] != shown["run_id"]:
             row = next((r for r in self._applications() if r["run_id"] == shown["run_id"]), None)
@@ -179,7 +185,7 @@ class App:
         """The person says yes to the form being on the other site named; the same application goes on."""
         job = self.job(ident)
         host = view.summary(self.jobs.lines(job))["other_site"]
-        if not host or job["state"] in ("waiting", "working"):
+        if not host or job["state"] in ("waiting", "working", "needs_you"):
             raise Problem(409, "There is nothing to allow.")
         job["hosts"] = (*job.get("hosts", ()), host)
         self.jobs.carry_on(job, {})
@@ -230,7 +236,7 @@ class App:
                     kept_from[lent] = question["path"]
             saved.append({"question": question["question"], "saved": where if company or where != "agreement"
                           else "nothing"})
-        if saved and job["state"] not in ("waiting", "working"):
+        if saved and job["state"] not in ("waiting", "working", "needs_you"):
             profile = self.profile()
             belongs = job.setdefault("belongs", {})
             for key in [k for k, (path, _) in belongs.items() if path == home.PICK]:  # the latest picks only
@@ -485,6 +491,13 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", "jobs", ident, "stop"):
                 app.jobs.stop(app.job(ident))
                 return self._json({})
+            case ("POST", "jobs", ident, ("show" | "go_on") as what):
+                return self._json(app.tell(ident, {"do": what}))
+            case ("POST", "jobs", ident, "code"):
+                value = self._data().get("value")
+                if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9 -]{1,32}", value.strip()):
+                    raise Problem(400, "That does not look like a code.")
+                return self._json(app.tell(ident, {"do": "code", "value": value.strip()}))
             case ("POST", "jobs", ident, "answers"):
                 return self._json(app.answers(ident, self._data().get("answers")))
             case ("POST", "jobs", ident, "allow"):
@@ -504,7 +517,7 @@ class Handler(BaseHTTPRequestHandler):
             case ("DELETE", "everything"):
                 if self._data().get("confirm") != "delete":
                     raise Problem(400, "Nothing was deleted.")
-                if any(job["state"] in ("waiting", "working") for job in app.jobs.items):
+                if any(job["state"] in ("waiting", "working", "needs_you") for job in app.jobs.items):
                     raise Problem(409, "Stop the running jobs first.")
                 home.delete_everything(app.folder)
                 app.jobs.items.clear()
