@@ -244,7 +244,9 @@ _SCAN = r"""() => {
     const box = near(e, 'input:not([type=hidden]):not([type=file]), textarea, select');
     // A button that opens a dialog (a country picker beside a phone box) is no list of this question's answers.
     if (e.getAttribute('aria-haspopup') === 'dialog' || !shown(e) || (box && visible(box))) continue;
-    const named = (e.getAttribute('aria-labelledby') || '').split(' ').filter(i => i && i !== e.id).join(' ');
+    // What the button holds is its answer, not its question: a picked value would otherwise rename it.
+    const named = (e.getAttribute('aria-labelledby') || '').split(' ')
+        .filter(i => i && i !== e.id && !e.contains(document.getElementById(i))).join(' ');
     const tag = (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) || near(e, 'label, legend');
     const label = clean(textOf(named) || (tag || {}).textContent);
     if (!label) continue;  // a menu or an accordion, not a question
