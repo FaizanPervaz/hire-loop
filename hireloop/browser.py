@@ -57,7 +57,8 @@ SUBMIT_BARRIER = """
     look();
     if (typedInto) return false;
     const words = ((document.body || {}).innerText || '').toLowerCase();
-    return everything().some(e => e.matches(challenge) && e.checkVisibility() && e.getBoundingClientRect().width > 1)
+    return everything().some(e => e.matches(challenge)
+        && e.checkVisibility({visibilityProperty: true, opacityProperty: true}) && e.getBoundingClientRect().width > 1)
         || checkWords.some(w => words.includes(w));
   };
   const harmless = el => !!el && ![el.getAttribute('aria-label'), el.innerText, el.value, el.title]
