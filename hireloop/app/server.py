@@ -170,6 +170,13 @@ class App:
                 filled["source"] = "Your CV: " + " / ".join(f"“{text}”" for text in quoted)
         if shown["state"] in ("waiting", "working", "needs_you") or not shown["run_id"]:
             return shown
+        path = self.folder / "runs" / shown["run_id"] / "drafts.json"
+        if path.exists():  # the texts written for the person, with the lines of the CV they rest on
+            written = json.loads(path.read_text(encoding="utf-8"))
+            for entry in shown["written"]:
+                draft = written.get(entry["key"], {})
+                entry["text"], entry["lines"] = draft.get("text", ""), draft.get("lines", [])
+                entry["options"] = draft.get("options", [])
         if job.get("compared", (None,))[0] != shown["run_id"]:
             row = next((r for r in self._applications() if r["run_id"] == shown["run_id"]), None)
             job["compared"] = (shown["run_id"], row)
@@ -198,7 +205,8 @@ class App:
     def answers(self, ident: str, given) -> dict:
         job = self.job(ident)
         lines = self.jobs.lines(job)
-        open_questions = {q["question"]: q for q in view.summary(lines)["open"]}
+        shown_now = view.summary(lines)
+        open_questions = {q["question"]: q for q in [*shown_now["open"], *shown_now["written"]]}
         start = next((x for x in lines if x.get("event") == "run_start"), None)
         if not isinstance(given, list) or not start:
             raise Problem(400, "Nothing to save.")
