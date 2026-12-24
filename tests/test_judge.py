@@ -4,11 +4,14 @@ Invented questions and logs only.
 """
 
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
 from experiments import judge, pair_row, score
-from tests.test_counted_runs import ONE, TWO, filled, log, pair
+from tests.test_counted_runs import ONE, ROOT, TWO, filled, log, pair
 
 SHEET = {"url": ONE, "site_type": "greenhouse", "company": "acme", "job_id": "1"}
 
@@ -248,3 +251,188 @@ def test_the_old_scorer_refuses_the_new_sheets(tmp_path, word):
     (tmp_path / "1.json").write_text(json.dumps(dict(SHEET, questions=[asks("x", word)])), encoding="utf-8")
     with pytest.raises(SystemExit, match="pair_row"):
         score.main([str(tmp_path / "runs"), "--expected", str(tmp_path), "--out", str(tmp_path / "out")])
+
+
+@pytest.mark.parametrize("cv,first,second,theirs,start", [
+    (0, 100, 0, 3000, 1),
+    (1000, 5000, 0, 3000, 2),   # level after two counts
+    (1000, 5001, 0, 3000, 3),
+    (1620, 4748, 800, 3258, 3),
+    (0, 3000, 3000, 3000, "never"),
+    (0, 10, 3500, 3000, "never"),  # a cheap first does not help where the second is dearer
+])
+def test_from_which_application_on_we_are_cheaper(cv, first, second, theirs, start):
+    assert pair_row.cheaper_from(cv, first, second, theirs, theirs) == start
+    if start != "never":
+        behind = [n for n in range(1, 40) if cv + first + (n - 1) * second > n * theirs]
+        assert start == (behind[-1] + 1 if behind else 1)
+
+
+def test_the_row_carries_both_running_sums_with_the_cv_once_and_the_first_job_assumed(tmp_path):
+    given = pair(tmp_path)
+    given.pop("baseline1").unlink()
+    add(given["folder"] / "runs" / "a1.jsonl", ok=True, purpose="cv", input_tokens=8000)
+    found = pair_row.row(**given)
+    even = found["break_even"]
+    assert even["first_comparison"] == "assumed"
+    assert (even["tokens"]["ours"], even["tokens"]["theirs"]) == ([8960, 8960], [4000, 8000])
+    assert (even["tokens"]["from"], even["tokens"]["basis"], even["tokens"]["first_dearer"]) == (3, "calculated", True)
+    assert "cheaper from application 3 on" in pair_row.line(found)
+    all_ = pair_row.overall([found])
+    assert all_["all"]["running_sums_ours_theirs"] == [[8960, 4000], [8960, 8000]]
+    assert all_["all"]["cheaper_from"] == "never" and all_["all"]["from"] == {"3": 1}
+    assert all_["greenhouse"] == all_["all"]
+
+
+def test_a_cv_read_in_no_log_gives_no_break_even_until_the_log_is_named(tmp_path):
+    given = pair(tmp_path)
+    (given["folder"] / "cv.lines.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(judge.Refused, match="no CV log"):
+        pair_row.row(**given, cv_log=[tmp_path / "nowhere"])
+    assert "--cv-log" in pair_row.row(**given)["break_even"]["why_not"]
+    paid = log(tmp_path / "earlier", "z", ONE, record=False)
+    add(paid, ok=True, purpose="cv", input_tokens=700)
+    assert pair_row.row(**given, cv_log=[paid])["break_even"]["tokens"]["cv"] == 700
+    assert pair_row.row(**given, cv_log=[paid.parent])["break_even"]["tokens"]["cv"] == 700
+    upload = log(tmp_path / "list", "z", ONE, record=False)
+    add(upload, ok=True, purpose="cv", input_tokens=50)
+    # Both readings of the CV, each once however often it is named.
+    both = pair_row.row(**given, cv_log=[paid, upload.parent, paid.parent])
+    assert both["break_even"]["tokens"]["cv"] == 750 and both["sides"]["job1"]["tokens"]["cv"] == 750
+
+
+@pytest.mark.parametrize("broken", [{"outcome": "failed"}, {"tokens": -1}])
+def test_a_pair_that_cannot_be_counted_has_no_break_even_and_is_listed(tmp_path, broken):
+    found = pair_row.row(**pair(tmp_path, **broken))
+    assert found["break_even"]["why_not"]
+    assert pair_row.overall([found])["all"]["not_counted"] == [found["break_even"]["why_not"]]
+    assert pair_row.overall([found])["all"]["cheaper_from"] is None
+
+
+def test_the_printed_rows_are_read_back(tmp_path, capsys):
+    given = pair(tmp_path)
+    assert pair_row.main([str(given["folder"]), "--sheets", str(given["sheet_dir"]),
+                          "--baseline2", str(given["baseline2"]), "--repeat", str(given["repeat"]),
+                          "--baseline1", str(given["baseline1"])]) == 0
+    saved = tmp_path / "row1.txt"
+    saved.write_text(capsys.readouterr().out, encoding="utf-8")
+    assert pair_row.main(["--all", str(saved)]) == 0
+    assert json.loads(capsys.readouterr().out)["all"]["applications"] == 2
+
+
+@pytest.mark.parametrize("baseline", [False, True])
+def test_one_required_box_left_empty_is_never_completed(baseline):
+    """R1: with the empty boxes forgotten, this job would read "completed"."""
+    questions = [asks("River", "equals", ["Indus"]), asks("Town", "equals", ["Lahore"])]
+    lines = theirs("River", "Indus") if baseline else ours("River", "Indus") + left("Town")
+    if baseline:  # it saw both boxes and filled one
+        view = json.loads(lines[0]["prompt"])
+        view["page"]["fields"].append({"label": "Town", "control": "text", "required": True, "value": ""})
+        lines[0]["prompt"] = json.dumps(view)
+    boxes = judge.baseline_boxes(lines, "Acme") if baseline else judge.agent_boxes(lines, {})
+    found = judge.job(dict(SHEET, questions=questions), boxes, "Acme", True)
+    assert found["result"] == "filled to the end, 1 empty"
+    assert found["empty"] == [{"label": "Town", "why": "no reason given" if baseline else "not in your profile"}]
+
+
+def test_no_call_and_an_empty_box_is_not_a_success_of_learning(tmp_path):
+    steps = filled("Name", "Robin") + [{"kind": "answer", "target": "town", "method": "skip", "ok": False, "page": 0,
+                                        "detail": {"required": True, "occurrence": 0, "label": "Town",
+                                                   "why": "not in your profile"}}]
+    given = pair(tmp_path, steps=steps)
+    sheet = json.loads((given["sheet_dir"] / "2.json").read_text(encoding="utf-8"))
+    sheet["questions"].append(asks("Town", "equals", ["Lahore"]))
+    (given["sheet_dir"] / "2.json").write_text(json.dumps(sheet), encoding="utf-8")
+    found = pair_row.row(**given)
+    assert (found["zero_calls"], found["zero_calls_nothing_empty"]) == ("yes", "no")
+
+
+def test_the_comparison_says_how_is_not_known_and_what_each_step_carries(tmp_path):
+    given = pair(tmp_path)
+    path = given["baseline2"]
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        '"given": {"cv_lines": 3}', '"given": {"cv_lines": 3, "cv_chars": 812, "job_chars": 4000}'), encoding="utf-8")
+    found = pair_row.row(**given)
+    other = found["sides"]["baseline2"]
+    assert (other["result"], other["how"], other["steps"]) == ("completed, how: not known", None, 1)
+    said = pair_row.cell(other)
+    assert "worked out" not in said and "1 steps" in said and "812 characters" in said and "4000 characters" in said
+    assert "worked out 0" in pair_row.cell(found["sides"]["job2"])
+
+
+def test_a_pair_that_never_pays_is_counted_in_the_summary(tmp_path):
+    pays = pair_row.row(**pair(tmp_path / "one"))
+    given = pair(tmp_path / "two")
+    add(given["folder"] / "runs" / "b.jsonl", ok=True, input_tokens=9000)  # our second dearer than theirs
+    never = pair_row.row(**given)
+    assert never["break_even"]["tokens"]["from"] == "never" and "cheaper never" in pair_row.line(never)
+    all_ = pair_row.overall([pays, never])["all"]
+    assert (all_["never"], all_["pairs"]) == (1, 2)
+    assert all_["said"] == "cheaper from some application on in 1 of 2 pairs, never in 1"
+    assert all_["usd"]["applications"] == 4 and all_["comparison_on_first_jobs"] == {"measured": 2}
+
+
+@pytest.mark.parametrize("baseline", [False, True])
+def test_a_question_that_names_the_company_is_matched_to_the_sheet(baseline):
+    """Our log's first step of a box carries its key, "{company}" and all, and no label."""
+    label = "Have you worked at Acme before?"
+    key = "have you worked at {company} before"
+    read = {"event": "step", "kind": "understand", "target": key, "method": "ai", "ok": True, "detail": {}}
+    if baseline:
+        lines = theirs(label, "Yes", "radio")
+        lines[-1]["target"] = key
+    else:
+        lines = [read, ours(label, "Yes", "radio")[0] | {"target": key}]
+    boxes = judge.baseline_boxes(lines, "Acme") if baseline else judge.agent_boxes(lines, {})
+    found = judge.job(dict(SHEET, questions=[asks(label, "equals", ["No"])]), boxes, "Acme", True)
+    assert found["result"] == "not completed: wrong: " + label and not found["not_on_sheet"]
+
+
+def test_a_box_we_only_read_is_matched_by_its_key():
+    read = {"event": "step", "kind": "understand", "target": "why {company}", "method": "ai", "ok": True, "detail": {}}
+    found = judge.job(dict(SHEET, questions=[asks("Why Acme?", "written")]), judge.agent_boxes([read], {}), "Acme", True)
+    assert found["rows"][0]["verdict"] == "empty" and not found["not_on_sheet"]
+
+
+def test_a_new_written_answer_about_the_company_is_not_one_used_again():
+    step = {"event": "step", "kind": "understand", "target": "why {company}", "method": "ai", "ok": True, "detail": {}}
+    draft = {"event": "step", "kind": "fill", "target": "why {company}", "method": "draft", "ok": True,
+             "detail": {"draft": True, "label": "Why Acme?", "occurrence": 0, "required": True}}
+    call = {"event": "ai_call", "purpose": "essay", "prompt": json.dumps({"questions": [{"q": 0, "question": "Why Acme?"}]})}
+    boxes = judge.agent_boxes([step, call, draft], {"why {company}|0": {"text": "Because."}})
+    assert boxes[0]["again"] is False
+
+
+def test_two_testers_may_rule_on_a_box_that_was_never_there():
+    """A follow-up that only appears after another answer: rightly not there."""
+    sheet = dict(SHEET, questions=[asks("If yes, where?", "written")])
+    assert judge.job(sheet, [], "Acme", True)["result"] == "filled to the end, 1 to be judged"
+    said = {"If yes, where?": ["right", "right"]}
+    assert judge.job(sheet, [], "Acme", True, said)["result"] == "completed, 0 worked out"
+
+
+@pytest.mark.parametrize("reason", ["I could not read this page in time. Try again.",
+                                    "this company asks applicants not to use AI or automation: please do not",
+                                    "your answers did not arrive, so nothing was filled. Run it again.",
+                                    "this site shows a restriction, so I stopped: x", "the form is on another site: a.b",
+                                    "this portal wants a human all the way", "several pages: tested up to page 2"])
+def test_a_stop_before_the_end_is_not_to_the_end_even_with_submit_seen(reason):
+    end = {"event": "run_end", "outcome": "needs_person", "reason": reason, "success": {"submit_reached": True}}
+    assert judge.to_the_end([end]) is False
+
+
+def test_a_row_saved_to_a_file_is_read_back_whatever_the_labels(tmp_path):
+    """Step 6 of COUNTED_RUNS.md, as a shell does it: a label with signs no code page has."""
+    given = pair(tmp_path, steps=filled("Name", "Robin") + filled("Où habitez-vous ✱ 空", "x"))
+    run = [sys.executable, "-m", "experiments.pair_row"]
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    saved = tmp_path / "row1.txt"
+    with saved.open("wb") as out:
+        assert subprocess.run([*run, str(given["folder"]), "--sheets", str(given["sheet_dir"]), "--baseline2",
+                               str(given["baseline2"]), "--repeat", str(given["repeat"]), "--baseline1",
+                               str(given["baseline1"])], stdout=out, env=env, cwd=ROOT).returncode == 0
+    wide = tmp_path / "row2.txt"  # Windows PowerShell's ">" writes UTF-16
+    wide.write_text(saved.read_text(encoding="utf-8"), encoding="utf-16")
+    for path in (saved, wide):
+        done = subprocess.run([*run, "--all", str(path)], capture_output=True, env=env, cwd=ROOT)
+        assert done.returncode == 0 and json.loads(done.stdout)["all"]["applications"] == 2

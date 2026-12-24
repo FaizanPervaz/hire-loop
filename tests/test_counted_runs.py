@@ -66,7 +66,7 @@ def log(folder: Path, name: str, url: str, *, agent_name="learn", outcome="ready
     if agent_name == "baseline":  # what it saw is in its prompt, what it filled in its steps
         view = {"number": 1, "fields": [{"label": label, "required": True, "control": "text", "value": value}
                                         for label, value in seen]}
-        lines.append({"event": "ai_call", "ts": stamp, "purpose": "baseline_step", "ok": ok, "tokens_known": True,
+        lines.insert(1, {"event": "ai_call", "ts": stamp, "purpose": "baseline_step", "ok": ok, "tokens_known": True,
                       "prompt": json.dumps({"page": view}), "input_tokens": tokens, "output_tokens": 0,
                       "cache_read_tokens": 0, "cache_write_tokens": 0, "list_cost_usd": 0.001})
     elif tokens:

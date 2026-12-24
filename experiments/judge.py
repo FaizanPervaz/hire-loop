@@ -15,7 +15,9 @@ from hireloop.text import normalise
 
 CHECKS = ("equals", "one_of", "file", "blank", "empty_or_declining", "open", "written")
 CHOICES = ("select", "combobox", "multiselect", "radio", "checkbox_group", "checkbox")
-_NOT_TO_THE_END = ("Next not pressed", "tested up to page", "step cap reached", "no progress", "ai not available",
+# The words of every stop that leaves the form unfinished (agent.py, baseline.py, restricted.UNREAD).
+_NOT_TO_THE_END = ("could not read this page", "not to use AI", "your answers did not arrive",
+                   "Next not pressed", "tested up to page", "step cap reached", "no progress", "ai not available",
                    "captcha", "account wall", "human all the way", "shows a restriction", "the form is on another site")
 
 
@@ -58,8 +60,9 @@ def agent_boxes(lines: list[dict], drafts: dict) -> list[dict]:
         if kind not in ("understand", "answer", "fill", "holds", "rescan"):
             continue
         place = (target, detail.get("occurrence", 0))
-        here = found.get(place) or box(target, detail.get("label") or target, place[1])
+        here = found.get(place) or box(target, target, place[1])
         found[place] = here
+        here["label"] = detail.get("label") or here["label"]  # the first step of a box often has its key only
         if "required" in detail:
             here["required"] = bool(detail["required"])
         here["control"] = detail.get("control") or here["control"]
@@ -210,10 +213,12 @@ def to_the_end(lines: list[dict]) -> bool:
 
 def job(sheet: dict, boxes: list[dict], company: str, ended: bool, testers: dict | None = None) -> dict:
     """One job's boxes against its sheet. ``testers``: {"key|occurrence": ["right"|"wrong", the same]}."""
+    keys = [normalise(q["label"], company) for q in sheet["questions"]]
     by_key: dict = {}
     for here in boxes:
-        by_key.setdefault(normalise(str(here["label"]), company), []).append(here)
-    keys = [normalise(q["label"], company) for q in sheet["questions"]]
+        # The key as logged first: normalised a second time, "{company}" would lose its braces.
+        key = here["key"] if here["key"] in keys else normalise(str(here["label"]), company)
+        by_key.setdefault(key, []).append(here)
     rows = []
     unsure = {k for k in by_key if keys.count(k) > 1 and len(by_key[k]) < keys.count(k) and len(
         {json.dumps([q.get("check"), q.get("expected")]) for q, other in zip(sheet["questions"], keys) if other == k}) > 1}
@@ -256,10 +261,11 @@ def job(sheet: dict, boxes: list[dict], company: str, ended: bool, testers: dict
 
 
 def _row(label: str, question: dict | None, here: dict | None, verdict: str, testers: dict | None) -> dict:
-    place = f"{here['key']}|{here['occurrence']}" if here else None
+    # A box that was never there is ruled on by its label: a follow-up that rightly did not appear.
+    place = f"{here['key']}|{here['occurrence']}" if here else label
     said = (testers or {}).get(place)
     # Two testers who agree decide what the script would not; where they differ it stays with them.
-    if verdict == "testers" and said and len(said) == 2 and said[0] == said[1] and said[0] in ("right", "wrong"):
+    if verdict in ("testers", "not_reached") and said and len(said) == 2 and said[0] == said[1] and said[0] in ("right", "wrong"):
         verdict = said[0]
     form = None if not here else here["required"]
     sheet = None if question is None else bool(question.get("required"))

@@ -27,8 +27,9 @@ No answer is given for a single job, before or during it: `--answers` is not use
 4. Only for the one pair of each system that has a repeat run: `python -m hireloop run URL2 --home DIR/repeat --no-ai`
 5. For job 2 only: `python -m hireloop baseline URL2 --home DIR/repeat`. Its `run_start` says what it was given
    (`given`); a run with `cv_lines` 0 is not used.
-6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log DIR0/cv-runs > rowN.txt`
-   Save each pair's row to a file of its own.
+6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log DIR0/cv-runs --cv-log LIST/cv-runs > rowN.txt`
+   Both readings of the CV are named: `LIST` is the folder in which the list was filled. Save each pair's row to a file
+   of its own.
 7. Break-even, after the last pair: `python -m experiments.pair_row --all row1.txt row2.txt ...` (running sums for each
    portal and in all).
 
@@ -63,5 +64,6 @@ The sheet decides, for both agents by the same rules; "ready" and "done" decide 
 ## The testers' verdicts
 
 Boxes marked `testers` (written answers above all) are decided by two people who do not see each other's judgement.
-Give the script `--testers V.json`: `{"RUN_ID": {"KEY|0": ["right", "right"]}}`, the place as the row's JSON names it
+A box of the sheet that was never on the page (`not_reached`, such as a follow-up that did not appear) is ruled on
+the same way, under its label. Give the script `--testers V.json`: `{"RUN_ID": {"KEY|0": ["right", "right"]}}`, the place as the row's JSON names it
 (`at`). Only two that agree change a verdict.
