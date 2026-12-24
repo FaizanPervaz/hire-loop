@@ -16,10 +16,10 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, census, cookies, meanings, posting, profile as profiles, success, summary, portal
+from hireloop import ai, ai_ban, cache, census, cookies, meanings, posting, profile as profiles, success, summary, portal, skills, tiny
 from hireloop import pages
 from hireloop.browser import open_page
-from hireloop.controls import ControlError, Controls
+from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
 from hireloop.text import SENSITIVE, decode, normalise, refers_back
@@ -438,6 +438,20 @@ class Run:
             return meanings.UNKNOWN, "cache", "question", {}
         return None, "", None, {}
 
+    def ask_compact(self, job: Job, fields: list) -> list:
+        """A known site's one call: only the new questions, each with a short list of meanings (tiny.py).
+
+        Returns (meaning, options) per field, or (None, {}) for one that was not sent: it may be sent another time.
+        """
+        if self.no_ai:
+            return [(None, {})] * len(fields)
+        try:
+            found = tiny.read(fields, job.company_name, self.log)
+        except ai.AIError as error:
+            raise Stop("failed", f"ai not available: {error.kind}") from error
+        return [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
+                for field, (meaning, why) in zip(fields, found)]
+
     def ask_ai(self, fields: list) -> list[tuple[Meaning, dict]]:
         """One batched call for all of them; one retry."""
         if self.no_ai and self.person:
@@ -529,6 +543,9 @@ class Run:
             hits = [o for o in field.options if ACKNOWLEDGE.fullmatch(normalise(o.label, ""))]
         elif meaning.meaning == "prior_employment" and answer.canonical == "no":
             hits = [o for o in field.options if NEVER_WORKED.fullmatch(normalise(o.label, job.company_name))]
+        elif meaning.meaning in ("start_date", "notice_period"):
+            chosen = skills.duration_option([o.label for o in field.options], answer.text)
+            hits = [o for o in field.options if o.label == chosen]
         else:
             hits = []
         return hits[0] if len(hits) == 1 else None
@@ -672,9 +689,13 @@ class Run:
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
             if ask:
                 self.bought = self.bought or self.site_known
-                for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
+                asked = [fields[i] for i in ask]
+                for index, (meaning, options) in zip(ask, self.ask_compact(job, asked) if self.site_known
+                                                     else self.ask_ai(asked)):
                     field = fields[index]
                     known, method, level, _ = found[index]
+                    if meaning is None:
+                        continue
                     if known is None:
                         found[index] = (meaning, "ai", None, options)
                         self.remember(job, field, meaning, options)
@@ -761,7 +782,9 @@ class Run:
             moved = [f.key for f in self.read(job)] not in (before, [])
         except Stop:
             raise
-        except Exception as failure:  # a refused or broken button is where the form ends for us
+        except SubmitRefused as why:  # unclear: stop and show the page
+            raise Stop("needs_person", f"Next not pressed on page {self.page_number + 1}: {why}"[:300]) from why
+        except Exception as failure:  # a broken button is where the form ends for us
             self.log.write("error", message=f"next: {type(failure).__name__}")
             return False
         detail = {"posted": sent[0], "page": self.page_number + 1} if sent else {}
