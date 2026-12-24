@@ -1,5 +1,6 @@
 """What the agent learned, as versioned snapshots (systemdesign §5). No field holds an applicant's value."""
 
+import contextlib
 import copy
 import hashlib
 import json
@@ -217,8 +218,11 @@ def _options_fingerprint(field: Field) -> str:
 class Snapshot:
     """One run's view: the version loaded at the start, plus what this run has learned."""
 
-    def __init__(self, directory: Path, version: int, data: dict, meanings_version: str):
+    def __init__(self, directory: Path, version: int, data: dict, meanings_version: str, common: dict | None = None):
         self.directory, self.version = directory, version
+        # What this PC shares between people: asked second, never merged into what is saved here.
+        self._common = common or {"version": 0, "systems": {}, "questions": {}}
+        self.common_version, self.company_name = self._common["version"], ""
         self._meanings_version = meanings_version
         self._data = data
         self._learned: list[tuple] = []
@@ -238,8 +242,17 @@ class Snapshot:
 
     def marks(self) -> dict:
         """Each known system's page marks, for recognising it at another address."""
-        return {name: {kind: set(values) for kind, values in recipe["recognise"]["marks"].items()}
-                for name, recipe in self._data["site_types"].items() if recipe.get("recognise", {}).get("marks")}
+        common = {name: {kind: set(values) for kind, values in system["marks"].items()}
+                  for name, system in self._common["systems"].items() if system["marks"]}
+        return common | {name: {kind: set(values) for kind, values in recipe["recognise"]["marks"].items()}
+                         for name, recipe in self._data["site_types"].items() if recipe.get("recognise", {}).get("marks")}
+
+    def has_own(self, site_type: str) -> bool:
+        return site_type in self._data["site_types"]
+
+    def knows_here(self, site_type: str) -> bool:
+        """Whether another person on this PC has seen this system."""
+        return site_type in self._common["systems"]
 
     def company(self, site_type: str, company: str) -> dict | None:
         """What differs at one company."""
@@ -262,6 +275,7 @@ class Snapshot:
     def standard(self, site_type: str, field: Field) -> Meaning | None:
         """The meaning of a standard control, found by its `name` or `id`."""
         standard = self._data["site_types"].get(site_type, {}).get("standard", {})
+        standard = self._common["systems"].get(site_type, {}).get("standard", {}) | standard
         return next((Meaning(**standard[at.value]) for at in field.locators
                      if at.by in ("id", "name") and at.value in standard), None)
 
@@ -284,11 +298,15 @@ class Snapshot:
         if not is_question(field.label, [o.label for o in field.options]):
             return None  # an entry saved under an answer's wording is ignored, not repaired
         fingerprint = _options_fingerprint(field)
-        matches = [e for e in self._data["questions"].get(field.key, [])
-                   if e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)]
-        # A saved `unknown` stands only until the list, rules or guard change.
-        matches = [e for e in matches if e["meanings_id"] in (None, self._meanings_version)
-                   and not (e["learned_by"] == "ai" and e["meaning"]["meaning"] in AI_UNTRUSTED)]
+        def usable(entries):
+            # A saved `unknown` stands only until the list, rules or guard change.
+            return [e for e in entries
+                    if e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)
+                    and e.get("meanings_id") in (None, self._meanings_version)
+                    and not (e["learned_by"] == "ai" and e["meaning"]["meaning"] in AI_UNTRUSTED)]
+
+        matches = usable(self._data["questions"].get(field.key, [])) or usable(
+            self._common["questions"].get(normalise(field.label, self.company_name), []))
         if not matches:
             return None
         best = max(matches, key=lambda e: e["options_fingerprint"] is not None)
@@ -354,28 +372,12 @@ class Snapshot:
         if not self._learned:
             return None
         self.directory.mkdir(parents=True, exist_ok=True)
-        lock = self.directory / ".lock"
-        deadline = time.monotonic() + LOCK_WAIT_S
-        while True:
-            try:
-                handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                try:
-                    os.write(handle, json.dumps({"pid": os.getpid(),
-                                                 "started": process_started(os.getpid())}).encode())
-                finally:
-                    os.close(handle)
-                break
-            except (FileExistsError, PermissionError):
-                _take_over(lock)
-                if time.monotonic() >= deadline:
-                    log.write("error", kind="cache_lock", message="cache not saved: lock held")
-                    say_not_saved(log)
-                    return None
-                time.sleep(0.05)
-        try:
+        with locked(self.directory) as held:
+            if not held:
+                log.write("error", kind="cache_lock", message="cache not saved: lock held")
+                say_not_saved(log)
+                return None
             return self._write(run_id, log)
-        finally:
-            lock.unlink(missing_ok=True)
 
     def _write(self, run_id: str, log) -> int | None:
         parent, stored, refused = _load_data(self.directory)
@@ -434,6 +436,31 @@ class Snapshot:
             data["questions"].pop(key, None)
 
 
+@contextlib.contextmanager
+def locked(directory: Path):
+    """Hold ``<directory>/.lock`` while writing there. Gives False when it could not be had in time."""
+    lock = directory / ".lock"
+    deadline = time.monotonic() + LOCK_WAIT_S
+    while True:
+        try:
+            handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.write(handle, json.dumps({"pid": os.getpid(), "started": process_started(os.getpid())}).encode())
+            finally:
+                os.close(handle)
+            break
+        except (FileExistsError, PermissionError):
+            _take_over(lock)
+            if time.monotonic() >= deadline:
+                yield False
+                return
+            time.sleep(0.05)
+    try:
+        yield True
+    finally:
+        lock.unlink(missing_ok=True)
+
+
 def say_not_saved(log) -> None:
     """A step the person reads: learning that is lost is never lost silently."""
     log.write("step", kind="read", page=0, target="cache", method="rule", level=None, detail={"note": NOT_SAVED},
@@ -456,13 +483,13 @@ def _job_key(job: Job) -> str:
     return f"{job.site_type}/{job.company}/{job.job_id}"
 
 
-def load(directory: Path | str, log, meanings_version: str) -> Snapshot:
+def load(directory: Path | str, log, meanings_version: str, common: dict | None = None) -> Snapshot:
     """Load CURRENT. A missing cache is empty; a bad one is logged, left in place and not used."""
     directory = Path(directory)
     version, data, refused = _load_data(directory)
     if refused:
         log.write("cache_refused", reason=refused)
-    return Snapshot(directory, version, data, meanings_version)
+    return Snapshot(directory, version, data, meanings_version, common)
 
 
 def rollback(directory: Path | str, version: int) -> None:

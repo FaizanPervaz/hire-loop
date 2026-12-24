@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     app = commands.add_parser("app", help="the local web app: your CV, your details, job links")
     app.add_argument("--home", metavar="DIR", help="the private folder; default is in your user data")
     app.add_argument("--port", type=int, default=0)
+    app.add_argument("--person", metavar="ID", help="whose details; without it the screen asks")
     app.add_argument("--test-person", action="store_true", help="a made-up applicant, for testing")
     app.add_argument("--no-browser", action="store_true")
 
@@ -40,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--cache", default="cache", metavar="DIR")
     run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
     run.add_argument("--home", metavar="DIR", help="private folder with profile.json, cache and runs")
+    run.add_argument("--person", metavar="ID", help="whose folder under --home, when it holds several people")
     run.add_argument("--lent", action="store_true", help="the app lent this application answers of its own")
     run.add_argument("--allow-host", action="append", default=[], metavar="HOST",
                      help="another site the form may be on, after the person agreed (repeatable)")
@@ -51,6 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     baseline = commands.add_parser("baseline", help="AI on every step, no cache")
     baseline.add_argument("url")
     baseline.add_argument("--home", metavar="DIR", help="private folder with profile.json and runs")
+    baseline.add_argument("--person", metavar="ID", help="whose folder under --home, when it holds several people")
     baseline.add_argument("--lent", action="store_true", help="the app lent this application answers of its own")
 
     for command in (run, baseline):
@@ -91,11 +94,21 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_FAILED
     from hireloop.person import Person, at_terminal
 
-    if getattr(args, "home", None):
+    if args.command in ("run", "baseline") and getattr(args, "home", None):
         home = Path(args.home).resolve()
         if any((folder / ".git").exists() for folder in (home, *home.parents)) or "onedrive" in str(home).casefold():
             print("hireloop: --home must be a private folder, outside git and OneDrive", file=sys.stderr)
             return EXIT_USAGE
+        from hireloop import people
+
+        ident = getattr(args, "person", None)
+        if ident or people.is_root(home):  # never "the first one": the person is named or nothing runs
+            try:
+                args.shared = str(home / people.SHARED)
+                home = people.folder(home, ident)
+            except people.PeopleError as error:
+                print(f"hireloop: {error} Name the person with --person.", file=sys.stderr)
+                return EXIT_USAGE
         args.profile, args.cache, args.runs = str(home / "profile.json"), str(home / "cache"), str(home / "runs")
     if getattr(args, "assist", False) and at_terminal(sys.stdin):  # nobody to ask without a terminal
         args.person = Person(args.profile)  # after --home: the saved answers stand beside that profile

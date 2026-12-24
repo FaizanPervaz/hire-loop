@@ -3,6 +3,7 @@
 const token = location.hash.slice(1) || sessionStorage.getItem("token") || "";
 if (location.hash.length > 1) { sessionStorage.setItem("token", token); history.replaceState(null, "", "/"); }
 const main = document.getElementById("main");
+let person = sessionStorage.getItem("person") || "";
 let screen = "cv", timer = null;
 
 function el(tag, props = {}, ...children) {
@@ -18,7 +19,7 @@ function el(tag, props = {}, ...children) {
 const say = text => { document.getElementById("message").textContent = text || ""; };
 
 async function api(method, path, body, raw) {
-  const headers = { "X-Token": token };
+  const headers = { "X-Token": token, "X-Person": person };
   if (body && !raw) headers["Content-Type"] = "application/json";
   const reply = await fetch("/api/" + path, { method, headers, body: body ? (raw ? body : JSON.stringify(body)) : undefined });
   const data = await reply.json();
@@ -185,7 +186,10 @@ async function profileScreen(countries) {
       say(`Saved. ${saved.missing.length} details are not answered; a form that needs one will ask you.`);
     } }),
     el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
-      if (confirm("Delete your details, CV, learned sites and history?")) { await api("DELETE", "everything", { confirm: "delete" }); show("cv"); }
+      if (!confirm("Delete your details, CV, answers, learned sites and history? Other people's stay.")) return;
+      await api("DELETE", "everything", { confirm: "delete" });
+      sessionStorage.removeItem("person");
+      main.replaceChildren(el("h1", { textContent: "Deleted" }), el("p", { textContent: "Close this window and start hireloop again." }));
     } })));
 }
 
@@ -194,7 +198,7 @@ const cards = new Map();
 function money(v) { return v === null || v === undefined ? "cost unknown" : "$" + v.toFixed(3); }
 
 async function picture(job, img) {
-  const reply = await fetch(`/api/jobs/${job.id}/picture`, { headers: { "X-Token": token } });
+  const reply = await fetch(`/api/jobs/${job.id}/picture`, { headers: { "X-Token": token, "X-Person": person } });
   if (!reply.ok) return;
   const old = img.src; img.src = URL.createObjectURL(await reply.blob()); img.hidden = false;
   if (old.startsWith("blob:")) URL.revokeObjectURL(old);
@@ -221,7 +225,7 @@ async function filledForm(run, into) {
   for (let n = 1; n <= data.pages.length; n++) {
     if (!data.pages[n - 1]) { pages.push(el("div", {}, warning(), el("p", { textContent: `No picture of page ${n}` }))); continue; }
     const img = el("img", { alt: `Page ${n} as filled` });
-    const reply = await fetch(`/api/runs/${run}/pages/${n}`, { headers: { "X-Token": token } });
+    const reply = await fetch(`/api/runs/${run}/pages/${n}`, { headers: { "X-Token": token, "X-Person": person } });
     if (reply.ok) img.src = URL.createObjectURL(await reply.blob());
     pages.push(el("div", {}, el("h2", { textContent: `Page ${n}` }), warning(), img));
   }
@@ -253,7 +257,7 @@ function draw(job, card) {
   });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
-    job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
+    job.site ? el("span", { class: "badge", textContent: job.site === "known_here" ? "Known on this PC: not a first run" : job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
     el("p", {}, el("b", { textContent: job.now })),
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
@@ -368,6 +372,33 @@ async function resultsScreen() {
         el("button", { class: "plain", textContent: `${a.company || "?"} · ${a.started.slice(0, 16).replace("T", " ")} · ${a.tokens} tokens`, onclick: () => steps(a.run_id, into) }), into); }))));
 }
 
+// ---- who
+const APART = "This keeps people apart in this app. It does not protect them from each other: whoever uses this "
+  + "Windows user can open every folder. For real privacy, use a Windows user each. One AI account pays for everyone.";
+
+async function start(id) {
+  person = id; sessionStorage.setItem("person", id);
+  document.querySelector("nav").hidden = false;
+  const state = await api("GET", "state");
+  await show(state.next);
+}
+
+async function peopleScreen() {
+  const found = await api("GET", "people");
+  if (found.chosen) return start(found.chosen);
+  document.querySelector("nav").hidden = true;
+  const name = el("input", { type: "text", maxLength: 80, placeholder: "Name" });
+  const post = async (path, body) => start((await api("POST", path, body)).person);
+  const same = p => found.people.filter(other => other.name === p.name).length > 1;
+  const who = found.move_needed
+    ? [el("p", { textContent: "hireloop can now hold several people. I will move your data to the first person: copy the folder first. Nothing is moved before you say yes." }),
+       el("p", {}, name), el("button", { class: "primary", textContent: "Yes, move my data", onclick: () => post("people/move", { name: name.value, confirm: "move" }) })]
+    : [...found.people.map(p => el("p", {}, el("button", { class: "plain", textContent: same(p) ? `${p.name} (added ${p.added})` : p.name,
+         onclick: () => post("people/choose", { id: p.id }) }))),
+       el("p", {}, name), el("button", { class: "primary", textContent: "Add a person", onclick: () => post("people", { name: name.value }) })];
+  main.replaceChildren(el("section", {}, el("h1", { textContent: "Who is applying?" }), ...who, el("p", { textContent: APART })));
+}
+
 const screens = { cv: cvScreen, profile: () => profileScreen(), apply: applyScreen, results: resultsScreen };
 for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => show(b.dataset.screen));
-api("GET", "state").then(state => show(state.next));
+peopleScreen();

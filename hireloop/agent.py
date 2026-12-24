@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages, prepared
+from hireloop import pages, prepared, shared
 from hireloop.restricted import restriction
 from hireloop.browser import open_page
 from hireloop.places import is_address, same_address, same_place
@@ -1297,9 +1297,9 @@ class Run:
                 raise Stop("needs_person", f"the form is on another site: {host}")
 
     def may_learn(self, field) -> bool:
-        """Whether nothing of a real person stands in this question's words, so that it may be saved."""
-        if not self.real_person:
-            return True
+        """Whether nothing of the person stands in this question's words, so that it may be saved.
+
+        For an invented person too: otherwise no test ever meets the guard."""
         return not private.find(f"{self.words_of(field)} {field.key}", private.values(self.profile))
 
     def stop_if_open(self) -> None:
@@ -2085,8 +2085,13 @@ class Run:
             self.snap.learn_method(job, "next", self.next_name, "another page came", level="site_type")
         if self.opener:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
+        # What may be shared with other people on this PC; shared.publish decides what of it really is.
+        name = job.site_type
+        self.common = ({name: {"marks": self.marks if self.read_through else {}, "standard": standard}},
+                       [(field.label, field.context, meaning, options, learned_by, field.options_complete,
+                         None) for field, meaning, options, learned_by in self.learned])
         if keys:  # a stopped run does not know the whole form
-            keys = [key for key in keys if not (self.real_person and private.find(key, private.values(self.profile)))]
+            keys = [key for key in keys if not private.find(key, private.values(self.profile))]
             self.snap.learn_job(job, keys)
 
 
@@ -2100,7 +2105,7 @@ STOPPED = "stopped by the person (Ctrl+C)"
 CLOSED = "you closed the window"
 
 
-def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
+def run(page, url: str, *, cache_dir, profile_path, runs_dir, shared_dir=None, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
         lent: bool = False, no_rules: bool = False, answers=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
@@ -2120,7 +2125,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         print(log.run_id, flush=True)  # the app's first line: which log to follow
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
-        snap = cache.load(cache_dir, log, meanings.VERSION)
+        snap = cache.load(cache_dir, log, meanings.VERSION, shared.load(shared_dir) if shared_dir else None)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         agent.no_rules = no_rules
         log.doing("opening the page")
@@ -2147,6 +2152,10 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             job, known = replace(job, site_type=system), True
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
+        known_from = None
+        snap.company_name = job.company_name
+        if snap.knows_here(job.site_type) and not snap.has_own(job.site_type):  # somebody else's: never a first run
+            known, known_from = True, "this PC"
         agent.site_known = known
         agent.company_known = snap.knows_company(job)
         if given:
@@ -2154,7 +2163,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             agent.lent = True
         # Another name keeps these runs out of every table of the product's own runs.
         log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
-                  site_known=known, profile_id=profile.id,
+                  site_known=known, profile_id=profile.id, known_from=known_from, shared_version=snap.common_version,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
                   answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
@@ -2270,6 +2279,10 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)
             agent.learn(job, keys)
             agent.snap.save(log.run_id, log)
+            if shared_dir:
+                systems, questions = agent.common
+                shared.publish(shared_dir, shared.person_words(profile_path, runs_dir, job), systems=systems,
+                               questions=questions, company=job.company_name, address=job.company)
         except Exception as failure:
             log.write("error", message=f"not saved: {type(failure).__name__}: {str(failure)[:300]}")
             cache.say_not_saved(log)
@@ -2284,6 +2297,7 @@ def command(args) -> int:
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
     with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
+                  shared_dir=getattr(args, "shared", None),
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),

@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 from hireloop import fields
+from hireloop.profile import LENT
 from hireloop.app import valid
 
 
@@ -16,8 +17,8 @@ OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 
-def resolve(chosen: str | None = None) -> Path:
-    """Create and return the folder. Refused inside a git working tree or OneDrive."""
+def private_path(chosen: str | None = None) -> Path:
+    """Where the private folder is. Refused inside a git working tree or OneDrive; nothing is made."""
     if chosen:
         folder = Path(chosen)
     elif os.name == "nt":
@@ -29,6 +30,12 @@ def resolve(chosen: str | None = None) -> Path:
         raise SystemExit("The private folder may not be under OneDrive. Choose another with --home.")
     if any((above / ".git").exists() for above in (folder, *folder.parents)):
         raise SystemExit("The private folder may not be inside a git folder. Choose another with --home.")
+    return folder
+
+
+def resolve(chosen: str | None = None) -> Path:
+    """Create and return the folder of one person."""
+    folder = private_path(chosen)
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     mark = folder / MARK
     if not mark.exists():
@@ -44,8 +51,8 @@ def load_profile(folder: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-def new_profile(test_person: bool) -> dict:
-    return {"schema": 1, "id": "me", "fictional": test_person, "facts": {}, "work_status": {}, "consents": {},
+def new_profile(test_person: bool, ident: str = "me") -> dict:
+    return {"schema": 1, "id": ident, "fictional": test_person, "facts": {}, "work_status": {}, "consents": {},
             "answer_book": {}, "skills": [], "origin": {}}
 
 
@@ -194,6 +201,17 @@ def basis(profile: dict, path: str):
     """What a lent value came from: one field, or for a pick every value it may have been picked for."""
     have = values(profile)
     return [have.get(p) for p in _PICKED_FROM] if path == PICK else have.get(path)
+
+
+def forget_lent(folder: Path) -> None:
+    """Take back what a run that nobody saw end had been lent."""
+    profile = load_profile(folder)
+    if profile is None:
+        return
+    kept = {part: {k: v for k, v in profile.get(part, {}).items() if not k.endswith("|" + LENT)}
+            for part in ("answer_book", "agreed")}
+    if any(kept[part] != profile.get(part, {}) for part in kept):
+        save_profile(folder, profile | kept)
 
 
 def use_cv(folder: Path) -> None:

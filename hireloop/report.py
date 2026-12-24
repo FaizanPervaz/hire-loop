@@ -29,6 +29,7 @@ def summarise_run(path) -> dict:
         "run_id": Path(path).stem,
         "agent": start.get("agent") or "unknown",
         "site_known": start.get("site_known"),
+        "known_from": start.get("known_from"),
         "job": "/".join(str(job[k]) for k in ("site_type", "company", "job_id") if job.get(k))
         or start.get("url") or "unknown",
         "outcome": "crashed" if crashed else end.get("outcome") or "failed",
@@ -106,7 +107,8 @@ def render(runs: list[dict]) -> str:
 
     learn = [r for r in runs if r["agent"] == "learn"]
     first = [r for r in learn if r["site_known"] is False]
-    repeat = [r for r in learn if r["site_known"] is True]
+    # Known from another person's learning: neither a first run nor a repeat of this person's.
+    repeat = [r for r in learn if r["site_known"] is True and not r.get("known_from")]
     baseline = [r for r in runs if r["agent"] == "baseline"]
     shared = {r["job"] for r in repeat} & {r["job"] for r in baseline}
     out += [
