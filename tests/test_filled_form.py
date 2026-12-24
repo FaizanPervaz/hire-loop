@@ -59,4 +59,4 @@ def test_the_screen_holds_no_form_and_only_the_marked_link_to_the_job_site():
     script = (Path(server.__file__).with_name("static") / "app.js").read_text(encoding="utf-8")
     part = script[script.index("async function filledForm"):script.index("function draw(")]
     assert 'el("form"' not in part and "iframe" not in part and part.count("href:") == 1
-    assert "opens an empty form" in part and "No picture of page" in part and "The application was not submitted" in part and "Nothing was submitted" not in script and '"True" ? "Ticked"' in part
+    assert "opens an empty form" in part and "No picture of page" in part and "reached(data.contact)" in part and "Nothing was submitted" not in script and '"True" ? "Ticked"' in part

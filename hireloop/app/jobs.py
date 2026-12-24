@@ -208,6 +208,8 @@ class Jobs:
                 else summary["cost_usd"] + earlier["cost_usd"]
             summary["tokens_known"] = summary["tokens_known"] and earlier["tokens_known"]
             summary["company"] = summary["company"] or earlier["company"]
+            if earlier.get("contact") == "sent" or summary["contact"] == "none":
+                summary["contact"] = earlier.get("contact", summary["contact"])
             summary["site"] = earlier["site"] or summary["site"]
         return summary | {k: job[k] for k in ("id", "link", "host", "state", "problem", "run_id")} \
             | {"rounds": len(job.get("earlier", [])) + 1}

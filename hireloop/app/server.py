@@ -274,7 +274,7 @@ class App:
         shown = view.summary(lines)
         start = next((x for x in lines if x.get("event") == "run_start"), {})
         return {"pages": [p is not None for p in jobs.page_pictures(self.folder, run_id, lines)],
-                "filled": shown["filled"], "link": start.get("url", "")}
+                "filled": shown["filled"], "link": start.get("url", ""), "contact": shown["contact"]}
 
     def page_picture(self, run_id: str, number: str) -> Path:
         pictures = jobs.page_pictures(self.folder, run_id, self.run_lines(run_id))
