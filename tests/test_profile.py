@@ -74,7 +74,7 @@ def test_combined_question_needs_both_halves(tmp_path):
     (m("work_authorized", when=None), JOB),
     (m("work_authorized", polarity=None), JOB),
     (m("needs_sponsorship", when="past"), JOB),
-    (m("citizenship", "US"), JOB),
+    (m("citizenship", "JOB"), JOB),
     (m("at_least_18", None, None), JOB),
     (m("unknown"), JOB),
     (m("custom"), JOB),

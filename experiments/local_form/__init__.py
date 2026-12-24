@@ -150,6 +150,12 @@ for (const box of document.querySelectorAll('[role=combobox]')) {
   box.addEventListener('input', open);
   box.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Tab') close(); });
 }
+for (const input of document.querySelectorAll('input[type=file]'))
+  input.addEventListener('change', () => {
+    const name = document.createElement('p');
+    name.textContent = input.files[0] ? input.files[0].name : '';
+    input.after(name);
+  });
 const pages = [...document.querySelectorAll('section.page')];
 for (const [n, button] of [...document.querySelectorAll('button.next')].entries())
   button.addEventListener('click', () => { pages[n].hidden = true; pages[n + 1].hidden = false; });

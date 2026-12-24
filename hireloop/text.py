@@ -25,3 +25,20 @@ _REFERS_BACK = re.compile(r"\bif (?:yes|so)\b|\babove\b|\bprevious response\b|\b
 def refers_back(label: str) -> bool:
     """Whether a label points at an earlier question."""
     return bool(_REFERS_BACK.search(decode(label)))
+
+
+# What an empty box shows, when that is the whole label.
+_PLACEHOLDER = re.compile(r"(?:please )?(?:select|choose)(?: one| an option)?|type(?: your answer)? here|start typing"
+                          r"|search|enter|(?:dd|mm|yyyy)(?: (?:dd|mm|yyyy))+")
+
+
+def is_question(label: str, options: list[str]) -> bool:
+    """False for a label that only answers: empty, yes, no, other, or one of the field's own options.
+
+    Such a label means the question text was not read. It gets no meaning, from anyone, and is never
+    saved: every company's "Yes" would share it.
+    """
+    key = normalise(label, "")
+    if _PLACEHOLDER.fullmatch(key) or (key.startswith("enter") and label.rstrip().endswith(("...", "…"))):
+        return False
+    return key not in {"", "yes", "no", "other", "yes no"} and key not in {normalise(o, "") for o in options}

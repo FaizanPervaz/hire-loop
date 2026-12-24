@@ -70,3 +70,16 @@ class Answer:
 
     canonical: str
     text: str
+
+
+IN_BROWSER = "in-browser"  # a person's reply: "I fill this one on the page"
+
+
+@dataclass(frozen=True)
+class Question:
+    """A required field put to the person (systemdesign §12)."""
+
+    field: Field
+    why: str
+    may_save: bool = False
+    facts: tuple[str, ...] = ()

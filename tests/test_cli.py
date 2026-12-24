@@ -1,5 +1,6 @@
 """Tests for the command line."""
 
+import io
 import sys
 import types
 
@@ -37,3 +38,20 @@ def test_an_unbuilt_command_fails_and_says_so(monkeypatch, capsys):
     monkeypatch.setitem(cli._MODULES, "run", "not_there")
     assert cli.main(["run", "u"]) == 1
     assert "not built yet" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_a_character_windows_cannot_encode_never_ends_a_run(monkeypatch, stream):
+    """qa2: a question with a heavy asterisk, output piped, and no outcome line."""
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, stream, io.TextIOWrapper(raw, encoding="cp1252", newline=""))
+
+    class Module:
+        @staticmethod
+        def command(args):
+            print("Full name \u2731", file=getattr(sys, stream), flush=True)
+            return 0
+
+    monkeypatch.setattr(cli.importlib, "import_module", lambda name: Module)
+    assert cli.main(["report", "runs"]) == 0
+    assert "Full name \u2731".encode("utf-8") in raw.getvalue()

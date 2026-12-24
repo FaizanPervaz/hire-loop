@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("url")
     run.add_argument("--cache", default="cache", metavar="DIR")
     run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
+    run.add_argument("--assist", action="store_true",
+                     help="show the browser, ask you what it cannot answer, leave the form open")
 
     baseline = commands.add_parser("baseline", help="AI on every step, no cache")
     baseline.add_argument("url")
@@ -55,6 +57,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     """Run one command and return its exit code."""
+    # Page wording goes to the terminal. Piped on Windows that is cp1252, and printing must never end a run.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     name = f"hireloop.{_MODULES[args.command]}"
     try:
@@ -64,4 +70,9 @@ def main(argv: list[str] | None = None) -> int:
             raise
         print(f"hireloop: '{args.command}' is not built yet", file=sys.stderr)
         return EXIT_FAILED
+    from hireloop.person import Person, at_terminal
+
+    if getattr(args, "assist", False) and at_terminal(sys.stdin):  # nobody to ask without a terminal
+
+        args.person = Person(args.profile)
     return module.command(args)
