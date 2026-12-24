@@ -32,6 +32,8 @@ def calls(monkeypatch):
 
     def ask(**kwargs):
         asked.append(kwargs["prompt"])
+        if isinstance(json.loads(kwargs["prompt"]), list):  # the compact call of a known site
+            return {"a": [0] * len(json.loads(kwargs["prompt"]))}
         unknown = {"meaning": "unknown"}
         count = kwargs["prompt"].count('"n":')
         return {"answers": [{"n": n, "meaning": unknown, "options": {}} for n in range(count)]}
@@ -267,7 +269,11 @@ def counting(monkeypatch, meaning, options):
     asked = []
 
     def ask(**kwargs):
-        questions = json.loads(kwargs["prompt"])["questions"]
+        sent = json.loads(kwargs["prompt"])
+        if isinstance(sent, list):  # the compact call of a known site: [question, choices] pairs, numbers back
+            asked.append([question for question, _ in sent])
+            return {"a": [0] * len(sent)}
+        questions = sent["questions"]
         asked.append([q["label"] for q in questions])
         return {"answers": [{"n": q["n"], "meaning": {"meaning": meaning}, "options": options} for q in questions]}
 
@@ -461,3 +467,12 @@ def test_a_second_company_on_its_own_address_is_known_by_its_page(page, calls, t
             for address in ("https://jobs.acme.test/postings/1", "https://careers.globex.test/postings/2")]
     start = read_run(tmp_path / "runs" / f"{ends[1]['run_id']}.jsonl")[0][0]
     assert start["site_known"] and start["job"]["site_type"] == "jobs.acme.test"
+
+
+def test_a_known_site_asks_about_only_the_new_question_in_the_compact_form(page, monkeypatch, tmp_path):
+    asked = counting(monkeypatch, "unknown", {})
+    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
+    serve(page, with_extra('<label for="q13">Which blorp shift suits you?*</label><input id="q13" required>'))
+    apply(page, "globex", tmp_path)
+    apply(page, "globex", tmp_path)  # the same new question again costs nothing
+    assert asked[1:] == [["Which blorp shift suits you?*"]]
