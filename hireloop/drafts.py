@@ -4,8 +4,8 @@ One call for all boxes of a page still open after the details, the CV and saved 
 short ones and choices. Each names the CV lines, the details of the person or the words of the job page it
 rests on, or says nothing. Code drops every sentence without a source, and one that holds a number or a name its sources do not. A
 second small call asks whether the sources say it. Nothing waits for the person to read a draft, so this is
-the only lock before a page is sent: what fails is taken out. A required question left with nothing gets a
-line of the CV quoted as it stands, which is never a claim of ours.
+the only lock before a page is sent: what fails is taken out. A question nothing speaks of stays empty and is
+named at the end; a line that does not answer it is never put in its place.
 Nothing here holds a name or contact data; ``ai.ask`` refuses a prompt that does.
 """
 
@@ -15,7 +15,7 @@ import re
 from hireloop import ai
 
 _PROVES = ("job", "project", "skills")
-_MIN_CHARS = 60  # less than this left after the checks is no answer
+_MIN_CHARS = 30  # less than one short sentence left is no answer
 _JOB_CHARS = 3000
 _NOT_FOR_US = re.compile(r"in your own words|without (?:the )?(?:use of |using )?(?:ai|artificial)|"
                          r"(?:did|have) you used? (?:an? )?(?:ai|llm|chatgpt)|wrote this (?:myself|yourself)|"
@@ -30,6 +30,10 @@ Use ONLY what a CV line or a detail says, or a fact of the job page for what int
 invent a number, a name, a degree, an employer, a licence, a feeling, or a past with the company. If nothing
 speaks of a question, leave it out. A question with options takes one option, copied exactly, as "choice";
 any other takes "sentences" in the first person (one short sentence or value where the box is small).
+The person's own texts (how_i_use_ai, proud_of, looking_for) are the first thing to write from. When nothing
+they or the CV say answers a question and the detail cv_is_complete is given, you may write one short honest
+sentence that says they have not done it, naming that detail as its source, then what is true and near. A line
+that does not answer a question is never its answer: leave the question out.
 Return JSON only: {"drafts": [{"q": <question number>, "choice": <option or null>, "lines": [..], "details":
 [..], "job": [..], "sentences": [{"text": .., "lines": [<CV line numbers>], "details": [<detail names>],
 "job": [<words copied from the job page>]}]}]}"""
@@ -46,6 +50,8 @@ order."""
 CHECK_SCHEMA = {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "array"},
                                                                     "private": {"type": "array"}}}
 _DECLINE = re.compile(r"prefer not|decline to|(?:don't|do not|choose not to) (?:wish|want) to|not to (?:say|answer)", re.I)
+_DENIES = re.compile(r"\bI (?:have|had|am|was|do|did|can)(?: not|n't| never)\b|\bI(?:'ve| have)? never\b|"
+                     r"\bI have no\b", re.I)
 USED_AI = re.compile(r"(?:did|have) you used? (?:an? )?(?:ai|llm|chatgpt)|(?:ai|artificial intelligence)[^?]*"
                      r"(?:assist|help)[^?]*(?:this application|your (?:answers|application))", re.I)
 
@@ -85,6 +91,9 @@ def _checkable(text: str, part: dict, lines: dict, details: dict, job: dict, que
     sources = _sources(part, lines, details, job.get("text", "")) if text else None
     if sources is None:
         return None
+    # "I have not ..." about the person is theirs to say: only their own statement that the CV is complete allows it.
+    if _DENIES.search(text) and "cv_is_complete" not in (part.get("details") or []):
+        return None
     known = _words(" ".join([*sources, question, job.get("title", ""), job.get("company", "")]))
     if not _claims(text) <= known:
         return None
@@ -106,35 +115,19 @@ def _choice(draft: dict, entry: dict, lines: dict, details: dict, job: dict) -> 
     return _checkable(label, draft, lines, details, job, entry["question"] + " " + label)
 
 
-def quoted(cv_lines: list[dict], about: str, limit: int | None) -> dict | None:
-    """The line of work or project closest to ``about`` that fits the box, quoted; None when there is none."""
-    wanted = _words(about)
-    fitting = [line["text"] for line in cv_lines if line.get("kind") in ("job", "project")
-               and line.get("not_done") is False and (not limit or len(line["text"]) + 14 <= limit)]
-    if not fitting:
-        return None
-    best = max(fitting, key=lambda text: len(_words(text) & wanted))
-    return {"text": f"From my CV: {best}", "lines": [best]}
-
-
 def write(cv_lines: list[dict], job: dict, asked: list[dict], log, details: dict | None = None) -> dict:
     """``asked``: [{"q", "question", "limit", "required", "options", "short"}] -> {q: {"text", "lines"}}.
 
-    A true answer where one can be made. A required one otherwise: a written question gets a line of the CV
-    quoted, a choice only an option that declines to say.
+    A true answer where one can be made. A required choice otherwise gets only an option that declines to
+    say; anything else stays empty.
     """
     found = _written(cv_lines, job, asked, log, details or {})
     for entry in asked:
-        if entry["q"] in found or not entry.get("required"):
+        if entry["q"] in found or not entry.get("required") or not entry.get("options"):
             continue
-        if entry.get("options"):
-            declines = [o for o in entry["options"] if _DECLINE.search(o)]
-            if len(declines) == 1:
-                found[entry["q"]] = {"text": declines[0], "lines": ["nothing is known, so I did not say"]}
-        elif not entry.get("short"):
-            line = quoted(cv_lines, f'{entry["question"]} {job.get("text", "")}', entry.get("limit"))
-            if line:
-                found[entry["q"]] = line
+        declines = [o for o in entry["options"] if _DECLINE.search(o)]
+        if len(declines) == 1:
+            found[entry["q"]] = {"text": declines[0], "lines": ["nothing is known, so I did not say"]}
     return found
 
 

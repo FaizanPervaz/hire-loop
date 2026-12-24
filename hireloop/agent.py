@@ -125,7 +125,8 @@ _ONE_OF = ("select", "radio", "combobox")
 _TOLD = ("years_experience", "skills", "languages", "current_title", "current_company", "education", "degree",
          "school", "field_of_study", "graduation_year", "salary_expectation", "notice_period", "start_date",
          "work_modes", "onsite_days_per_week_max", "willing_onsite", "willing_to_relocate", "relocation_places",
-         "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company")
+         "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company",
+         "how_i_use_ai", "proud_of", "looking_for", "cv_is_complete")
 
 
 def job_of(url: str) -> Job:

@@ -192,26 +192,37 @@ def test_with_the_real_lines_of_an_invented_cv(tmp_path, monkeypatch):
     assert emails and not any(email in prompt for prompt in prompts for email in emails)
 
 
-# No press: the check is the only lock, and a required question never gets a claim.
+# A line that does not answer is never put in a box (super's ruling on the five).
 REQUIRED = [ASKED[0] | {"required": True}]
+TOLD = {"cv_is_complete": "yes", "how_i_use_ai": "I use Claude to review my own code."}
+
+
+def sentence(text, lines=(), details=()):
+    return {"text": text, "lines": list(lines), "details": list(details), "job": []}
 
 
 @pytest.mark.parametrize("sentences, verdicts", [
-    ([good("I led the team.", lines=())], None), ([good(), SECOND], [False, False]),
-], ids=["no source", "checker says no"])
-def test_a_required_question_with_nothing_left_gets_a_quoted_line(monkeypatch, sentences, verdicts):
+    ([good("I led the team.", lines=())], None), ([good(), SECOND], [False, False]), ([], None),
+], ids=["no source", "checker says no", "nothing to say"])
+def test_a_required_question_with_nothing_left_stays_empty(monkeypatch, sentences, verdicts):
     standin(monkeypatch, sentences, verdicts=verdicts)
-    found = drafts.write(LINES, JOB, REQUIRED, Log())
-    assert found[0] == {"text": "From my CV: " + LINES[0]["text"], "lines": [LINES[0]["text"]]}
+    assert drafts.write(LINES, JOB, REQUIRED, Log()) == {}
 
 
-def test_an_ai_that_fails_still_never_claims(monkeypatch):
-    def fail(**call):
-        raise ai.AIError("timeout")
+def test_the_persons_own_text_is_a_source(monkeypatch):
+    own = sentence("I use Claude to review my own code, every working day of the week.", details=["how_i_use_ai"])
+    standin(monkeypatch, [own])
+    assert drafts.write(LINES, JOB, REQUIRED, Log(), TOLD)[0]["text"] == own["text"]
 
-    monkeypatch.setattr(drafts.ai, "ask", fail)
-    assert drafts.write(LINES, JOB, REQUIRED, Log())[0]["text"] == "From my CV: " + LINES[0]["text"]
-    assert drafts.write(LINES[1:], JOB, REQUIRED, Log()) == {}  # no line of work or project: it stays empty
+
+@pytest.mark.parametrize("details, said", [(["cv_is_complete"], True), ([], False), (["how_i_use_ai"], False)],
+                         ids=["with the statement", "no detail named", "another detail"])
+def test_i_have_not_is_only_said_on_the_persons_own_statement(monkeypatch, details, said):
+    no = sentence("I have not led ranking work yet.", lines=[1], details=details)
+    yes = sentence("I built a WebSocket feed in Python for 40 traders.", lines=[1])
+    standin(monkeypatch, [no, yes])
+    text = drafts.write(LINES, JOB, REQUIRED, Log(), TOLD)[0]["text"]
+    assert (no["text"] in text) is said and yes["text"] in text
 
 
 # S2: one call for all that is still open (arch 3 to 6).
