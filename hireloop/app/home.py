@@ -114,12 +114,12 @@ def check(path: str, value):
 def apply_valid(profile: dict, changes: dict) -> tuple[dict, dict]:
     """``apply`` for every change that can be stored; the others come back as path -> what is wrong."""
     kept, refused = dict(changes), {}
+    if changes and all(entry_for(path) is None for path in changes):
+        apply(profile, changes)  # nothing here is a field at all: that is an error, not something typed
     while True:
         try:
             return apply(profile, kept), refused
         except Refused as error:
-            if entry_for(error.path) is None:  # no such field: not something the person typed
-                raise
             refused[error.path] = str(error)
             del kept[error.path]
 

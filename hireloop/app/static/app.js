@@ -153,9 +153,16 @@ async function profileScreen(countries) {
     el("details", {}, el("summary", { textContent: "More you can add (optional)" }), ...optional.filter(Boolean))];
   main.append(...parts.filter(Boolean),
     el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
-      const code = countryCode(add.value);
-      if (code) { main.replaceChildren(); await profileScreen([...countries, code]); }
-      else say("That is not a country we know. Write its name in English, or its two letters.");
+      const { code } = await api("GET", "country?name=" + encodeURIComponent(add.value));
+      if (!code) return say("That is not a country we know. Write its name in English, or its two letters.");
+      if (countries.includes(code)) return say("That country is already on the screen.");
+      say("");
+      countries.push(code);
+      // Added in place: building the screen again would lose what is typed and not yet saved.
+      const added = entries.filter(e => e.path.includes("{country}"))
+        .map(e => ({ ...e, path: e.path.replace("{country}", code), label: `${e.label} (${code})` }));
+      add.closest("p").before(block(`Right to work (${code})`, added));
+      add.value = "";
     } })),
     el("button", { class: "primary", textContent: "Save", onclick: async () => {
       const changes = {};
@@ -180,16 +187,6 @@ async function profileScreen(countries) {
     el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
       if (confirm("Delete your details, CV, learned sites and history?")) { await api("DELETE", "everything", { confirm: "delete" }); show("cv"); }
     } })));
-}
-
-function countryCode(typed) {
-  const text = typed.trim().toLowerCase(), names = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  for (const a of letters) for (const b of letters) {
-    const name = names.of(a + b);
-    if (name && (name.toLowerCase() === text || (a + b).toLowerCase() === text)) return a + b;
-  }
-  return null;
 }
 
 // ---- 3. apply

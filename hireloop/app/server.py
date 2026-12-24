@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from hireloop import fields, store
-from hireloop.app import home, jobs, view
+from hireloop.app import home, jobs, view, valid
 from hireloop.runlog import RunLog, read_run, totals
 from hireloop.text import normalise
 
@@ -392,6 +392,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.cv, 202)
             case ("GET", "cv"):
                 return self._json(app.cv)
+            case ("GET", "country"):  # one list of country names: the one that saving uses
+                typed = parse_qs(urlsplit(self.path).query).get("name", [""])[0]
+                return self._json({"code": valid.country(typed[:100])})
             case ("GET", "fields"):
                 return self._json([vars(entry) for entry in fields.ENTRIES])
             case ("GET", "profile"):

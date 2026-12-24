@@ -91,3 +91,33 @@ def test_the_screen_marks_the_bad_field_keeps_the_text_and_saves_the_rest(app):
         running.server_close()
     values = home.values(app.profile())
     assert values["facts.city"] == "Lahore" and values["facts.country_of_residence"] == "PK"
+
+
+def test_a_field_the_server_does_not_know_never_loses_the_rest(app):
+    saved = app.put_profile({"facts.city": "Lahore", "work_status.DD.authorized": True})
+    assert home.values(app.profile())["facts.city"] == "Lahore" and list(saved["refused"]) == ["work_status.DD.authorized"]
+
+
+@pytest.mark.parametrize("typed,code", [("Germany", "DE"), ("UK", "GB"), ("Vietnam", "VN"), ("USA", "US"),
+                                        ("UAE", "AE"), ("Turkey", "TR"), ("Pakistan", "PK")])
+def test_adding_a_country_uses_the_servers_list_and_keeps_what_was_typed(app, typed, code):
+    """arch: the browser's own names made Germany DD and UK stay UK; the button also threw away typed text."""
+    running = server.serve(app)
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+    try:
+        with open_page() as page:
+            page.goto(f"http://127.0.0.1:{running.server_port}/#{app.token}")
+            page.get_by_role("button", name="2. Your details").click()
+            page.get_by_role("heading", name="Your details").wait_for()
+            city = page.locator(".row").filter(has=page.get_by_text("City", exact=True)).locator("input")
+            city.fill("Lahore")
+            page.get_by_placeholder("Another country, e.g. Pakistan or PK").fill(typed)
+            page.get_by_role("button", name="Add right to work for this country").click()
+            page.get_by_text(f"({code})").first.wait_for()
+            assert city.input_value() == "Lahore"
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.wait_for_timeout(800)
+    finally:
+        running.shutdown()
+        running.server_close()
+    assert home.values(app.profile())["facts.city"] == "Lahore"
