@@ -67,7 +67,7 @@ def test_a_required_field_left_empty_on_an_earlier_page_keeps_the_run_from_being
 
 def test_no_final_button_is_not_ready(page, tmp_path):
     end, _ = run_on(page, tmp_path, single(""))
-    assert end["outcome"] != "ready" and not end["success"]["last_page"]
+    assert end["outcome"] != "ready" and not end["success"]["submit_reached"]
 
 
 @pytest.mark.parametrize("name", ["Hand in", "Send", "Submit application"])
