@@ -113,6 +113,20 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+def seen_before(cache_dir: Path, site: str) -> bool:
+    """Whether a run of this folder was on this kind of site before, learned or not; notes that one is now."""
+    path = Path(cache_dir) / "seen-sites.json"
+    try:
+        sites = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sites = []
+    if site in sites:
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps([*sites, site]), encoding="utf-8")
+    return False
+
+
 CV_FAILED = "The form did not take your CV. Nothing was submitted. Try again."
 UPLOAD_S = 30  # how long a page that has taken the box away may need to name the file
 CHECK_FOR_YOU = "This form has a check for you. Fill it in yourself on the site."
@@ -2376,7 +2390,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                         # Another name keeps these runs out of every table of the product's own runs.
                         log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                                   form_host=urlsplit(frame.url).hostname,
-                                  site_known=known, profile_id=profile.id,
+                                  site_known=known, seen_before=seen_before(cache_dir, job.site_type), profile_id=profile.id,
                                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                                   git_sha=_git_sha(), model=ai.MODEL,
                                   answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,

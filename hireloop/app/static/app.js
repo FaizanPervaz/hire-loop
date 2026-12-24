@@ -351,7 +351,7 @@ function draw(job, card) {
   });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
-    job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
+    job.site ? el("span", { class: "badge", textContent: { known: "Known site: reusing", seen: "Seen before, not learned yet" }[job.site] || "First time on this site: learning" }) : null,
     el("p", {}, el("b", { textContent: job.now })),
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
