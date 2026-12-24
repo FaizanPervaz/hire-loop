@@ -296,3 +296,19 @@ def test_only_a_frame_of_a_known_or_allowed_system_lends_its_cookies(frames, all
     from types import SimpleNamespace
 
     assert agent.frame_of_a_system([SimpleNamespace(url=url) for url in frames], allowed) == expected
+
+
+def test_only_the_storage_of_the_listed_origins_leaves_the_window(pages):
+    """arch G13, storage: what a page of another origin keeps in the window is not carried over."""
+    base, served, _ = pages
+    served["/c"] = (CHECK_SCRIPT, FORM)
+    served["/other"] = ("<p>elsewhere</p>", "<p>elsewhere</p>")
+
+    def act(shown):
+        other = shown.context.new_page()
+        other.goto(base.replace("127.0.0.1", "localhost") + "/other")
+        other.evaluate("localStorage.setItem('theirs', '1')")
+        shown.evaluate("localStorage.setItem('mine', '1')")
+        passes(shown)
+
+    assert [origin["origin"] for origin in window(base + "/c", act)["origins"]] == [base]
