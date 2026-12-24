@@ -103,8 +103,12 @@ def preflight(folder: Path, links: list, cv_logs: list) -> list[str]:
     for link in links:
         if not any(sheet.get("url") == link for sheet in sheets):
             raise SystemExit(f"pair_folder: no sheet for {link}")
+    seen: set = set()
     for given in cv_logs:
         files = sorted(given.glob("*.jsonl")) if given.is_dir() else [given] if given.is_file() else []
+        if seen & {p.resolve() for p in files}:
+            raise SystemExit(f"pair_folder: --check needs two different CV logs, {given} is named twice")
+        seen |= {p.resolve() for p in files}
         calls = [x for p in files for x in read_run(p)[0] if x.get("event") == "ai_call"]
         if not any(x.get("purpose") == "cv" and x.get("ok") is True for x in calls):
             raise SystemExit(f"pair_folder: no CV reading in {given}")

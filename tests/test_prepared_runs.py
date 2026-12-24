@@ -211,7 +211,7 @@ def test_a_ready_folder_passes_the_check(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("spoil,why", [
-    ("uncommitted", "uncommitted"), ("in git", "git folder"), ("no sheet", "no sheet"), ("no links", "--links"),
+    ("one log twice", "two different"), ("uncommitted", "uncommitted"), ("in git", "git folder"), ("no sheet", "no sheet"), ("no links", "--links"),
     ("one log", "--cv-log"), ("empty log", "CV reading"), ("no usable line", "usable"),
     ("other profile", "not the same"), ("real person", "invented"),
 ])
@@ -220,7 +220,9 @@ def test_the_check_before_a_load_stops_and_says_why(tmp_path, monkeypatch, capsy
     folder, args = ready(tmp_path, monkeypatch)
     path = folder / "repeat" / "profile.json"
     person = json.loads(path.read_text(encoding="utf-8"))
-    if spoil == "uncommitted":
+    if spoil == "one log twice":
+        args[-1] = args[-3]
+    elif spoil == "uncommitted":
         monkeypatch.setattr(pair_folder, "uncommitted", lambda: " M hireloop/agent.py")
     elif spoil == "in git":
         (tmp_path / ".git").mkdir()
