@@ -130,6 +130,7 @@ So we expect to **miss** the 95% as an average, also for S1. The goal is not low
 - **A dear first job must not make the saving look better.** Every saving is given three times: over the whole sum; without the CV reading, which is paid once for a person and not for a site; and for the reading of the questions alone, which is what the agent learns. **The main number is the second one.** If the three lead to different conclusions, the report says so.
 - **A saving is claimed only for pairs in which both jobs were filled to the end**, with the number of empty boxes beside it, and against the baseline on the same second job. If there is no such pair, the report says "no saving shown".
 - **An AI that does not answer must not look like a saving.** The app fills what it knows also when the AI fails, so such a run can end with few tokens or none. A run in which an AI call got no usable reply, and no later call of the same kind did, counts as "the AI was not available": it is repeated once, both are reported, and neither its tokens nor its boxes enter a saving. The log decides, not the outcome.
+- **Beside every saving stands from which application on we are cheaper than the comparison** (E13), the reading of the CV included.
 - **0 tokens with an empty box is not a success of learning.** Pairs with 0 calls and nothing empty stand in a line of their own.
 - Learning outside an application is a cost of its own line. It is never added to a first run and never called transfer.
 - In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as before and whether the path hash is the same.
@@ -252,11 +253,17 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 - **Report:** success, needs person, failed; tokens; pauses. Known and new site types separately. A clean stop is not counted as success.
 - **Task:** Rehearsal.
 
-### E13. Cost per application
-- **Claim:** list-price cost falls in proportion to tokens, and the first run is paid back within a few applications.
-- **Runs:** none extra: E2 and E15.
-- **Method:** baseline average; first-run average; similar-run average. Cost for n applications on one site type = first + (n - 1) x similar, against n x baseline; the break-even n follows. Shown for n = 1, 5 and 100, with 100 labelled a projection. Human time for pauses is listed, not priced.
-- **Command:** `python -m hireloop report runs/`
+### E13. From which application on are we cheaper?
+- **Why:** the comparison agent answers a whole page in one call. Our agent reads, works out and checks in calls of their own, so its FIRST application on a form is often the dearer one. What it learns pays from the second on. A saving "against our own first run" does not show that.
+- **Claim:** within a few applications on the same kind of site our agent has used fewer tokens in all than the comparison agent.
+- **Runs:** none extra: E15 and its baselines.
+- **For every pair, two sums side by side:** ours after application 1 and after application 2, the comparison's after 1 and 2. Reading the CV is in OUR sum, once, before application 1. The comparison gets the same CV lines ready-made and is not charged for them: that is against us.
+- **What is measured and what is not.** Measured: our two applications, and the comparison on the second. The comparison on the first job is not run (it would cost another visit to the portal); it is taken as equal to its second and marked "assumed". Every pair starts in an empty folder, so a third application is not measured either: from there on it is arithmetic, *CV + first + (n - 1) x second against n x comparison*, and is labelled "calculated".
+- **The number:** "cheaper from application N on", for each pair, for each portal and over all pairs, in the order in which they were run; also in list price, since the four kinds of tokens cost differently. If our second application costs as much as the comparison or more, the entry is "never", and it stays in the count: the summary says "in x of y pairs from N on, in z never", not an average over the good ones.
+- **No headline without it.** Wherever the report or a summary names a saving, the sentence or row beside it says from which application on we are cheaper, and that the first was dearer where it was.
+- **What we expect, written down before the first run:** the first application is dearer in most pairs; cheaper from application 3 to 6 on where the second needs little or no AI; never in the pairs whose second job needs something worked out (about 4 of 20 on public lists). On the one practice form it was watched on, the comparison made no mistake in one call of 3,258 tokens.
+- **Disproved if:** in more than half of the pairs the entry is "never" or later than application 10.
+- Human time for pauses is listed, not priced.
 - **Task:** Submission.
 
 ### E14. Ask once, before the first application (our own idea)
