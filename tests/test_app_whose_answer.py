@@ -186,7 +186,8 @@ def test_an_application_over_several_rounds_tells_one_story(app, monkeypatch):
     monkeypatch.setattr(app, "_applications", lambda: [
         {"run_id": "r2", "saving": None, "first_tokens": 107, "first_state": None}])
     shown = app.show(job)
-    assert shown["site"] == "first" and shown["tokens"] == 107 and shown["rounds"] == 2
+    # A later run of one application may no longer say "first time" (E2E point G).
+    assert shown["site"] == "known" and shown["tokens"] == 107 and shown["rounds"] == 2
     assert shown["first_unfinished"] is False and shown["saving"] is None
 
 

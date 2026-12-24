@@ -3,10 +3,22 @@
  "id": "full",
  "fictional": true,
  "facts": {
-  "salary_abroad": {"min": 60000, "max": 70000, "currency": "USD", "period": "year"},
-  "salary_other": {"min": 55000, "max": 65000, "currency": "EUR", "period": "year"},
-  "cv_is_complete": false, "sponsorship_elsewhere": false,
-  "how_i_use_ai": "I use it to check my own code.", "proud_of": "A payments service I rebuilt.",
+  "salary_abroad": {
+   "min": 60000,
+   "max": 70000,
+   "currency": "USD",
+   "period": "year"
+  },
+  "salary_other": {
+   "min": 55000,
+   "max": 65000,
+   "currency": "EUR",
+   "period": "year"
+  },
+  "cv_is_complete": false,
+  "sponsorship_elsewhere": false,
+  "how_i_use_ai": "I use it to check my own code.",
+  "proud_of": "A payments service I rebuilt.",
   "looking_for": "A backend team that ships weekly.",
   "first_name": "Jordan",
   "last_name": "Sample",
@@ -296,7 +308,8 @@
    "from": "you"
   },
   "facts.noncompete": {
-   "from": "you"
+   "from": "you",
+   "said": 2
   },
   "facts.government_official": {
    "from": "you"
@@ -308,7 +321,8 @@
    "from": "you"
   },
   "facts.sanctioned_country": {
-   "from": "you"
+   "from": "you",
+   "said": 2
   },
   "facts.security_clearance": {
    "from": "you"
@@ -323,19 +337,23 @@
    "from": "you"
   },
   "facts.prior_employers_complete": {
-   "from": "you"
+   "from": "you",
+   "said": 2
   },
   "facts.interviewed_companies_complete": {
-   "from": "you"
+   "from": "you",
+   "said": 2
   },
   "facts.relative_companies_complete": {
-   "from": "you"
+   "from": "you",
+   "said": 2
   },
   "consents.privacy_ack": {
    "from": "you"
   },
   "consents.truth_certification": {
-   "from": "you"
+   "from": "you",
+   "said": 2
   },
   "consents.marketing_opt_in": {
    "from": "you"
@@ -369,6 +387,10 @@
   },
   "facts.employment_history": {
    "from": "you"
+  },
+  "facts.cv_is_complete": {
+   "from": "you",
+   "said": 2
   }
  }
 }

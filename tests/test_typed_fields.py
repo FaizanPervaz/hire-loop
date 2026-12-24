@@ -81,7 +81,8 @@ def test_every_refusal_says_what_is_wanted_with_an_example_that_is_taken(entry):
     with pytest.raises(home.Refused) as refused:
         home.apply(home.new_profile(True), {path: bad(entry)})
     said = str(refused.value)
-    assert entry.label in said and "For example: " in said and "not a valid" not in said and "nonsense" not in said
+    sentence = entry.label.replace("{country}", "that country").replace("{list}", "listed")
+    assert sentence in said and "For example: " in said and "not a valid" not in said and "nonsense" not in said
     home.apply(home.new_profile(True), {path: as_sent(entry, said.split("For example: ")[1])})
 
 
