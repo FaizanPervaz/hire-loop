@@ -45,7 +45,7 @@ def test_every_fact_of_cv_a_is_on_the_profile_and_none_is_asked_again():
 
 
 def test_nothing_is_asked_again():
-    assert home.missing(_saved_and_loaded()) == ["facts.salary_single"]  # full.json does not give it yet
+    assert home.missing(_saved_and_loaded()) == []
 
 
 def test_every_field_is_answered_or_named_as_left_out():
@@ -56,8 +56,6 @@ def test_every_field_is_answered_or_named_as_left_out():
         else:
             paths = {entry.path}
         for path in paths:
-            if path == "facts.salary_single":  # full.json does not give it yet
-                continue
             if path in RESUME_SET_BY_UPLOAD or path in VOLUNTARY_LEFT_TO_DECLINE or path in EMPTY_LISTS_CONFIRMED:
                 continue
             assert path in values, path

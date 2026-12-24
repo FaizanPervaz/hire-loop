@@ -241,7 +241,8 @@ async function applyScreen() {
     el("button", { class: "primary", textContent: "Fill these applications", onclick: async () => {
       const all = links.value.split("\n").map(l => l.trim()).filter(Boolean);
       if (!all.length) return say("Paste at least one job link.");
-      await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = ""; say("");
+      const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = "";
+      say(reply.jobs.filter(j => j.id === null).map(j => `${j.problem} (${j.link}) Use “Run again” on its card.`).join(" "));
     } })), list);
   async function poll() {
     if (screen !== "apply") return;

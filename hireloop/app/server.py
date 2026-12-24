@@ -116,10 +116,21 @@ class App:
         if not home.load_profile(self.folder):
             raise Problem(400, "Save your details first.")
         added = []
-        for link in (x.strip() for x in links if x.strip()):
+        for link in dict.fromkeys(x.strip() for x in links if x.strip()):
+            if any(j["link"] == link and not j["problem"] for j in self.jobs.items):
+                added.append({"id": None, "link": link, "problem": "This link is already in your list below."})
+                continue
             job = self.jobs.add(link, jobs.link_problem(link, self.test_person))
             added.append({"id": job["id"], "link": link, "problem": job["problem"]})
         return {"jobs": added}
+
+    def again(self, ident: str) -> dict:
+        """The same application once more, on the same card."""
+        job = self.job(ident)
+        if job["state"] in ("waiting", "working") or (job["problem"] and not job["run_id"]):
+            raise Problem(409, "This one cannot be run again now.")
+        self.jobs.carry_on(job, {})
+        return {}
 
     def job(self, ident: str) -> dict:
         job = self.jobs.get(ident)
@@ -366,7 +377,7 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", "jobs", ident, "allow"):
                 return self._json(app.allow(ident))
             case ("POST", "jobs", ident, "again"):
-                return self._json(app.add_jobs([app.job(ident)["link"]]))
+                return self._json(app.again(ident))
             case ("GET", "results"):
                 return self._json(app.results())
             case ("GET", "portals"):

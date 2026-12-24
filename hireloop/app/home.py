@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 from hireloop import fields
+from hireloop.app import valid
 
 
 MARK = ".hireloop"
@@ -63,7 +64,7 @@ class Refused(ValueError):
 
 def entry_for(path: str):
     parts = path.split(".")
-    if parts[0] == "work_status" and len(parts) == 3 and len(parts[1]) == 2 and parts[1].isupper():
+    if parts[0] == "work_status" and len(parts) == 3 and parts[1] in valid.CODES:
         path = f"work_status.{{country}}.{parts[2]}"
     return fields.by_path().get(path)
 
@@ -113,7 +114,16 @@ def check(path: str, value):
 def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
     """A changed copy of the profile; all changes or none. None means not answered."""
     updated = json.loads(json.dumps(profile))
-    checked = {path: None if value is None else check(path, value) for path, value in changes.items()}
+    checked = {}
+    for path, value in changes.items():
+        if value is not None:
+            kept = check(path, value)
+            value = valid.fixed(path, kept)
+            if value is None:
+                raise Refused(path, f"That is not a valid value for “{entry_for(path).label}”.")
+        elif entry_for(path) is None:
+            raise Refused(path, "There is no such field.")
+        checked[path] = value
     for path, value in checked.items():
         if entry_for(path) is None:
             raise Refused(path, "There is no such field.")
