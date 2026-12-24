@@ -293,7 +293,7 @@ def _add_question(kept: dict, question: tuple, company: str, names: set[str], pr
             return
         options = {}
     key = normalise(label, company)
-    said = [key.replace("{company}", " "), context, meaning.employer, *options, *options.values()]
+    said = [key.replace("{company}", " "), context, meaning.employer, meaning.detail, *options, *options.values()]
     if private.in_text(label, *said[1:]) or private.in_text(said[0]) \
             or any(_names_job(text, names) for text in said):
         return

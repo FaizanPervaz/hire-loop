@@ -194,3 +194,10 @@ def test_an_answer_that_was_only_lent_to_the_run_blocks_too(tmp_path):
     words = shared.person_words(tmp_path / "profile.json", tmp_path / "runs",
                                 lent=({"q|*run": "Grey herons"}, {"i agree|*run": "2026-12-24"}))
     assert words.in_text("Do you like grey herons?") and not words.in_text("Do you like herons?")
+
+
+def test_a_reading_whose_detail_names_the_company_or_the_person_is_not_shared(tmp_path):
+    """arch P1: ``detail`` holds words the AI copied from the question; they pass the same door as the rest."""
+    for detail in ("Acme", "Zyxenko", "Orlacorp"):
+        assert publish(tmp_path, "First name", meaning=Meaning("first_name", detail=detail)) == {}, detail
+    assert publish(tmp_path, "First name", meaning=Meaning("first_name", detail="given"))
