@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from hireloop import meanings
 from hireloop import skills as skill_list
+from hireloop.countries import country_name
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
 
@@ -221,10 +222,12 @@ class Profile:
         street, city = self.facts.get("street"), self.facts.get("city")
         if not street or not city:
             return MissingFact("address")
-        region = " ".join(str(self.facts[n]) for n in ("state", "postal_code") if self.facts.get(n))
-        country = self.facts.get("country_of_residence")
-        country = {"US": "United States"}.get(country, country)
-        return _text(", ".join(str(part) for part in (street, city, region, country) if part))
+        code = self.facts.get("country_of_residence")
+        state = str(self.facts.get("state") or "")
+        if code != "US" and len(state) <= 3:
+            state = ""  # a state's short form is how an address is written in the US only
+        region = " ".join(str(part) for part in (state, self.facts.get("postal_code")) if part)
+        return _text(", ".join(str(part) for part in (street, city, region, country_name(code)) if part))
 
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
