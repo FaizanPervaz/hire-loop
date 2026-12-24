@@ -327,7 +327,7 @@ def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> s
 # Named anywhere else it proves nothing: "worked for Beta, an Acme company?". In doubt the person is asked.
 # The words after it are listed because "Acme Health" is not Acme.
 _ITSELF = (r"(?:\{company\}|us\b|(?:this|our|the) (?:company|organi[sz]ation|firm)\b)"
-           r"(?=$|[^\w ]| (?:before|previously|in|or|and|as|either|company)\b)")
+           r"(?=$|[^\w ]| (?:before|previously|in|or|and|as|either|company|for|at|on|during|since|within|including)\b)")
 _THIS_COMPANY = re.compile(
     r"\b(?:work|works|worked|working|employed|employment|interned|applied|interviewed|use|used|using)"
     r"(?: before| previously)?(?: here\b| (?:(?:for|at|by|with|to) )?" + _ITSELF + ")"
