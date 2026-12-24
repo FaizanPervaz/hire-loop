@@ -54,7 +54,7 @@ class Memory:
             if entry is None:
                 continue
             if "near" in entry:  # rests on the CV and the details alone, whichever job asks
-                if entry["all"] == _all(self.cv_lines, self.details):
+                if entry.get("all") == _all(self.cv_lines, self.details):  # none in an older entry: asked again
                     return {"near": entry["near"]}
             elif "nothing" in entry:
                 if entry["nothing"] == _all(self.cv_lines, self.details, self.page if entry.get("page", True) else ""):
