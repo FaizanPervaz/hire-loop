@@ -91,8 +91,13 @@ def _is_this_job(posting: dict, url: str, titles: set[str]) -> bool:
             same = opened == path or opened in (f"{path}/apply", f"{path}/application")
             # Every parameter and the part after "#" that the posting states; extra marks of ours do no harm.
             stated_parts = set(parse_qsl(there.query, keep_blank_values=True))
-            return same and stated_parts <= set(parse_qsl(here.query, keep_blank_values=True)) \
-                and (not there.fragment or there.fragment == here.fragment)
+            opened_parts = set(parse_qsl(here.query, keep_blank_values=True))
+            if not (same and stated_parts <= opened_parts and (not there.fragment or there.fragment == here.fragment)):
+                return False
+            more = any(not name.lower().startswith("utm_") for name, _ in opened_parts - stated_parts) \
+                or (here.fragment and not there.fragment)
+            if not more:
+                return True  # the address alone says which job this is
     name = _plain(_text(posting.get("title")))
     return bool(name) and name in titles
 

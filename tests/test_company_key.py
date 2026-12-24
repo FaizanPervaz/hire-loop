@@ -243,3 +243,11 @@ def test_a_left_over_lent_answer_is_ignored_unless_the_run_was_told(page, tmp_pa
     _, held, _ = apply(page, tmp_path, "https://b.test/apply/1", form("Beta Corp"), book("run", "For Alpha only"),
                        {"i accept the zorp terms|run": "2026-12-24"})
     assert held == ""
+
+
+@pytest.mark.parametrize("opened", ["https://a.test/careers?job=12", "https://a.test/careers#/job/12"])
+def test_an_address_that_holds_more_than_the_posting_states_needs_the_title_too(opened):
+    listing = posted("https://a.test/careers", title="Barista")
+    assert posting.pick(listing, opened, "Careers") is None
+    assert posting.pick(listing, opened, "Barista")["company"] == "Other Corp"
+    assert posting.pick(listing, "https://a.test/careers?utm_source=x", "Careers")["company"] == "Other Corp"
