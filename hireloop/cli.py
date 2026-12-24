@@ -11,7 +11,7 @@ import sys
 
 EXIT_READY, EXIT_FAILED, EXIT_NEEDS_PERSON, EXIT_USAGE = 0, 1, 2, 3
 
-_MODULES = {"run": "agent", "baseline": "baseline", "report": "report", "cache": "cache"}
+_MODULES = {"app": "app.server", "run": "agent", "baseline": "baseline", "report": "report", "cache": "cache"}
 
 
 class _Parser(argparse.ArgumentParser):
@@ -26,6 +26,12 @@ def build_parser() -> argparse.ArgumentParser:
     """Return the parser for every subcommand and option of spec section 6."""
     parser = _Parser(prog="hireloop")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    app = commands.add_parser("app", help="the local web app: your CV, your details, job links")
+    app.add_argument("--home", metavar="DIR", help="the private folder; default is in your user data")
+    app.add_argument("--port", type=int, default=0)
+    app.add_argument("--test-person", action="store_true", help="a made-up applicant, for testing")
+    app.add_argument("--no-browser", action="store_true")
 
     run = commands.add_parser("run", help="fill one application, learning as it goes")
     run.add_argument("url")

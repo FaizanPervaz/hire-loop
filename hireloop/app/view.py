@@ -1,0 +1,82 @@
+"""A raw run log in plain words for the screen. Nothing is counted a second time."""
+
+from hireloop import fields
+from hireloop.person import _wording_may_be_saved, plain_why
+from hireloop.runlog import totals
+from hireloop.types import Field
+
+_STATE = {"ready": "ready", "needs_person": "open", "failed": "could_not"}
+
+
+def _field_path(meaning: str) -> str | None:
+    """The one profile field a meaning is answered from."""
+    found = [e.path for e in fields.ENTRIES if meaning in e.meanings and "{country}" not in e.path]
+    return found[0] if found else None
+
+
+def keeps(label: str, key: str, understood: tuple[str, str] | None) -> tuple[str, str | None]:
+    """Where an answer typed at the end goes: ``("profile", path)``, ``("company", None)`` or ``("nothing", None)``."""
+    meaning, method = understood or ("unknown", "")
+    path = _field_path(meaning)
+    if path and method in ("rule", "standard"):
+        return "profile", path
+    if _wording_may_be_saved(Field(key=key, label=label, control="text")):
+        return "company", None
+    return "nothing", None
+
+
+def summary(lines: list[dict]) -> dict:
+    """What the screen shows of one run: what it does now, the events, what was filled and what is open."""
+    out = {"company": None, "site": None, "host": None, "now": "Starting", "state": "working",
+           "filled": [], "open": [], "events": [], "saving": None}
+    understood, questions = {}, {}
+
+    def event(line, kind, text):
+        out["events"].append({"n": line.get("seq", 0), "at": line.get("ts"), "kind": kind, "text": text})
+        out["now"] = text
+
+    for line in lines:
+        name, kind, detail = line.get("event"), line.get("kind"), line.get("detail") or {}
+        label = (detail.get("label") or line.get("target") or "")[:120]
+        if name == "run_start":
+            out["company"] = line["job"].get("company_name")
+            out["site"] = "known" if line.get("site_known") else "first"
+            event(line, "opening", "Known site: reusing what was learned" if line.get("site_known")
+                  else "First time on this site: learning")
+        elif name == "ai_call":
+            event(line, "asking_ai", "Asking the AI how to read this form")
+        elif name == "step" and kind == "open":
+            event(line, "opening", "Opening the application form")
+        elif name == "step" and kind == "read":
+            event(line, "reading", f"Read {detail.get('fields', 0)} questions")
+        elif name == "step" and kind == "understand":
+            understood[line["target"]] = (detail.get("meaning", "unknown"), line.get("method"))
+        elif name == "step" and kind == "fill" and line.get("ok"):
+            questions.pop((line["target"], detail.get("occurrence", 0)), None)
+            out["filled"].append({"label": label, "value": str(detail.get("actual", "")),
+                                  "check": understood.get(line["target"], ("", ""))[1] == "ai"})
+            event(line, "filling", f"Filled {label}")
+        elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
+            questions[(line["target"], detail.get("occurrence", 0))] = (label, detail)
+            event(line, "open_question", f"Left for you: {label}")
+        elif name == "human_help":
+            event(line, "problem", "This page needs a person: " + str(line.get("reason", "")))
+        elif name == "run_end":
+            out["state"] = _STATE.get(line.get("outcome"), "could_not")
+            reason = line.get("reason") or ""
+            event(line, "done", {"ready": "Filled and ready for you to check",
+                                 "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
+            if out["state"] == "could_not":
+                out["now"] = "Could not finish: " + reason[:200]
+    for number, ((key, _), (label, detail)) in enumerate(questions.items()):
+        where, path = keeps(label, key, understood.get(key))
+        why = detail.get("why") or "no answer"
+        out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
+                            "options": detail.get("options", []), "why": plain_why(why), "keeps": where,
+                            "path": path})
+    if out["state"] == "open" and not out["open"]:
+        out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
+    used = totals(lines)
+    seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
+    return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],
+                  "cost_usd": used["list_cost_usd"], "ai_calls": used["ai_calls"], "seconds": seconds}
