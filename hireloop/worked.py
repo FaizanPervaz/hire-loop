@@ -53,9 +53,12 @@ class Memory:
             entry = self.kept.get(_key(question, options, scope))
             if entry is None:
                 continue
-            if "nothing" in entry:
-                if entry["nothing"] == _all(self.cv_lines, self.details, self.page):
-                    return {"near": entry["near"]} if "near" in entry else {}
+            if "near" in entry:  # rests on the CV and the details alone, whichever job asks
+                if entry["all"] == _all(self.cv_lines, self.details):
+                    return {"near": entry["near"]}
+            elif "nothing" in entry:
+                if entry["nothing"] == _all(self.cv_lines, self.details, self.page if entry.get("page", True) else ""):
+                    return {}
             elif "all" in entry and entry["all"] != _all(self.cv_lines, self.details):
                 continue  # a "No" by absence: any new line or detail may be the thing that was missing
             elif set(entry["rests_on"]["lines"]) <= set(_usable(self.cv_lines)) \
@@ -67,10 +70,13 @@ class Memory:
     def keep(self, question: str, options: list, about_company: bool, answer: dict | None,
              near: str | None = None) -> None:
         """``answer`` as ``drafts.write`` gave it, or None: nothing known."""
-        if answer is None:  # asked again when the page, the CV or a detail says more
-            entry, scope = {"nothing": _all(self.cv_lines, self.details, self.page)}, self.job
-            if near:  # the reason on the card stays true on the next visit
-                entry["near"] = near
+        if answer is None and near:  # a "No" held back: the same line holds it back at the next job
+            entry, scope = {"near": near, "all": _all(self.cv_lines, self.details)}, \
+                self.company if about_company else "*"
+        elif answer is None:  # asked again when the CV or a detail says more, and about a company when its page does
+            entry = {"nothing": _all(self.cv_lines, self.details, self.page if about_company else ""),
+                     "page": about_company}
+            scope = self.job if about_company else "*"
         elif "used_lines" not in answer:  # a choice that only declines to say
             return
         else:

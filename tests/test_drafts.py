@@ -291,7 +291,7 @@ def test_a_number_without_a_source_leaves_the_box_empty(monkeypatch):
     ("unknown", "textarea", "Do you have a criminal record?", False), ("unknown", "checkbox", "Tick", False),
 ])
 def test_what_may_go_into_the_call(meaning, control, label, may):
-    field = SimpleNamespace(control=control, label=label, help="", options=("a",), options_complete=True)
+    field = SimpleNamespace(control=control, label=label, help="", options=(SimpleNamespace(label="a"),), options_complete=True)
     assert agent.Run.may_work_out(None, field, meaning) is may
 
 
@@ -449,7 +449,7 @@ def test_only_whole_sentences_within_the_box(monkeypatch):
 
 @pytest.mark.parametrize("meaning", ["at_least_18", "marketing_opt_in", "work_authorized"])
 def test_the_kind_of_a_question_alone_shuts_it_out(meaning):
-    field = SimpleNamespace(control="radio", label="Please choose one", help="", options=("a",), options_complete=True)
+    field = SimpleNamespace(control="radio", label="Please choose one", help="", options=(SimpleNamespace(label="a"),), options_complete=True)
     assert agent.Run.may_work_out(None, field, meaning) is False
 
 
