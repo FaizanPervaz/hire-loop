@@ -131,6 +131,8 @@ def move(root: Path, name, share) -> str:
     else:
         person = _entry(_new_id(), _name(name))
         _write(record, person)
+    # First: a folder with this mark and no profile is, to a version for one person, a new one of its own.
+    (root / home.MARK).unlink(missing_ok=True)
     ident = person["id"]
     if any(p["id"] == ident for p in load(root)):  # stopped between the list and the last tidying
         _finish_move(root)
@@ -142,7 +144,8 @@ def move(root: Path, name, share) -> str:
         if not source.exists():
             continue
         if (target / item).exists():
-            raise PeopleError(f"“{item}” is in two places. Nothing more was moved.")
+            raise PeopleError(f"“{item}” is both in {root} and in {target}. Nothing is lost and nothing more was "
+                              f"moved. Put the one you do not want somewhere else and start hireloop again.")
         try:
             os.replace(source, target / item)
         except OSError:

@@ -253,3 +253,39 @@ def test_a_run_known_from_somebody_else_is_never_the_first_or_a_saving():
     rows = [{"portal_id": 1, "portal": "P", "link": str(n), "company": "c", "state": "ready", "tokens": 10,
              "known_on_pc": n == 0} for n in range(2)]
     assert server._pairs(rows) == []
+
+
+@pytest.mark.parametrize("moves", range(6))
+def test_a_one_person_version_never_takes_a_half_moved_folder_for_a_new_one(root, monkeypatch, moves):
+    old_folder(root)
+    real, done = people.os.replace, []
+
+    def stopping(source, target):
+        if people.Path(source).parent == root and people.Path(target).parent.name.startswith("p-"):
+            if len(done) == moves:
+                raise KeyboardInterrupt
+            done.append(source)
+        real(source, target)
+
+    monkeypatch.setattr(people.os, "replace", stopping)
+    try:
+        people.move(root, "Sam", lambda target: None)
+    except KeyboardInterrupt:
+        pass
+    if not (root / "profile.json").exists():  # with its profile still there, nothing has left it yet
+        with pytest.raises(SystemExit):
+            home.resolve(str(root))
+
+
+def test_a_file_in_two_places_names_both_and_says_nothing_is_lost(root):
+    old_folder(root)
+
+    def stop(target):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        people.move(root, "Sam", stop)
+    (root / "cv.pdf").write_bytes(b"%PDF")
+    with pytest.raises(people.PeopleError, match="Nothing is lost") as raised:
+        people.move(root, "Sam", lambda target: None)
+    assert str(root / people.PEOPLE) in str(raised.value)

@@ -12,7 +12,7 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from hireloop import cache, countries, fields, meanings, pages
+from hireloop import cache, fields, meanings, pages, profile as profiles
 from hireloop.runlog import read_run
 from hireloop.text import normalise
 
@@ -21,6 +21,10 @@ SCHEMA = 1
 # Only systems many companies use, known by name; a site known by its own address stays with the person.
 SYSTEMS = {name: domain for domain, name in pages._SYSTEMS.items()}
 # Fields whose values many people have, so that they tell nobody apart.
+_KINDS_OF_MARK = ("assets", "names", "form")
+_HOSTS_OF_A_SYSTEM = ("boards", "job-boards", "cdn", "static", "assets", "js")  # never a company's own first part
+_SERVICE_NAMES = frozenset(word for pair in profiles._SERVICES.items() for part in pair for word in part.split())
+_EMPLOYERS = ("current_company", "prior_employers", "interviewed_companies", "relative_companies")
 FREE = frozenset({"skills", "facts.languages", "facts.current_title", "facts.degree", "facts.field_of_study",
                   "facts.state", "facts.country_of_residence", "facts.phone_country"})
 _NAMES = ("first_name", "last_name", "full_name", "preferred_name")
@@ -47,6 +51,7 @@ def load(directory: Path | str | None) -> dict:
         cache._check(data, {"schema": int, "version": int, "systems": {str: _SYSTEM},
                             "questions": {str: [_ENTRY]}}, "shared")
         cache._expect(data["systems"].keys() <= SYSTEMS.keys(), "systems")
+        cache._expect(all(s.get("marks", {}).keys() <= set(_KINDS_OF_MARK) for s in data["systems"].values()), "marks")
         return data
     except Exception:  # any failure to read or check: not used
         return empty()
@@ -58,6 +63,7 @@ class Private:
     def __init__(self, profile: dict, answers: dict, companies):
         self.phrases, self.short_names = set(), set()
         facts = profile.get("facts", {})
+        self.state = normalise(str(facts.get("state", "")), "")
         for name, value in facts.items():
             if name in _NAMES:
                 for word in str(value).split():
@@ -66,15 +72,18 @@ class Private:
                 if " " in str(value).strip():
                     self._block(value)
                 continue
+            if name in _EMPLOYERS:
+                for company in value if isinstance(value, list) else str(value or "").split(", "):
+                    self._company(company)
             self._field(f"facts.{name}", value)
         for book in (profile.get("answer_book", {}), answers):
             for key, value in book.items():
                 self._value(value)
-                self._block(key.rsplit("|", 1)[1] if "|" in key else "")
+                self._company(key.rsplit("|", 1)[1] if "|" in key else "")
         for key in profile.get("agreed", {}):
-            self._block(key.rsplit("|", 1)[1] if "|" in key else "")
+            self._company(key.rsplit("|", 1)[1] if "|" in key else "")
         for company in companies:
-            self._block(company)
+            self._company(company)
 
     def _field(self, path: str, value) -> None:
         entry = fields.by_path().get(path)
@@ -95,12 +104,23 @@ class Private:
             text = str(value).strip()
             if text.lower() in ("yes", "no") or (text.isdigit() and len(text) <= 4):
                 return
-            if countries.country_name(text) or _is_country(text):
+            if _is_country(text) or text.lower() in _SERVICE_NAMES:
                 return
             # An address of mail or of a page is one thing: its pieces are ordinary words.
             parts = () if "@" in text or "://" in text else _PARTS.split(text)
-            for part in (text, *parts):  # "Engineer at Acme, Lahore": the company and the town too
-                self._block(part)
+            self._block(text)
+            for part in parts:  # "Engineer at Acme, Lahore": the company and the town too
+                part = part.strip()
+                if not (_is_country(part) or part.lower() in _SERVICE_NAMES or normalise(part, "") == self.state):
+                    self._block(part)
+
+    def _company(self, name) -> None:
+        """A company of the person's; one of two letters (EY, HP) is compared as it is written."""
+        name = str(name or "").strip()
+        short = re.sub(r"(?i)\b(?:inc|llc|ltd|limited|gmbh|corp|co|plc|ag)\b\.?", "", name).strip(" .,")
+        if 0 < len(short) <= 2:
+            self.short_names.add(short)
+        self._block(name)
 
     def _block(self, text) -> None:
         for words in (normalise(str(text), ""), " ".join(_LEGAL.sub(" ", normalise(str(text), "")).split())):
@@ -117,6 +137,8 @@ class Private:
             for name in self.short_names:
                 for found in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", str(text)):
                     before = str(text)[:found.start()]
+                    if name.isupper() and len(name) <= 2:  # EY, HP: wherever it stands
+                        return True
                     if name[:1].isupper() and before.strip() and not _SENTENCE_END.search(before):
                         return True
         return False
@@ -217,9 +239,12 @@ def _add_system(kept: dict, name: str, found: dict, private: Private, names: set
     def fine(value) -> bool:
         return not (private.in_text(value) or _names_job(value, names))
 
+    hosts = {domain, *(f"{first}.{domain}" for first in _HOSTS_OF_A_SYSTEM)}
     for kind, values in (found.get("marks") or {}).items():
-        if kind == "assets":  # only the system's own domain; Workday's hosts are named after the company
-            values = [] if name == "workday" else [v for v in values if v == domain or v.endswith("." + domain)]
+        if kind not in _KINDS_OF_MARK:
+            continue
+        if kind == "assets":  # Workday's hosts are named after the company
+            values = [] if name == "workday" else [v for v in values if v in hosts]
         elif kind == "form":  # the words of the address hold the company and the job
             values = [v for v in values if not v.startswith("path ")]
         values = [v for v in values if fine(v)]

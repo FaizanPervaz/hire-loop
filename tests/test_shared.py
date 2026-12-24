@@ -133,3 +133,25 @@ def test_the_move_of_one_persons_data_shares_systems_and_no_wording(tmp_path):
     shared.from_cache(tmp_path / "shared", tmp_path / "profile.json", tmp_path / "runs", tmp_path / "cache")
     found = shared.load(tmp_path / "shared")
     assert list(found["systems"]) == ["greenhouse"] and found["questions"] == {}
+
+
+def test_an_unknown_kind_of_mark_and_an_unlisted_host_are_dropped(tmp_path):
+    marks = {"brandnew": {"jobs/brimco/4711"}, "assets": {"brimco.greenhouse.io", "boards.greenhouse.io"}}
+    shared.publish(tmp_path, words(), systems={"greenhouse": {"marks": marks}}, questions=[], company="Acme")
+    assert shared.load(tmp_path)["systems"]["greenhouse"]["marks"] == {"assets": ["boards.greenhouse.io"]}
+
+
+def test_a_company_of_two_letters_blocks_as_it_is_written(tmp_path):
+    person = {"facts": {"current_company": "HP Inc", "prior_employers": ["EY"]}}
+    private = shared.Private(person, {}, [])
+    assert private.in_text("Have you worked at EY before?") and private.in_text("HP experience")
+    assert not private.in_text("They say hello")
+
+
+def test_countries_services_and_the_state_inside_a_line_do_not_block():
+    person = {"facts": {"current_location": "Quillby, Texas, United States", "state": "Texas",
+                        "how_heard": ["LinkedIn"], "email": "a@marker.test"}}
+    private = shared.Private(person, {}, [])
+    for text in ("Are you in the United States?", "Your LinkedIn profile", "Do you live in Texas?"):
+        assert not private.in_text(text), text
+    assert private.in_text("Do you live in Quillby?") and private.in_text("Write to a@marker.test")
