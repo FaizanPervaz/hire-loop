@@ -38,7 +38,8 @@ def test_the_places_of_a_posting_give_the_country(found, country):
 
 def test_broken_data_another_job_and_two_postings():
     assert posting.pick({"ld": ["{not json"]}, URL, "x") is None
-    assert posting.pick({"ld": ["{", json.dumps({"@graph": [job_posting()]})]}, URL, "x")["title"] == "Engineer"
+    assert posting.pick({"ld": ["{", json.dumps({"@graph": [job_posting()]})]}, URL, "Engineer")["title"] == "Engineer"
+    assert posting.pick({"ld": [json.dumps(job_posting())]}, URL, "x") is None  # the only one proves nothing
     other = job_posting("Designer", "https://jobs.example.test/acme/7", ("London",), "GB")
     mine = job_posting("Engineer", URL)
     assert picked(other, mine)["title"] == "Engineer"

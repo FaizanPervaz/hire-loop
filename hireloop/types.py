@@ -62,7 +62,10 @@ class Job:
     company: str
     job_id: str
     country: str | None = None
-    company_name: str = ""  # as the page shows it, or `company`; used wherever a key is made
+    company_name: str = ""  # as the page states it, or "" when it states none; never a piece of the address
+    wording_name: str = ""  # the sure name, else a hint from the title or a known system's address: only
+    #                         # to read "Have you worked at Acme?" as the same wording everywhere
+    answer_key: str | None = None  # "<host>|<company name>": whose answer it is; None = not sure
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,8 @@ taken, each cut to a length. A posting for another job is ignored.
 """
 
 import json
-from urllib.parse import urlsplit
+import re
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 LIMIT = 100  # characters of one value
 MAX_PLACES = 30
@@ -25,7 +26,7 @@ _EXTRACT = """() => {
   };
   const micro = [...document.querySelectorAll('[itemtype$="schema.org/JobPosting"]')]
     .map(e => ({'@type': 'JobPosting', ...props(e)}));
-  return {ld, micro};
+  return {ld, micro, headings: [...document.querySelectorAll('h1')].map(h => h.innerText)};
 }"""
 
 
@@ -71,14 +72,33 @@ def _places(posting: dict) -> list[dict]:
     return places[:MAX_PLACES]
 
 
-def _is_this_job(posting: dict, url: str, title: str) -> bool:
+def _plain(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+_JOB_IDS = ("gh_jid", "token", "jobid", "job_id", "jid", "id")
+
+
+def _ids(address) -> dict:
+    return {name.casefold(): value for name, value in parse_qsl(address.query) if name.casefold() in _JOB_IDS}
+
+
+def _is_this_job(posting: dict, url: str, titles: set[str]) -> bool:
+    """Whether the posting is surely the job that was opened: its address, or its title word for word.
+
+    An address on this site that is not this job's rules the posting out, whatever its title says.
+    """
     stated = _text(posting.get("url"))
     if stated:
-        path = urlsplit(stated).path.rstrip("/")
-        if path and urlsplit(url).path.startswith(path):
-            return True
-    name = _text(posting.get("title")).casefold()
-    return name in title.casefold() if name else not stated
+        here = urlsplit(url)
+        there = urlsplit(urljoin(url, stated))
+        if there.hostname == here.hostname:
+            path = there.path.rstrip("/")
+            opened = here.path.rstrip("/")
+            same = opened == path or opened in (f"{path}/apply", f"{path}/application")
+            return same and _ids(there) == _ids(here)
+    name = _plain(_text(posting.get("title")))
+    return bool(name) and name in titles
 
 
 def pick(data: dict, url: str, title: str) -> dict | None:
@@ -89,8 +109,10 @@ def pick(data: dict, url: str, title: str) -> dict | None:
             postings += _walk(json.loads(text))
         except (ValueError, RecursionError):
             continue
+    # What the page shows as the job: its headings, its title, and the title without " at X" or "| X".
+    titles = {_plain(t) for t in [*data.get("headings", []), title, re.split(r" at | @ | \| ", title)[0]]} - {""}
     found = [{"company": _text(p.get("hiringOrganization")), "title": _text(p.get("title")), "places": _places(p)}
-             for p in postings if len(postings) == 1 or _is_this_job(p, url, title)]
+             for p in postings if _is_this_job(p, url, titles)]  # being the only one proves nothing
     return found[0] if found and all(f == found[0] for f in found) else None
 
 

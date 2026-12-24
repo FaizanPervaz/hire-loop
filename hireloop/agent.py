@@ -104,7 +104,9 @@ def job_of(url: str) -> Job:
     if not company and path:
         company = path[0]
         job_id = job_id or (path[2] if len(path) > 2 and path[1] == "jobs" else path[1] if len(path) > 1 else "")
-    return Job(url=url, site_type=site, company=company, job_id=job_id, country=None, company_name=company)
+    # The piece of the path is an address for learned knowledge only; it is never the company's name.
+    return Job(url=url, site_type=site, company=company, job_id=job_id, country=None, company_name="",
+               wording_name=company if site in SITE_HOSTS.values() else "")
 
 
 # "CA" is left out: in "Toronto, ON, CA" it is Canada. Cities: large ones that name no other country's large city.
@@ -245,6 +247,25 @@ class _OnTheirTurn:
         setattr(self.person, name, value)
 
 
+def stated_name(posted_job, posted_form) -> str:
+    """The company name this job's own posting data states, or "" when there is none that is sure.
+
+    A page title proves nothing about who employs.
+    """
+    posted = [name for name in (posted_job, posted_form) if name and normalise(name, "")]
+    return posted[0] if posted and len({normalise(name, "") for name in posted}) == 1 else ""
+
+
+def answer_key(url: str, posted_job, posted_form) -> str | None:
+    """Whose answer it is: ``<host>|<company name>``, or None when either is not sure.
+
+    The one key under which an answer or an agreement of the person may be reused.
+    """
+    host = (urlsplit(url).hostname or "").lower()
+    name = normalise(stated_name(posted_job, posted_form), "").replace("|", " ")
+    return f"{host}|{name}" if host and name else None
+
+
 def public_address(host: str) -> bool:
     """Whether a host is on the public internet: not this PC, not a private network."""
     if not host or host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
@@ -356,6 +377,7 @@ class Run:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
+        posted_job = (posted or {}).get("company")
         self.reach_form()
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
@@ -365,7 +387,6 @@ class Run:
             ident = frame.frame_element().get_attribute("id")
             self.frame = [f"iframe#{ident}" if ident else 'iframe[src*="job_app"]']
         job = job_of(frame.url)
-        name = re.search(r" at (.+?)\s*$", frame.title() or "")
         location = frame.locator(".job__location")
         listed, description = listed_job(self.page, job)
         place = location.first.inner_text() if location.count() else listed
@@ -379,8 +400,12 @@ class Run:
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
-        return replace(job, url=self.url, country=country,
-                       company_name=(posted or {}).get("company") or (name[1] if name else job.company)), frame
+        posted_form = (posting.read(frame) or {}).get("company")
+        said = (posted_job, posted_form)
+        titled = re.search(r" at (.+?)\s*$", frame.title() or "")
+        hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
+        return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
+                       answer_key=answer_key(self.url, *said)), frame
 
     def check_wall(self) -> None:
         if self.controls.captcha_shown():
@@ -394,7 +419,7 @@ class Run:
 
     def read(self, job: Job) -> list:
         fields = []
-        for field in read_fields(self.page, job.company_name):
+        for field in read_fields(self.page, job.wording_name):
             if list(field.frame) != self.frame:
                 continue
             if field.context is None and refers_back(field.label) and fields:
@@ -452,7 +477,7 @@ class Run:
                 return meanings.UNKNOWN, "cache", "question", {}
             if meanings.guard(field, entry.meaning) != meanings.UNKNOWN:
                 return entry.meaning, "cache", "question", entry.options
-        proposals = meanings.propose(field, job.company_name)
+        proposals = meanings.propose(field, job.wording_name)
         if len(proposals) == 1 and meanings.guard(field, proposals[0]) != meanings.UNKNOWN:
             return proposals[0], "rule", None, {}
         if entry:  # this wording was sent before: whatever came of it, it is not sent again
@@ -467,7 +492,7 @@ class Run:
         if self.no_ai:
             return [(None, {})] * len(fields)
         try:
-            found = tiny.read(fields, job.company_name, self.log)
+            found = tiny.read(fields, job.wording_name, self.log)
         except ai.AIError as error:
             raise Stop("failed", f"ai not available: {error.kind}") from error
         return [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
@@ -530,7 +555,14 @@ class Run:
         # A box to tick, or the same words with exactly Yes and No to choose from.
         if field.control != "checkbox" and {o.label.strip().lower() for o in field.options} != {"yes", "no"}:
             return None
-        return self.profile.agreed.get(normalise(field.label, job.company_name))
+        wording = normalise(field.label, job.company_name)
+        kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
+        return kept or self.profile.agreed.get(f"{wording}|run")  # "run": lent for this application only
+
+    def booked(self, job: Job, field):
+        """The person's own answer for this company, else one lent for this application; else None."""
+        kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
+        return kept or self.profile.book_answer(field.key, "run")
 
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
@@ -538,7 +570,7 @@ class Run:
             return None, "skip"
         if self.agreed_on(job, field):  # the person's own yes to exactly this text
             return Answer("yes", "Yes"), "agreed"
-        booked = self.profile.book_answer(field.key, job.company)
+        booked = self.booked(job, field)
         if booked:
             return booked, "answer_book"
         if meaning.meaning == "unknown":
@@ -579,7 +611,7 @@ class Run:
                 and method and not self.from_ai(field, method):
             hits = [o for o in field.options if ACKNOWLEDGE.fullmatch(normalise(o.label, ""))]
         elif meaning.meaning == "prior_employment" and answer.canonical == "no":
-            hits = [o for o in field.options if NEVER_WORKED.fullmatch(normalise(o.label, job.company_name))]
+            hits = [o for o in field.options if NEVER_WORKED.fullmatch(normalise(o.label, job.wording_name or job.company_name))]
         elif meaning.meaning in ("start_date", "notice_period"):
             chosen = skills.duration_option([o.label for o in field.options], answer.text)
             hits = [o for o in field.options if o.label == chosen]
@@ -1022,7 +1054,7 @@ class Run:
         """Put all waiting questions to the person at once and fill exactly what they chose."""
         batch, reused, self.waiting = [], [], self.waiting
         for question in self.waiting:  # what this person already answered here is not asked again
-            known = question.may_save and self.person.saved(question.field, job.company)
+            known = question.may_save and job.answer_key and self.person.saved(question.field, job.answer_key)
             if known:
                 reused.append((question, known))
             else:
@@ -1146,7 +1178,8 @@ class Run:
         shown = text if question.may_save else "your answer"  # anything else is written to no file
         self.step("fill", field.key, how, detail={"control": field.control, "by": "person", "saved": saved, "expected": shown}, field=field)
         if question.may_save:
-            self.person.save(field, job.company, text)
+            if job.answer_key:  # no sure name: the answer serves this application only
+                self.person.save(field, job.answer_key, text)
         return True
 
     def empty_required(self) -> list:
@@ -1259,7 +1292,7 @@ class Run:
             return
         place = (field.key, field.occurrence)
         earlier = self.given.get(self.before.get(place))
-        if follow_up_applies(field.label, earlier, job.company_name) is False:
+        if follow_up_applies(field.label, earlier, job.wording_name) is False:
             self.step("answer", field.key, "skip", ok=False, detail={"why": "follow-up not asked for"}, field=field)
             if field.required:
                 self.leave_open(field, meaning, "follow-up box: the answer above does not clearly ask for it")
@@ -1413,7 +1446,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
-        log.write("run_start", agent="learn", url=url, job=asdict(job), cache_version=snap.version,
+        log.write("run_start", agent="learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,

@@ -262,6 +262,12 @@ def select(ident, label, options, required=" required"):
     return f'<label for="{ident}">{label}</label><select id="{ident}"{required}><option value="">Choose</option>{items}</select>'
 
 
+def posted_by(company):
+    """The page's own posting data: the one sure source of a company's name."""
+    data = {"@type": "JobPosting", "title": "Posted job", "hiringOrganization": {"name": company}}
+    return f'<h1>Posted job</h1><script type="application/ld+json">{json.dumps(data)}</script>'
+
+
 def with_extra(extra):
     return FORM.replace('<label for="question_2">Zorp preference</label><input id="question_2">', extra)
 
@@ -284,9 +290,9 @@ def counting(monkeypatch, meaning, options):
 
 def test_options_bought_for_a_rule_question_keep_the_rule_meaning_on_repeats(page, monkeypatch, tmp_path):
     asked = counting(monkeypatch, "unknown", {"I have": "yes", "Never": "no"})
-    serve(page, with_extra(select("q5", "Have you previously worked for Acme?", ["I have", "Never"])))
+    serve(page, posted_by("Acme") + with_extra(select("q5", "Have you previously worked for Acme?", ["I have", "Never"])))
     assert apply(page, "acme", tmp_path)["outcome"] == "ready"
-    serve(page, with_extra(select("q5", "Have you previously worked for Globex?", ["I have", "Never"]))
+    serve(page, posted_by("Globex") + with_extra(select("q5", "Have you previously worked for Globex?", ["I have", "Never"]))
           .replace("at Acme", "at Globex"))
     end = apply(page, "globex", tmp_path, no_ai=True)
     assert (end["outcome"], end["reason"]) == ("ready", None)
@@ -305,7 +311,7 @@ def test_a_required_unknown_question_the_answer_book_covers_is_bought_only_once(
     asked = counting(monkeypatch, "unknown", {})
     serve(page, with_extra('<label for="q7">Zorp preference</label><input id="q7" required>'))
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
-    data["answer_book"] = {"zorp preference|acme": "Blue"}
+    data["answer_book"] = {"zorp preference|run": "Blue"}
     profile = tmp_path / "profile.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     ends = [agent.run(page, url("acme"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
