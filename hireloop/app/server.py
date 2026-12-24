@@ -198,7 +198,8 @@ class App:
             for key in [k for k, (path, _) in belongs.items() if path == home.PICK]:  # the latest picks only
                 del belongs[key]
                 job["once"]["answer_book"].pop(key, None)
-            belongs.update({key: (home.PICK, home.basis(profile, home.PICK)) for key in picks})
+            picked_for = job.get("picked_for", home.basis(profile, home.PICK))
+            belongs.update({key: (home.PICK, picked_for) for key in picks})
             belongs.update({key: (path, home.basis(profile, path)) for key, path in kept_from.items()})
             self.jobs.carry_on(job, once)
         return {"saved": saved}
