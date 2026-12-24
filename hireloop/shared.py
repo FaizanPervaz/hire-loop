@@ -15,7 +15,6 @@ from pathlib import Path
 from hireloop import cache, countries, fields, meanings, pages
 from hireloop.runlog import read_run
 from hireloop.text import normalise
-from hireloop.types import Meaning
 
 FILE = "systems.json"
 SCHEMA = 1
@@ -64,6 +63,9 @@ class Private:
                 for word in str(value).split():
                     # Will, May and An are also words of a form: those are compared as a name is written.
                     (self.short_names.add(word.strip(".,")) if len(word) <= 4 else self._block(word))
+                if " " in str(value).strip():
+                    self._block(value)
+                continue
             self._field(f"facts.{name}", value)
         for book in (profile.get("answer_book", {}), answers):
             for key, value in book.items():
@@ -145,8 +147,10 @@ def person_words(profile_path, runs_dir, job=None) -> Private:
 
 
 def from_cache(directory, profile_path, runs_dir, cache_dir) -> None:
-    """Build ``shared/`` from a person's own cache, for the move of one person's data. No options: the
-    cache does not say whether they were found by typing."""
+    """Build ``shared/`` from a person's own cache, for the move of one person's data.
+
+    Systems only: a cache entry says neither which job it came from nor on which site, and its wording is
+    lower-cased, so no question of it can be judged."""
     if not Path(profile_path).exists():
         return
     version, data, refused = cache._load_data(Path(cache_dir))
@@ -154,26 +158,23 @@ def from_cache(directory, profile_path, runs_dir, cache_dir) -> None:
         return
     systems = {name: {"marks": recipe.get("recognise", {}).get("marks", {}), "standard": recipe.get("standard", {})}
                for name, recipe in data["site_types"].items()}
-    # A cache entry has no job, so no company name can be taken out of it: the person's companies block it.
-    questions = [(key, entry["context"], Meaning(**entry["meaning"]), {}, entry["learned_by"], False,
-                  entry["options_fingerprint"])
-                 for key, entries in data["questions"].items() for entry in entries]
-    publish(directory, person_words(profile_path, runs_dir), systems=systems, questions=questions,
-            company="{company}")
+    publish(directory, person_words(profile_path, runs_dir), systems=systems, questions=[], company="")
 
 
 def publish(directory: Path | str, private: Private, *, systems: dict, questions: list, company: str,
-            address: str = "") -> bool:
+            address: str = "", site: str = "") -> bool:
     """Add to ``shared/`` what of one run may be shared. The only writer of that file.
 
     ``systems``: ``{name: {"marks": {kind: set}, "standard": {id: meaning dict}}}``.
     ``questions``: ``(label, context, meaning, options, learned_by, fixed_options, options_fingerprint)``;
     ``fixed_options`` says the choices stood on the page and were not found by typing something.
-    ``company`` is the company named by this job; without it no wording is shared, because its name could
-    not be taken out. ``address`` is its piece of the link. Returns whether the file changed.
+    Wordings are shared only from a ``site`` of ``SYSTEMS`` and when ``company``, the company named by this
+    job, is known: otherwise its name could not be taken out. ``address`` is its piece of the link.
+    Returns whether the file changed.
     """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+    names = _job_names(company, address)
     with cache.locked(directory) as held:
         if not held:
             return False
@@ -181,9 +182,10 @@ def publish(directory: Path | str, private: Private, *, systems: dict, questions
         before = json.dumps(data, sort_keys=True)
         for name, found in systems.items():
             if name in SYSTEMS:
-                _add_system(data["systems"].setdefault(name, {"marks": {}, "standard": {}}), name, found, private)
-        for question in questions if company else ():
-            _add_question(data["questions"], question, company, address, private)
+                _add_system(data["systems"].setdefault(name, {"marks": {}, "standard": {}}), name, found,
+                            private, names)
+        for question in questions if company and site in SYSTEMS else ():
+            _add_question(data["questions"], question, company, names, private)
         if json.dumps(data, sort_keys=True) == before:
             return False
         data["version"] += 1
@@ -193,40 +195,55 @@ def publish(directory: Path | str, private: Private, *, systems: dict, questions
         return True
 
 
-def _add_system(kept: dict, name: str, found: dict, private: Private) -> None:
+def _job_names(*given: str) -> set[str]:
+    """This job's company as it may be written: the name, without its legal form, and the link's piece."""
+    found = set()
+    for name in given:
+        words = normalise(name or "", "")
+        found |= {words, " ".join(_LEGAL.sub(" ", words).split())}
+    return found - {""}
+
+
+def _names_job(text, names: set[str]) -> bool:
+    """Also run together, as in a form id or a host name."""
+    words = f" {normalise(str(text or ''), '')} "
+    run_together = re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+    return any(f" {name} " in words or (len(name) >= 3 and name.replace(" ", "") in run_together) for name in names)
+
+
+def _add_system(kept: dict, name: str, found: dict, private: Private, names: set[str]) -> None:
     domain = SYSTEMS[name]
+
+    def fine(value) -> bool:
+        return not (private.in_text(value) or _names_job(value, names))
+
     for kind, values in (found.get("marks") or {}).items():
-        if kind == "assets":  # only what comes from the system's own domain
-            values = [v for v in values if v == domain or v.endswith("." + domain)]
+        if kind == "assets":  # only the system's own domain; Workday's hosts are named after the company
+            values = [] if name == "workday" else [v for v in values if v == domain or v.endswith("." + domain)]
         elif kind == "form":  # the words of the address hold the company and the job
             values = [v for v in values if not v.startswith("path ")]
-        values = [v for v in values if not private.in_text(v)]
+        values = [v for v in values if fine(v)]
         if values:
             kept["marks"][kind] = sorted(set(kept["marks"].get(kind, [])) | set(values))
     for ident, meaning in (found.get("standard") or {}).items():
-        if meanings.KINDS.get(meaning["meaning"]) in ("contact", "document") and not private.in_text(ident):
+        if meanings.KINDS.get(meaning["meaning"]) in ("contact", "document") and fine(ident):
             kept["standard"][ident] = meaning
 
 
-def _add_question(kept: dict, question: tuple, company: str, address: str, private: Private) -> None:
+def _add_question(kept: dict, question: tuple, company: str, names: set[str], private: Private) -> None:
     label, context, meaning, options, learned_by, fixed, fingerprint = question
     name = meaning.meaning
     if name not in meanings.KINDS or name in ("custom", "unknown") \
             or (learned_by == "ai" and name in cache.AI_UNTRUSTED):
         return
-    if private.in_text(label, context, meaning.employer):
-        return
     if not fixed:
         if fingerprint:  # the choices settle the meaning, and they may hold what was typed
             return
         options = {}
-    elif private.in_text(*options):
-        return
-    moved = company == "{company}"  # from the cache: the label is its key already, and no company is known
-    key = label if moved else normalise(label, company)
-    rest = f" {key.replace('{company}', ' ')} {normalise(context or '', '')} "
-    if private.in_text(rest) or any(f" {name} " in rest for name in
-                                    (normalise(company, ""), normalise(address, "")) if name and not moved):
+    key = normalise(label, company)
+    said = [key.replace("{company}", " "), context, meaning.employer, *options, *options.values()]
+    if private.in_text(label, *said[1:]) or private.in_text(said[0]) \
+            or any(_names_job(text, names) for text in said):
         return
     entry = {"context": context, "options_fingerprint": fingerprint, "meaning": asdict(meaning),
              "options": dict(options), "learned_by": learned_by}

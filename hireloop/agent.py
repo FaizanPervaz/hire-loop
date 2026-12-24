@@ -2087,7 +2087,8 @@ class Run:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
         # What may be shared with other people on this PC; shared.publish decides what of it really is.
         name = job.site_type
-        self.common = ({name: {"marks": self.marks if self.read_through else {}, "standard": standard}},
+        # A system is known to others only when its questions were read, as it is to the person.
+        self.common = ({name: {"marks": self.marks, "standard": standard}} if self.read_through else {},
                        [(field.label, field.context, meaning, options, learned_by, field.options_complete,
                          None) for field, meaning, options, learned_by in self.learned])
         if keys:  # a stopped run does not know the whole form
@@ -2282,7 +2283,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, shared_dir=None, n
             if shared_dir:
                 systems, questions = agent.common
                 shared.publish(shared_dir, shared.person_words(profile_path, runs_dir, job), systems=systems,
-                               questions=questions, company=job.company_name, address=job.company)
+                               questions=questions, company=job.company_name, address=job.company,
+                               site=job.site_type)
         except Exception as failure:
             log.write("error", message=f"not saved: {type(failure).__name__}: {str(failure)[:300]}")
             cache.say_not_saved(log)

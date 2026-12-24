@@ -19,8 +19,8 @@ def words():
 
 
 def publish(tmp_path, label, *, meaning=GPA, options=None, fixed=True, context=None, fingerprint=None,
-            company="Acme", address="acme"):
-    shared.publish(tmp_path, words(), systems={}, company=company, address=address,
+            company="Acme", address="acme", site="greenhouse"):
+    shared.publish(tmp_path, words(), systems={}, company=company, address=address, site=site,
                    questions=[(label, context, meaning, options or {}, "ai", fixed, fingerprint)])
     return shared.load(tmp_path)["questions"]
 
@@ -104,3 +104,32 @@ def test_the_shared_file_has_one_writer_with_two_callers():
              for line in path.read_text(encoding="utf-8").splitlines()
              if "publish(" in line and not line.strip().startswith("def publish")]
     assert sorted(name for name, _ in found) == ["agent.py", "shared.py"], found
+
+
+def test_a_site_known_by_its_own_address_shares_no_wording(tmp_path):
+    assert publish(tmp_path, "First name", site="jobs.acme.com") == {}
+
+
+def test_this_jobs_company_is_withheld_however_it_is_written(tmp_path):
+    for n, (label, options) in enumerate([("How did you hear about us?", {"acme careers page": "x"}),
+                                          ("Why Acme?", None), ("First name acme_ref", None)]):
+        assert publish(tmp_path / str(n), label, options=options, company="Acme Inc", address="a1") == {}, label
+    systems = {"greenhouse": {"marks": {"form": {"form acmeapply"}}, "standard": {"acmeinc_mail": {"meaning": "email"}}},
+               "workday": {"marks": {"assets": {"acme.wd5.myworkdayjobs.com", "other.myworkdayjobs.com"}}}}
+    shared.publish(tmp_path, words(), systems=systems, questions=[], company="Acme Inc", address="acme")
+    assert shared.load(tmp_path)["systems"] == {name: {"marks": {}, "standard": {}} for name in systems}
+
+
+def test_the_move_of_one_persons_data_shares_systems_and_no_wording(tmp_path):
+    (tmp_path / "profile.json").write_text(json.dumps(PROFILE), encoding="utf-8")
+    learned = {"schema": 1, "version": 1, "parent": 0, "created": "x", "created_by_run": "x", "companies": {},
+               "jobs": {}, "site_types": {"greenhouse": {"recognise": {"hosts": [], "marks": {"names": ["question_#"]}}}},
+               "questions": {"first name": [{"context": None, "options_fingerprint": None, "meaning":
+                             {"meaning": "first_name", "country": None, "when": None, "polarity": None,
+                              "employer": None}, "options": {}, "learned_by": "ai", "meanings_id": None}]}}
+    (tmp_path / "cache" / "versions").mkdir(parents=True)
+    (tmp_path / "cache" / "versions" / "1.json").write_text(json.dumps(learned), encoding="utf-8")
+    (tmp_path / "cache" / "CURRENT").write_text("1", encoding="utf-8")
+    shared.from_cache(tmp_path / "shared", tmp_path / "profile.json", tmp_path / "runs", tmp_path / "cache")
+    found = shared.load(tmp_path / "shared")
+    assert list(found["systems"]) == ["greenhouse"] and found["questions"] == {}

@@ -293,18 +293,21 @@ class App:
                 row["answered"] = (last["asked"] | last.get("answered", set())) - asked
                 for name in ("tokens", "cost_usd", "ai_calls", "seconds"):
                     row[name] = None if None in (row[name], last[name]) else row[name] + last[name]
-                row |= {"visit": last["visit"], "rounds": last["rounds"] + 1}
+                row |= {"visit": last["visit"], "rounds": last["rounds"] + 1, "known_on_pc": last["known_on_pc"]}
             else:
                 row["rounds"] = 1
             found.append(row)
         first: dict = {}
         for row in found:
-            # Known from somebody else's learning: never this person's first run on the system.
-            base = row if row["known_on_pc"] else first.setdefault(row["portal_id"], row)
-            both = base is not row and base["state"] == row["state"] == "ready" and base["tokens"]
+            base = first.setdefault(row["portal_id"], row)
+            # A system first seen through somebody else's learning has no first run of this person's to save against.
+            alone = base is row or base["known_on_pc"]
+            both = not alone and base["state"] == row["state"] == "ready" and base["tokens"]
             row["saving"] = round(100 * (1 - row["tokens"] / base["tokens"]), 1) if both else None
-            row["first_tokens"], row["first_state"] = base["tokens"], None if base is row else base["state"]
-            row["compared_with"] = None if base is row else base["run_id"]
+            row["first_tokens"], row["first_state"] = base["tokens"], None if alone else base["state"]
+            row["compared_with"] = None if alone else base["run_id"]
+            if row["known_on_pc"]:
+                row["visit"] = "known on this PC"
         return found
 
     def run_lines(self, run_id: str) -> list[dict]:
@@ -349,10 +352,12 @@ class App:
 def _pairs(rows: list[dict]) -> list[dict]:
     """Per portal the first application and the second, and how much less AI the second one needed."""
     by_portal: dict = {}
-    for row in (row for row in rows if not row.get("known_on_pc")):
+    for row in rows:
         by_portal.setdefault(row["portal_id"], []).append(row)
     found = []
     for applications in by_portal.values():
+        if applications[0].get("known_on_pc"):
+            continue
         first = applications[0]
         later = [row for row in applications[1:] if row["link"] != first["link"]] or applications[1:]
         sides = [None if row is None else
@@ -423,8 +428,8 @@ class Door:
             app = self.app
             if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working") for j in app.jobs.items):
                 raise Problem(409, "Stop the running jobs and let your CV be read first.")
+            self.app, self.gone = None, True  # first: no screen may hold a file open while it goes
             people.delete(self.root, app.person)
-            self.app, self.gone = None, True
 
     def _not_chosen_yet(self) -> None:
         if self.app or self.gone:
@@ -551,9 +556,14 @@ class Handler(BaseHTTPRequestHandler):
             if route == ("DELETE", "everything"):
                 if self._data().get("confirm") != "delete":
                     raise Problem(400, "Nothing was deleted.")
-                self.door.delete()
-                self._json({"gone": True})
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                try:
+                    self.door.delete()
+                    self._json({"gone": True})
+                except OSError:
+                    raise Problem(500, "A file is in use. The deletion is finished when hireloop starts again.") from None
+                finally:
+                    if self.door.gone:
+                        threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
         match route:
             case ("GET", "state"):

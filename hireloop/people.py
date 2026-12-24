@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import time
 from datetime import date
 from pathlib import Path
@@ -97,6 +98,7 @@ def add(root: Path, name) -> dict:
     listed = load(root)
     person = _entry(_new_id(), name)
     home.resolve(str(root / PEOPLE / person["id"]))
+    (root / home.MARK).unlink(missing_ok=True)  # with it, a version for one person would use this folder
     _write(root / LIST, {"schema": 1, "people": [*listed, person]})
     return person
 
@@ -147,7 +149,10 @@ def move(root: Path, name, share) -> str:
             raise PeopleError("A file is in use. Close the other program and start hireloop again.") from None
     (target / home.MARK).write_text("hireloop private folder\n", encoding="utf-8")
     _give_id(target, ident)
-    share(target)
+    try:
+        share(target)
+    except Exception as failure:  # sharing is a saving; the person's data is moved either way
+        print(f"hireloop: nothing shared from the moved data ({type(failure).__name__})", file=sys.stderr)
     _write(root / LIST, {"schema": 1, "people": [*load(root), person]})
     _finish_move(root)
     return ident

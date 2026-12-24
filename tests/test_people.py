@@ -204,3 +204,52 @@ def test_the_move_waits_for_the_yes_and_shares_only_through_the_one_writer(door)
 def test_the_screen_says_what_keeping_apart_does_not_do():
     screen = (server.STATIC / "app.js").read_text(encoding="utf-8")
     assert "does not protect them from each other" in screen and "I will move your data" in screen
+
+
+def test_a_fresh_folder_keeps_no_mark_a_one_person_version_would_accept(root):
+    home.resolve(str(root))
+    people.add(root, "Sam")
+    with pytest.raises(SystemExit):
+        home.resolve(str(root))
+
+
+def test_a_move_goes_on_when_sharing_fails(root):
+    old_folder(root)
+
+    def fail(target):
+        raise ValueError
+
+    assert people.load(root) == [] and people.move(root, "Sam", fail) == people.load(root)[0]["id"]
+
+
+def test_a_second_start_during_the_move_is_refused(root):
+    old_folder(root)
+    lock = people.take(root)
+
+    def while_moving(target):
+        with pytest.raises(people.PeopleError):
+            people.take(root)
+
+    people.move(root, "Sam", while_moving)
+    people.release(lock)
+
+
+def test_after_a_delete_that_failed_nothing_more_is_answered_for_that_person(door, monkeypatch):
+    (a, folder, _), _ = two(door.root)
+    door.choose(a)
+
+    def busy(*args, **kwargs):
+        raise PermissionError
+
+    monkeypatch.setattr(people.shutil, "rmtree", busy)
+    assert call(door, "/api/everything", "DELETE", {"confirm": "delete"}, person=a)[0] == 500
+    assert door.app is None and door.gone
+    monkeypatch.undo()
+    people.finish_delete(door.root)
+    assert not folder.exists()
+
+
+def test_a_run_known_from_somebody_else_is_never_the_first_or_a_saving():
+    rows = [{"portal_id": 1, "portal": "P", "link": str(n), "company": "c", "state": "ready", "tokens": 10,
+             "known_on_pc": n == 0} for n in range(2)]
+    assert server._pairs(rows) == []

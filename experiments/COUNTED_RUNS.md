@@ -20,11 +20,11 @@ A question that may stay empty or hold a value lists both: `"check": "one_of", "
 ## Steps
 
 1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --answers A.json --sheets S1.json S2.json`
-2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1, answer from the file, then job 2.
+2. `python -m hireloop app --test-person --home DIR/app --person ID` (step 1 prints it): apply to job 1, answer from the file, then job 2.
 3. `python -m experiments.pair_folder DIR --repeat`
 4. `python -m hireloop run URL2 --home DIR/repeat --answers DIR/answers.json --lent --no-ai`
 5. For each job: `python -m hireloop baseline URL --home DIR/repeat --answers DIR/answers.json --lent`
-6. `python -m experiments.pair_row DIR/app --repeat ... --baseline1 ... --baseline2 ... --sheets DIR/sheets`
+6. `python -m experiments.pair_row DIR/app/people/ID --repeat ... --baseline1 ... --baseline2 ... --sheets DIR/sheets`
 
 The repeat and both baselines write into `DIR/repeat/runs`. Each command prints its run id: note it as you go. In a
 log's `run_start`, `agent` says `learn` (the repeat) or `baseline`, and `url` says which job.
