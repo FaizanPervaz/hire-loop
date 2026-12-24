@@ -298,6 +298,9 @@ class Controls:
             if tick == 10 and box.get_attribute("aria-expanded") != "true":
                 self.press(box, "ArrowDown")
         self.press(box, "Escape")
+        # Not every list closes on Escape, and a list left open is closed by the next click: close it now.
+        if button and labels and self._offered(box, self.scope(frame)).filter(visible=True).count():
+            self.click(box)
         return [label.strip() for label in labels]
 
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:

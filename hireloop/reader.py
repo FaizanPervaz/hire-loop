@@ -82,6 +82,15 @@ _SCAN = r"""() => {
     return null;
   };
   const joined = new Set();
+  const ownBlockOf = e => {
+    let block = e;
+    for (let n = e.parentElement, i = 0; n && i < 3 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      if ([...n.querySelectorAll('input:not([type=hidden]),textarea,select')].some(c => c !== e)) break;
+      block = n;
+    }
+    return block;
+  };
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
@@ -94,6 +103,9 @@ _SCAN = r"""() => {
         : e.getAttribute('role') === 'combobox'
           ? (e.closest('.select__value-container--is-multi') ? 'multiselect' : 'combobox')
         : ['file', 'radio', 'checkbox', 'date'].includes(e.type) ? e.type : 'text';
+    // A text box with a list of its own takes only what is picked from it, whatever can be typed.
+    if (control === 'text' && (['list', 'both'].includes(e.getAttribute('aria-autocomplete'))
+        || (tag === 'input' && ownBlockOf(e).querySelector('[role=listbox]')))) control = 'typeahead';
     let label = labelOf(e), members = [e];
     if (control === 'radio' || control === 'checkbox') {
       const same = e.name ? [...document.querySelectorAll('input[name="' + CSS.escape(e.name) + '"]')].filter(visible) : [e];
