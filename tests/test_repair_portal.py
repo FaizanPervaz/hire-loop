@@ -97,8 +97,14 @@ def test_a_reworded_question_costs_one_call_for_itself_and_then_nothing(portal):
 
 
 def test_a_legal_question_reworded_into_another_is_asked_anew_never_healed(portal):
-    for _ in range(2):
+    box = """() => { const hold = [...document.querySelectorAll('fieldset, label, .field, div, p')]
+        .filter(e => e.textContent.includes('need a visa') && e.querySelector('input, select')).pop();
+      return !hold ? 'NOT FOUND' : [...hold.querySelectorAll('input, select')]
+        .map(c => /radio|checkbox/.test(c.type) ? (c.checked ? 'CHECKED ' + c.value : '') : c.value).join('') }"""
+    for number in (1, 2):
         end, filled = portal.run("legal-reword")
         assert end["outcome"] == "needs_person" and "need a visa" in end["reason"]
         assert not any("visa to work" in label for label in filled), "no answer was carried over"
-        assert portal.asked == [], "a legal question is never put to the AI"
+        assert portal.page.evaluate(box) == "", "the box is left empty for the person"
+        # A required question nobody has read is read, once: what the reading says never answers it.
+        assert sum("need a visa" in label for label in portal.asked) == (1 if number == 1 else 0), portal.asked
