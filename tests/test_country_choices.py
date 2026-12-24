@@ -62,3 +62,38 @@ def test_a_code_several_countries_share_takes_home_and_never_the_first(tmp_path,
 def test_a_number_no_choice_fits_leaves_no_guess_of_the_site(tmp_path, monkeypatch):
     end, held = once(tmp_path, monkeypatch, CODES, "United States +1", "phone_country", phone="+44 20 7946 0000")
     assert held == "Select" and end["outcome"] != "ready", (held, end["reason"])
+
+
+RECORD = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting",'
+          '"title":"Engineer","hiringOrganization":{"@type":"Organization","name":"Acme"}}</script>')
+
+
+@pytest.mark.parametrize("saved", ["PK", "Pakistan", "United States +1"])
+@pytest.mark.parametrize("says", ["phone_country", "country_of_residence"])
+def test_every_later_visit_decides_by_the_choices_whatever_was_saved(tmp_path, monkeypatch, says, saved):
+    """qa1: visit 1 right, every later visit wrong, with "PK" saved as a card answer for Country."""
+    def ask(**kwargs):
+        sent = json.loads(kwargs["prompt"])
+        if isinstance(sent, list):
+            return {"a": [0] * len(sent)}
+        return {"answers": [{"n": q["n"], "meaning": {"meaning": says, "country": None, "when": None, "polarity": None,
+                                                      "employer": None}, "options": {}} for q in sent["questions"]]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"] |= {"phone": "+92 300 0000000", "country_of_residence": "PK", "phone_country": "PK"}
+    data["answer_book"] = {"country|127.0.0.1|acme": saved}
+    (tmp_path / "p.json").write_text(json.dumps(data), encoding="utf-8")
+    items = "".join(f"<option{' selected' if o == 'United States +1' else ''}>{o}</option>" for o in CODES)
+    html = (f'{RECORD}<title>Engineer at Acme</title><form><label for="first_name">First Name*</label><input '
+            f'id="first_name" required><label for="c">Country*</label><select id="c" required><option value="">Select'
+            f"</option>{items}</select><button>Submit application</button></form>")
+    held = []
+    for visit in (1, 2, 3):
+        with open_page() as page:
+            page.route("**/*", lambda route: route.fulfill(body=html, content_type="text/html"))
+            end = agent.run(page, f"http://127.0.0.1:9/apply?visit={visit}", cache_dir=tmp_path / "c",
+                            runs_dir=tmp_path / "r", profile_path=tmp_path / "p.json")
+            held.append((page.evaluate("() => { const e = document.getElementById('c'); "
+                                       "return e.options[e.selectedIndex].text; }"), end["outcome"]))
+    assert held == [("Pakistan +92", "ready")] * 3, held

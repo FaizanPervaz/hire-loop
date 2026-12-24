@@ -878,6 +878,11 @@ class Run:
 
         A yes or no about work status is picked only when everything the option says is true.
         """
+        # The one place every way passes (first visit, known site, saved or card answer, later jobs).
+        if meaning.meaning in ("phone_country", "country_of_residence") and meaning.country is None:
+            chosen = self.profile.country_choice(tuple(o.label for o in field.options))
+            if chosen is not None:
+                return next((o for o in field.options if o.label == chosen), None)
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
             return meanings.work_status_option(field, answer, self.profile.work_status.get(country, {}))
@@ -969,9 +974,9 @@ class Run:
                 self.page.wait_for_timeout(300)  # what the page does with a file starts just after naming it
                 return
             if tick >= 30:
-                try:  # a box that is still there holds the file or has dropped it: waiting changes neither
-                    self.controls.read("file", self.spec(field), self.frame)
-                    return
+                try:  # an emptied box says nothing: many a page takes the file, empties the box and names it later
+                    if self.controls.read("file", self.spec(field), self.frame) == [name]:
+                        return
                 except Exception:  # the box is gone: the name is all there will be
                     pass
 
@@ -2172,8 +2177,8 @@ class Run:
             error = f"{type(failure).__name__}: {str(failure)[:300]}"
         cv_not_taken = False
         if not ok and field.control == "file" and meaning.meaning == "resume":
-            try:  # once more, only into a box that is still there and empty
-                if self.controls.read("file", self.spec(field), self.frame) == []:
+            try:  # once more, only if the file never got in: a page that took it would get it twice
+                if self.controls.read("file", self.spec(field), self.frame) == [] and error:
                     ok, how, expected, actual = self.fill(field, answer, option)
             except Exception as failure:  # the page took the box: what is left of the CV cannot be seen
                 error = f"{type(failure).__name__}: {str(failure)[:300]}"

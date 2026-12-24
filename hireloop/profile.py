@@ -181,6 +181,16 @@ class Profile:
         code = re.search(r"\+(\d{1,4})\)?\s*$", shown)
         return bool(code and number.startswith("+") and re.sub(r"\D", "", number).startswith(code[1]))
 
+    def country_choice(self, options: tuple) -> str | None:
+        """The one label a country box gets, decided by its choices and the details, never by a saved or typed
+        text. "" when none may be picked; None when the details have no say and the answer decides."""
+        if any(re.search(r"\+\d{1,4}", o) for o in options):
+            settled = self._phone_country(options)
+            return settled.text if isinstance(settled, Answer) else "" if settled else None
+        home = country_of(str(self.facts.get("country_of_residence", "")))
+        hits = [o for o in options if home and country_of(o) == home]
+        return hits[0] if len(hits) == 1 else None
+
     def _number(self) -> str:
         """The phone number with "00" written as "+"."""
         number = str(self.facts.get("phone", "")).strip()
