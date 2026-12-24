@@ -81,6 +81,21 @@ _LISTS = {"facts.prior_employers": "companies you have worked for",
           "facts.relative_companies": "companies where a relative or close contact works"}
 
 
+_ASKS = {"captcha": "This site wants to check that you are a person."}
+
+
+def waits(lines: list[dict]) -> dict | None:
+    """What a run that is still going asks of the person right now, if anything."""
+    asked = None
+    for line in lines:
+        if line.get("event") == "human_help" and "waiting" in line:
+            why = _ASKS.get(line.get("reason", ""), line.get("reason", ""))
+            asked = {"need": line.get("need", "check"), "why": why} if line["waiting"] else None
+        elif line.get("event") == "run_end":
+            asked = None
+    return asked
+
+
 def contact(lines: list[dict]) -> str:
     """What may have reached the site in this run: "sent", "opened" (nothing was put in) or "none"."""
     if any(x.get("event") == "step" and x.get("kind") in ("fill", "next_page") for x in lines):
@@ -197,6 +212,9 @@ def summary(lines: list[dict]) -> dict:
     out["notes"] = [line["detail"]["note"] for line in lines
                     if line.get("event") == "step" and (line.get("detail") or {}).get("note")]
     out["contact"] = contact(lines)
+    out["needs"] = waits(lines)
+    if out["needs"]:
+        out["now"] = "Needs you for a moment"
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
     return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],

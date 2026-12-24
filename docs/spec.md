@@ -57,7 +57,8 @@ A question about work status (`systemdesign.md` §3) that only the AI could read
 - **Job country unknown:** a legal question about "the country of this job" is an open question.
 - **Prefilled fields:** a value already in the field is not trusted; it is filled and read back.
 - **Autofill from resume:** never used. The resume goes only in the resume field.
-- **CAPTCHA, account wall, email code:** pause for a person, log `human_help`, never bypass. If nobody helps, the run ends as `needs_person`.
+- **CAPTCHA:** never solved or avoided. The person does it in a help window, then the form is filled from its first page; the run logs `human_help`. If nobody helps, or the check comes back, the run ends as `needs_person`.
+- **Account, e-mail code:** only after the person's yes for that portal, otherwise as `needs_person`. The application itself is never submitted.
 - **AI not available, nobody there:** a run that needs no AI still completes. One that does fails and says why.
 
 ## 5. Success

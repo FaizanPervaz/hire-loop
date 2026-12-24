@@ -6,13 +6,14 @@ import shutil
 from pathlib import Path
 
 from hireloop import fields
+from hireloop.profile import LENT
 from hireloop.app import valid
 
 
 MARK = ".hireloop"
 # Everything the app and its runs make. Nothing else is ever deleted.
 OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
-        "profile.answers.json.tmp", "cv.pdf", "hireloop.db", "hireloop.db-journal", "last-run.txt",
+        "profile.answers.json.tmp", "cv.pdf", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 
@@ -194,6 +195,22 @@ def basis(profile: dict, path: str):
     """What a lent value came from: one field, or for a pick every value it may have been picked for."""
     have = values(profile)
     return [have.get(p) for p in _PICKED_FROM] if path == PICK else have.get(path)
+
+
+def forget_lent(folder: Path) -> None:
+    """Take out of the saved profile anything that was only ever lent to one run."""
+    profile = load_profile(folder)
+    if not profile:
+        return
+    changed = False
+    for part in ("answer_book", "agreed"):
+        # The old mark stood alone after the question; a company's key has its host before the name, "Run" too.
+        kept = {k: v for k, v in profile.get(part, {}).items()
+                if not (k.endswith("|" + LENT) or k.endswith("|run") and k.count("|") == 1)}
+        changed = changed or kept != profile.get(part, {})
+        profile[part] = kept
+    if profile.pop("once", None) is not None or changed:
+        save_profile(folder, profile)
 
 
 def use_cv(folder: Path) -> None:
