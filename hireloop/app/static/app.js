@@ -257,7 +257,7 @@ function draw(job, card) {
     el("p", {}, el("b", { textContent: job.now })),
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
-      : done && job.site === "known" ? el("p", { textContent: "Not finished: no saving counted." }) : null,
+      : done && job.first_unfinished ? el("p", { textContent: "The first application on this site was not finished, so no saving is counted." }) : null,
     job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
       el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
         el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,

@@ -324,7 +324,7 @@ class Run:
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
         self.uploaded: set[str] = set()  # file boxes that already have the file
-        self.lent = False  # this application was lent answers ("|run" keys in the profile)
+        self.lent = False  # this application was lent answers ("|*run" keys in the profile)
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
@@ -592,7 +592,7 @@ class Run:
         wording = normalise(field.label, job.company_name)
         kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
         # "run": lent for this application only, and read only when the app says it lent something.
-        return (self.lent and self.profile.agreed.get(f"{wording}|run")) or kept
+        return (self.lent and self.profile.agreed.get(f"{wording}|{profiles.LENT}")) or kept
 
     def names_a_company(self, text: str) -> bool:
         """Whether the text names an employer of the person or a company applied to before."""
@@ -613,7 +613,7 @@ class Run:
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
-        return (self.lent and self.profile.book_answer(field.key, "run")) or kept
+        return (self.lent and self.profile.book_answer(field.key, profiles.LENT)) or kept
 
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
