@@ -133,7 +133,9 @@ def test_the_job_text_is_what_is_said_about_the_job_never_the_form(tmp_path, mon
     assert "Describe one thing you built" not in seen[0] and "Submit application" not in seen[0]
 
 
-@pytest.mark.parametrize("said, called", [("", False), (ABOUT, True)], ids=["nothing said", "something said"])
+@pytest.mark.parametrize("said, called", [("", False), ("Apply now.", False), ("San Francisco, California, United States", False),
+                                          ("This role designs streaming services.", True), (ABOUT, True)],
+                         ids=["nothing said", "apply now", "a place", "one sentence", "a description"])
 def test_no_call_only_for_why_when_nothing_is_said_of_the_company(tmp_path, monkeypatch, said, called):
     calls = []
 

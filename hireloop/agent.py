@@ -183,7 +183,8 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
-_SAYS_SOMETHING = 25  # words about the job, under which a title and a place are all there is
+# A sentence about the job: five words and a full stop. A title and a place have none.
+_SAYS_SOMETHING = re.compile(r"(?:\b[^\W\d_]+\b[ ,;:'\u2019-]+){4}[^\W\d_]+[.!?]")
 _ONE_OF = ("select", "radio", "combobox")
 # What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
 # nothing legal or voluntary.
@@ -1342,7 +1343,7 @@ class Run:
                 found[entry["q"]] = kept_answer
         failed: list = []
         # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
-        if len(self.job_text.split()) < _SAYS_SOMETHING and not details.get("looking_for") \
+        if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
         if any(entry["required"] for entry in new):
