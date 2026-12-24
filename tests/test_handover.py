@@ -546,3 +546,15 @@ def test_an_address_refused_while_filling_is_open_to_the_persons_press(shut, exp
                           page=SimpleNamespace(context=SimpleNamespace(hireloop_shut=shut)))
     agent.Run.keep_refusing(run, route)
     assert done == [expected]
+
+
+def test_the_window_names_what_is_left_and_the_send_run_calls_nothing(site, tmp_path, monkeypatch):
+    """ini-51r.42 on H: the form is filled again with 0 AI calls; what stays empty is the person's, named."""
+    site["page"] = SEND_FORM.replace('<button', '<label for="w">Which zorp do you like?*</label>'
+                                     '<textarea id="w" name="w" required></textarea><button')
+    called, line = [], []
+    monkeypatch.setattr(agent.ai, "ask", lambda **call: called.append(call["purpose"]))
+    monkeypatch.setattr(agent.cvlines, "lines", lambda folder, log: called.append("cv") or [])
+    command(site, tmp_path, monkeypatch, lambda page: line.append(page.locator("#hireloop-line").inner_text()))
+    assert called == [] and site["posts"] == 0
+    assert line == ["Yours now: check it, then press the button yourself. Left for you: Which zorp do you like?"]
