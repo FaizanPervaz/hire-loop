@@ -3,6 +3,7 @@
 A locator is a mapping ``{"by": ..., "value": ..., "name": ...}`` as in systemdesign §2.
 """
 
+import functools
 import re
 from pathlib import Path
 
@@ -163,6 +164,18 @@ def _same(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def _changes(method):
+    """A method that can change a page. It refuses once the page was handed to the person."""
+    @functools.wraps(method)
+    def held_back(self, *args, **kwargs):
+        if getattr(self.page.context, "hireloop_shut", False) is True:
+            raise SubmitRefused("the page is the person's now")
+        return method(self, *args, **kwargs)
+
+    held_back.changes_the_page = True
+    return held_back
+
+
 class Controls:
     """The control layer for one page."""
 
@@ -170,6 +183,10 @@ class Controls:
         self.page = page
         self.submit_locators = submit_locators or []
         self.timeout_ms = timeout_ms
+
+    def shut(self) -> None:
+        """The door (ini-51r.42 H11): from here nothing of ours changes anything on any page of this browser."""
+        self.page.context.hireloop_shut = True
 
     # finding
 
@@ -259,6 +276,7 @@ class Controls:
                 return  # the final button is here too, so this one is not it
         raise SubmitRefused("no further page is announced and no final button shows")
 
+    @_changes
     def click(self, target: Locator) -> None:
         """Click one element, unless it could submit."""
         element = target.element_handle(timeout=self.timeout_ms)
@@ -279,6 +297,7 @@ class Controls:
             except Exception:  # the page has moved on, and the flag with it
                 pass
 
+    @_changes
     def press(self, target: Locator, key: str) -> None:
         """Press a navigation key. Enter is allowed only inside an open dropdown list."""
         in_open_list = target.get_attribute("aria-expanded") == "true"
@@ -292,6 +311,7 @@ class Controls:
         return sum(f.evaluate("(window.__hireloopBlockedSubmits || 0) - (window.__hireloopApart || 0)")
                    for f in self.page.frames)
 
+    @_changes
     def set_plumbing_apart(self) -> list[str]:
         """Call before anything is filled or clicked: what a script has sent from a form with no field
         by then was the page's own widget, not the application. It stayed cancelled; it is not counted.
@@ -362,6 +382,7 @@ class Controls:
         except Exception:  # the page is still changing
             return False
 
+    @_changes
     def open_form(self, known: str | None = None, choose=None) -> str | None:
         """Click one control that leads to the application, when no form shows yet. Returns its name.
 
@@ -385,10 +406,12 @@ class Controls:
 
     # filling
 
+    @_changes
     def set_value(self, locators: list[dict], value: str, frame: list[str] | None = None) -> None:
         """Type into a text, textarea or date field."""
         self.find(locators, frame).fill(value, timeout=self.timeout_ms)
 
+    @_changes
     def select_option(self, locators: list[dict], label: str, frame: list[str] | None = None) -> None:
         """Pick from a native select."""
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
@@ -437,6 +460,7 @@ class Controls:
         """The choices of an open list: options, or the menu items some widgets use instead."""
         return where.get_by_role("option").or_(where.get_by_role("menuitemradio"))
 
+    @_changes
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
         box = self.find(locators, frame)
@@ -461,6 +485,7 @@ class Controls:
             self.click(box)
         return [label.strip() for label in labels]
 
+    @_changes
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
         box = self.find(locators, frame)
@@ -470,6 +495,7 @@ class Controls:
             self.press(box, "ArrowDown")
         return self._pick(box, option, frame)
 
+    @_changes
     def type_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None,
                        query: str | None = None, place: bool = False) -> str:
         """Type into a filtering dropdown or typeahead, then click the option."""
@@ -494,6 +520,7 @@ class Controls:
                 return
             self.page.wait_for_timeout(100)
 
+    @_changes
     def type_then_pick_place(self, locators: list[dict], place: str, frame: list[str] | None = None) -> str:
         """Pick this place from a search box, typing more of it if the first words offer only other places."""
         attempts = queries(place)
@@ -505,6 +532,7 @@ class Controls:
                 if number == len(attempts):
                     raise
 
+    @_changes
     def search_options(self, locators: list[dict], typed: str, frame: list[str] | None = None) -> list[str]:
         """Type into a search box, read the offered matches once they hold still, and clear the box."""
         box = self.find(locators, frame)
@@ -525,6 +553,7 @@ class Controls:
         box.fill("", timeout=self.timeout_ms)
         return labels
 
+    @_changes
     def watch(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Note from now on which boxes of this box's document a hand types in, chooses or clicks."""
         self.find(locators, frame, hidden_ok=True).evaluate(_WATCH)
@@ -553,6 +582,7 @@ class Controls:
         except Exception:
             return False
 
+    @_changes
     def empty(self, control: str, locators: list[dict], frame: list[str] | None = None) -> bool:
         """Take out what stands in a box; True when nothing is left in it."""
         try:
@@ -573,6 +603,7 @@ class Controls:
         except Exception:
             return False
 
+    @_changes
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
         box = self.find(locators, frame, hidden_ok=True)
@@ -590,6 +621,7 @@ class Controls:
             return
         box.check(timeout=self.timeout_ms)
 
+    @_changes
     def set_file(self, locators: list[dict], path: Path, frame: list[str] | None = None) -> None:
         """Upload a file. File inputs are often visually hidden."""
         self.find(locators, frame, hidden_ok=True).set_input_files(path, timeout=self.timeout_ms)

@@ -20,9 +20,9 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages, prepared
+from hireloop import handover, pages, prepared
 from hireloop.restricted import restriction
-from hireloop.browser import open_page
+from hireloop.browser import open_page, send_barrier
 from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
@@ -2134,15 +2134,29 @@ def command(args) -> int:
     """`hireloop run <url>`: exit 0 ready, 1 failed, 2 needs a person."""
     assist = getattr(args, "assist", False)
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
-    with open_page(headed=args.headed or assist) as page:
+    send = getattr(args, "send", False)
+    private = bool(getattr(args, "home", None))
+    barrier = {}
+    if send:  # no AI and nobody typing; the window is the person's afterwards (ini-51r.42)
+        if not handover.may_release(args.url, args.profile, private):
+            print("Nothing was opened: only a real person's own profile can send from here.", file=sys.stderr)
+            return 2
+        token, person = handover.new_token(), handover.Nobody()
+        barrier = {"barrier": send_barrier(token)}
+    with open_page(headed=args.headed or assist or send, **barrier) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
-                  no_ai=args.no_ai, counter=sys.stderr, person=person,
+                  no_ai=args.no_ai or send, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
                   lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)),
                   answers=getattr(args, "answers", None))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
+        # A restriction, a check or a form that could not be filled: no window (H5).
+        if send and handover.may_open_window(end["outcome"], end["reason"]):
+            record = handover.Record(args.runs, end["run_id"])
+            state = handover.hand_over(page, args.url, token, record, job_of(args.url).site_type)
+            print(state)
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
             page.context.set_offline(True)  # for good: the test profile's application can never leave
             steps = [line for line in read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
