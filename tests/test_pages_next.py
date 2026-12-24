@@ -123,33 +123,30 @@ const move = () => {{ document.getElementById('one').hidden = true; document.get
 {script}</script>"""
 
 
-@pytest.mark.parametrize("kind,script", [
-    ("button", "document.getElementById('go').onclick = move;"),
-    ("submit", "document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); move(); });"),
-    ("button", "document.getElementById('go').onclick = () => { fetch('https://stats.test/c', {method: 'POST', "
-               "body: 'click'}).catch(() => {}); move(); };"),
-])
-def test_a_next_that_stays_in_the_page_is_pressed_on_a_real_portal(page, tmp_path, kind, script):
-    end, sent = run_real(page, tmp_path, PANES.format(one=ONE, two=TWO, kind=kind, script=script))
-    assert (end["outcome"], end["reason"]) == ("ready", None) and sent == []
-
-
 @pytest.mark.parametrize("body", [
+    PANES.format(one=ONE, two=TWO, kind="button", script="document.getElementById('go').onclick = move;"),
     f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>',
-    PANES.format(one=ONE, two=TWO, kind="button", script="document.getElementById('go').onclick = () => { "
-                 "fetch('/save', {method: 'POST', body: 'x'}).catch(() => {}); move(); };"),
-    f'<form method="get" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>',
-    f'<form method="post" action="{REAL}/1" id="f">{ONE}<button type="button" onclick="document.getElementById(\'f\')'
-    '.submit()">Next</button></form>',
+    f'<form>{ONE}<button type="button" onclick="window.pressed = 1">Continue</button></form>',
 ])
-def test_the_fictional_person_never_posts_a_page_to_a_real_portal(page, tmp_path, body):
+def test_the_fictional_person_presses_no_next_on_a_portal_that_is_not_this_pc(page, tmp_path, body):
     end, sent = run_real(page, tmp_path, body)
     assert sent == [] and end["outcome"] != "ready"
+    assert end["reason"] == "several pages: tested up to page 1"
+    assert page.evaluate("window.pressed || 0") == 0 and not page.locator("#two").is_visible()
 
 
-def test_the_run_says_the_portal_sends_each_page(page, tmp_path):
-    end, _ = run_real(page, tmp_path, f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>')
-    assert "sends each page as you go: tested up to page 1" in end["reason"]
+def test_the_baseline_presses_none_either(page, tmp_path, monkeypatch):
+    from hireloop import baseline
+
+    moves = iter([[{"do": "fill", "field": 0, "value": "Jordan"}, {"do": "next"}], [{"do": "done"}]])
+    monkeypatch.setattr(baseline.ai, "ask", lambda **kwargs: {"actions": next(moves)})
+    body = PANES.format(one=ONE, two=TWO, kind="button", script="document.getElementById('go').onclick = move;")
+    page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
+    try:
+        end = baseline.run(page, REAL, profile_path="profiles/test.json", runs_dir=tmp_path / "runs")
+    finally:
+        page.unroute_all(behavior="ignoreErrors")
+    assert end["reason"] == "several pages: tested up to page 1" and not page.locator("#two").is_visible()
 
 
 def test_every_posted_page_is_named_by_host_and_number(page, tmp_path):

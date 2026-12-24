@@ -174,6 +174,7 @@ class Baseline(Run):
         return lost
 
     def next_page(self) -> str:
+        self.refuse_next_on_a_live_portal()
         self.recheck()
         self.pages_filled = self.pages_filled and not self.empty_required()
         self.must_hold.clear()
