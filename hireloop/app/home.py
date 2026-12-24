@@ -139,9 +139,9 @@ def check(path: str, value):
     entry = entry_for(path)
     if entry is None:
         raise Refused(path, "There is no such field.")
-    control = entry.control
     if path == "facts.resume":  # set by uploading the file, never by a text
-        raise Refused(path, "Upload your CV as a PDF on the first screen.")
+        raise Refused(path, f"“{entry.label}” is not typed. Upload the PDF on the first screen.")
+    control = entry.control
     if path == "skills" and isinstance(value, list):
         lines = [_skill_lines(item) if isinstance(item, str) else [item] for item in value]
         if None in lines or value and not any(lines):

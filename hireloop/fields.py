@@ -146,7 +146,7 @@ NO_FIELD = {
     "sponsorship_type": "not asked yet", "permanent_residency": "not asked yet",
     "criminal_record": "asked each time", "export_control": "asked each time",
     "arbitration_agreement": "agreed to each time", "ai_policy_ack": "agreed to each time",
-    "role_terms_ack": "agreed to each time",
+    "role_terms_ack": "agreed to each time", "human_check": "a check for humans is the person's alone",
 }
 
 
