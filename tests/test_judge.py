@@ -284,22 +284,24 @@ def test_the_row_carries_both_running_sums_with_the_cv_once_and_the_first_job_as
     assert all_["greenhouse"] == all_["all"]
 
 
-def test_a_cv_read_in_no_log_gives_no_break_even_until_both_logs_are_named(tmp_path):
+def cv_log(path, *purposes, tokens=0, ok=True):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps({
+        "event": "ai_call", "purpose": purpose, "ok": ok, "tokens_known": True, "input_tokens": tokens,
+        "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "list_cost_usd": 0.0}) + "\n"
+        for purpose in purposes), encoding="utf-8")
+    return path
+
+
+def test_a_cv_read_in_no_log_gives_no_break_even_until_its_log_is_named(tmp_path):
     given = pair(tmp_path)
     with pytest.raises(judge.Refused, match="no CV log"):
         pair_row.row(**given, cv_log=[tmp_path / "nowhere"])
     assert "--cv-log" in pair_row.row(**given)["break_even"]["why_not"]
-    logs = []
-    for folder, tokens in (("lines", 700), ("list", 50)):
-        logs.append(tmp_path / folder / "cv-runs" / "z.jsonl")
-        logs[-1].parent.mkdir(parents=True)
-        logs[-1].write_text(json.dumps({"event": "ai_call", "purpose": "cv", "ok": True, "tokens_known": True,
-                                        "input_tokens": tokens, "output_tokens": 0, "cache_read_tokens": 0,
-                                        "cache_write_tokens": 0, "list_cost_usd": 0.0}) + "\n", encoding="utf-8")
-    assert "1 CV reading" in pair_row.row(**given, cv_log=[logs[0]])["break_even"]["why_not"]
-    # Each once, however often it is named, as a file or as its folder.
-    both = pair_row.row(**given, cv_log=[logs[0], logs[1].parent, logs[0].parent])
-    assert both["break_even"]["tokens"]["cv"] == 750 and both["sides"]["job1"]["tokens"]["cv"] == 750
+    whole = cv_log(tmp_path / "list" / "cv-runs" / "z.jsonl", "cv", "cv_lines", "cv_check", tokens=100)
+    # Once, however often it is named, as a file or as its folder.
+    found = pair_row.row(**given, cv_log=[whole, whole.parent])
+    assert found["break_even"]["tokens"]["cv"] == 300 and found["sides"]["job1"]["tokens"]["cv"] == 300
 
 
 @pytest.mark.parametrize("broken", [{"outcome": "failed"}, {"tokens": -1}])
@@ -444,14 +446,14 @@ def test_a_row_saved_to_a_file_is_read_back_whatever_the_labels(tmp_path):
         assert done.returncode == 0 and json.loads(done.stdout)["all"]["applications"] == 2
 
 
-def readings(given, *tokens, purpose="cv"):
-    """The CV readings' own log, as cv_lines and the upload leave it."""
-    path = given["folder"] / "cv-runs" / "u.jsonl"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text("".join(json.dumps({
-        "event": "ai_call", "purpose": purpose, "ok": True, "tokens_known": True, "input_tokens": n, "output_tokens": 0,
-        "cache_read_tokens": 0, "cache_write_tokens": 0, "list_cost_usd": 0.0}) + "\n" for n in tokens),
-        encoding="utf-8")
+def readings(given, *tokens, purpose=None):
+    """The CV's own log as the upload leaves it: its three calls, with these tokens."""
+    purposes = [purpose] * 3 if purpose else ["cv", "cv_lines", "cv_check"]
+    path = cv_log(given["folder"] / "cv-runs" / "u.jsonl", *purposes)
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    for line, n in zip(lines, tokens):
+        line["input_tokens"] = n
+    path.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
 
 
 def test_behind_at_the_last_application_run_is_not_called_never(tmp_path):
@@ -470,12 +472,18 @@ def test_another_purpose_in_a_cv_log_stops_the_row(tmp_path):
         pair_row.row(**given)
 
 
-@pytest.mark.parametrize("calls", [(), (700,)])
-def test_fewer_than_two_cv_readings_give_no_break_even(tmp_path, calls):
-    """S3: the lines and the upload are both paid; with one left out, C is too small."""
+@pytest.mark.parametrize("lost", ["cv", "cv_lines", "cv_check"])
+@pytest.mark.parametrize("how", ["missing", "unanswered", "in another folder"])
+def test_c_is_whole_only_with_all_three_calls_answered_in_one_folder(tmp_path, lost, how):
+    """S3: with one left out, C is too small."""
     given = pair(tmp_path)
-    readings(given, *calls)
-    assert "CV reading" in pair_row.row(**given)["break_even"]["why_not"]
+    rest = [p for p in ("cv", "cv_lines", "cv_check") if p != lost]
+    path = cv_log(given["folder"] / "cv-runs" / "u.jsonl", *rest)
+    if how == "unanswered":
+        path.write_text(path.read_text(encoding="utf-8") + cv_log(tmp_path / "x.jsonl", lost, ok=False)
+                        .read_text(encoding="utf-8"), encoding="utf-8")
+    named = [cv_log(tmp_path / "other" / "cv-runs" / "o.jsonl", lost)] if how == "in another folder" else []
+    assert "C is not whole" in pair_row.row(**given, cv_log=named)["break_even"]["why_not"]
 
 
 def test_a_cv_our_own_guard_refused_is_said_and_gives_no_saving(tmp_path):
@@ -544,3 +552,14 @@ def test_a_fill_of_the_comparison_our_tool_stopped_voids_it(tmp_path, error):
     assert found["sides"]["baseline2"]["result"] == "void: our tool stopped the comparison"
     assert found["saving"]["against_baseline2"]["whole"]["percent"] is None
     assert "void" in found["break_even"]["why_not"]
+
+
+def test_reading_alone_is_not_given_where_job_2_read_inside_the_writing_call(tmp_path):
+    step = {"kind": "fill", "target": "why", "method": "draft", "ok": True, "page": 0,
+            "detail": {"draft": True, "picked": True, "required": False, "occurrence": 0, "label": "Why"}}
+    given = pair(tmp_path, steps=filled("Name", "Robin") + [step])
+    (given["folder"] / "runs" / "b").mkdir()
+    (given["folder"] / "runs" / "b" / "drafts.json").write_text(json.dumps({"why|0": {"text": "Because."}}),
+                                                                encoding="utf-8")
+    ways = pair_row.row(**given)["saving"]["against_job1"]
+    assert "inside its writing call" in ways["reading"]["why_not"]

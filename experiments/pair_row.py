@@ -22,12 +22,13 @@ from experiments import judge
 from experiments.judge import Refused
 from experiments.score import _sheet_for
 from hireloop import store
+from hireloop.ai import CV_PURPOSES
 from hireloop.app import view
 from hireloop.runlog import TOKEN_FIELDS, read_run
 from hireloop.text import normalise
 
 # The parts tokens stand in. A purpose in none of them stops the script: nothing is left out of a sum.
-PARTS = {"reading": ("understand", "layout"), "work_out": ("essay",), "check": ("essay_check",), "cv": ("cv",),
+PARTS = {"reading": ("understand", "layout"), "work_out": ("essay",), "check": ("essay_check",), "cv": CV_PURPOSES,
          "repair": ("repair",), "baseline": ("baseline_step",)}
 NOT_PLANNED = "not planned"
 NO_SUCH_PART = "the baseline has no such part"
@@ -165,7 +166,7 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
         "started": _start(counted[0][1]).get("ts") or counted[0][1][0].get("ts"),
         "ai_calls": len(calls), "purposes": dict(Counter(c.get("purpose") for c in calls)),
         "calls_failed": sum(c.get("ok") is not True for c in calls), "ai_lost": lost_calls(every + list(extra)),
-        "cv_readings": sum(c.get("purpose") == "cv" and c.get("ok") is True for c in calls),
+        "picked": any((x.get("detail") or {}).get("picked") for x in every if x.get("event") == "step"),
         "repeated_without_ai": repeated, "outside_the_plan": outside,
         "seconds": None if None in durations else round(sum(durations) / 1000),
         "human_help": sum(x.get("event") == "human_help" for x in every), "path_hash": end.get("path_hash"),
@@ -200,6 +201,7 @@ def saving(job2: dict, before: dict | None, name: str, baseline: bool = False) -
              "without_cv": _percent(mine["sum"] - mine["cv"], theirs["sum"] - theirs["cv"], name)}
     # The baseline reads and writes in one call: our reading alone against its whole would flatter us.
     found["reading"] = {"percent": None, "why_not": NO_SUCH_PART} if baseline \
+        else {"percent": None, "why_not": "job 2 read a question inside its writing call"} if job2.get("picked") \
         else _percent(mine["reading"], theirs["reading"], name)
     return found
 
@@ -215,12 +217,10 @@ def cheaper_from(cv: float, first: float, second: float, theirs_first: float, th
     return 1 if behind <= 0 else math.ceil(behind / (theirs_second - second) - 1e-9) + 1
 
 
-def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | None) -> dict:
+def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | None, cv_whole: bool) -> dict:
     """The two running sums after application 1 and 2, and from which application on we are cheaper."""
-    # Both readings are paid for, the lines and the upload: with one left out, C is too small.
-    readings = one["cv_readings"] + two["cv_readings"]
-    why = NOT_PLANNED if theirs is None else None if readings >= 2 else \
-        f"{readings} CV reading(s) in the logs given, both are needed: name them with --cv-log"
+    why = NOT_PLANNED if theirs is None else None if cv_whole else \
+        "no --cv-log holds a good reply of each of " + ", ".join(CV_PURPOSES) + ": C is not whole"
     named = [("job 1", one), ("job 2", two), ("baseline 2", theirs), ("baseline 1", theirs_first)]
     for label, run in named:
         if why or run is None:
@@ -243,7 +243,6 @@ def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | N
         return {"why_not": "baseline 2 made no call that its first job could be assumed from"}
     out = {"why_not": None, "first_comparison": "assumed" if assumed else "measured"}
     cv = one["tokens"]["cv"] + two["tokens"]["cv"]
-    out["cv_readings"] = readings
     money = [(run["list_cost_usd"], run["list_cost_cv_usd"]) for run in (one, two)]
     priced = all(None not in pair for pair in money) and None not in (before["usd"], theirs["list_cost_usd"])
     measures = {"tokens": (cv, one["tokens"]["sum"] - one["tokens"]["cv"], two["tokens"]["sum"] - two["tokens"]["cv"],
@@ -372,7 +371,13 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
     # Each file once, however often it is named: a reading is paid once.
     cv_logs = list({q.resolve(): q for q in sorted((folder / "cv-runs").glob("*.jsonl")) + named}.values())
     cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call"]
-    if others := sorted({str(x.get("purpose")) for x in cv_calls} - {"cv"}):
+    # C is whole where one folder of logs holds all three calls made from a CV, each answered.
+    answered: dict = {}
+    for p in cv_logs:
+        answered.setdefault(p.resolve().parent, set()).update(
+            x.get("purpose") for x in read_run(p)[0] if x.get("event") == "ai_call" and x.get("ok") is True)
+    cv_whole = any(set(CV_PURPOSES) <= found for found in answered.values())
+    if others := sorted({str(x.get("purpose")) for x in cv_calls} - set(CV_PURPOSES)):
         raise Refused("a CV log holds calls of another purpose: " + ", ".join(others))
     sides = {name: side(paths, sheets, name.startswith("baseline"), cv_calls if name == "job1" else (), testers)
              for name, paths in logs.items()}
@@ -383,7 +388,7 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
     main = savings["against_job1"]["without_cv"]["percent"]
     paid = "in these logs" if one["tokens"]["cv"] + two["tokens"]["cv"] else \
         "paid earlier, not in these logs" if (folder / "cv.lines.json").is_file() else "no CV was read"
-    even = break_even(one, two, sides.get("baseline1"), sides.get("baseline2"))
+    even = break_even(one, two, sides.get("baseline1"), sides.get("baseline2"), cv_whole)
     return {
         "break_even": even,
         "pair": kind_of([one["job"], two["job"]], kind), "system": one["job"].get("site_type"),
@@ -428,7 +433,7 @@ def _show_even(even: dict) -> str:
         said.append(f"{name} after applications 1, 2: ours {ours[0]}, {ours[1]} (measured) against {theirs[0]} "
                     f"({even['first_comparison']}), {theirs[1]}: cheaper {when} ({found['basis']})"
                     + (", the first is dearer" if found["first_dearer"] else ""))
-    return "; ".join(said) + f"; CV: {even['cv_readings']} reading(s) in our sum"
+    return "; ".join(said)
 
 
 def _show(value) -> str:
