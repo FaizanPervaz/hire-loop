@@ -20,7 +20,7 @@ from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import normalise, refers_back
+from hireloop.text import SENSITIVE, decode, normalise, refers_back
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -246,7 +246,7 @@ class Run:
         self.page, self.url, self.snap, self.profile = page, url, snap, profile
         self.profile_path, self.log, self.no_ai = profile_path, log, no_ai
         self.controls = Controls(page)
-        self.site_known = False
+        self.site_known, self.bought, self.read_through = False, False, False
         self.opener: str | None = None  # the control that led to the form, worth remembering
         self.person = _OnTheirTurn(person, self.persons_turn) if person else None
         self.helped = False
@@ -625,8 +625,11 @@ class Run:
             for index, (field, (meaning, _, _, saved)) in enumerate(zip(fields, found)):
                 if not meanings.is_question(field):
                     continue  # unread: nothing is asked, saved or answered
-                if self.site_known and not field.required:
-                    continue  # on a known site an optional question is never worth a call
+                if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
+                    if meaning is None and field.required and not self.no_ai and not self.bought \
+                            and self.harmless(field):
+                        ask.append(index)
+                    continue
                 if meaning is None:
                     ask.append(index)
                     continue
@@ -636,7 +639,9 @@ class Run:
                         and any(normalise(o.label, "") not in saved for o in field.options) \
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
+            ask = [i for i in ask if not self.names_applicant(f"{fields[i].label} {fields[i].help}")]
             if ask:
+                self.bought = self.bought or self.site_known
                 for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
                     field = fields[index]
                     known, method, level, _ = found[index]
@@ -651,9 +656,11 @@ class Run:
             if self.person and not self.country_asked and job.country is None and any(
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
+            self.read_through = True  # the questions were read: the site may count as known
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
+            self.picture()
 
     # the person
 
@@ -665,6 +672,8 @@ class Run:
         if refers_back(field.label):
             facts += self.said_above(field)
         self.waiting.append(Question(field, why, may_save, facts))
+        self.step("answer", field.key, "skip", ok=False, field=field,
+                  detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]})
 
     def ask_country(self, job: Job) -> Job:
         """Ask once which country the job is in. Used for this run only, never saved."""
@@ -690,6 +699,15 @@ class Run:
             if not place.search(field.label) or place.search(label):
                 return (f"Above, on “{label.strip()[:90]}”, the form has: {text}",)
         return ()
+
+    def picture(self) -> None:
+        """What the page shows now, for the app's live view. Never after a person has typed."""
+        if self.helped:
+            return
+        try:
+            self.page.screenshot(path=self.log.path.with_suffix("") / "live.png")
+        except Exception:  # a picture is never worth a run
+            pass
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -944,14 +962,17 @@ class Run:
         """The wording of each field that did not hold, for the run's reason."""
         return ", ".join(self.filled[key][0].label.strip(" *✱") for key, ok in readings.items() if not ok)
 
+    @staticmethod
+    def harmless(field) -> bool:
+        """Whether a wording nobody has read yet may go into a known site's one call."""
+        words = " ".join([field.label, field.help, *(o.label for o in field.options)])
+        return field.control != "checkbox" and not SENSITIVE.search(decode(words))
+
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
 
-        A required question left without an answer is not kept, so it is asked again next time.
+        Every reading is kept, "unknown" too, so the same wording is never bought twice.
         """
-        if field.required and (meaning.meaning == "unknown" or meaning.meaning in WORK_STATUS) \
-                and not self.profile.book_answer(field.key, job.company):
-            return
         if meaning.meaning in WORK_STATUS and field.options_complete:
             options = self.work_status_options(field)
         self.learned.append((field, meaning, options, "ai"))
@@ -1051,7 +1072,8 @@ class Run:
             recipe["standard"] = standard
         if job.site_type == "greenhouse":
             recipe["form_url"] = GREENHOUSE_FORM
-        self.snap.learn_site(job.site_type, recipe)
+        if self.read_through:  # a site is known only once its questions were read
+            self.snap.learn_site(job.site_type, recipe)
         if self.opener:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
         if keys:  # a stopped run does not know the whole form
@@ -1069,13 +1091,16 @@ CLOSED = "you closed the window"
 
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
-        person=None) -> dict:
+        person=None, private: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
-    profile = profiles.load(profile_path)
+    # A real person's profile is read only from a private folder, by the app's own runs.
+    profile = getattr(profiles, "load_real", profiles.load)(profile_path) if private else profiles.load(profile_path)
     guess = job_of(url)
     log = RunLog(runs_dir, site=guess.site_type, company=guess.company, counter=counter)
     (log.path.with_suffix("")).mkdir(parents=True, exist_ok=True)
+    if private:
+        print(log.run_id, flush=True)  # the app's first line: which log to follow
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
         snap = cache.load(cache_dir, log, meanings.VERSION)
@@ -1093,6 +1118,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent.step("recognise", job.site_type, "cache" if known else "rule",
                    level="site_type" if known else None)
         agent.check_wall()
+        agent.picture()
         keys = agent.fill_page(job)
         if not keys:
             raise Stop("failed", "no form fields found" if agent.controls.has_form()
@@ -1134,6 +1160,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
+            if private:  # filling is over: nothing may leave from here on
+                page.context.set_offline(True)
+                agent.picture()
             if not agent.helped:  # a picture would hold what the person typed
                 page.screenshot(path=log.path.with_suffix("") / "final.png", full_page=True)
             agent.learn(job, keys)
@@ -1151,7 +1180,8 @@ def command(args) -> int:
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
     with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
-                  no_ai=args.no_ai, counter=sys.stderr, person=person)
+                  no_ai=args.no_ai, counter=sys.stderr, person=person,
+                  private=bool(getattr(args, "home", None)))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
