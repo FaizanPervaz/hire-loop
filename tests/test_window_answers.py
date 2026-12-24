@@ -73,14 +73,16 @@ def test_a_guess_the_person_corrects_in_the_window_is_theirs(page, calls, tmp_pa
     assert page.locator("#g").input_value() == typed and end["outcome"] == "ready", end["reason"]
 
 
-def test_a_guess_nobody_touched_is_still_taken_out(page, calls, tmp_path):
+def test_a_value_the_site_puts_in_during_the_window_stays_and_is_not_ready(page, calls, tmp_path):
+    """Was "is still taken out". After a window nothing is emptied (RC B): it is named and not ready."""
     serve(page, guessing('<label for="g">Zorp town</label><input id="g">', "GuessTown"))
 
     def act(p):
         p.fill("#q9", "tea")
         p.evaluate("document.querySelector('#g').value = 'LateGuess'")  # the site, while the person has the window
-    apply(page, "acme", tmp_path, person=window(page, act))
-    assert page.locator("#g").input_value() == ""
+    end = apply(page, "acme", tmp_path, person=window(page, act))
+    assert page.locator("#g").input_value() == "LateGuess"
+    assert end["outcome"] == "needs_person" and "Zorp town" in end["reason"], end["reason"]
 
 
 def test_clicking_into_a_guessed_box_does_not_confirm_it(page, calls, tmp_path):

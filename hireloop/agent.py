@@ -429,6 +429,11 @@ class Run:
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
+        self.on_this_page: dict = {}  # place -> field, every box read on this page
+        self.window_places: set = set()  # places the person chose or typed in the window
+        self.emptied: set = set()  # places we filled that were empty after the window
+        self.unsure: set = set()  # places where the person or the site may have chosen what stands there
+        self.handed_over = False  # the person had the window: from then on nothing is emptied or filled over
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
@@ -593,6 +598,7 @@ class Run:
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
         self.listed.update({(f.key, f.occurrence): f for f in fields})
+        self.on_this_page.update({(f.key, f.occurrence): f for f in fields})
         self.labels.update(field.label for field in fields)
         return fields
 
@@ -607,6 +613,8 @@ class Run:
             return replace(field, control="unsupported", options_complete=False)
 
     def list_options(self, job: Job, field):
+        if not self.may_write(field):  # opening and closing a list can clear it
+            return field
         if field.control not in ("combobox", "multiselect", "text"):
             return field
         # What filled this field on a good run decides its kind, so a slow page cannot change the path.
@@ -1093,9 +1101,12 @@ class Run:
         gaps = self.empty_required()
         kept = self.check_kept()
         self.readbacks.extend(kept.values())
+        if self.left or self.waiting or not all(kept.values()):
+            return False  # the last look found something: it is not sent in the person's name
         boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
         self.untouched.clear()
+        self.on_this_page.clear()
         before = [f.key for f in self.read(job)]
         shown = self.controls.scope(self.frame)
         host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
@@ -1406,8 +1417,15 @@ class Run:
 
     def hand_over(self, on_page: list) -> dict:
         """Before the person gets the window: watch every box left open, and remember what stands in it."""
+        self.handed_over = True
         places = {(q.field.key, q.field.occurrence): q.field for q in on_page}
         places.update({place: field for place, (field, _) in self.untouched.items()})
+        for field, *_ in self.filled.values():  # ours too: the person may correct or take out a value
+            try:
+                for box in self.boxes_of(field):
+                    self.controls.watch(box, self.frame)
+            except Exception:
+                pass
         stood = {}
         for place, field in places.items():
             try:
@@ -1445,6 +1463,17 @@ class Run:
     def take_back(self, on_page: list, stood: dict) -> None:
         """After the window: what the person did is theirs and is never swept, asked for or not."""
         asked = {(q.field.key, q.field.occurrence): q for q in on_page}
+        for place, (field, *_) in list(self.filled.items()):
+            if place in asked or not (self.hand_touched(field) or self.cleared_by_hand(field)):
+                continue
+            self.filled.pop(place)  # theirs now: not put back, not held against what we wrote
+            self.given.pop(place, None)
+            holds = self.holds_something(field)
+            (self.window_places if holds else self.emptied).add(place)
+            # "person" drops our old value from the closing list and the card; what they typed is not written.
+            self.step("answer", field.key, "person", ok=holds, field=field)
+            if field.required and not holds:
+                self.left.append(Question(field, "filled by the app, empty at the end", False, ()))
         for place, (field, before) in stood.items():
             question = asked.get(place)
             if question:  # not judged by what the agent filled
@@ -1457,8 +1486,10 @@ class Run:
             self.untouched.pop(place, None)
             self.left = [q for q in self.left if (q.field.key, q.field.occurrence) != place]
             if whose == "person":
+                self.window_places.add(place)
                 self.step("answer", field.key, "person", field=field)
             else:
+                self.unsure.add(place)
                 why = "I cannot tell whether you or the site chose this: please check it"
                 self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
                 self.left.append(Question(field, why, False, ()))
@@ -1466,6 +1497,8 @@ class Run:
     def search_matches(self, question: Question, typed: str) -> list[str]:
         """What the search box offers for the words the person typed."""
         field = question.field
+        if not self.may_write(field):  # searching empties the box
+            return []
         self.queries[(field.key, field.occurrence)] = typed
         try:
             return self.controls.search_options(self.spec(field), typed, self.frame)
@@ -1493,7 +1526,8 @@ class Run:
         self.check_wall()
         self.helped = True
         return [question for n, (question, value) in enumerate(reused)
-                if n in change or not self.apply_reply(job, replace(question, may_save=False), value, saved=True)]
+                if n in change or not self.may_write(question.field)  # a saved answer is the older word
+                or not self.apply_reply(job, replace(question, may_save=False), value, saved=True)]
 
     def leave_unanswered(self, question: Question) -> None:
         self.step("answer", question.field.key, "skip", ok=False, field=question.field)
@@ -1506,7 +1540,16 @@ class Run:
         this PC is, a ticked box, a default choice). A box that cannot be read is not known to be
         empty. A chosen radio button cannot be taken back by a click, so it is never called gone.
         """
-        if field.control in ("file", "unsupported"):
+        if field.control == "unsupported":
+            return "", True
+        if self.handed_over:  # nothing is taken out any more: only said what is there
+            try:
+                held = self.stands(field)
+            except Exception as failure:
+                self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
+                return "", False
+            return held, not held
+        if field.control == "file":
             return "", True
         try:
             if field.control in ("radio", "checkbox_group"):
@@ -1528,6 +1571,77 @@ class Run:
         except Exception as failure:
             self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
             return "", False
+
+    def stands(self, field) -> str:
+        """What is in a box, in words; "" for nothing. Raises when the box cannot be read."""
+        if field.control == "file":
+            return ", ".join(self.controls.read("file", self.spec(field), self.frame))
+        if field.control == "checkbox":
+            return "ticked" if self.controls.read("checkbox", self.spec(field), self.frame) else ""
+        if field.control in ("radio", "checkbox_group"):
+            return ", ".join(o.label for o in field.options if o.dom_id
+                             and self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame))
+        held = self.controls.held(field.control, self.spec(field), self.frame)
+        # A page sets the country code from the number typed into it: that one is the person's.
+        return "" if field.control in ("select", "combobox") and self.profile.fits_number(held) else held
+
+    def hand_touched(self, field) -> bool:
+        try:
+            return any(self.controls.touched(box, self.frame)[0] for box in self.boxes_of(field))
+        except Exception:
+            return False
+
+    def cleared_by_hand(self, field) -> bool:
+        """A box of ours is empty after the window and the person clicked or typed: a clear button or a list's
+        cross empties by script, so it may have been them. It stays empty."""
+        try:
+            return not self.stands(field) and any(self.controls.touched(box, self.frame)[1]
+                                                  for box in self.boxes_of(field))
+        except Exception:
+            return False
+
+    def may_write(self, field) -> bool:
+        """Before any writing of the agent's own, asked right then: after the window only into a box that is
+        empty and that no hand touched. An emptied box was emptied by someone. Unreadable counts as full."""
+        if not self.handed_over:
+            return True
+        try:
+            return not self.stands(field) and not self.hand_touched(field)
+        except Exception:
+            return False
+
+    def kept_after_window(self, field, meaning: Meaning) -> bool:
+        """After the window, a box that holds something the agent did not put there stays as it is.
+
+        True when this box is done with: the person's (a hand touched it), or else named for them to
+        check, which keeps the run from "ready". A missed touch so costs one look, never an answer.
+        """
+        place = (field.key, field.occurrence)
+        if not self.handed_over or place in self.filled or field.control == "unsupported":
+            return False
+        held, empty = self.site_filled(field)
+        touched = self.hand_touched(field)
+        if empty and not held and not touched:
+            return False
+        self.untouched.pop(place, None)
+        if touched and empty and not held:  # the person took something out: it stays empty
+            if field.required:
+                why = "you emptied this box, so I left it empty"
+                self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
+                self.left.append(Question(field, why, False, self.said_limits(meaning)))
+            return True
+        whose = self.who_filled(field, "")
+        if whose == "person":
+            self.window_places.add(place)
+            self.step("answer", field.key, "person", field=field)
+        else:
+            if whose == "unsure":
+                self.unsure.add(place)
+            why = "I cannot tell whether you or the site chose this: please check it" if whose == "unsure" \
+                else "something is in this box that neither you nor I put there: please check it"
+            self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
+            self.left.append(Question(field, why, False, self.said_limits(meaning)))
+        return True
 
     def shown_in(self, field) -> str:
         """What stands in a box, in words; "" when nothing does or it cannot be read."""
@@ -1552,6 +1666,12 @@ class Run:
 
     def empty_again(self) -> None:
         """A box left unfilled must still be empty: a site can fill it after we passed it."""
+        if self.handed_over:
+            named = {(q.field.key, q.field.occurrence) for q in self.waiting + self.left}
+            for place, (field, meaning) in list(self.untouched.items()):
+                if place not in named:
+                    self.kept_after_window(field, meaning)
+            return
         looked = []
         for place, (field, meaning) in self.untouched.items():
             if place in self.filled:  # the person's reply filled it
@@ -1668,7 +1788,28 @@ class Run:
         return [field for place, field in self.must_hold.items()
                 if place not in held and not self.holds_something(field)]
 
+    def say_what_stands(self) -> None:
+        """For the closing list: every box that holds something neither we nor the person put there, and
+        every box of ours that is empty. Only that it does is written, never what."""
+        for place, field in self.on_this_page.items():
+            if place in self.filled or place in self.window_places or place in self.given and place not in self.emptied \
+                    or field.control in ("file", "unsupported"):
+                continue
+            try:
+                held = self.controls.held(field.control, self.spec(field), self.frame) \
+                    if field.control in ("select", "combobox") else self.stands(field)
+            except Exception:
+                continue
+            if held or place in self.emptied:
+                by = "gone" if not held else "unsure" if place in self.unsure else "site"
+                self.step("holds", field.key, "rule", field=field, detail={"by": by})
+
     def check_kept(self) -> dict:
+        kept = self.read_kept()
+        self.say_what_stands()
+        return kept
+
+    def read_kept(self) -> dict:
         """Read every filled field again, now: key -> whether it still holds what was filled.
 
         A page can drop a value after it read back (a location box does when it is left, or when
@@ -1685,6 +1826,8 @@ class Run:
         emptied = [key for key, (ok, actual) in first.items() if not ok and actual in ("", [], False, None)]
         for key in emptied:
             field, answer, option, _, searched = self.filled[key]
+            if not self.may_write(field):
+                continue
             try:
                 if searched is None:
                     self.fill(field, answer, option)
@@ -1696,7 +1839,7 @@ class Run:
         last = self._read_all() if emptied else first
         # A text box that will not keep typed words may keep only what is picked from its suggestions.
         picked = [key for key in emptied if not last[key][0] and self.filled[key][0].control == "text"
-                  and self._learn_to_pick(key)]
+                  and self.may_write(self.filled[key][0]) and self._learn_to_pick(key)]
         last = self._read_all() if picked else last
         for key, (ok, _) in last.items():
             if not ok:
@@ -1794,6 +1937,8 @@ class Run:
                 self.leave_open(field, meaning, "this box is locked by the page" +
                                 (f"; the site suggests: {held[:80]}" if held else " and is empty"))
             return
+        if self.kept_after_window(field, meaning):
+            return
         suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
         if suggested:
             self.step("read", field.key, "rule", field=field,
@@ -1843,7 +1988,8 @@ class Run:
             return
         school = self.profile.facts.get("school")
         if meaning.meaning == "school" and school and option is None and not field.options_complete \
-                and field.control in ("typeahead", "combobox") and self.pick_searched(field, school):
+                and field.control in ("typeahead", "combobox") and self.may_write(field) \
+                and self.pick_searched(field, school):
             self.readbacks.append(True)  # exactly one offered match equals the profile's school
             self.given[place] = school
             self.seen.append((field, meaning))
@@ -1879,6 +2025,8 @@ class Run:
                 return
             answer = Answer(figure, figure)
         started = time.monotonic()
+        if self.kept_after_window(field, meaning):
+            return
         try:
             ok, how, expected, actual = self.fill(field, answer, option)
             error = None
