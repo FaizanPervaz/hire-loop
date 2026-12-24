@@ -1568,7 +1568,7 @@ class Run:
         reply = replies[0] if replies else None
         if isinstance(reply, Option) and reply.label in self.profile.work_status:
             return replace(job, country=reply.label)
-        return job
+        return replace(job, countries=())  # "other / not sure" is their answer: nothing is read off the page instead
 
     def said_above(self, field) -> tuple[str, ...]:
         """What the form holds in the field a question points back to, named by that field's label."""

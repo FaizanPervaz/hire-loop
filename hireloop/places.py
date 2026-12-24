@@ -149,6 +149,8 @@ def _part(part: str, cities) -> tuple[str, str]:
             return "state", "US" if code in _US_CODES else "CA"
         return ("country", code) if code in countries.CODES else ("place", "")
     if low in _STATES:
+        if low in cities:  # New York, Washington: a city too, so it settles nothing before it
+            return "city", "US"
         return ("both", "US") if countries.country(low) else ("state", "US")
     if low in _CA_NAMES:
         return "state", "CA"
@@ -166,24 +168,28 @@ def _alternative(text: str, cities) -> set | None:
     parts = [p.strip() for p in re.split(r"[,()]|\s[-\u2013\u2014]\s", text) if p.strip()]
     parts = [re.sub(r"(?i)^remote\s+", "", p) for p in parts if p.casefold() not in _NO_PLACE]
     read = [_part(p, cities) for p in parts]
-    found, waiting = set(), False  # waiting: a place that no country has followed yet
+    # A city settles only itself, a state only the one place right before it, a country name all that wait (W4).
+    found, waiting = set(), []  # waiting: the places that nothing has settled yet
     for n, (kind, code) in enumerate(read):
-        if kind in ("country", "state"):
+        if kind == "country":
             found.add(code)
-            waiting = False
-        elif kind == "city":
-            if not any(k in ("country", "state", "both") for k, _ in read[n + 1:]):
-                found.add(code)
-                waiting = False
-        elif kind == "both":
+            waiting.clear()
+            continue
+        if kind == "city" and waiting:  # a known city after an unknown place: two places, whatever follows
+            return None
+        if kind == "city" and not (n + 1 < len(read) and read[n + 1][0] in ("country", "state", "both")):
+            found.add(code)
+            continue
+        if kind == "both":
             known = n and read[n - 1][0] in ("city", "state") and read[n - 1][1] == code
-            said = any(k == "country" and c == code for k, c in read[n + 1:])
-            if not (known or said):
+            if not (known or any(k == "country" and c == code for k, c in read[n + 1:])):
                 return None
+        if kind in ("state", "both"):
             found.add(code)
-            waiting = False
+            if waiting and waiting[-1] == n - 1:
+                waiting.pop()
         else:
-            waiting = True
+            waiting.append(n)
     return None if waiting else found
 
 

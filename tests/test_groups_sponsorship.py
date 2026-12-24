@@ -126,3 +126,13 @@ def test_saying_nothing_about_a_country_is_said_as_that(tmp_path):
     person(tmp_path, sponsorship_elsewhere=False)
     job = Job("u", "g", "c", "1", None, "C", countries=("PK", "DE"))
     assert person(tmp_path, sponsorship_elsewhere=False).status_in("DE") is None and job.countries
+
+
+@pytest.mark.parametrize("shown, expected", [
+    ("London, New York", ()), ("Berlin, San Francisco, CA", ()), ("London, Austin, TX", ()), ("Berlin, Seattle", ()),
+    ("London, New York, US", ()), ("London, San Francisco, CA, USA", ()),
+    ("San Francisco, California", ("US",)), ("New York, New York", ("US",)), ("New York, NY", ("US",)),
+    ("Athens, Attica, Greece", ("GR",)), ("Berlin, Paris, France", ("FR",)),
+])
+def test_a_city_settles_only_itself_and_a_state_only_the_place_before_it(shown, expected):
+    assert agent.job_countries([], shown) == expected
