@@ -195,16 +195,31 @@ class App:
             raise Problem(409, "Close the window that is open first.")
         if not handover.may_release(job["link"], self.folder / "profile.json", True):
             raise Problem(409, "Only your own profile can send an application from here.")
-        before = store.sent(self.folder / "hireloop.db", handover.job_key(job["link"]))
+        before = store.sent(self.folder / "hireloop.db", self.key_of(job))
         if before and not again:
             raise Problem(409, "You may have sent this one already. The card says when.")
         self.jobs.carry_on(job, {}, send=True)
         return {}
 
+    def key_of(self, job: dict) -> str:
+        """Which application this card is, the same under every link to it."""
+        lines = self.jobs.lines(job)
+        for run_id in [*(e["run_id"] for e in reversed(job.get("earlier") or []))]:
+            if any(x.get("event") == "run_start" for x in lines):
+                break
+            path = self.folder / "runs" / f"{run_id}.jsonl"
+            lines = read_run(path)[0] if path.exists() else []
+        start = next((x for x in lines if x.get("event") == "run_start"), {})
+        return handover.job_key(job["link"], start.get("job"))
+
+    def take_back(self, ident: str) -> dict:
+        store.take_back_word(self.folder / "hireloop.db", self.key_of(self.job(ident)))
+        return {}
+
     def sent_by_me(self, ident: str) -> dict:
         """The person says they sent it: written down as their word, not as seen."""
         job = self.job(ident)
-        store.mark_sent(self.folder / "hireloop.db", handover.job_key(job["link"]), handover.SENT, "you")
+        store.mark_sent(self.folder / "hireloop.db", self.key_of(job), handover.SENT, "you")
         return {}
 
     def sending(self, job: dict, shown: dict) -> dict:
@@ -218,7 +233,7 @@ class App:
             differs = [label for label in dict.fromkeys([*was, *now]) if was.get(label) != now.get(label)]
         return {"window": bool(job.get("send")) and job["state"] == "working",
                 "said": self.jobs.sending(job) if job.get("send") else None, "differs": differs,
-                "before": store.sent(self.folder / "hireloop.db", handover.job_key(job["link"]))}
+                "before": store.sent(self.folder / "hireloop.db", self.key_of(job))}
 
     def answers(self, ident: str, given) -> dict:
         job = self.job(ident)
@@ -526,6 +541,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.allow(ident))
             case ("POST", "jobs", ident, "send"):
                 return self._json(app.send(ident, self._data().get("again") is True))
+            case ("POST", "jobs", ident, "take_back"):
+                return self._json(app.take_back(ident))
             case ("POST", "jobs", ident, "sent_by_me"):
                 return self._json(app.sent_by_me(ident))
             case ("POST", "jobs", ident, "again"):

@@ -5,6 +5,7 @@ No answer or other personal value is put into portals, applications or steps.
 """
 
 import sqlite3
+import json
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +30,8 @@ CREATE TABLE IF NOT EXISTS steps (
 CREATE TABLE IF NOT EXISTS answers (
   company TEXT NOT NULL, wording TEXT NOT NULL, options TEXT NOT NULL, value TEXT NOT NULL, given TEXT NOT NULL,
   PRIMARY KEY (company, wording, options));
-CREATE TABLE IF NOT EXISTS sends (job TEXT PRIMARY KEY, state TEXT NOT NULL, at TEXT NOT NULL, said_by TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sends (job TEXT PRIMARY KEY, state TEXT NOT NULL, at TEXT NOT NULL, said_by TEXT NOT NULL,
+  was TEXT);  -- what stood before the person's own word, so that it can be taken back
 """
 UNDERSTOOD = {"cache": "learned before", "ai": "read by AI now", "rule": "written rule", "standard": "standard field"}
 FILLED = {"set_value": "typed", "set_file": "uploaded", "check": "ticked"}
@@ -72,7 +74,7 @@ def steps_of(lines: list[dict]) -> list[dict]:
 def sent(database: Path | str, job: str) -> dict | None:
     """What is known about this application having been sent (ini-51r.42 H15); None: nothing."""
     with closing(open_db(database)) as db:
-        row = db.execute("SELECT state, at, said_by FROM sends WHERE job = ?", (job,)).fetchone()
+        row = db.execute("SELECT state, at, said_by, was FROM sends WHERE job = ?", (job,)).fetchone()
     return dict(row) if row else None
 
 
@@ -80,10 +82,11 @@ def mark_sent(database: Path | str, job: str, state: str, said_by: str) -> None:
     """``said_by`` is "seen" or "you": the person's word is never recorded as seen."""
     at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     before = sent(database, job)
-    if before and before["state"] == "sent" and state != "sent":  # a later doubt never takes it back
-        return
+    if before and before["state"] == "sent" and (state != "sent" or said_by != "seen" and before["said_by"] == "seen"):
+        return  # a later doubt never takes it back, and what was seen stays seen
+    was = json.dumps(before) if said_by == "you" and before and before["said_by"] != "you" else None
     with closing(open_db(database)) as db, db:
-        db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?)", (job, state, at, said_by))
+        db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?, ?)", (job, state, at, said_by, was))
 
 
 def restore_sent(database: Path | str, job: str, before: dict | None) -> None:
@@ -92,8 +95,15 @@ def restore_sent(database: Path | str, job: str, before: dict | None) -> None:
         if before is None:
             db.execute("DELETE FROM sends WHERE job = ?", (job,))
         else:
-            db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?)",
-                       (job, before["state"], before["at"], before["said_by"]))
+            db.execute("INSERT OR REPLACE INTO sends VALUES (?, ?, ?, ?, ?)",
+                       (job, before["state"], before["at"], before["said_by"], before.get("was")))
+
+
+def take_back_word(database: Path | str, job: str) -> None:
+    """Undo "I sent it": the person's word only, never what was seen."""
+    before = sent(database, job)
+    if before and before["said_by"] == "you":
+        restore_sent(database, job, json.loads(before["was"]) if before["was"] else None)
 
 
 def record(database: Path | str, log_path: Path | str) -> None:

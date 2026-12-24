@@ -284,6 +284,7 @@ function draw(job, card) {
 }
 
 const SAID = { "sent": "Sent: the site took it and said so.", "not sent": "You did not press the button in this window.",
+  "pressed, nothing left": "You pressed a button, but nothing left the window. The form may want a correction.",
   "cannot tell": "I cannot tell whether it was sent. Check your e-mail or the site before you send again." };
 
 function sendPart(job) {
@@ -296,7 +297,9 @@ function sendPart(job) {
     before ? el("p", { textContent: `${before.said_by === "you" ? "You said you sent this" : before.state === "sent" ? "This was sent" : "This may have been sent"} on ${before.at.slice(0, 16).replace("T", " ")} UTC.` }) : null,
     job.run_id && job.contact !== "none" ? el("p", { class: "note", textContent: "The app never presses Submit. If you want, it opens the filled form and you press it yourself. The site is opened again and your CV goes there a second time; on a form of several pages, the pages before the last are sent a second time." }) : null,
     job.run_id && job.contact !== "none" ? open(!!before) : null,
-    before && before.state === "sent" ? null : el("button", { class: "plain", textContent: "I sent it", onclick: () => api("POST", `jobs/${job.id}/sent_by_me`) }));
+    before && before.said_by === "you" ? el("button", { class: "plain", textContent: "Undo \"I sent it\"", onclick: () => api("POST", `jobs/${job.id}/take_back`) })
+      : before && before.state === "sent" ? null
+      : el("button", { class: "plain", textContent: "I sent it", onclick: () => api("POST", `jobs/${job.id}/sent_by_me`) }));
 }
 
 async function applyScreen() {

@@ -1954,7 +1954,7 @@ CLOSED = "you closed the window"
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
-        lent: bool = False, no_rules: bool = False, answers=None) -> dict:
+        lent: bool = False, no_rules: bool = False, answers=None, send: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -2005,7 +2005,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             agent.profile = prepared.lend(profile, given, job.company_name, job.wording_name)
             agent.lent = True
         # Another name keeps these runs out of every table of the product's own runs.
-        log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+        log.write("run_start", agent="learn-send" if send else "learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
@@ -2133,9 +2133,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
 def send_from(page, args, end: dict, token: str, private: bool, stand_in=None) -> None:
     """The hand-over of one filled form, with what is known about it kept also if this process is killed."""
     database = Path(args.home) / "hireloop.db" if getattr(args, "home", None) else None
-    key = handover.job_key(args.url)
     lines = read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
     start = next((x for x in lines if x.get("event") == "run_start"), {})
+    key = handover.job_key(args.url, start.get("job"))
     before = store.sent(database, key) if database else None
     if database:  # written before the button can send: a killed app must not forget that it may have (H15)
         store.mark_sent(database, key, handover.CANNOT_TELL, "seen")
@@ -2143,6 +2143,8 @@ def send_from(page, args, end: dict, token: str, private: bool, stand_in=None) -
                                lambda url: handover.may_release(url, args.profile, private),
                                (start.get("job") or {}).get("site_type"), stand_in)
     if database and state == handover.NOT_SENT:
+        store.restore_sent(database, key, before)
+    elif database and state == handover.PRESSED:
         store.restore_sent(database, key, before)
     elif database:
         store.mark_sent(database, key, state, "seen")
@@ -2169,7 +2171,7 @@ def command(args) -> int:
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
                   lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)),
-                  answers=getattr(args, "answers", None))
+                  answers=getattr(args, "answers", None), send=send)
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         # A restriction, a check or a form that could not be filled: no window (H5).

@@ -260,3 +260,67 @@ def test_the_record_of_a_killed_window_stays(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         agent.send_from(None, args, {"run_id": "r1"}, "t", True)
     assert store.sent(tmp_path / "hireloop.db", handover.job_key(args.url))["state"] == "cannot tell"
+
+
+# arch's first read (X1 to X6).
+def test_a_send_by_the_pages_own_fetch_on_enter_is_never_not_sent(site, tmp_path):
+    site["page"] = form(script="document.getElementById('n').onkeydown = async e => { if (e.key !== 'Enter') return; "
+                               "e.preventDefault(); const a = await fetch('/posted', {method: 'POST', body: 'x'}); "
+                               "document.body.innerHTML = await a.text(); }")
+    said = window(site, tmp_path, lambda p: (p.locator("#n").press("Enter"), p.wait_for_timeout(1500)))
+    assert site["posts"] == 1 and said == handover.CANNOT_TELL
+
+
+def test_a_press_that_only_marked_a_missing_field(site, tmp_path):
+    site["page"] = form(more='<input required name="m">')
+    assert window(site, tmp_path, mouse) == handover.PRESSED and site["posts"] == 0
+
+
+@pytest.mark.parametrize("ear_says, confirmed, stands", [
+    (handover.CANNOT_TELL, True, False), (handover.CANNOT_TELL, False, False), (handover.NOT_SENT, False, True),
+])
+def test_with_no_hand_only_a_standing_form_and_silence_is_not_sent(ear_says, confirmed, stands):
+    assert handover.Ear({"a.test"}).state(confirmed, stands) == ear_says
+
+
+def test_the_sites_own_question_is_not_answered_for_the_person(site, tmp_path):
+    site["page"] = form(script="document.forms[0].onsubmit = e => { if (!confirm('Really submit?')) e.preventDefault() }")
+
+    def act(page):
+        page.on("dialog", lambda dialog: dialog.accept())  # the person says yes
+        mouse(page)
+
+    assert window(site, tmp_path, act) == handover.SENT
+
+
+def test_one_job_under_two_links_is_one_job():
+    job = {"site_type": "greenhouse", "company": "acme", "job_id": "12"}
+    assert handover.job_key("https://boards.greenhouse.io/acme/jobs/12", job) \
+        == handover.job_key("https://job-boards.greenhouse.io/acme/jobs/12", job)
+    assert handover.job_key("https://a.test/acme/12-34") == handover.job_key("https://a.test/acme/12-34/apply")
+
+
+def test_the_persons_word_never_writes_over_what_was_seen_and_can_be_taken_back(tmp_path):
+    database = tmp_path / "h.db"
+    store.mark_sent(database, "a", "sent", "seen")
+    store.mark_sent(database, "a", "sent", "you")
+    assert store.sent(database, "a")["said_by"] == "seen"
+    store.mark_sent(database, "b", "cannot tell", "seen")
+    store.mark_sent(database, "b", "sent", "you")
+    store.take_back_word(database, "b")
+    assert store.sent(database, "b")["state"] == "cannot tell"
+    store.mark_sent(database, "c", "sent", "you")
+    store.take_back_word(database, "c")
+    assert store.sent(database, "c") is None
+
+
+def test_a_run_that_sends_stands_in_no_table_as_a_repeat(tmp_path):
+    with open_page() as page:
+        page.route("**/*", lambda r: r.fulfill(body=form(), content_type="text/html"))
+        end = agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "c", runs_dir=tmp_path / "runs",
+                        profile_path="profiles/test.json", no_ai=True, person=handover.Nobody(), send=True)
+    path = tmp_path / "runs" / f"{end['run_id']}.jsonl"
+    start = next(x for x in map(json.loads, path.read_text(encoding="utf-8").splitlines()) if x["event"] == "run_start")
+    assert start["agent"] == "learn-send"
+    store.record(tmp_path / "h.db", path)
+    assert store.open_db(tmp_path / "h.db").execute("SELECT count(*) FROM applications").fetchone()[0] == 0

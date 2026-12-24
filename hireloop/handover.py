@@ -18,7 +18,9 @@ from playwright.sync_api import Error as PlaywrightError
 from hireloop.controls import Controls
 
 SENT, NOT_SENT, CANNOT_TELL = "sent", "not sent", "cannot tell"
-WAIT_S = 1800  # the window is closed for the person after this long
+PRESSED = "pressed, nothing left"  # as good as not sent, but "you did not press" would be untrue
+WAIT_S = 1800  # without a hand or a key for this long, the window is closed
+WARN_S = 120
 CONFIRMATIONS = ("thank you for applying", "thank you for your application", "application received",
                  "application submitted", "application has been received", "application has been submitted",
                  "we have received your application", "we've received your application")
@@ -32,11 +34,17 @@ _STILL_A_FORM = "input[type=email], input[type=file], textarea, input[type=submi
 _TRACKING = re.compile(r"utm_.*|src|source|ref|referrer|gh_src|lever-source|trk", re.I)
 
 
-def job_key(url: str) -> str:
-    """One application: the address with only tracking parameters removed (``?gh_jid=`` and tokens stay)."""
+def job_key(url: str, job: dict | None = None) -> str:
+    """One application under all its links: system, company and job number when the run read them.
+
+    Without them: the address less tracking parameters and less a last step that only opens the form.
+    """
+    if job and job.get("company") and job.get("job_id"):
+        return f"{job.get('site_type')}:{job['company']}:{job['job_id']}".lower()
     parts = urlsplit(url)
+    path = re.sub(r"/(?:apply|application|applications/new)$", "", parts.path.rstrip("/"), flags=re.I)
     kept = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if not _TRACKING.fullmatch(k))
-    return f"{parts.hostname}{parts.path.rstrip('/')}" + (f"?{urlencode(kept)}" if kept else "")
+    return f"{parts.hostname}{path}" + (f"?{urlencode(kept)}" if kept else "")
 
 
 def may_release(url: str, profile_path, private: bool) -> bool:
@@ -98,6 +106,7 @@ class Ear:
     def __init__(self, hosts=(), site_type: str | None = None):
         self.hosts = (*hosts, *SYSTEM_HOSTS.get(site_type or "", ()))
         self.hands, self.sends = 0, 0
+        self.to_form = 0  # requests carrying something to the form's hosts, hand or no hand
         self.left = 0  # requests that carry something, after a hand
         self.waiting = 0  # of those to the form's own hosts, not yet answered
         self.answers: list[tuple[str, int]] = []  # (host, status) from the form's own hosts, after a hand
@@ -117,6 +126,7 @@ class Ear:
         if method in ("GET", "HEAD", "OPTIONS"):
             return
         self.navigated = self.navigated or navigation
+        self.to_form += self.own(url)  # a page may send by its own fetch, also on Enter in a box
         if self.hands:
             self.left += 1
             self.waiting += self.own(url)
@@ -133,16 +143,17 @@ class Ear:
         """Whether the form's host or its system took something sent after a hand."""
         return any(status < 400 for _, status in self.answers)
 
-    def state(self, confirmed: bool) -> str:
+    def state(self, confirmed: bool, form_stands: bool = True) -> str:
         """``confirmed``: the form is gone and the page says so in words this knows.
 
-        "not sent" only when nothing at all left after a hand: a request still out is "cannot tell".
+        "not sent" only if nothing at all went to the form's hosts and the form still stands; a confirmation
+        or a vanished form with no hand is "cannot tell". The person would apply twice on a wrong "not sent".
         """
         if self.answered() and confirmed:
             return SENT
-        if not self.left and not self.sends and not self.navigated:
-            return NOT_SENT
-        return CANNOT_TELL
+        if confirmed or not form_stands or self.to_form or self.left or self.sends or self.navigated:
+            return CANNOT_TELL
+        return PRESSED if self.hands else NOT_SENT
 
 
 def confirmed(page) -> bool:
@@ -190,6 +201,7 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
         log.write(state="no window")
         return NOT_SENT
     ear = Ear({urlsplit(frame.url).hostname or "" for frame in frames}, site_type)
+    stands, active, warned = True, time.monotonic(), False
     context = page.context
 
     def told(method, url, status):
@@ -210,7 +222,16 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
                 except PlaywrightError:  # a frame that is gone holds no button
                     pass
 
-    context.expose_binding("__hireloopHand", lambda source, what: ear.hand(what))
+    def by_hand(source, what):
+        nonlocal active, warned
+        active, warned = time.monotonic(), False
+        if what != "key":
+            ear.hand(what)
+
+    context.expose_binding("__hireloopHand", by_hand)
+    # X3: the site's own question ("Really submit?") is the person's. Playwright answers No by itself unless
+    # somebody listens; we listen and answer nothing. Untried in a visible window (with H2).
+    context.on("dialog", lambda dialog: log.write(state="the site asked a question"))
     context.on("request", on_request)
     context.on("response", lambda response: told(response.request.method, response.request.url, response.status))
     context.on("requestfailed", lambda request: told(request.method, request.url, None))
@@ -238,14 +259,19 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
     try:
         if at_window:
             at_window(page)
-        until = time.monotonic() + (0 if at_window else WAIT_S)
         while True:
             page.wait_for_timeout(300)
             look()
-            said = ear.state(done)
-            if time.monotonic() >= until or page.is_closed():
+            stands = done is False and bool(form_frames(page))
+            said = ear.state(done, stands)
+            idle = time.monotonic() - active
+            if at_window or idle >= WAIT_S or page.is_closed():
                 break
-    except PlaywrightError:  # the window was closed under us
-        said = ear.state(done)
+            if idle >= WAIT_S - WARN_S and not warned:
+                warned = True
+                _in_every_frame(page, "() => window.__hireloopSay && window.__hireloopSay("
+                                      "'This window closes in two minutes unless you press a key or click.')")
+    except PlaywrightError:  # the window was closed under us: what was last seen stands
+        said = ear.state(done, stands)
     log.write(state=said)
     return said

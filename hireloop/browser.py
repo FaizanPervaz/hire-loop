@@ -33,7 +33,8 @@ SUBMIT_BARRIER = """
     document.addEventListener('DOMContentLoaded', () => { if (!armed && window === window.top) say('Still filling, please wait.'); });
     Object.defineProperty(window, '__hireloopShut', {value: () => { shut = true; }});  // it can only tighten
     Object.defineProperty(window, '__hireloopPending', {value: () => { pending = Date.now(); }});  // likewise
-    window.addEventListener('keydown', e => { if (e.isTrusted) lastKey = {key: e.key, on: e.composedPath()[0], at: Date.now()}; }, true);
+    Object.defineProperty(window, '__hireloopSay', {value: words => say(words)});
+    window.addEventListener('keydown', e => { if (e.isTrusted) { lastKey = {key: e.key, on: e.composedPath()[0], at: Date.now()}; tell('key'); } }, true);
   }
   const recentKey = () => lastKey && Date.now() - lastKey.at < 1000 ? lastKey : null;
   // A hand: the mouse; Enter or Space ON that button; or a click with no key at all (a screen reader). Enter
@@ -99,7 +100,12 @@ SUBMIT_BARRIER = """
   window.addEventListener('click', e => {
     const el = e.composedPath().find(onButton);
     if (armed && el && e.isTrusted) {
-      if (!open() || e.detail > 1) { stop(e); return; }  // a double click sends once; after "sent", nothing
+      if (!open()) {  // say why, or every link and button seems broken
+        stop(e);
+        say(shut ? 'Sent. This window is for reading now.' : 'Waiting for the site to answer.');
+        return;
+      }
+      if (e.detail > 1) { stop(e); return; }  // a double click sends once
       if (isHand(e, el)) { lastHand = Date.now(); tell('hand'); return; }
       if (submitLike(e)) { stop(e); say('Press the button to send.'); return; }
     }
