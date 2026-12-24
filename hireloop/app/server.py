@@ -44,6 +44,8 @@ class App:
     def __init__(self, folder: Path, test_person: bool, start=None):
         self.folder, self.test_person = folder, test_person
         self.jobs = jobs.Jobs(folder, start)
+        self.making, self.lines_thread = False, None  # the CV lines being made
+        self.jobs.hold = lambda: self.making  # a run waits for them rather than make them a second time
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
         self.lock = self.jobs.lock
@@ -57,7 +59,7 @@ class App:
     def upload(self, data: bytes) -> None:
         if not data.startswith(b"%PDF"):
             raise Problem(400, "That file is not a PDF.")
-        if self.cv["state"] == "reading":
+        if self.cv["state"] == "reading" or self.making:
             raise Problem(409, "Your CV is still being read.")
         before = (self.folder / "cv.pdf").read_bytes() if (self.folder / "cv.pdf").exists() else None
         (self.folder / "cv.pdf").write_bytes(data)
@@ -76,10 +78,6 @@ class App:
             log = RunLog(self.folder / "cv-runs", site="cv", company="cv")
             found = cv.read(self.folder / "cv.pdf", log)
             state, message = "done", "Read. Check what was found."
-            try:  # the lines and their sentences, for the list at the start
-                cvlines.lines(self.folder, log)
-            except Exception as failure:  # the CV is read all the same; the first run tries again
-                log.write("error", message=f"no CV lines: {type(failure).__name__}")
         except Exception as failure:
             found = {"found": [], "dropped": 0}
             known = type(failure).__name__ == "CvError"
@@ -88,6 +86,42 @@ class App:
         used = totals(log.lines) if log else {}
         self.cv = {"state": state, "message": message, "found": found["found"], "dropped": found["dropped"],
                    "tokens": used.get("total_tokens", 0), "cost_usd": used.get("list_cost_usd") or 0}
+        if state == "done":  # what was found is shown at once; the lines follow
+            seen = {item["path"].removeprefix("facts."): item["value"] for item in found["found"]
+                    if item["path"].startswith("facts.")}
+            self.make_lines(seen, log, wait=True)
+
+    def make_lines(self, seen: dict | None = None, log=None, wait: bool = False) -> None:
+        """The CV lines and their sentences, once. Only with the person's name known: it is taken out of them.
+
+        Without a name they wait until the list is saved (arch N1).
+        """
+        facts = (home.load_profile(self.folder) or {}).get("facts", {}) | (seen or {})
+        with self.lock:
+            if self.making or not (self.folder / "cv.pdf").exists() or cvlines.stored(self.folder) \
+                    or not any(facts.get(name) for name in ("first_name", "last_name", "full_name")):
+                return
+            self.making = True
+
+        def work() -> None:
+            record = log
+            try:
+                record = record or RunLog(self.folder / "cv-runs", site="cv", company="cv")
+                cvlines.lines(self.folder, record, {"facts": facts})
+            except Exception as failure:  # the CV is read all the same; the first run tries again
+                record.write("error", message=f"no CV lines: {type(failure).__name__}")
+            finally:
+                used = totals(record.lines) if record else {}
+                if seen is not None:
+                    self.cv = self.cv | {"tokens": used.get("total_tokens", 0), "cost_usd": used.get("list_cost_usd") or 0}
+                self.making = False
+                self.jobs.wake.set()
+
+        if wait:  # already on the reading's own thread
+            work()
+        else:
+            self.lines_thread = threading.Thread(target=work, daemon=True)
+            self.lines_thread.start()
 
     def sentence(self, said: dict) -> dict:
         """The person's words for one sentence, or one struck out or put back."""
@@ -132,6 +166,7 @@ class App:
             if (self.folder / "cv.pdf").exists():
                 updated["facts"]["resume"] = str(self.folder / "cv.pdf")
             home.save_profile(self.folder, updated)
+        self.make_lines()  # the name may only now be known
         return {"missing": home.missing(updated), "refused": wrong}
 
     # jobs
@@ -489,7 +524,7 @@ class Handler(BaseHTTPRequestHandler):
             case ("GET", "cv"):
                 return self._json(app.cv)
             case ("GET", "sentences"):
-                return self._json({"sentences": sentences.listed(app.folder)})
+                return self._json({"sentences": sentences.listed(app.folder), "making": app.making})
             case ("PUT", "sentences"):
                 return self._json(app.sentence(self._data()))
             case ("GET", "country"):  # one list of country names: the one that saving uses

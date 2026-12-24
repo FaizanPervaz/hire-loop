@@ -12,12 +12,13 @@ from tests.test_sentences_store import cv as files
 
 def test_the_lines_are_made_when_the_cv_is_uploaded(app, monkeypatch):
     made = []
-    monkeypatch.setattr(cv, "read", lambda path, log, **k: {"found": [], "dropped": 0})
-    monkeypatch.setattr(cvlines, "lines", lambda folder, log: made.append(folder))
+    found = [{"path": "facts.first_name", "value": "Robin", "quote": "Robin"}]
+    monkeypatch.setattr(cv, "read", lambda path, log, **k: {"found": found, "dropped": 0})
+    monkeypatch.setattr(cvlines, "lines", lambda folder, log, person: made.append(folder))
     (app.folder / "cv.pdf").write_bytes(b"%PDF")
     app._read_cv()
     assert made == [app.folder] and app.cv["state"] == "done"
-    monkeypatch.setattr(cvlines, "lines", lambda folder, log: 1 / 0)
+    monkeypatch.setattr(cvlines, "lines", lambda folder, log, person: 1 / 0)
     app._read_cv()
     assert app.cv["state"] == "done"  # without lines the CV is still read
 
@@ -44,3 +45,48 @@ def test_the_person_sees_each_sentence_and_can_change_or_strike_it(app):
 
 def test_delete_everything_takes_the_sentence_files_too():
     assert {"cv.sentences.json", "cv.sentences.yours.json"} <= set(home.OURS)
+
+
+def upload(app, monkeypatch, found):
+    """A CV with the person's name read into an empty folder; what was sent for the lines."""
+    sent = []
+
+    def ask(**call):
+        sent.append(call["prompt"])
+        return {"lines": [{"n": n, "kind": "job", "not_done": False} for n, _ in json.loads(call["prompt"])]}
+
+    monkeypatch.setattr(cv, "read", lambda path, log, **k: {"found": found, "dropped": 0})
+    monkeypatch.setattr(cvlines.ai, "ask", ask)
+    monkeypatch.setattr(cvlines.cv, "text", lambda path: "Hamza Qureshi\nPortfolio of Hamza Qureshi: a booking site")
+    (app.folder / "cv.pdf").write_bytes(b"%PDF invented")
+    app._read_cv()
+    return sent
+
+
+NAMED = [{"path": "facts.first_name", "value": "Hamza", "quote": "Hamza"},
+         {"path": "facts.last_name", "value": "Qureshi", "quote": "Qureshi"}]
+
+
+def test_the_name_stays_out_of_the_lines_made_at_upload(app, monkeypatch):
+    """arch N1: no profile exists yet, so nothing took the name out."""
+    sent = upload(app, monkeypatch, NAMED)
+    kept = (app.folder / "cv.lines.json").read_text(encoding="utf-8")
+    assert len(sent) >= 1 and "booking site" in kept
+    assert "Qureshi" not in kept and "Hamza" not in kept and not any("Qureshi" in p or "Hamza" in p for p in sent)
+
+
+def test_with_no_name_found_the_lines_wait_until_the_list_is_saved(app, monkeypatch):
+    sent = upload(app, monkeypatch, [])
+    assert sent == [] and not (app.folder / "cv.lines.json").exists()
+    app.put_profile({"facts.first_name": "Hamza", "facts.last_name": "Qureshi"})
+    app.lines_thread.join(10)
+    assert "Qureshi" not in (app.folder / "cv.lines.json").read_text(encoding="utf-8")
+
+
+def test_no_run_starts_while_the_lines_are_being_made(app):
+    app.jobs.items.append({"id": "1", "state": "waiting", "host": "h", "link": "l", "problem": None})
+    app.making = True
+    assert app.jobs._next() is None
+    app.making = False
+    assert app.jobs._next() is not None
+    app.jobs.items.clear()
