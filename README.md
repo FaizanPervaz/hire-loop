@@ -38,7 +38,7 @@ Tests: `.venv/Scripts/python -m pytest -q`, or in eight groups (`scripts/test_gr
 ## What works
 
 - In trials, forms at Lever, Ashby and Workable, and forms of several pages on our practice portal, were filled to the end. At Greenhouse the one pair run through the app stopped to ask the person.
-- The same form a second time needs no AI call: what was worked out is kept on this PC and used again while it is still true (tried on practice forms). Another job at the same company costs AI only for what is new there.
+- The same form a second time needs no AI call: what was worked out is kept on this PC and used again while it is still true (tried on practice forms). Another job at the same company costs AI only for what is new there. After an update of this program a question it had not understood is read once more, so the first visit after it can cost a call.
 - Answers you gave are used again at the same company only, and only if the page names the company for certain.
 - A form whose fields were moved, renamed or built differently is still filled without AI (practice portal, `evidence/self_healing/`).
 
@@ -52,6 +52,7 @@ All numbers, with their evidence, are in `docs/report.md`. Until the counted run
 - **Checks for humans** are shown to you once per application. A site that asks again after that ends the run. A check inside the form ("What is 3 + 4?") is left for you. The window for it was tried on practice pages only, never on a real portal.
 - **The city** stays empty on some forms whose box searches while you type; the card says so.
 - **The country beside the phone number** may stay empty on forms that write the code first ("+92 Pakistan") and then show only the code.
+- **When the AI does not answer** (no internet, a usage limit, signed out), a form on a site it knows is filled from what it knows, and the questions nobody read are named. On a new site the run ends and says why. Run it again later.
 - **Some required boxes stay empty**: what neither your answers nor your CV say. The end screen names each one with the reason. You fill them in on the job site.
 - **Answers it works out can be wrong.** A second AI call checks each one against your CV and the job page, and they stand on top of the end screen. Read them before you use them.
 - **Where the job is** must be plain on the page. If it is not, a question about permission to work that names no country stays empty.
