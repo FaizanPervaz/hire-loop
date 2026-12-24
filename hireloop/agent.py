@@ -130,11 +130,13 @@ _NOT_SET_UP = ("logged_out", "not_installed")  # "later" would not help: the per
 
 
 def reading_version() -> str:
-    """What makes a reading: the list, rules and guard, and what the AI is told in both reading calls.
+    """What makes a reading: the list, rules and guard, the words the lock takes, and both reading calls.
 
     A question the AI could not place is read once more after any of them changes, and only then.
     """
-    said = "\n".join([meanings.VERSION, UNDERSTAND, tiny.SYSTEM])
+    folder = Path(__file__).parent
+    said = "\n".join([meanings.VERSION, UNDERSTAND,
+                      *((folder / name).read_text(encoding="utf-8") for name in ("text.py", "tiny.py"))])
     return "sha256:" + hashlib.sha256(said.encode("utf-8")).hexdigest()
 
 
