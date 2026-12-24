@@ -1,0 +1,132 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:8795/apply/backend/2",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "Backend Engineer – page 2 of 2"
+   },
+   {
+    "action": "127.0.0.1:8795/apply/backend/submit",
+    "kids": [
+     {
+      "kids": [
+       {
+        "kids": [
+         {
+          "id": "hireloop-work_permit-0",
+          "name": "work_permit",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "Yes"
+       },
+       {
+        "kids": [
+         {
+          "id": "hireloop-work_permit-1",
+          "name": "work_permit",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "No"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "kids": [
+         {
+          "id": "hireloop-start_date-0",
+          "name": "start_date",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "Within 2 weeks"
+       },
+       {
+        "kids": [
+         {
+          "id": "hireloop-start_date-1",
+          "name": "start_date",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "Within 1 month"
+       },
+       {
+        "kids": [
+         {
+          "id": "hireloop-start_date-2",
+          "name": "start_date",
+          "required": "",
+          "tag": "input",
+          "type": "radio"
+         }
+        ],
+        "tag": "label",
+        "text": "Later"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "salary",
+        "tag": "label",
+        "text": "Salary expectation (USD per year)"
+       },
+       {
+        "id": "salary",
+        "name": "salary",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "why",
+        "tag": "label",
+        "text": "Why this role?"
+       },
+       {
+        "id": "why",
+        "name": "why",
+        "tag": "textarea"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Hand in",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

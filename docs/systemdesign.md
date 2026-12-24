@@ -63,6 +63,11 @@ hireloop/
   posting.py    company and places from schema.org JobPosting data
   cookies.py    decline or close a cookie banner, never accept
   restricted.py a site that says it restricted us: stop, say so, no retry
+  limits.py     a Yes to a question with a figure, a place or a condition, only when proven
+  places.py     whether two texts name the same place or the same address
+  countries.py  the countries and their names
+  prepared.py   answers given beforehand, for the counted runs only
+  netguard.py   with HIRELOOP_NO_OUTSIDE set, nothing leaves this PC; the tests set it
   ai_ban.py     a page that asks applicants not to use AI or automation: stop before filling
   agent.py      the learning agent (first run and repeat are the same code)
   person.py     ask the person in the terminal; the private answers file
@@ -210,17 +215,25 @@ The guard checks that a question is on the right topic and that nothing contradi
   "facts": {"first_name": "Jordan", "email": "jordan.sample@example.com", "phone": "+1 415 555 0132", "at_least_18": true},
   "work_status": {"US": {"authorized": true, "needs_sponsorship_now": false, "needs_sponsorship_future": false}},
   "consents": {"privacy_ack": true, "marketing_opt_in": false},
-  "answer_book": {"have you used {company}|acme": "No"}
+  "answer_book": {"have you used {company}|jobs.example.com|acme": "No"}
 }
 ```
 
 - `skills` is a list of `{"name", "aliases", "years"}`. "Experience with X" and "years of X" are answered only when the whole question matches and X is a listed name or alias exactly; an unlisted X has no answer, never "no". `meanings.py` imports `skills.py` for these two meanings.
 - `how_heard` is an ordered list of true answers: the first one offered word for word is used, else an exact "Other". `school` likewise falls back only to an exact "Other" or "Not listed".
-- `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<company>`. It belongs to the applicant, so it lives with the profile and never in `cache/`.
+- `answer_book` holds a person's own answers to `custom` and essay questions, keyed `<field key>|<host>|<company name>`, the name without its legal form (Inc, GmbH). It is used again only under exactly this key; one older key that still holds the legal form is found too, two of them answer nothing. It belongs to the applicant, so it lives with the profile and never in `cache/`.
 - `Answer` is `{"canonical": "yes", "text": "Yes"}`. `canonical` is `yes`, `no`, `decline`, an ISO code, or the text itself; it is matched to an option through the option meanings in §5.
 - `Job` is `{"url": "...", "site_type": "greenhouse", "company": "acme", "company_name": "Acme", "job_id": "123", "country": "US"}`. `country` is null when the page does not state exactly one; `JOB` then cannot be resolved.
 
 **Work-status options.** Where the options of a status question add words to "yes" or "no", `meanings.work_status_option` picks only the one option that is wholly true: its first word is the answer, and what follows claims something the profile's status for that country confirms (no restriction, a need for sponsorship now or later, no need, authorized). Wording it does not understand, a missing status fact, or two true options give no pick, and the question stays open for the person.
+
+### Yes only when proven
+
+A yes or no from the profile passes `limits.judge()` last. It can only take a Yes back: it never says No.
+- **Days on site, moving, age, years of experience, travel:** Yes only if every figure and place in the question is covered by something the person gave, and every other word is a plain one that asks for nothing more. Whatever is left over goes to the person, with their own limit beside it ("You said at most 2 days a week on site").
+- **Everything else, permission to work included:** a number, a weekday or a month beside the question means the person is asked. For "do you need sponsorship" the names of visas and a time span are allowed.
+- There is no list of risky wordings: a wording nobody thought of is left over, not let through.
+- Such an answer is kept for this company, never for all.
 
 ## 5. Cache
 
@@ -406,7 +419,12 @@ Order of work for the fields of a page:
 6. Fill and read back through `controls`, in page order. What a site put into a box by itself is taken out first; a box left unfilled is checked again with the read-back. A box that cannot be emptied or read is left to the person, with the site's suggestion. A country code that fits the typed phone number stays; a number typed with that box left empty is never ready.
 
 - `context` is set by the reader when `text.refers_back(label)` is true ("if yes", "if so", "above", "previous response", "you selected"): the key of the field before it.
-- One company name is used everywhere a key is made: `Job.company_name`, as displayed on the page, or `company` when none is shown. `Job.company` is the short name in addresses and cache keys.
+- **Whose form it is.** `Job.company_name` is set only when it is sure: stated by the posting data of the job page or of the form, or by the job board's own record of this very job. Everything that states a name must agree. A page title or a word in the address never counts. If the form states none and its address ends in `apply`, `application` or `applications/new`, the page one step above is read once: same host, no redirect, no scripts. Without a sure name no fact about one company is stated and no answer is kept for "this company"; the person is asked.
+- A question about one company is answered only when this company is what its work verb points at ("worked for Acme", "worked here"). "Worked for Beta, an Acme company?" goes to the person.
+- `Job.company` is the short name in addresses and cache keys. It proves nothing about who employs.
+- **What a site fills in by itself is not an answer.** A guess, a default choice or a ticked box is taken out before the agent fills, and looked for once more at the end. What cannot be taken out is shown to the person, and the run is not ready. A country code that fits the person's own number stays. A box the person cannot change is left alone; if it is required and not about the job itself, the person is shown what stands there.
+- **A site that says it restricted us** (status 403 or 429, or a short page saying so) ends the run. There is no second try and no help window.
+- The cache lock names its process. A lock whose process is gone, or that is older than a minute, is taken over. Learning that could not be saved is said on the card.
 - `site_type` comes from the host of the frame that holds the form: `greenhouse`, `lever`, `ashby` or `workday` for their hosts, otherwise the host itself.
 
 ## 11. Choosing a method: a bandit in training, a fixed choice in real runs

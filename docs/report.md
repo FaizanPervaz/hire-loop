@@ -6,7 +6,7 @@
 
 **The result in one line.** [P1, one sentence: in how many of 6 pairs the second application was completed with 0 AI calls, and how many answers the person gave.]
 
-| Live pairs, jobs chosen before the first run | First job | Second job, same company (8) | Second company, same system (6) | AI on every step |
+| Live pairs, jobs chosen before the first run | First job | Second job, same company (6) | Second company, same system (3) | AI on every step |
 |---|---|---|---|---|
 | Completed alone / with a person's answers | [P1] | [P1] | [P2] | [C] |
 | Completed with 0 AI calls | – | [P1] of 6 | [P2] of 3 | – |
@@ -18,7 +18,7 @@
 
 *Completed* means: every required field filled and read back, the CV in, no visible error, the last page reached, Submit found and **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A saving is given only where both jobs were completed.
 
-**Trials, not results.** While building, we ran 17 such pairs through the app at four companies on Workable, Lever, Ashby and Greenhouse. First jobs used 1,588 to 3,614 tokens. In all 17 the second job made no AI call. Both jobs were completed in 8 of the 17, with 0 to 10 answers by the test person for each job. We had tuned on these companies and repeated some until they worked, so this shows what is possible, not how often. **Completed does not mean correct:** in all 5 Lever pairs both jobs held the same wrong answer, among them 3 of the 8 completed pairs. "We require at least 3 days in the office, are you able to adhere to this?" was answered Yes, although the test person comes in at most 2 days a week. The agent did not compare the number in the question with the person's limit, and our testers overlooked it at first. At a second company we made 4 trials and completed none.
+**Trials, not results.** While building, we ran 17 such pairs through the app at four companies on Workable, Lever, Ashby and Greenhouse. First jobs used 1,588 to 3,614 tokens. In all 17 the second job made no AI call. Both jobs were completed in 8 of the 17, with 0 to 10 answers by the test person for each job. We had tuned on these companies and repeated some until they worked, so this shows what is possible, not how often. **Completed does not mean correct:** in all 5 Lever pairs both jobs held the same wrong answer, among them 3 of the 8 completed pairs. "We require at least 3 days in the office, are you able to adhere to this?" was answered Yes, although the test person comes in at most 2 days a week. The agent did not compare the number in the question with the person's limit, and our testers overlooked it at first. At a second company we made 4 trials, at two companies, and completed none.
 
 ## 1. Where do the tokens go?
 
@@ -60,7 +60,7 @@ On a new job the agent reads the form, looks up each question, works out the ans
 
 The rules are careful and know little; that is what the AI and the person are for.
 
-**Harder rules for what must not be wrong.** A reading of a work-permit question that comes only from the AI is never used. Consents are the person's. A fact about one employer ("have you worked here?") is stated only if the page names the employer for certain. We learned the last one from our own mistake (section 9).
+**Harder rules for what must not be wrong.** A reading of a work-permit question that comes only from the AI is never used. Consents are the person's. A fact about one employer ("have you worked here?") is stated only if the page names the employer for certain. A Yes to a question with a number, a place or a condition ("at least 3 days in the office") is given only if the person's own details prove it; otherwise the person is asked, never answered No by itself. We tested this rule with 42 sentences its writer had not seen: in the first 30 it still gave 2 false Yes, after the repair none in 12 new ones. We learned the last two rules from our own mistakes (section 9).
 
 ## 4. Self-healing
 
@@ -73,7 +73,7 @@ There is no separate repair step. The agent compares the form with what it knows
 | The button that opens the form renamed | 839 | 0 |
 | A legal question turned into another | 0, handed to the person | 0, handed to the person |
 
-Not shown: a change in the middle of a run, a renamed Next button, or any live site. *(raw logs of the tester's check; [D], the same as a fixed series)*
+Not shown: a change in the middle of a run, a renamed Next button, or any live site. *(`evidence/self_healing/`, 24 raw logs of the tester's check; [D], the same as a fixed series)*
 
 ## 5. The same path every time
 
@@ -112,7 +112,7 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 |---|---|---|
 | Week 1 | Fewer visits: work from saved pages, slow down, stop at the first sign of a limit | One system restricted our network |
 | Week 1 | A pause for sign-ins, e-mail codes and human checks, done by the person, then the form is filled | These end a run today |
-| Week 1 | Finish jobs at a second company on a known system | 0 of 4 trials completed |
+| Week 1 | Finish jobs at a second company on a known system | 0 of 4 trials completed, at two companies |
 | Month 1 | Portals that send each page as you go, tested with real applicants | Our invented applicant may not send a page to a company |
 | Month 1 | Learned knowledge shared between users, answers never | One PC, one person |
 | Month 3 | A direct API connection | 701 tokens for the smallest call |
@@ -128,10 +128,11 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 **An idea of ours without effect: a do-not-reuse guard.** On 111 recorded AI readings it prevented none of 3 wrong answers and refused 5 right ones. It stays only as a second net. *(`experiments/guard_replay.py`, `evidence/experiments/guard_replay-20261223T230824330437Z.json`)*
 
-**Three real failures** (screenshots or traces, causes and fixes: `evidence/failures/failures.md`)
+**Four real failures** (screenshots or traces, causes and fixes: `evidence/failures/failures.md`)
 1. **A false "No, I never worked here"** (012). The page did not name its company, so we took "jobs" from the web address, did not find it among the former employers and ticked No, 6 of 6 times. Now such a question goes to the person.
 2. **An answer for one bank in another company's form** (011). Same cause. Found by a tester in the first release candidate, which we stopped.
 3. **"Finished" on page 1 of 2** (014). A form counts as finished only on its last page.
+4. **A wrong Yes about office days** (016), in every Lever trial. The number in the question was never compared with the person's. The tester had passed these runs by eye and found it when going over the pictures again.
 
 ## Limits and disclosure
 

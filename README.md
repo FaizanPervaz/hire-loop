@@ -21,31 +21,33 @@ Details are in `START.md`. Your details, CV and history are kept in the folder `
     .venv/Scripts/python -m hireloop report runs          # table from raw logs
     .venv/Scripts/python -m hireloop cache show           # what has been learned
 
-Tests: `.venv/Scripts/python -m pytest -q`. CI splits them into eight groups (`scripts/test_groups.py`).
+Tests: `.venv/Scripts/python -m pytest -q`, or in eight groups (`scripts/test_groups.py`).
 
 ## What it never does
 
 - Press Submit. The application is never submitted by the agent.
 - Save legal, consent, demographic or AI-policy answers from the AI's reading. Those come from you.
-- Use a CAPTCHA, an account or a login. It stops and tells you.
+- Get round a CAPTCHA, an account wall or a login. It stops and tells you.
+- Try again by itself when a site says it has restricted access. It stops and says so.
+- Guess an answer to a question with a number, a place or a condition. If your details do not prove a Yes, it asks you.
 - Send anything to the AI except: your CV's text, once, for reading; and the form's questions that your details do not answer. Your legal and consent answers are never taken from the AI. The app listens on 127.0.0.1 only.
 
-## What works, and with what numbers
+## What works
 
-Every number below comes from trial runs, not from counted runs. Trials were run by the team to test the app; none of them is a counted result for the operator's brief. Numbers are as the trials logged them, not re-measured for this README.
+- In trials, forms at Lever, Ashby and Workable, and forms of several pages on our practice portal, were filled to the end. At Greenhouse the one pair run through the app stopped to ask the person.
+- A second job at a company it knew needed no AI call in any of the 17 trial pairs. What is new or yours to decide is asked.
+- Answers you gave are used again at the same company only, and only if the page names the company for certain.
+- A form whose fields were moved, renamed or built differently is still filled without AI (practice portal, `evidence/self_healing/`).
 
-- Trial: Workable, qa2 round 2: 3080 tokens on the first run, 0 on a repeat run (one trial pair).
-- Trial: Lever, qa2 round 2: 3434 tokens to 0, not counted by the trial, because both runs stopped for a person.
-- Trial: Greenhouse, a repeat of the same job at Pinterest made 0 AI calls (qa1 trial).
-- Trial: practice portal, a second role on the same portal used 72 to 74 percent less AI than the first (qa1 trial), not 95 percent.
-- Trial: the recording take1 (kept, failed): two jobs on the practice portal, both ended not finished. It is not a result.
-- Ashby: no trial pair on main.
+All numbers, with their evidence, are in `docs/report.md`. Until the counted runs are made they are trials, and are called so.
 
 ## What does not work yet
 
-- A required question the agent cannot read stops the run for you. That is by design, but some portals still need several rounds.
-- A CV's link that breaks over two lines was lost before commit d864188 (fixed on main, passed by qa1).
-- The per-job count of AI calls on a first run is high; the saving only starts on the second job on the same kind of site.
+- **A second company on a system it knows:** no trial was completed.
+- **Portals that send each page as you go:** with an invented applicant they stop at the first page, on purpose.
+- **Sign-ins, e-mail codes, checks for humans:** these end the run. You can apply on the site yourself.
+- **SmartRecruiters:** it restricted our network after too much testing, so it is not tested to the end.
+- **Completed does not mean correct.** In trials one question was answered wrongly on every Lever form. The cause is fixed; look at the picture of the filled form before you apply.
 
 ## Where things are
 
@@ -56,4 +58,4 @@ Every number below comes from trial runs, not from counted runs. Trials were run
 
 ## How it was tested
 
-On one PC, with the practice portal (`experiments/local_portal`) and invented CVs under `tests/data/cvs`. Live job sites were run one at a time, and runs were stopped before Submit. GitHub Actions ran the test groups on each push, where billing allowed. The release candidates were checked by QA agents (qa1, qa2) and arch, mostly with scripts, not by a human tester.
+On one PC, with the practice portal (`experiments/local_portal`) and invented CVs under `tests/data/cvs`. Live job sites were run one at a time, and runs were stopped before Submit. The full test suite is run on this PC in eight groups before a release; GitHub Actions no longer runs. In tests nothing may leave the PC (`hireloop/netguard.py`). The release candidates were checked by QA agents (qa1, qa2) and arch, mostly with scripts, not by a human tester.
