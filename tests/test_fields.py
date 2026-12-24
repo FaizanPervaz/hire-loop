@@ -68,3 +68,8 @@ def test_the_fields_name_lists_and_no_single_yes_or_no():
         assert paths[path].control == "list" and paths[path + "_complete"].control == "yes_no"
     assert not {"facts.prior_employment", "facts.prior_interview", "facts.conflict_of_interest"} & set(paths)
     assert paths["facts.prior_employers"].from_cv and not paths["facts.relative_companies"].from_cv
+
+
+def test_a_list_confirmed_complete_and_left_empty_means_none():
+    assert asked("Globex", "prior_employment", prior_employers_complete=True) == "no"
+    assert asked("Globex", "prior_employment", prior_employers_complete=False) is None

@@ -55,7 +55,9 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
-        if name in _COMPANY_LISTS and _COMPANY_LISTS[name] in self.facts:
+        # The app cannot save an empty list: one confirmed complete and absent is empty.
+        if name in _COMPANY_LISTS and (_COMPANY_LISTS[name] in self.facts
+                                       or self.facts.get(f"{_COMPANY_LISTS[name]}_complete") is True):
             return self._at_company(meaning, job, _COMPANY_LISTS[name])
         if name == "preferred_name":
             name = _name_part(label)
@@ -173,7 +175,7 @@ class Profile:
         company = _company_words(job.company_name or job.company)
         if meaning.employer != "this" or meaning.polarity not in ("positive", "negative") or not company:
             return MissingFact(f"{meaning.meaning} about that employer")
-        names = [_company_words(name) for name in self.facts[listed]]
+        names = [_company_words(name) for name in self.facts.get(listed, [])]
         if company in names:
             return _yes_no(True, meaning.polarity)
         near = any(set(company.split()) & set(name.split()) for name in names)
