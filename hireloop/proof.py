@@ -88,6 +88,8 @@ def located(detail: dict, label: str, facts: dict) -> str | None:
             return "yes"
         if home and country_of(place["name"]) == home:
             return "yes"
+    if city and any(place["name"].casefold() == city for place in places):
+        return None  # spelled like their own city, in another country by the AI's word alone: never a "no"
     # Each place by itself: a country by its code, a group by the table. "no" only when every one is surely no.
     said = [_in_group(p["name"], label, home or "") if not (country_of(p["name"]) or p.get("country"))
             else (country_of(p["name"]) or p.get("country")) == home if home else None for p in places]

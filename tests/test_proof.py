@@ -60,7 +60,7 @@ ASKED = "Are you located in San Francisco, New York or London?"
     ({"city": "London", "country_of_residence": "GB"}, "yes"),
     ({"city": "Lahore", "country_of_residence": "PK"}, "no"),
     ({"city": "Oakland", "country_of_residence": "US"}, None),
-    ({"city": "London", "country_of_residence": "CA"}, "no"),  # London in Ontario
+    ({"city": "London", "country_of_residence": "CA"}, None),  # London in Ontario: never a No by the AI's country
     ({"city": "Lahore"}, None),
     ({}, None),
 ])
@@ -89,3 +89,18 @@ def test_a_known_group_the_person_is_surely_outside_is_a_no():
 def test_a_country_that_is_named_is_the_persons():
     detail = {"places": [{"name": "Pakistan", "country": "PK"}], "more": []}
     assert proof.located(detail, "Are you located in Pakistan?", {"country_of_residence": "PK"}) == "yes"
+
+
+@pytest.mark.parametrize("asked, said, city, home, expected", [
+    ("Hyderabad", "IN", "Hyderabad", "PK", None),
+    ("Hyderabad", "PK", "Hyderabad", "PK", "yes"),
+    ("Hyderabad", None, "Hyderabad", "PK", "yes"),
+    ("San Jose", "US", "San Jose", "CR", None),
+    ("Cambridge", "US", "Cambridge", "GB", None),
+    ("Lahore", "PK", "Lahore", "PK", "yes"),
+    ("Karachi", "PK", "Lahore", "PK", None),
+])
+def test_a_city_spelled_like_the_persons_own_is_never_a_no(asked, said, city, home, expected):
+    detail = {"places": [{"name": asked, "country": said}], "more": []}
+    facts = {"city": city, "country_of_residence": home}
+    assert proof.located(detail, f"Are you based in {asked}?", facts) == expected
