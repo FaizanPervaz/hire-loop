@@ -30,6 +30,15 @@ def _wording_may_be_saved(field: Field) -> bool:
 
 # The agent's reasons, said plainly. First match wins.
 _PLAIN_WHY = (
+    ("ai did not answer", "The AI did not answer, so I did not read this question. Run it again later"),
+    ("ai not set up, unread", "The AI is not set up or is signed out, so I did not read this question. "
+                              "Sign in, then run it again"),
+    ("work-out not set up", "The AI is not set up or is signed out, so I could not work this one out. "
+                            "Sign in, then run it again"),
+    ("work-out lost", "The AI did not answer, so I could not work this one out. Run it again later"),
+    ("work-out without CV", "I could not read your CV, so I could not work this one out. "
+                            "Add your CV again, then run it again"),
+    ("work-out not sent", "I did not work this one out, so please answer it yourself"),
     ("question not read", "I did not read this question, so please answer it yourself"),
     ("sensitive question", "This may be a legal or personal question, so I leave it to you"),
     ("not answered", "I could not answer this from your CV and your details"),

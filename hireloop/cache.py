@@ -324,6 +324,14 @@ class Snapshot:
                 return known["policy"][step]["method"], level
         return None
 
+    def outdated(self, field: Field) -> bool:
+        """This wording was read as "unknown" by the AI, but by a reading that has changed since."""
+        fingerprint = _options_fingerprint(field)
+        return any(e["learned_by"] == "ai" and e["meaning"]["meaning"] == "unknown"
+                   and e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)
+                   and e["meanings_id"] not in (None, self._meanings_version)
+                   for e in self._data["questions"].get(field.key, []))
+
     def question(self, field: Field) -> Entry | None:
         """What this wording meant before: same context, and same options where they mattered."""
         if not is_question(field.label, [o.label for o in field.options]):
@@ -472,7 +480,10 @@ class Snapshot:
             # Another run learned something else meanwhile: neither is kept.
             clashes.append(key)
         else:
-            others.append(there if there and there["meaning"] == learned["meaning"] else learned)
+            # The same meaning read again keeps the entry there, unless the reading has changed since:
+            # an "unknown" left with its old version would be bought again on every later visit.
+            same = there and (there["meaning"], there["meanings_id"]) == (learned["meaning"], learned["meanings_id"])
+            others.append(there if same else learned)
         if others:
             data["questions"][key] = others
         else:
