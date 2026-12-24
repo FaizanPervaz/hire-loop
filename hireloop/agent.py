@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary, portal
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
@@ -273,6 +273,7 @@ class Run:
         self.readbacks: list[bool] = []
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
+        self.marks: dict = {}  # what the system's page is recognised by
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -1214,6 +1215,8 @@ class Run:
                 standard[ident] = asdict(meaning)
         recipe = {"recognise": {"hosts": [urlsplit(self.controls.scope(self.frame).url).hostname], "markers": []},
                   "submit": SUBMIT.get(job.site_type, ANY_SUBMIT)}
+        if self.marks:
+            recipe["recognise"]["marks"] = {kind: sorted(found) for kind, found in self.marks.items()}
         if standard:
             recipe["standard"] = standard
         if job.site_type == "greenhouse":
@@ -1262,6 +1265,15 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
+        try:  # read before anything is filled
+            agent.marks = portal.marks(pages.structure(agent.controls.scope(agent.frame)))
+        except Exception as failure:
+            log.write("error", message=f"no page marks: {type(failure).__name__}")
+        system = None if known or not agent.marks else portal.recognise(agent.marks, snap.marks())
+        if system:  # another address of a system seen before
+            job, known = replace(job, site_type=system), True
+            # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
+            agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
         log.write("run_start", agent="learn", url=url, job=asdict(job), cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
@@ -1269,6 +1281,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                   git_sha=_git_sha(), model=ai.MODEL,
                   host="container" if Path("/.dockerenv").exists() else "local")
         agent.step("recognise", job.site_type, "cache" if known else "rule",
+                   detail={"by": "page marks"} if system else None,
                    level="site_type" if known else None)
         agent.check_wall()
         agent.picture()
