@@ -145,7 +145,8 @@ def test_a_folder_learned_by_an_older_version_costs_nothing_from_the_second_visi
         learned = {p.relative_to(home / "cache").as_posix(): p.read_bytes() for p in (home / "cache").rglob("*.json")}
         with_app(NEW, home, OUT / "new.txt", new)
         moved = next((home / "people").iterdir()) if (home / "people").is_dir() else home
-        kept = [n for n in learned if (moved / "cache" / n).exists()]
+        kept = [n for n, held in learned.items()  # there, and byte for byte what the old version wrote (arch)
+                if (moved / "cache" / n).exists() and (moved / "cache" / n).read_bytes() == held]
         check("what was learned moved with the person", kept == list(learned), (len(kept), len(learned)))
         print("CACHE", len(kept), "of", len(learned), "SHARED", sorted(p.relative_to(home / "shared").as_posix()
                                                                       for p in (home / "shared").rglob("*.json")))
