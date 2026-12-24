@@ -251,3 +251,23 @@ def test_the_record_states_the_page_behind_the_check(pages, tmp_path):
 def test_a_check_is_needs_person_for_the_baseline_too():
     wall = agent.Wall("captcha", "http://127.0.0.1/j")
     assert isinstance(wall, agent.Stop) and (wall.outcome, wall.reason) == ("needs_person", "captcha")
+
+
+def test_apply_is_never_let_through_in_the_help_window(pages, monkeypatch):
+    base, served, _ = pages
+    apply = '<p>Are you a person?</p><div role="button" id="yes" onclick="document.title = \'sent\'">Apply now</div>'
+    served["/c"] = (apply, apply)
+    monkeypatch.setattr(pause, "WAIT_S", 3)
+    titles = []
+    window(base + "/c", lambda shown: (passes(shown), titles.append(shown.title())))
+    assert titles == [""]
+
+
+def test_the_hidden_browser_lets_no_check_post(pages):
+    base, served, posts = pages
+    served["/c"] = (CHECK_POST, FORM)
+    with open_page() as page:
+        page.goto(base + "/c")
+        passes(page)
+        page.wait_for_timeout(500)
+    assert posts == []
