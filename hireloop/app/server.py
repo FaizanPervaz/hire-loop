@@ -206,7 +206,9 @@ class App:
         job = self.job(ident)
         lines = self.jobs.lines(job)
         shown_now = view.summary(lines)
-        open_questions = {q["question"]: q for q in [*shown_now["open"], *shown_now["written"]]}
+        # Empty boxes, written texts, and filled ones the person wants otherwise: all are answers of theirs.
+        open_questions = {q["question"]: q for q in [*shown_now["open"], *shown_now["written"], *shown_now["filled"]]
+                          if q.get("question")}
         start = next((x for x in lines if x.get("event") == "run_start"), None)
         if not isinstance(given, list) or not start:
             raise Problem(400, "Nothing to save.")

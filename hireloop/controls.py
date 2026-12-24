@@ -511,6 +511,8 @@ class Controls:
         self._seal()
         box = self.find(locators, frame)
         self.click(box)
+        if place and box.evaluate("e => !!e.value"):  # words already there would be typed onto
+            box.fill("", timeout=self.timeout_ms)
         box.evaluate(_REMEMBER)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)

@@ -877,6 +877,12 @@ class Run:
         if self.agreed_on(job, field):  # the person's own yes to exactly this text
             return Answer("yes", "Yes"), "agreed"
         booked = self.booked(job, field)
+        if meaning.meaning == "current_location" and field.control in ("text", "typeahead", "combobox"):
+            # The newest word of the person first (the card of this application), then the details; an old saved
+            # text only when the details say nothing: it may name no country, or a place left long ago.
+            card = self.lent and self.profile.book_answer(field.key, profiles.LENT)
+            if where := self.profile.place(card.text if card else ""):
+                return Answer(where, where), "answer_book" if card else "profile"
         if booked:
             return booked, "answer_book"
         if meaning.meaning == "unknown":
@@ -1145,7 +1151,8 @@ class Run:
             return ticked, ticked
         actual = controls.read(control, spec, frame)
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
-            return str(expected).replace(" ", "").endswith(actual), actual
+            # A closed box may show only the code of the picked line, wherever the line writes it.
+            return bool(re.search(rf"{re.escape(actual)}(?!\d)", str(expected))), actual
         if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
             return True, actual  # the site's own spelling of the same place ("CA, USA")
         if isinstance(actual, str) and isinstance(expected, str) and is_address(expected) \
@@ -2110,7 +2117,11 @@ class Run:
                 self.log.write("error", message=f"refill: {field.key}: {type(failure).__name__}")
         last = self._read_all() if emptied else first
         # A text box that will not keep typed words may keep only what is picked from its suggestions.
-        picked = [key for key in emptied if not last[key][0] and self.filled[key][0].control == "text"
+        # A place box the site rewrote with its own guess is tried by picking too; never after a window, where
+        # what stands there may be the person's.
+        rewritten = [] if self.handed_over else [key for key, (ok, _) in last.items()
+                                                 if not ok and key not in emptied and self.read_as.get(key) == "current_location"]
+        picked = [key for key in [*emptied, *rewritten] if not last[key][0] and self.filled[key][0].control == "text"
                   and self.may_write(self.filled[key][0]) and self._learn_to_pick(key)]
         last = self._read_all() if picked else last
         for key, (ok, _) in last.items():
@@ -2355,6 +2366,8 @@ class Run:
                   detail=({"cv_lines": self.cv_source[field.key]} if self.cv_source.get(field.key) else {})
                          | ({"because": self.because[field.key]} if field.key in self.because else {})
                   | {"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
+                          # the site's own choices, so that the end screen can offer them for a change
+                          "options": [o.label for o in field.options][:MAX_OPTIONS] if field.options_complete else [],
                           "expected": expected, "actual": actual, "error": error}, field=field)
         if cv_not_taken:  # a note on the card: no question and no field
             self.step("answer", field.key, "skip", ok=False, field=field,
