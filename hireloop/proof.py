@@ -8,6 +8,7 @@ import re
 
 from hireloop import groups, limits
 from hireloop.countries import country as country_of
+from hireloop.places import state_forms
 from hireloop.text import decode
 
 # A second thing asked, so that where the person lives does not answer it. It only ever refuses.
@@ -87,7 +88,8 @@ def located(detail: dict, label: str, facts: dict) -> str | None:
     city, home = str(facts.get("city") or "").strip().casefold(), facts.get("country_of_residence")
     # "Portland, Maine" is not the Portland of a person in Oregon: what stands behind the city after a comma or in a
     # bracket must be their state, their country or another place the question names.
-    ours = {str(facts.get("state") or "").strip().casefold(), *(p["name"].casefold() for p in places)}
+    state = str(facts.get("state") or "")
+    ours = {*(state_forms(state) if home == "US" else {state.strip().casefold()}), *(p["name"].casefold() for p in places)}
     behind = re.findall(rf"(?<!\w)(?i:{re.escape(city)})(?!\w)\s*[,(]\s*([A-Z][\w.]*(?: [A-Z][\w.]*)*)", label) \
         if city else []
     elsewhere = any(word.rstrip(".").casefold() not in ours and country_of(word) != home for word in behind)

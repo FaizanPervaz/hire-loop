@@ -62,6 +62,14 @@ def test_the_persons_city_with_another_region_behind_it_is_left_open(asked, expe
     assert proof.located(detail, asked, facts) == expected
 
 
+@pytest.mark.parametrize("state", ["California", "CA"])
+@pytest.mark.parametrize("asked", ["Are you based in San Francisco, CA?", "Are you based in San Francisco (California)?"])
+def test_a_state_in_letters_or_by_name_is_the_persons(state, asked):
+    detail = {"places": [{"name": "San Francisco", "country": "US"}], "more": []}
+    facts = {"city": "San Francisco", "country_of_residence": "US", "state": state}
+    assert proof.located(detail, asked, facts) == "yes"
+
+
 def test_the_athens_box_says_no_on_the_first_visit_and_the_second_without_a_new_call(tmp_path, monkeypatch):
     monkeypatch.setattr(run_test, "ASKED", {ATHENS: ("located_in", DETAIL)})
     monkeypatch.setattr(run_test, "FORM", f"<form><label>{ATHENS}<textarea required></textarea></label>"
