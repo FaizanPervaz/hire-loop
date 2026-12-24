@@ -497,4 +497,5 @@ class Controls:
             return field.evaluate(_READ_COMBOBOX)
         if control == "select":
             return field.evaluate("e => e.selectedOptions[0] ? e.selectedOptions[0].label : ''")
-        return field.input_value()
+        # An editable box has no value: what it holds is its text.
+        return field.evaluate("e => 'value' in e ? e.value : e.innerText.trim()")

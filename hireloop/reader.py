@@ -121,8 +121,17 @@ _SCAN = r"""() => {
   const out = [], groups = new Set();
   let section = '';
   // A drawn role=checkbox or radio is the control a person uses, even when the input inside it is hidden.
-  const DRAWN = '[role=checkbox]:not(input), [role=radio]:not(input):not(button)';
-  for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select,' + DRAWN)) {
+  const DRAWN = '[role=checkbox]:not(input), [role=radio]:not(input):not(button), [role=switch]:not(input)';
+  const EDITABLE = '[contenteditable=true]:not(input):not(textarea), [role=textbox]:not(input):not(textarea)';
+  // Components keep controls in shadow roots: open ones are read, in the order they stand.
+  const everywhere = (root, wanted, found = []) => {
+    for (const e of root.querySelectorAll('*')) {
+      if (e.matches(wanted)) found.push(e);
+      if (e.shadowRoot) everywhere(e.shadowRoot, wanted, found);
+    }
+    return found;
+  };
+  for (const e of everywhere(document, 'h1,h2,h3,input,textarea,select,' + DRAWN + ',' + EDITABLE)) {
     if (/^H\d$/.test(e.tagName)) { section = clean(e.textContent); continue; }
     if (e.matches(DRAWN)) {
       const inner = e.querySelector('input');
@@ -131,9 +140,19 @@ _SCAN = r"""() => {
       if (!label) continue;
       if (inner) joined.add(inner);
       if (!e.id) e.id = 'hireloop-box-' + out.length;
-      out.push({label, control: e.getAttribute('role'), placed: true, options: [], section, help: '', id: e.id,
+      const role = e.getAttribute('role');
+      out.push({label, control: role === 'switch' ? 'checkbox' : role, placed: true, options: [], section, help: '', id: e.id,
           name: '', accept: null, max: null, required: e.getAttribute('aria-required') === 'true'
               || (!!inner && inner.required) || ENDS.test(label) || marked(ownBlock(inner ? [e, inner] : [e]))});
+      continue;
+    }
+    if (e.matches(EDITABLE)) {
+      const label = labelOf(e) || plainHeading([e]);
+      if (!label || !shown(e) || !clear(e)) continue;
+      if (!e.id) e.id = 'hireloop-text-' + out.length;
+      out.push({label, control: 'textarea', placed: true, options: [], section, help: '', id: e.id, name: '',
+          accept: null, max: null, required: e.getAttribute('aria-required') === 'true' || ENDS.test(label)
+              || marked(ownBlock([e]))});
       continue;
     }
     if (skip.includes(e.type) || !visible(e) || joined.has(e)) continue;
