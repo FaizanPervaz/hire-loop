@@ -166,3 +166,12 @@ def test_a_real_persons_plain_next_may_post(page, tmp_path):
     body = f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>'
     _, sent = run_real(page, tmp_path, body, profile=profile, private=True)
     assert sent == [f"{REAL}/1"]
+
+
+def test_next_is_not_pressed_while_a_required_box_is_empty(page, tmp_path):
+    """qa1, practice portal: page two was asked for with page one unfinished."""
+    first, second = posted()
+    first = first.replace('<button type="submit"', '<label for="z">Zorp*</label><input id="z" required>'
+                                                   '<button type="submit" formnovalidate')
+    end, sent = run_on(page, tmp_path, first, second)
+    assert sent == [] and end["outcome"] != "ready" and "Zorp" in end["reason"]

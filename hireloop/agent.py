@@ -700,6 +700,8 @@ class Run:
         button = self.controls.next_button(self.frame, known[0] if known else None)
         if button is None:
             return False
+        if self.waiting or self.left or self.empty_required():
+            return False  # Next waits until everything required on this page is done
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
         gaps = self.empty_required()
