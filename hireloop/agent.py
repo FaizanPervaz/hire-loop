@@ -692,6 +692,12 @@ class Run:
 
     # the person
 
+    def refuse_next_on_a_live_portal(self) -> None:
+        """The fictional person presses no Next anywhere but this PC: nothing of theirs may reach a portal."""
+        hosts = {urlsplit(address).hostname for address in (self.page.url, self.controls.scope(self.frame).url)}
+        if not self.real_person and hosts != {"127.0.0.1"}:
+            raise Stop("failed", f"several pages: tested up to page {self.page_number + 1}")
+
     def go_on(self, job: Job) -> bool:
         """Press Next when this page is done. True only when another page really came."""
         if self.page_number + 1 >= MAX_PAGES:
@@ -702,6 +708,7 @@ class Run:
             return False
         if self.waiting or self.left or self.empty_required():
             return False  # Next waits until everything required on this page is done
+        self.refuse_next_on_a_live_portal()
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
         gaps = self.empty_required()
