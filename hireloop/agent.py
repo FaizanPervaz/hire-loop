@@ -118,6 +118,13 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+class AIDown(Stop):
+    """A reading call that did not answer: the end of a run that cannot do without it."""
+
+    def __init__(self, kind: str):
+        super().__init__("failed", f"ai not available: {kind}")
+
+
 def seen_before(cache_dir: Path, site: str) -> bool:
     """Whether a run of this folder was on this kind of site before, learned or not; notes that one is now."""
     path = Path(cache_dir) / "seen-sites.json"
@@ -835,7 +842,7 @@ class Run:
         try:
             found = tiny.read(fields, job.wording_name, self.log)
         except ai.AIError as error:
-            raise Stop("failed", f"ai not available: {error.kind}") from error
+            raise AIDown(error.kind) from error
         readings = [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
                     for field, (meaning, why) in zip(fields, found)]
         split = [n for n, (meaning, _) in enumerate(readings) if meaning and meaning.meaning in tiny.SPLIT]
@@ -867,7 +874,7 @@ class Run:
                 if attempt == 2 and self.person:
                     return []
                 if attempt == 2:
-                    raise Stop("failed", f"ai not available: {error.kind}") from error
+                    raise AIDown(error.kind) from error
         found = {a["n"]: a for a in reply["answers"]}
         result = []
         for n, field in enumerate(fields):
@@ -2374,7 +2381,14 @@ class Run:
         # The short call names harmless questions only. When one of them is not, all go in one full reading,
         # the same a first visit gets, with its rules: a work-status reading answers nothing.
         short = self.site_known and all(self.harmless(field) and not tiny.refused(field) for field in asked)
-        readings = self.ask_compact(job, asked) if short else self.ask_ai(asked)
+        try:
+            readings = self.ask_compact(job, asked) if short else self.ask_ai(asked)
+        except AIDown as down:
+            if not self.site_known:
+                raise  # nothing is known of the site: there is no form to fill without the reading
+            # The rest is filled from what is known; these are left to the person, as "not read".
+            self.log.write("error", message=down.reason)
+            return
         readings = list(readings) or [(None, {})] * len(asked)
         for index, (meaning, options) in zip(ask, readings):
             field = fields[index]
