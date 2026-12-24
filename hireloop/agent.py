@@ -1963,7 +1963,11 @@ class Run:
                 self.log.write("error", message=f"refill: {field.key}: {type(failure).__name__}")
         last = self._read_all() if emptied else first
         # A text box that will not keep typed words may keep only what is picked from its suggestions.
-        picked = [key for key in emptied if not last[key][0] and self.filled[key][0].control == "text"
+        # A place box the site rewrote with its own guess is tried by picking too; never after a window, where
+        # what stands there may be the person's.
+        rewritten = [] if self.handed_over else [key for key, (ok, _) in last.items()
+                                                 if not ok and key not in emptied and self.read_as.get(key) == "current_location"]
+        picked = [key for key in [*emptied, *rewritten] if not last[key][0] and self.filled[key][0].control == "text"
                   and self.may_write(self.filled[key][0]) and self._learn_to_pick(key)]
         last = self._read_all() if picked else last
         for key, (ok, _) in last.items():
