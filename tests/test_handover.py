@@ -262,7 +262,8 @@ def test_the_record_of_a_killed_window_stays(tmp_path, monkeypatch):
     (tmp_path / "runs" / "r1.jsonl").write_text("", encoding="utf-8")
     args = SimpleNamespace(home=str(tmp_path), url="http://127.0.0.1:1/j", runs=str(tmp_path / "runs"), profile="p")
     with pytest.raises(SystemExit):
-        agent.send_from(None, args, {"run_id": "r1"}, "t", True)
+        page = SimpleNamespace(context=SimpleNamespace(set_offline=lambda offline: None))
+        agent.send_from(page, args, {"run_id": "r1"}, "t", True)
     assert store.sent(tmp_path / "hireloop.db", handover.job_key(args.url))["state"] == "cannot tell"
 
 
