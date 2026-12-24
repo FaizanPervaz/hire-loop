@@ -260,6 +260,15 @@ def one_number(text: str) -> str | None:
     return found[0] if len(found) == 1 and found[0].isdigit() else None
 
 
+def same_writing(meant: str, held: str) -> bool:
+    """Whether a box holds the same value written its own way: the same letters and digits in the same order,
+    and no two numbers run into one (marks may be added, not taken from between digits)."""
+    mine, theirs = (re.findall(r"[^\W_]+", text.casefold()) for text in (meant, held))
+    if "".join(mine) != "".join(theirs):
+        return False
+    return sum(word.isdigit() for word in theirs) >= sum(word.isdigit() for word in mine)
+
+
 # What stands where an employer is not named: many share it, so nothing may hang on it.
 _NOBODY = {"confidential", "anonymous", "company", "client", "our client", "employer", "undisclosed", "private",
            "stealth", "startup", "n a", "na", "tbd", "hiring"}
@@ -763,6 +772,13 @@ class Run:
             controls.set_value(spec, answer.text, frame)
             expected, method = answer.text, "set_value"
         ok, actual = self.read_back(field, answer, option, expected)
+        if not ok and method == "set_value" and isinstance(actual, str) and actual \
+                and not same_writing(expected, actual):
+            try:  # shortened, stripped or run together: a value nobody gave is not left in the box
+                controls.set_value(spec, "", frame)
+                method = "emptied"
+            except Exception:
+                pass
         return ok, method, expected, actual
 
     def read_back(self, field, answer, option, expected) -> tuple[bool, object]:
@@ -788,7 +804,8 @@ class Run:
         if control in ("combobox", "typeahead") and re.fullmatch(r"\+\d+", str(actual)):
             return str(expected).replace(" ", "").endswith(actual), actual
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
-        if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str):
+        if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
+                and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
             short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
             return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
         if isinstance(actual, list) and not isinstance(expected, list):
@@ -1500,7 +1517,10 @@ class Run:
         except Exception as failure:  # one field must not hide the others
             ok, how, expected, actual = False, "set_value", None, None
             error = f"{type(failure).__name__}: {str(failure)[:300]}"
-        if not ok and self.person and field.required:
+        if how == "emptied":  # nothing wrong stands there: the question is simply open
+            if field.required:
+                self.leave_open(field, meaning, "this box does not take the answer as it is")
+        elif not ok and self.person and field.required:
             self.leave_open(field, meaning, "could not fill")
         else:
             self.readbacks.append(ok)
