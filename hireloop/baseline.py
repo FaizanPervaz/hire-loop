@@ -212,7 +212,7 @@ class Baseline(Run):
         person = {"facts": self.profile.facts, "work_status": self.profile.work_status,
                   "consents": self.profile.consents, "saved_answers": self.profile.answer_book,
                   "skills": list(self.profile.skills)}
-        task = {"goal": TASK, "company": job.company_name, "job_country": job.country}
+        task = {"goal": TASK, "company": job.wording_name, "job_country": job.country}
         for _ in range(MAX_STEPS):
             self.check_wall()
             fields, view = self.observe(job)

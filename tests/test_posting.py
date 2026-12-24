@@ -38,13 +38,14 @@ def test_the_places_of_a_posting_give_the_country(found, country):
 
 def test_broken_data_another_job_and_two_postings():
     assert posting.pick({"ld": ["{not json"]}, URL, "x") is None
-    assert posting.pick({"ld": ["{", json.dumps({"@graph": [job_posting()]})]}, URL, "x")["title"] == "Engineer"
+    assert posting.pick({"ld": ["{", json.dumps({"@graph": [job_posting()]})]}, URL, "Engineer")["title"] == "Engineer"
+    assert posting.pick({"ld": [json.dumps(job_posting())]}, URL, "x") is None  # the only one proves nothing
     other = job_posting("Designer", "https://jobs.example.test/acme/7", ("London",), "GB")
     mine = job_posting("Engineer", URL)
     assert picked(other, mine)["title"] == "Engineer"
     assert picked(other, job_posting("Writer", "https://jobs.example.test/acme/8")) is None
     assert picked(job_posting(locations=("Austin",)), job_posting(locations=("Boston",))) is None
-    assert len(picked(job_posting(title="x" * 500))["title"]) == posting.LIMIT
+    assert len(picked(job_posting(title="x" * 500, url=URL))["title"]) == posting.LIMIT
 
 
 def test_microdata_is_read_from_a_page(page):

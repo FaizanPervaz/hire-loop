@@ -119,11 +119,17 @@ async function profileScreen(countries) {
   const all = entries.flatMap(e => e.path.includes("{country}")
     ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c), label: `${e.label} (${c})` })) : [e])
     .filter(e => e.path !== "facts.resume" && !(e.group === "voluntary" && e.path !== "facts.decline_voluntary" && declined));
+  const strays = entry => {  // words from web addresses that were once taken for a company's name
+    if (!/^facts\.(prior_employers|interviewed_companies|relative_companies)$/.test(entry.path)) return null;
+    const found = (values[entry.path] || []).filter(v => ["j", "job", "jobs", "apply", "careers"].includes(v.trim().toLowerCase()));
+    return found.length ? found : null;
+  };
   const row = entry => {
     const [node, read] = control(entry, values[entry.path]);
     inputs.push([entry.path, read, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
     return el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
+      strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
       entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
   };
@@ -216,10 +222,12 @@ function draw(job, card) {
       [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
     }
     inputs.push([q.question, read]);
-    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company", nothing: "Used for this application only",
-      agreement: "Saved for this exact wording: the same text is ticked next time without asking. Read it on the job page first" }[q.keeps];
+    const unsure = "Used for this application only: the page does not say clearly which company this is";
+    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company",
+      nothing: q.company_known ? "Used for this application only" : unsure,
+      agreement: q.company_known ? "Saved for this exact wording at this company only: ticked there next time without asking. Read it on the job page first" : unsure }[q.keeps];
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
-      el("div", { class: "note", textContent: `${q.why}. ${where}.` }));
+      el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}` }));
   });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),

@@ -90,7 +90,7 @@ def record(database: Path | str, log_path: Path | str) -> None:
         earlier = db.execute("SELECT run_id, company, link FROM applications WHERE portal_id=? AND run_id<>? "
                              "AND started<? ORDER BY started", (portal, start["run_id"], start["ts"])).fetchall()
         visit = ("first" if not earlier else "same job" if any(r["link"] == start["url"] for r in earlier)
-                 else "same company" if any(r["company"] == job.get("company_name") for r in earlier)
+                 else "same company" if job.get("company_name") and any(r["company"] == job["company_name"] for r in earlier)
                  else "same portal")
         db.execute("DELETE FROM applications WHERE run_id=?", (start["run_id"],))
         db.execute("INSERT INTO applications VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
