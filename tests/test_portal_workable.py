@@ -41,3 +41,14 @@ def test_a_box_drawn_over_a_hidden_input_is_read_and_ticked(page, hidden):
     controls.check([{"by": "name", "value": "privacy_policy"}], [])
     assert page.locator("input[name=privacy_policy]").is_checked()
     assert controls.read("checkbox", [{"by": "name", "value": "privacy_policy"}], [])
+
+
+@pytest.mark.parametrize("style, required", [('.t::before { content: "*"; color: red }', True), ("", False)])
+def test_a_star_drawn_by_the_stylesheet_marks_a_box_required(page, style, required):
+    body = f"""<style>{style}</style><form><p>* Required fields</p><label for="n">Name *</label><input id="n" required>
+    <div><label><input type="checkbox" name="privacy"><span class="t">I consent to the processing of my data.</span>
+    </label></div></form>"""
+    serve(page, body)
+    page.goto("https://apply.example.test/j/1")
+    [field] = [f for f in read_fields(page, "Acme") if f.control == "checkbox"]
+    assert field.required is required
