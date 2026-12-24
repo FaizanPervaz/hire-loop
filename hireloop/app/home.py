@@ -14,7 +14,8 @@ from hireloop.app import valid
 MARK = ".hireloop"
 # Everything the app and its runs make. Nothing else is ever deleted.
 OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
-        "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp", "worked.json", "worked.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
+        "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp",
+        "cv.sentences.json", "cv.sentences.json.tmp", "cv.sentences.yours.json", "cv.sentences.yours.json.tmp", "worked.json", "worked.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 

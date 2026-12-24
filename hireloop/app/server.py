@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import salary, countries, cvlines, fields, pages, store
+from hireloop import salary, countries, cvlines, fields, pages, store, sentences
 from hireloop.app import home, jobs, view, valid
 from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
@@ -76,6 +76,10 @@ class App:
             log = RunLog(self.folder / "cv-runs", site="cv", company="cv")
             found = cv.read(self.folder / "cv.pdf", log)
             state, message = "done", "Read. Check what was found."
+            try:  # the lines and their sentences, for the list at the start
+                cvlines.lines(self.folder, log)
+            except Exception as failure:  # the CV is read all the same; the first run tries again
+                log.write("error", message=f"no CV lines: {type(failure).__name__}")
         except Exception as failure:
             found = {"found": [], "dropped": 0}
             known = type(failure).__name__ == "CvError"
@@ -84,6 +88,20 @@ class App:
         used = totals(log.lines) if log else {}
         self.cv = {"state": state, "message": message, "found": found["found"], "dropped": found["dropped"],
                    "tokens": used.get("total_tokens", 0), "cost_usd": used.get("list_cost_usd") or 0}
+
+    def sentence(self, said: dict) -> dict:
+        """The person's words for one sentence, or one struck out or put back."""
+        line = said.get("line")
+        with self.lock:
+            if type(line) is not int:
+                done = False
+            elif isinstance(said.get("text"), str):
+                done = sentences.change(self.folder, line, said["text"])
+            else:
+                done = type(said.get("struck")) is bool and sentences.strike(self.folder, line, said["struck"])
+        if not done:
+            raise Problem(400, "That sentence could not be saved.")
+        return {"sentences": sentences.listed(self.folder)}
 
     # profile
 
@@ -470,6 +488,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.cv, 202)
             case ("GET", "cv"):
                 return self._json(app.cv)
+            case ("GET", "sentences"):
+                return self._json({"sentences": sentences.listed(app.folder)})
+            case ("PUT", "sentences"):
+                return self._json(app.sentence(self._data()))
             case ("GET", "country"):  # one list of country names: the one that saving uses
                 typed = parse_qs(urlsplit(self.path).query).get("name", [""])[0]
                 return self._json({"code": valid.country(typed[:100])})

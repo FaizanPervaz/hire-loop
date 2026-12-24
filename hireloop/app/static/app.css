@@ -22,3 +22,6 @@ button.plain { border: 1px solid #c7ccd6; background: #fff; border-radius: 6px; 
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #e3e6eb; }
 @media (max-width: 800px) { .row, .job { grid-template-columns: 1fr; } .row .note { grid-column: 1; } }
 .filled-form img { max-height: none; }
+.sentence-row { padding: .3rem 0; }
+.sentence-row textarea { width: 100%; }
+.sentence-row.struck textarea { text-decoration: line-through; color: #5b6474; }
