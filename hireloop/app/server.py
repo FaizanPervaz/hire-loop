@@ -426,7 +426,7 @@ class Door:
     def delete(self) -> None:
         with self.lock:
             app = self.app
-            if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working") for j in app.jobs.items):
+            if app.cv["state"] == "reading" or any(j["state"] in ("waiting", "working", "needs_you") for j in app.jobs.items):
                 raise Problem(409, "Stop the running jobs and let your CV be read first.")
             people.folder(self.root, app.person)  # a refusal is said, and the app goes on
             self.app, self.gone = None, True  # first: no screen may hold a file open while it goes
@@ -620,7 +620,7 @@ class Handler(BaseHTTPRequestHandler):
             case ("DELETE", "everything"):
                 if self._data().get("confirm") != "delete":
                     raise Problem(400, "Nothing was deleted.")
-                if any(job["state"] in ("waiting", "working") for job in app.jobs.items):
+                if any(job["state"] in ("waiting", "working", "needs_you") for job in app.jobs.items):
                     raise Problem(409, "Stop the running jobs first.")
                 home.delete_everything(app.folder)
                 app.jobs.items.clear()

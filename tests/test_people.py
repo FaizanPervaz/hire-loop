@@ -344,3 +344,14 @@ def test_a_folder_that_is_not_on_the_list_is_nobodys(root):
     (root / people.PEOPLE / stray).mkdir()
     with pytest.raises(people.PeopleError):
         people.folder(root, stray)
+
+
+@pytest.mark.parametrize("state", ["waiting", "working", "needs_you"])
+def test_a_person_is_not_deleted_while_a_run_of_theirs_is_not_over(door, state):
+    (a, folder, _), _ = two(door.root)
+    door.choose(a)
+    door.app.jobs.wake.clear()
+    door.app.jobs.items.append({"id": "j9", "state": state})
+    with pytest.raises(server.Problem):
+        door.delete()
+    assert folder.exists() and not door.gone
