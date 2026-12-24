@@ -29,3 +29,17 @@ def same_place(offered: str, wanted: str) -> bool:
     if a[-1] in _US and b[-1] in _US:
         return all(x == y or _STATES.get(x) == y or _STATES.get(y) == x for x, y in zip(a[1:-1], b[1:-1]))
     return a[1:] == b[1:]
+
+
+def queries(wanted: str) -> list[str]:
+    """What to type into a place search, narrowest last: a list may show other countries for a city alone."""
+    parts = [part.strip() for part in wanted.split(",") if part.strip()]
+    found = [parts[0]] if parts else [wanted]
+    if len(parts) == 3 and normalise(parts[2], "") in _US:
+        region = normalise(parts[1], "")
+        code = _STATES.get(region) or (region if region in _STATES.values() else "")
+        if code:
+            found.append(f"{parts[0]}, {code.upper()}")
+    if len(parts) > 1:
+        found.append(wanted)
+    return found
