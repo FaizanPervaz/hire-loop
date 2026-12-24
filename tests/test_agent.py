@@ -491,3 +491,21 @@ def test_an_agreement_given_as_yes_and_no_is_answered_from_the_persons_own_yes(p
     end = agent.run(page, url("acme"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs", profile_path=profile)
     assert end["outcome"] == "ready", end["reason"]
     assert page.locator("#pv1").is_checked() and not page.locator("#pv2").is_checked()
+
+
+def test_a_second_companys_own_round_two_still_uses_what_the_system_taught(page, calls, tmp_path):
+    """qa2: voi was recognised by its page once, and on its next run known by host under its own name."""
+    body = ('<script src="https://cdn.hire.test/app.js"></script>'
+            '<form id="application-form" action="/postings/1/apply">'
+            + "".join(f'<input type="hidden" name="cards[{n}][template]">' for n in range(3))
+            + FORM.replace("<form>", "").replace("</form>", "") + "</form>")
+    serve(page, body)
+    ends = [agent.run(page, address, cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                      profile_path=ROOT / "profiles" / "test.json", no_ai=number > 0)
+            for number, address in enumerate(("https://jobs.acme.test/postings/1",
+                                              "https://careers.globex.test/postings/2",
+                                              "https://careers.globex.test/postings/2"))]
+    for end in ends[1:]:
+        start = read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0][0]
+        assert start["job"]["site_type"] == "jobs.acme.test"
+        assert (end["outcome"], end["reason"]) == ("ready", None)

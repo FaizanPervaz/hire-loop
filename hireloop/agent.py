@@ -1453,7 +1453,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent.pages_dir = Path(runs_dir).parent / "structures" if private else log.path.with_suffix("") / "structures"
         job, frame = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
-        known = snap.site([urlsplit(frame.url).hostname], lambda at: False) is not None
+        found = snap.site([urlsplit(frame.url).hostname], lambda at: False)
+        known = found is not None
+        if found and found[0] != job.site_type:  # an address of a system learned under another name
+            job = replace(job, site_type=found[0])
+            agent.controls.submit_locators = [*SUBMIT.get(found[0], []), *ANY_SUBMIT]  # only ever adds
         try:  # read before anything is filled
             agent.marks = portal.marks(pages.structure(agent.controls.scope(agent.frame)))
         except Exception as failure:
