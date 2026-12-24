@@ -336,6 +336,10 @@ class Controls:
             try:
                 if frame.parent_frame and not frame.frame_element().is_visible():
                     continue
+                # A frame that loads only when scrolled to has not begun: it holds no form, and asking it hangs.
+                if frame.parent_frame and frame.url in ("", "about:blank") \
+                        and frame.frame_element().get_attribute("loading") == "lazy":
+                    continue
                 found = frame.locator(_HAS_FORM)
                 if any(box.is_visible() or box.get_attribute("type") == "file" and box.evaluate(
                         "e => e.parentElement.checkVisibility()") for box in found.all()):

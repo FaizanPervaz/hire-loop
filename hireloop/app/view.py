@@ -179,6 +179,8 @@ def summary(lines: list[dict]) -> dict:
             said = detail["why"] if "cannot tell" in str(detail.get("why")) else _SITE_FILLED
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": said})
             event(line, "open_question", f"Left for you: {label}")
+        elif name == "step" and kind == "answer" and detail.get("check"):
+            event(line, "open_question", detail["why"])  # a note on the card, and no field to type into
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
             event(line, "open_question", f"Left for you: {label}")
