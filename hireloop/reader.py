@@ -94,8 +94,22 @@ _SCAN = r"""() => {
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
-  for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select')) {
+  // A drawn role=checkbox or radio is the control a person uses, even when the input inside it is hidden.
+  const DRAWN = '[role=checkbox]:not(input), [role=radio]:not(input):not(button)';
+  for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select,' + DRAWN)) {
     if (/^H\d$/.test(e.tagName)) { section = clean(e.textContent); continue; }
+    if (e.matches(DRAWN)) {
+      const inner = e.querySelector('input');
+      if ((inner && visible(inner)) || !shown(e) || !clear(e)) continue;
+      const label = labelOf(e);
+      if (!label) continue;
+      if (inner) joined.add(inner);
+      if (!e.id) e.id = 'hireloop-box-' + out.length;
+      out.push({label, control: e.getAttribute('role'), placed: true, options: [], section, help: '', id: e.id,
+          name: '', accept: null, max: null, required: e.getAttribute('aria-required') === 'true'
+              || (!!inner && inner.required) || ENDS.test(label) || marked(ownBlock(inner ? [e, inner] : [e]))});
+      continue;
+    }
     if (skip.includes(e.type) || !visible(e) || joined.has(e)) continue;
     const tag = e.tagName.toLowerCase(), group = groupOf(e);
     let control = tag === 'textarea' ? 'textarea'

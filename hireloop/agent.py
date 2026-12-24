@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary, portal
+from hireloop import ai, ai_ban, cache, census, cookies, meanings, posting, profile as profiles, success, summary, portal
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls
@@ -274,6 +274,7 @@ class Run:
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         self.marks: dict = {}  # what the system's page is recognised by
+        self.listed: dict = {}  # (key, occurrence) -> every field read on this page
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -381,6 +382,7 @@ class Run:
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
+        self.listed.update({(f.key, f.occurrence): f for f in fields})
         self.labels.update(field.label for field in fields)
         return fields
 
@@ -1317,6 +1319,12 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             judged = {name: False for name in judged}
         empty = agent.empty_required()
         judged["required_filled"] = judged["required_filled"] and not empty
+        try:  # other code counts the page: what the reader did not list is never ready
+            missed = census.unlisted(agent.controls.scope(agent.frame), agent.listed.values())
+        except Exception as failure:
+            missed = [f"the page could not be counted ({type(failure).__name__})"]
+        if missed:
+            judged["nothing_unread"] = False
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
         if reason is None:
@@ -1324,6 +1332,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
             if lost:
                 reason = f"lost after filling: {lost}"[:300]
+        if missed and reason:
+            reason = f"could not read: {'; '.join(missed)}. {reason}"[:300]
         judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
         if unknown and reason:
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]

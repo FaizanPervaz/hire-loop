@@ -1,0 +1,14 @@
+<!-- A required box as saved from a public Workable form: a role=checkbox div around a hidden input. -->
+<form>
+<div><label for="n">Name *</label><input id="n" required></div>
+<div data-ui="privacy_policy"><label>
+  <div role="checkbox" aria-checked="false" aria-labelledby="t" id="HmVY" tabindex="0" style="width:16px;height:16px;border:1px solid">
+    <input type="checkbox" name="privacy_policy" aria-hidden="true" tabindex="-1" style="opacity:0;width:1px;height:1px"></div>
+  <span id="t">I consent to the processing of my personal data for this application.</span></label><span>*</span></div>
+<button type="submit">Submit application</button>
+</form>
+<script>
+  const box = document.getElementById('HmVY');
+  box.addEventListener('click', e => { e.preventDefault(); const on = box.getAttribute('aria-checked') !== 'true';
+    box.setAttribute('aria-checked', on); box.querySelector('input').checked = on; });
+</script>
