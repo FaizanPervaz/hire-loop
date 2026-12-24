@@ -84,11 +84,15 @@ class Profile:
             return _yes_no(held == meaning.country, meaning.polarity)
         if name == "school":
             return self._first_offered(self.facts.get(name), options, _NOT_LISTED)
-        if name == "citizenship" and meaning.country is not None:
+        if name == "citizenship":
             held = self.facts.get(name)
-            if not held or meaning.country in ("JOB", "SELECTED") or meaning.polarity not in ("positive", "negative"):
+            held = [held] if isinstance(held, str) else list(held or [])
+            if meaning.country is None and meaning.polarity is None and held:
+                return _text(", ".join(held))
+            if not held or meaning.country in (None, "JOB", "SELECTED") \
+                    or meaning.polarity not in ("positive", "negative"):
                 return MissingFact(f"citizenship of {meaning.country}")
-            return _yes_no(held == meaning.country, meaning.polarity)
+            return _yes_no(meaning.country in held, meaning.polarity)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
         if name in _EMPLOYER_LISTS and _EMPLOYER_LISTS[name] in self.facts:
@@ -214,12 +218,15 @@ def _name_part(label: str) -> str:
 
 # Facts the agent takes as a list; any other list is joined into one line.
 _LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
-               "relative_companies")
+               "relative_companies", "citizenship")
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 
 
 def load_real(path: Path | str) -> Profile:
-    """The app's own profile, which may be a real person's. Only the app's runs call this."""
+    """Read a profile as the app saves it; the one way in. It may be a real person's: only the app's runs call this.
+
+    ``fictional`` decides safety, never how the facts are read.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema") != 1 or not isinstance(data.get("fictional"), bool):
         raise ValueError("unknown profile schema")
@@ -241,11 +248,10 @@ def load_real(path: Path | str) -> Profile:
 
 
 def load(path: Path | str) -> Profile:
-    """Read a profile. Refused unless it says it is fictional."""
+    """The same reading, refused unless the profile says it is fictional."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema") != 1:
         raise ValueError("unknown profile schema")
     if data.get("fictional") is not True:
         raise ValueError("profile is not marked fictional")
-    return Profile(data["id"], data["facts"], data["work_status"], data["consents"], data["answer_book"],
-                   tuple(data.get("skills", ())))
+    return load_real(path)

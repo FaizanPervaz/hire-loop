@@ -151,6 +151,8 @@ def missing(profile: dict) -> list[str]:
         elif entry.path != "facts.resume":
             wanted.append(entry.path)
     # A company list the person confirmed complete is answered, also when it is empty.
+    if have.get("facts.current_role") is True:  # a job still held has no end
+        wanted = [path for path in wanted if not path.startswith("facts.current_end_")]
     return [path for path in wanted if path not in have and have.get(f"{path}_complete") is not True]
 
 

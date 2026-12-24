@@ -159,3 +159,9 @@ def test_a_skill_with_no_years_given_is_known_but_its_years_are_not():
     assert me.answer(Meaning("skill_experience", polarity="positive"), job, "Do you have experience with Python?").text == "Yes"
     years = me.answer(Meaning("skill_years"), job, "How many years of Python experience do you have?")
     assert isinstance(years, MissingFact)
+
+
+@pytest.mark.parametrize("country, expected", [("US", "yes"), ("PK", "yes"), ("CA", "no")])
+def test_a_person_with_two_citizenships_is_a_citizen_of_both(tmp_path, country, expected):
+    p = profile(tmp_path, facts={"citizenship": ["US", "PK"]})
+    assert p.answer(m("citizenship", country, None), JOB).canonical == expected
