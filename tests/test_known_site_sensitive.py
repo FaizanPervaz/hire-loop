@@ -97,4 +97,4 @@ def test_read_once_and_never_answered_by_the_ai(tmp_path, monkeypatch, label, co
         assert held == "" and end["outcome"] == "needs_person", (number, held, end["reason"])
         assert not any("blorp" in prompt.lower() for prompt in worked_out), "a sensitive question reached the work-out call"
         named = [q for q in view.summary(lines)["open"] if "blorp" in q["label"].lower()]
-        assert named and "not read" not in named[0]["why"], named
+        assert [q["why"] for q in named] == ["This may be a legal or personal question, so I leave it to you"], named
