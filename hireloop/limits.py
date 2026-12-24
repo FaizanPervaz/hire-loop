@@ -54,6 +54,18 @@ _FOR = {
     "years_experience": _PLAIN | frozenset("have experience professional relevant of".split()),
     "willing_to_travel": _PLAIN | frozenset("travel travelling traveling occasionally business".split()),
 }
+# With no limit and no places of the person's, the question is still accounted for word by word, so that a date or a
+# start is left over however it is put. These ask nothing about when.
+_ANYWHERE = frozenset("""headquarters hq in-office in-person person fully basis main local city area location
+commutable distance setting environment regularly regular here visa plan planning if not reside proximity specified
+requirement meet""".split())
+_HOW_OFTEN = re.compile(r"(?i)\bfull[\s-]time\b|\b(?:a|per|each|every) (?:week|day)\b")
+# A capital word is a place only where that is proven: the job's place or one the person gave, a name right before
+# "office" and its like, or one after "relocate to". Any other word is left over, so no list of times is needed.
+_NAME = r"[A-Z][A-Za-z'’-]*"
+_BEFORE_A_SITE = re.compile(rf"((?:{_NAME}\s+)+)(?=(?i:offices?|site|location|area|campus|headquarters|hq)\b)")
+_MOVED_TO = re.compile(rf"(?i:\b(?:relocat|mov)\w*\s+to)\s+(?:the\s+)?({_NAME}(?:,?\s+{_NAME})*)")
+_THEIR_PLACES = ("relocation_places", "work_location", "city", "state", "current_location", "country_of_residence")
 _LETTERS = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*|\d+")
 
 
@@ -85,6 +97,27 @@ def _left_over(text: str, meaning: str) -> bool:
     return any(word.casefold() not in _FOR[meaning] for word in _LETTERS.findall(text))
 
 
+def _without_places(text: str, facts: dict, place: str) -> str:
+    """The text with the proven places taken out. In a title written in capitals a capital proves nothing."""
+    words = _LETTERS.findall(text)[1:]
+    if 2 * sum(word[0].isupper() for word in words) <= len(words):
+        def named(match) -> str:
+            found = match[1].split()
+            # A word all in capitals and longer than a short name ("ASAP") is not struck.
+            struck = next((n for n, word in enumerate(found) if len(word) > 3 and word.isupper()), len(found))
+            return f"{match[0][: match.start(1) - match.start()]} . {' '.join(found[struck:])} "
+
+        text = _MOVED_TO.sub(named, _BEFORE_A_SITE.sub(named, text))
+    for name in [*_listed(place), *(name for fact in _THEIR_PLACES for name in _listed(facts.get(fact)))]:
+        text = _find(name).sub(" . ", text)
+    return text
+
+
+def _asks_no_more(text: str, facts: dict, place: str) -> bool:
+    rest = _without_places(_HOW_OFTEN.sub(" . ", _NAMES.sub(" . ", text)), facts, place)
+    return not any(word.casefold() not in _PLAIN | _ANYWHERE for word in _LETTERS.findall(rest))
+
+
 def _proven(name: str, text: str, place: str, facts: dict) -> bool:
     """Whether a Yes is proven for one of the four questions that carry figures or places."""
     most = _number(facts.get("onsite_days_per_week_max"))
@@ -94,7 +127,8 @@ def _proven(name: str, text: str, place: str, facts: dict) -> bool:
     if name in ("willing_onsite", "willing_to_relocate"):
         compared = name == "willing_onsite" and most is not None and _DAYS_A_WEEK.search(text)
         if not limited and not listed and not compared:
-            return not _FIGURE.search(text)  # no limit of the person's to hold the question against
+            # No limit of the person's to hold the question against; still nothing of theirs says from when.
+            return not _FIGURE.search(text) and _asks_no_more(text, facts, place)
     elif name == "years_experience" and not _ANY_NUMBER.search(text):
         return True
     rest = text
