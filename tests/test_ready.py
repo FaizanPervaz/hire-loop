@@ -4,6 +4,7 @@ import pytest
 
 from hireloop.browser import open_page
 from hireloop.controls import Controls
+from hireloop import success
 from hireloop.success import evaluate
 
 ANY = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
@@ -98,3 +99,13 @@ def test_one_ticked_radio_answers_for_all_with_its_name(page):
 def test_an_unfinished_earlier_page_is_never_forgotten(page):
     assert failed(judge(page, LAST, earlier_pages=(True, False))) == ["required_filled"]
     assert judge(page, LAST, earlier_pages=(True, True))["ok"]
+
+
+ICON = '<svg width="8" height="8"><desc>SVGs not supported by this browser.</desc>SVGs not supported by this browser.</svg>'
+
+
+def test_a_tick_icon_drawn_into_a_marked_label_does_not_make_it_unread(page):
+    page.set_content(f'<form><fieldset><legend>*Are you based in Athens?{ICON}</legend>'
+                     f'<label>{ICON}Yes<input type="radio" name="a" checked></label></fieldset></form>')
+    assert success.unread_labels(page, ["*Are you based in Athens?"]) == []
+    assert success.unread_labels(page, ["Email"]) == ["*Are you based in Athens?"]

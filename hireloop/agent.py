@@ -1370,12 +1370,19 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                                   read=agent.labels, earlier_pages=agent.earlier)
         if not (keys or agent.labels or agent.earlier) and not agent.controls.has_form():  # no form at all
             judged = {name: False for name in judged}
+        unmatched = []
+        if not judged.get("nothing_unread", True):  # say which, so that the log explains itself
+            try:
+                unmatched = success.unread_labels(agent.controls.scope(agent.frame), agent.labels)
+            except Exception as failure:
+                unmatched = [f"the labels could not be compared ({type(failure).__name__})"]
         empty = agent.empty_required()
         judged["required_filled"] = judged["required_filled"] and not empty
         try:  # other code counts the page: what the reader did not list is never ready
             missed = census.unlisted(agent.controls.scope(agent.frame), agent.listed.values())
         except Exception as failure:
             missed = [f"the page could not be counted ({type(failure).__name__})"]
+        missed = [*missed, *(text for text in unmatched if text not in missed)]
         for text in missed:  # one line each: a long reason would cut some off
             agent.step("read", text, "rule", ok=False, detail={"why": "could not read"})
         if missed:

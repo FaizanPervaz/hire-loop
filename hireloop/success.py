@@ -33,9 +33,11 @@ _EMPTY_REQUIRED = """() => {
 }"""
 
 # What a person sees as required: a label or legend with a star or the word, on the page and shown.
-_MARKED = r"""() => [...document.querySelectorAll('label, legend')].filter(e => e.checkVisibility()
-    && /(^\s*[*✱∗＊])|([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$/i.test(e.textContent))
-  .map(e => e.textContent.replace(/\s+/g, ' ').trim())"""
+# Read as the reader reads a label: without the fallback text inside its icons.
+_MARKED = r"""() => [...document.querySelectorAll('label, legend')].filter(e => e.checkVisibility())
+  .map(e => { const copy = e.cloneNode(true); copy.querySelectorAll('svg').forEach(s => s.remove());
+              return copy.textContent.replace(/\s+/g, ' ').trim(); })
+  .filter(t => /(^\s*[*✱∗＊])|([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$/i.test(t))"""
 
 _BUTTONS = """() => [...document.querySelectorAll('button, input[type=submit], input[type=button], [role=button]')]
   .filter(e => e.checkVisibility() && !e.disabled)
@@ -52,6 +54,12 @@ _VISIBLE_ERRORS = """() => [...document.querySelectorAll('[aria-invalid=true], [
 def _plain(label: str) -> str:
     """A label for comparing: without its required mark."""
     return normalise(re.sub(r"[*✱∗＊]|\(required\)|\brequired\s*$", " ", label, flags=re.I), "")
+
+
+def unread_labels(scope, read) -> list[str]:
+    """The labels marked required on the page that are none of the fields read."""
+    known = {_plain(label) for label in read}
+    return [label for label in scope.evaluate(_MARKED) if _plain(label) not in known]
 
 
 def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: list[str] | None = None, *,
@@ -81,8 +89,7 @@ def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: lis
         return not any(_NEXT.fullmatch(name) for name in controls.scope(frame).evaluate(_BUTTONS))
 
     def nothing_unread() -> bool:
-        known = {_plain(label) for label in read}
-        return all(_plain(label) in known for label in controls.scope(frame).evaluate(_MARKED))
+        return not unread_labels(controls.scope(frame), read)
 
     result = {
         "required_filled": check(lambda: all(list(earlier_pages))
