@@ -2,10 +2,11 @@
 
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
-from hireloop import fields
+from hireloop import countries, fields
 from hireloop.profile import LENT
 from hireloop.app import valid
 
@@ -56,6 +57,64 @@ def save_profile(folder: Path, profile: dict) -> None:
     os.replace(temporary, folder / "profile.json")
 
 
+# Lists whose entries never hold a comma, so that several on one line work like one per line. Not places, companies,
+# pronouns or where one heard: a comma or a slash is part of those.
+_SEVERAL = {"facts.languages": r"[,;/](?![^()]*\))", "facts.job_kinds": r"[,;](?![^()]*\))"}
+_EXAMPLES = {"facts.email": ("an e-mail address", "name@example.com"),
+             "facts.phone": ("a phone number, with its country code if you can", "+1 415 555 0132"),
+             "facts.linkedin": ("the address of your page", "https://www.linkedin.com/in/alex-example"),
+             "facts.github": ("the address of your page", "https://github.com/alex-example"),
+             "facts.website": ("a web address", "https://alex.example.com"),
+             "facts.country_of_residence": ("a country: its name, a nationality or its two letters", "Pakistan")}
+
+
+# What may stand behind a number: the unit the field itself counts in, nothing else.
+_UNITS = {"facts.years_experience": r"years?|yrs?", "facts.onsite_days_per_week_max": r"days?(?:\s*(?:a|per|/)\s*week)?"}
+
+
+def _digits(path: str, value) -> str:
+    """"5 years" for a count of years is 5; a final dot says nothing. Anything else is left as typed."""
+    unit = _UNITS.get(path)
+    found = re.fullmatch(rf"\s*(\d+)\s*(?:(?i:{unit}))?\.?\s*" if unit else r"\s*(\d+)\s*\.?\s*", str(value))
+    return found[1] if found else str(value)
+
+
+def wanted(path: str, value) -> str:
+    """What a refused field needs, with an example that is taken. Never what was typed."""
+    entry = entry_for(path)
+    control = entry.control
+    meant = valid.two_countries(value) if path in ("facts.citizenship", "facts.country_of_residence") else []
+    if meant:
+        names = [countries.country_name(code) for code in meant]
+        what, example = f"one country, and that nationality fits {' or '.join(names)}. Write the country's name", names[0]
+    elif path in _EXAMPLES:
+        what, example = _EXAMPLES[path]
+    elif path.endswith("_year"):
+        what, example = "a year from 1950 to 2040, in four digits", "2021"
+    elif control == "countries":
+        what, example = "countries or nationalities, one per line or with commas between them", "Pakistani, British"
+    elif control == "number":
+        what, example = "a whole number below 10000, in digits", "5"
+    elif control == "yes_no":
+        what, example = "Yes or No", "Yes"
+    elif entry.choices:
+        what, example = f"one of: {', '.join(entry.choices)}", entry.choices[0]
+    elif control == "slider_range":
+        what, example = "a lowest and a highest amount, a currency and year or month", "40000 to 60000 USD per year"
+        chosen = str(value.get("currency", "")) if isinstance(value, dict) else ""
+        signs = [_signed(value.get(end, ""))[1] for end in ("min", "max")] if chosen else []
+        if any(sign and chosen not in _SIGNS[sign] for sign in signs):
+            what = f"amounts in the currency chosen: you chose {chosen}, and an amount names another"
+    elif path == "skills":
+        what, example = "one skill per line, with its years in digits after a colon if you give them", "Python: 5"
+    elif control == "list":
+        what, example = "one entry per line, up to 200 characters each", "Example"
+    else:
+        what = f"text of up to {10000 if control == 'long_text' else 500} characters"
+        example = "Alex Example"
+    return f"“{entry.label}” needs {what}. For example: {example}"
+
+
 class Refused(ValueError):
     """A change that does not fit its field. Names the field, never the value."""
 
@@ -81,6 +140,13 @@ def check(path: str, value):
     if entry is None:
         raise Refused(path, "There is no such field.")
     control = entry.control
+    if path == "skills" and isinstance(value, list):
+        lines = [_skill_lines(item) if isinstance(item, str) else [item] for item in value]
+        if None in lines or value and not any(lines):
+            raise Refused(path, wanted(path, value))
+        value = [skill for line in lines for skill in line]
+    if path in _SEVERAL and isinstance(value, list):
+        value = _split(path, value)
     if path == "facts.salary_single" and str(value).isdecimal() and 0 < int(value) < 10 ** 9:
         return int(value)  # "another number"
     if path == "skills":
@@ -94,23 +160,92 @@ def check(path: str, value):
         if isinstance(value, bool):
             return value
     elif control == "number":
-        if str(value).isdecimal() and int(value) < 10000:
+        value = _digits(path, value)
+        if value.isdecimal() and int(value) < 10000:
             return str(int(value))
     elif control in ("many_of", "list", "countries"):
         if isinstance(value, list) and 0 < len(value) <= 100 and all(_text(v, 200) for v in value) \
                 and (not entry.choices or all(v in entry.choices for v in value)):
             return [v.strip() for v in value]
     elif control == "slider_range":
-        if isinstance(value, dict) and all(isinstance(value.get(k), int) for k in ("min", "max")) \
-                and 0 <= value["min"] <= value["max"] and _text(value.get("currency"), 8) \
-                and value.get("period") in ("year", "month"):
-            return {k: value[k] for k in ("min", "max", "currency", "period")}
+        if isinstance(value, dict) and _text(value.get("currency"), 8) and value.get("period") in ("year", "month"):
+            low, high = (value.get(k) if value.get(k) not in ("", None) else None for k in ("min", "max"))
+            code = value["currency"]
+            low, high = _amount(high if low is None else low, code), _amount(low if high is None else high, code)
+            if low is not None and high is not None and low <= high:  # one amount alone is both ends
+                return {"min": low, "max": high, "currency": value["currency"], "period": value["period"]}
     elif control == "one_of" and entry.choices:
         if value in entry.choices:
             return value
     elif _text(value, 10000 if control == "long_text" else 500):
         return value.strip()
-    raise Refused(path, f"That does not fit “{entry.label}”.")
+    raise Refused(path, wanted(path, value))
+
+
+def _split(path: str, value: list) -> list:
+    found = []
+    for item in value:
+        found += [p.strip() for p in re.split(_SEVERAL[path], item) if p.strip()] or [item] \
+            if isinstance(item, str) else [item]
+    return found
+
+
+def _skill_lines(line: str) -> list[dict] | None:
+    """The skills of one typed line, "name" or "name: years". None when what stands as years is no number of years:
+    nothing typed is dropped. A colon between two digits ("1:2") belongs to the name."""
+    found = []
+    for part in re.split(r"[,;](?![^()]*\))", line):
+        colons = [at.start() for at in re.finditer(r"(?<!\d):|:(?!\d)", part)]
+        name, tail = (part[: colons[-1]], part[colons[-1] + 1 :]) if colons else (part, "")
+        years = re.fullmatch(r"\s*(\d{1,2})\s*(?i:years?|yrs?)?\.?\s*", tail)
+        if tail.strip() and not (years and int(years[1]) <= 80):
+            return None
+        if name.strip():
+            found.append({"name": name.strip(), "years": int(years[1]) if years else None})
+    return found
+
+
+_SCALES = {"": 1, "k": 10 ** 3, "thousand": 10 ** 3, "m": 10 ** 6, "million": 10 ** 6, "lakh": 10 ** 5,
+           "lakhs": 10 ** 5, "lac": 10 ** 5, "lacs": 10 ** 5, "crore": 10 ** 7, "cr": 10 ** 7}
+
+
+# A code or sign typed with an amount, and the currencies it may stand for. app.js has the same rule.
+_SIGNS = {"$": ("USD", "CAD", "AUD", "SGD"), "€": ("EUR",), "£": ("GBP",), "₹": ("INR",), "rs": ("PKR", "INR")}
+_SIGNS |= {code.lower(): (code,) for code in ("USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD",
+                                              "CHF")}
+_SIGN = "|".join(re.escape(sign) for sign in sorted(_SIGNS, key=len, reverse=True))
+
+
+def _signed(value) -> tuple[str, str]:
+    """``(the amount, the code or sign typed before or behind it)``."""
+    text = str(value).strip().lower()
+    for pattern in (rf"(?P<sign>{_SIGN})\.?\s*(?P<rest>\d.*)", rf"(?P<rest>\d.*?)\s*(?P<sign>{_SIGN})\.?"):
+        if found := re.fullmatch(pattern, text):
+            return found["rest"], found["sign"]
+    return text, ""
+
+
+def _amount(value, currency: str) -> int | None:
+    """An amount of money as people write it: "150k", "1,5 lakh", "PKR 1,500,000". None when it could be misread."""
+    if isinstance(value, bool):
+        return None
+    text, sign = _signed(value)
+    if sign and currency not in _SIGNS[sign]:
+        return None
+    found = re.fullmatch(r"(\d[\d, ]*?)(?:\.(\d+))?\s*([a-z]*)", text)
+    if not found or found[3] not in _SCALES:
+        return None
+    whole, part, scale = found[1], found[2], _SCALES[found[3]]
+    if found[3]:  # before "k" or "lakh" a comma is the decimal sign, with one or two digits after it
+        if "," in whole or " " in whole:
+            comma = re.fullmatch(r"(\d+),(\d{1,2})", whole)
+            if part is not None or not comma:
+                return None
+            whole, part = comma[1], comma[2]
+    elif len(part or "") == 3 or not re.fullmatch(r"\d+|\d{1,3}(?:[, ]\d{2,3})*[, ]\d{3}", whole):
+        return None  # "150.000", "1,50"
+    number = float(re.sub(r"[, ]", "", whole) + "." + (part or "0")) * scale
+    return round(number) if abs(number - round(number)) < 1e-6 and number < 10 ** 11 else None
 
 
 def apply_valid(profile: dict, changes: dict) -> tuple[dict, dict]:
@@ -135,7 +270,7 @@ def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
             kept = check(path, value)
             value = valid.fixed(path, kept)
             if value is None:
-                raise Refused(path, f"That is not a valid value for “{entry_for(path).label}”.")
+                raise Refused(path, wanted(path, kept))
         elif entry_for(path) is None:
             raise Refused(path, "There is no such field.")
         checked[path] = value

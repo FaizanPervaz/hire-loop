@@ -71,3 +71,59 @@ _NAME_OF: dict = {}
 for _line in _TABLE.splitlines():
     for _entry in _line.split("|"):
         _NAME_OF[_entry[:2]] = _entry[3:].split(", ")[0]
+
+
+# What a person calls themselves. A word listed for two countries is asked back, never guessed.
+_PEOPLES = """AD Andorran|AE Emirati, Emirian|AF Afghan|AG Antiguan, Barbudan|AI Anguillan|AL Albanian|AM Armenian
+AO Angolan|AQ Antarctic|AR Argentine, Argentinian, Argentinean|AS American Samoan|AT Austrian|AU Australian
+AW Aruban|AX Alandic, Alander|AZ Azerbaijani, Azeri|BA Bosnian, Herzegovinian|BB Barbadian, Bajan|BD Bangladeshi
+BE Belgian|BF Burkinabe|BG Bulgarian|BH Bahraini|BI Burundian|BJ Beninese|BL Barthelemois|BM Bermudian, Bermudan
+BN Bruneian|BO Bolivian|BQ Bonairean|BR Brazilian|BS Bahamian|BT Bhutanese|BV Bouvet Islander|BW Motswana, Botswanan, Batswana
+BY Belarusian|BZ Belizean|CA Canadian|CC Cocos Islander|CD Congolese|CF Central African|CG Congolese|CH Swiss
+CI Ivorian, Ivoirian|CK Cook Islander|CL Chilean|CM Cameroonian|CN Chinese|CO Colombian|CR Costa Rican|CU Cuban
+CV Cape Verdean, Cabo Verdean|CW Curacaoan|CX Christmas Islander|CY Cypriot|CZ Czech|DE German|DJ Djiboutian|DK Danish, Dane
+DM Dominican|DO Dominican|DZ Algerian|EC Ecuadorian, Ecuadorean|EE Estonian|EG Egyptian|EH Sahrawi|ER Eritrean
+ES Spanish, Spaniard|ET Ethiopian|FI Finnish, Finn|FJ Fijian|FK Falkland Islander|FM Micronesian|FO Faroese|FR French
+GA Gabonese|GB British, Briton, English, Scottish, Welsh, Northern Irish|GD Grenadian|GE Georgian|GF French Guianese
+GG Channel Islander|GH Ghanaian|GI Gibraltarian|GL Greenlandic, Greenlander|GM Gambian|GN Guinean|GP Guadeloupean
+GQ Equatorial Guinean, Equatoguinean, Guinean|GR Greek|GS South Georgian|GT Guatemalan|GU Guamanian|GW Bissau Guinean, Guinean
+GY Guyanese|HK Hong Konger, Hongkonger|HM Heard Islander|HN Honduran|HR Croatian, Croat|HT Haitian|HU Hungarian
+ID Indonesian|IE Irish|IL Israeli|IM Manx|IN Indian|IO Chagossian|IQ Iraqi|IR Iranian|IS Icelandic, Icelander|IT Italian
+JE Channel Islander|JM Jamaican|JO Jordanian|JP Japanese|KE Kenyan|KG Kyrgyz, Kyrgyzstani|KH Cambodian|KI I Kiribati
+KM Comorian|KN Kittitian, Nevisian|KP North Korean, Korean|KR South Korean, Korean|KW Kuwaiti|KY Caymanian
+KZ Kazakh, Kazakhstani|LA Lao, Laotian|LB Lebanese|LC Saint Lucian|LI Liechtensteiner|LK Sri Lankan|LR Liberian
+LS Basotho, Mosotho|LT Lithuanian|LU Luxembourger, Luxembourgish|LV Latvian|LY Libyan|MA Moroccan|MC Monegasque, Monacan
+MD Moldovan|ME Montenegrin|MF Saint Martiner|MG Malagasy|MH Marshallese|MK Macedonian|ML Malian|MM Burmese
+MN Mongolian|MO Macanese|MP Northern Mariana Islander|MQ Martinican|MR Mauritanian|MS Montserratian|MT Maltese
+MU Mauritian|MV Maldivian|MW Malawian|MX Mexican|MY Malaysian|MZ Mozambican|NA Namibian|NC New Caledonian|NE Nigerien
+NF Norfolk Islander|NG Nigerian|NI Nicaraguan|NL Dutch|NO Norwegian|NP Nepali, Nepalese|NR Nauruan|NU Niuean
+NZ New Zealander, Kiwi|OM Omani|PA Panamanian|PE Peruvian|PF French Polynesian|PG Papua New Guinean|PH Filipino, Filipina, Philippine
+PK Pakistani|PL Polish, Pole|PM Saint Pierrais|PN Pitcairn Islander|PR Puerto Rican|PS Palestinian|PT Portuguese|PW Palauan
+PY Paraguayan|QA Qatari|RE Reunionese|RO Romanian|RS Serbian, Serb|RU Russian|RW Rwandan|SA Saudi, Saudi Arabian
+SB Solomon Islander|SC Seychellois|SD Sudanese|SE Swedish, Swede|SG Singaporean|SH Saint Helenian|SI Slovenian, Slovene
+SJ Svalbard resident|SK Slovak, Slovakian|SL Sierra Leonean|SM Sammarinese|SN Senegalese|SO Somali, Somalian|SR Surinamese
+SS South Sudanese|ST Sao Tomean|SV Salvadoran, Salvadorean|SX Sint Maartener|SY Syrian|SZ Swazi|TC Turks and Caicos Islander
+TD Chadian|TF French Southern Territories national|TG Togolese|TH Thai|TJ Tajik, Tajikistani|TK Tokelauan|TL Timorese, East Timorese|TM Turkmen
+TN Tunisian|TO Tongan|TR Turkish, Turk|TT Trinidadian, Tobagonian|TV Tuvaluan|TW Taiwanese|TZ Tanzanian|UA Ukrainian
+UG Ugandan|UM US Minor Outlying Islander|US American|UY Uruguayan|UZ Uzbek, Uzbekistani|VA Vatican|VC Vincentian|VE Venezuelan
+VG Virgin Islander|VI Virgin Islander|VN Vietnamese|VU Ni Vanuatu|WF Wallisian|WS Samoan|YE Yemeni|YT Mahoran
+ZA South African|ZM Zambian|ZW Zimbabwean"""
+
+NATIONALITIES: dict = {}
+for _line in _PEOPLES.splitlines():
+    for _entry in _line.split("|"):
+        for _word in _entry[3:].split(", "):
+            NATIONALITIES.setdefault(_plain(_word), []).append(_entry[:2])
+
+
+def of_nationality(value: str) -> list[str]:
+    """The countries a nationality may mean: none, one, or several that the person must choose between.
+
+    "Pakistani", "Pakistani citizen", "citizen of Pakistan".
+    """
+    plain = _plain(value)
+    said = re.sub(r"^(?:a )?(?:citizen|national) of (?:the )?", "", plain)
+    said = re.sub(r" (?:citizen|citizenship|nationality|passport holder|passport)$", "", said)
+    if said != plain and said in NAMES:
+        return [NAMES[said]]
+    return list(NATIONALITIES.get(said) or NATIONALITIES.get(re.sub(r" national$", "", said), []))

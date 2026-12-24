@@ -60,15 +60,85 @@ async function cvScreen() {
 }
 
 // ---- 2. details
+let lives = "";  // the country of residence, which picks the currency first shown
+const CURRENCY_OF = { PK: "PKR", IN: "INR", GB: "GBP", US: "USD", CA: "CAD", AU: "AUD", AE: "AED", SG: "SGD", CH: "CHF", SA: "SAR" };
+const EURO = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
+const SCALES = { "": 1, k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, cr: 1e7 };
+
+// The server's rule (app/home.py), so that what is shown is what is saved. null: it could be misread.
+const SIGNS = { "$": ["USD", "CAD", "AUD", "SGD"], "€": ["EUR"], "£": ["GBP"], "₹": ["INR"], rs: ["PKR", "INR"] };
+for (const code of ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"]) SIGNS[code.toLowerCase()] = [code];
+const SIGN = Object.keys(SIGNS).sort((a, b) => b.length - a.length).map(s => s.replace("$", "\\$")).join("|");
+
+function amount(typed, currency) {
+  let text = typed.trim().toLowerCase(), sign = "";
+  const before = new RegExp(`^(${SIGN})\\.?\\s*(\\d.*)$`).exec(text);
+  const behind = before ? null : new RegExp(`^(\\d.*?)\\s*(${SIGN})\\.?$`).exec(text);
+  if (before) [sign, text] = [before[1], before[2]];
+  if (behind) [text, sign] = [behind[1], behind[2]];
+  if (sign && !SIGNS[sign].includes(currency)) return null;
+  const found = /^(\d[\d, ]*?)(?:\.(\d+))?\s*([a-z]*)$/.exec(text);
+  if (!found || !(found[3] in SCALES)) return null;
+  let [, whole, part, scale] = found;
+  if (scale) {  // before "k" or "lakh" a comma is the decimal sign, with one or two digits after it
+    if (/[, ]/.test(whole)) {
+      const comma = /^(\d+),(\d{1,2})$/.exec(whole);
+      if (part !== undefined || !comma) return null;
+      [, whole, part] = comma;
+    }
+  } else if ((part || "").length === 3 || !/^(\d+|\d{1,3}(?:[, ]\d{2,3})*[, ]\d{3})$/.test(whole)) return null;
+  const number = Number(whole.replace(/[, ]/g, "") + "." + (part || "0")) * SCALES[scale];
+  return Math.abs(number - Math.round(number)) < 1e-6 && number < 1e11 ? Math.round(number) : null;
+}
+
+function salaryControl(value) {
+  const first = value ? value.currency : CURRENCY_OF[lives] || (EURO.includes(lives) ? "EUR" : "USD");
+  const known = ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"];
+  const currency = el("select", {}, ...(known.includes(first) ? known : [first, ...known]).map(v => el("option", { value: v, textContent: v })));
+  const period = el("select", {}, el("option", { value: "year", textContent: "per year" }), el("option", { value: "month", textContent: "per month" }));
+  currency.value = first;
+  if (value) period.value = value.period;
+  const ends = ["min", "max"].map(end => ({
+    box: el("input", { type: "text", inputMode: "decimal", className: "number", placeholder: "e.g. 150k or 1.5 lakh", value: value ? String(value[end]) : "" }),
+    bar: el("input", { type: "range", min: 0 }) }));
+  // What was understood stands beside the boxes while typing, so that a wrong reading is seen before it is saved.
+  const understood = el("div", { class: "note" });
+  const read = () => {
+    const typed = ends.map(({ box }) => box.value.trim()).filter(Boolean);
+    const figures = typed.map(text => amount(text, currency.value));
+    if (!typed.length) return "";
+    if (figures.includes(null)) return "Not understood: it will not be saved like this. Write a figure, such as 150000, 150k or 1.5 lakh.";
+    const said = [...new Set(figures)].map(n => n.toLocaleString("en-US")).join(" to ");
+    return `= ${said} ${currency.value} per ${period.value}`;
+  };
+  // The slider follows the box, never the other way at rest: a saved amount is not cut to a top or rounded to a step.
+  const fit = () => {
+    const top = (["PKR", "INR"].includes(currency.value) ? 5e7 : 5e5) / (period.value === "month" ? 10 : 1);
+    for (const { box, bar } of ends) {
+      bar.max = Math.max(top, amount(box.value, currency.value) || 0);
+      bar.step = top / 500;
+      bar.value = amount(box.value, currency.value) || 0;
+    }
+    understood.textContent = read();
+  };
+  for (const { box, bar } of ends) {
+    box.addEventListener("input", fit);
+    bar.addEventListener("input", () => { box.value = bar.value; understood.textContent = read(); });
+  }
+  currency.addEventListener("change", fit); period.addEventListener("change", fit); fit();
+  const [low, high] = ends;
+  return [el("div", { class: "money" }, el("div", {}, "From ", low.box, " ", low.bar), el("div", {}, "To ", high.box, " ", high.bar), currency, " ", period, understood),
+    () => low.box.value.trim() || high.box.value.trim()
+      ? { min: low.box.value.trim(), max: high.box.value.trim(), currency: currency.value, period: period.value } : null];
+}
+
 function control(entry, value) {
   const c = entry.control;
   if (entry.path === "skills") {
     const lines = (value || []).map(s => typeof s === "string" ? s : s.years === null || s.years === undefined ? s.name : `${s.name}: ${s.years}`);
     const box = el("textarea", { value: lines.join("\n"), placeholder: "One per line, e.g. Python: 5" });
-    return [box, () => box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-      const at = l.lastIndexOf(":"); const years = at < 0 ? NaN : parseInt(l.slice(at + 1), 10);
-      return { name: (at < 0 ? l : l.slice(0, at)).trim(), years: Number.isNaN(years) ? null : years };
-    })];
+    // Whole lines: the server takes them apart, and says what it cannot take.
+    return [box, () => { const all = box.value.split("\n").map(l => l.trim()).filter(Boolean); return all.length ? all : null; }];
   }
   if (c === "yes_no" || (c === "one_of" && entry.choices.length < 3)) {
     const choices = c === "yes_no" ? [["Yes", true], ["No", false]] : entry.choices.map(v => [v === "decline" ? "Decline to answer" : v, v]);
@@ -90,29 +160,20 @@ function control(entry, value) {
       () => { const on = boxes.filter(b => b.checked).map(b => b.value); return on.length ? on : null; }];
   }
   if (c === "list" || c === "countries") {
-    const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "One per line, e.g. US" : "One per line" });
+    const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "e.g. Pakistani, British (or one per line)" : "One per line" });
     return [box, () => { const all = box.value.split("\n").map(v => v.trim()).filter(Boolean); return all.length ? all : null; }];
   }
-  if (c === "slider_range") {
-    const range = v => el("input", { type: "range", min: 0, max: 500000, step: 5000, value: v });
-    const low = range(value ? value.min : 0), high = range(value ? value.max : 0);
-    const shown = el("span");
-    const currency = el("select", {}, ...["USD", "EUR", "GBP", "CAD", "PKR", "INR", "AUD"].map(v => el("option", { value: v, textContent: v })));
-    const period = el("select", {}, el("option", { value: "year", textContent: "per year" }), el("option", { value: "month", textContent: "per month" }));
-    if (value) { currency.value = value.currency; period.value = value.period; }
-    const draw = () => { shown.textContent = Number(high.value) ? ` ${Number(low.value).toLocaleString()} to ${Number(high.value).toLocaleString()}` : " Not answered"; };
-    low.addEventListener("input", draw); high.addEventListener("input", draw); draw();
-    return [el("div", {}, el("div", {}, "From ", low), el("div", {}, "To ", high, shown), currency, " ", period),
-      () => Number(high.value) ? { min: Math.min(+low.value, +high.value), max: Math.max(+low.value, +high.value), currency: currency.value, period: period.value } : null];
-  }
+  if (c === "slider_range") return salaryControl(value);
   const box = c === "long_text" ? el("textarea", { value: value || "" })
-    : el("input", { type: c === "number" ? "number" : "text", value: value ?? "" });
+    : el("input", { type: "text", inputMode: c === "number" ? "numeric" : "text", value: value ?? "" });
+  if (c === "number") box.className = "number";
   return [box, () => box.value.trim() || null];
 }
 
 async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
+  lives = values["facts.country_of_residence"] || "";
   countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1])])];
   const inputs = [];
   const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
@@ -138,9 +199,10 @@ async function profileScreen(countries) {
   for (const item of cv.found || []) if (!(item.path in values)) { values[item.path] = item.value; profile.origin[item.path] = { from: "cv", quote: item.quote }; }
   const answered = e => e.path in values;
   all.forEach((e, i) => { if (e.path.endsWith("_complete") && i) e.label = `${all[i - 1].label}: that list is complete`; });
-  const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...list.map(row)) : null;
+  const salaryFirst = list => [...list].sort((a, b) => (b.path === "facts.salary_expectation") - (a.path === "facts.salary_expectation"));
+  const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...salaryFirst(list).map(row)) : null;
   const sections = [...new Set(all.map(e => e.section))];
-  const needed = ["You", "Right to work", "Standing answers", "Agreements", "Voluntary questions"];
+  const needed = ["You", "What you want", "Right to work", "Standing answers", "Agreements", "Voluntary questions"];
   const add = el("input", { type: "text", placeholder: "Another country, e.g. Pakistan or PK" });
   const found = all.filter(answered);
   const open = sections.filter(s => needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
@@ -154,7 +216,7 @@ async function profileScreen(countries) {
   main.append(...parts.filter(Boolean),
     el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
       const { code } = await api("GET", "country?name=" + encodeURIComponent(add.value));
-      if (!code) return say("That is not a country we know. Write its name in English, or its two letters.");
+      if (!code) return say("That is not a country we know. Write its name in English, a nationality or its two letters, for example Pakistan.");
       if (countries.includes(code)) return say("That country is already on the screen.");
       say("");
       countries.push(code);

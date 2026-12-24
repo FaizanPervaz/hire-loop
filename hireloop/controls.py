@@ -622,17 +622,29 @@ class Controls:
             return
         box.check(timeout=self.timeout_ms)
 
+    def file_box(self, locators: list[dict], frame: list[str] | None = None) -> Locator:
+        """The file input these locators lead to. Once a page redraws its box, one of them may lead to
+        something else, a button or a name: that is not the box."""
+        for at in locators:
+            try:
+                box = self.find([at], frame, hidden_ok=True)
+            except ControlError:
+                continue
+            if box.evaluate("e => e.type === 'file'"):
+                return box
+        raise ControlError("no file box here")
+
     def set_file(self, locators: list[dict], path: Path, frame: list[str] | None = None) -> None:
         """Upload a file. File inputs are often visually hidden."""
         self._seal()
-        self.find(locators, frame, hidden_ok=True).set_input_files(path, timeout=self.timeout_ms)
+        self.file_box(locators, frame).set_input_files(path, timeout=self.timeout_ms)
 
     # reading back
 
     def read(self, control: str, locators: list[dict], frame: list[str] | None = None):
         """Return what the page now holds for a field."""
         if control == "file":
-            return self.find(locators, frame, hidden_ok=True).evaluate("e => [...e.files].map(f => f.name)")
+            return self.file_box(locators, frame).evaluate("e => [...e.files].map(f => f.name)")
         field = self.find(locators, frame, hidden_ok=control in ("radio", "checkbox"))  # drawn over, often
         if control in ("radio", "checkbox"):
             if field.evaluate(_IS_CHOICE_BUTTON):

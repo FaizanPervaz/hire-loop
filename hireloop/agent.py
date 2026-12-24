@@ -112,6 +112,8 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+CV_FAILED = "The form did not take your CV. Nothing was submitted. Try again."
+UPLOAD_S = 30  # how long a page that has taken the box away may need to name the file
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -793,6 +795,8 @@ class Run:
 
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
+        if field.control == "file":  # never a saved, typed or lent text
+            return None
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
         return (self.lent and self.profile.book_answer(field.key, profiles.LENT)) or kept
 
@@ -911,14 +915,42 @@ class Run:
 
     # fill
 
-    def wait_for_upload(self, name: str) -> None:
-        """Until the page shows the file's name, at most 3 seconds: a page that never shows it gets them all."""
-        shown = self.controls.scope(self.frame).get_by_text(name)
-        for _ in range(30):
+    def named(self, name: str):
+        """Where the page shows this file's name, alone or with a size beside it; never inside a longer name."""
+        return self.controls.scope(self.frame).get_by_text(
+            re.compile(rf"(?<![\w.-]){re.escape(name)}(?![\w-])")).filter(visible=True)
+
+    def wait_for_upload(self, field, name: str) -> None:
+        """Until the page shows the file's name: 3 seconds while the box still holds the file, and up to
+        UPLOAD_S when the page has taken the box away or emptied it, as it sends the file elsewhere first."""
+        shown = self.named(name)
+        for tick in range(UPLOAD_S * 10):
             self.page.wait_for_timeout(100)
-            if shown.filter(visible=True).count():
+            if shown.count():
                 self.page.wait_for_timeout(300)  # what the page does with a file starts just after naming it
                 return
+            if tick >= 30:
+                try:
+                    if self.controls.read("file", self.spec(field), self.frame) == [name]:
+                        return
+                except Exception:  # the box is gone: the name is all there will be
+                    pass
+
+    def app_cv(self) -> Path | None:
+        """The CV the app put into the person's folder, when this is such a folder."""
+        own = self.profile_path.resolve().parent / "cv.pdf"
+        return own if own.is_file() else None
+
+    def own_file(self, text: str) -> Path:
+        """The file to send for this value, which is a yes to "send my CV", never a path to obey: the app's
+        cv.pdf; without the app, the CV or cover letter the profile file itself names. Anything else is refused."""
+        folder = self.profile_path.resolve().parent.parent
+        named = [self.app_cv()] if self.app_cv() else [folder / str(self.profile.facts[name])
+                                                       for name in ("resume", "cover_letter") if self.profile.facts.get(name)]
+        asked = (folder / text).resolve()
+        if not any(asked == own.resolve() for own in named):
+            raise ControlError("only your own CV goes into a file box")
+        return asked
 
     def fill(self, field, answer, option) -> tuple[bool, str, object, object]:
         """Fill one field and read it back: (ok, method, expected, actual)."""
@@ -927,9 +959,9 @@ class Run:
         if control == "unsupported":
             raise ControlError("a control the agent could not open")
         if control == "file":
-            path = self.profile_path.resolve().parent.parent / answer.text
+            path = self.own_file(answer.text)
             controls.set_file(spec, path, frame)
-            self.wait_for_upload(path.name)
+            self.wait_for_upload(field, path.name)
             if field.locators:
                 self.uploaded.add(field.locators[0].value)
             ok, actual = self.read_back(field, answer, None, path.name)
@@ -978,7 +1010,7 @@ class Run:
         control = field.control
         if control == "file":
             name = expected
-            shown = controls.scope(frame).get_by_text(name, exact=True).filter(visible=True).count() > 0
+            shown = self.named(name).count() > 0
             if not shown:  # a page need not print the name: ask the input what it holds
                 try:
                     shown = controls.read("file", spec, frame) == [name]
@@ -1225,6 +1257,12 @@ class Run:
         facts += self.said_limits(meaning)
         if refers_back(field.label):
             facts += self.said_above(field)
+        if field.control == "file":  # said, never asked: there is nothing to type and nothing to keep
+            said = f"{field.label.strip(' *✱')[:90]}: this box takes a file, and I did not put one in ({why})."
+            self.left.append(Question(field, why, False, ()))
+            self.step("answer", field.key, "skip", ok=False, field=field,
+                      detail={"why": why, "note": said, "check": True})
+            return
         self.waiting.append(Question(field, why, may_save, facts))
         self.step("answer", field.key, "skip", ok=False, field=field,
                   detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]}
@@ -2004,6 +2042,8 @@ class Run:
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
+        if field.control == "file" and meaning.meaning == "resume" and self.app_cv():
+            answer, how = Answer(str(self.app_cv()), str(self.app_cv())), "profile"
         if answer and answer.canonical == "yes" \
                 and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
                 and how not in ("agreed", "answer_book") \
@@ -2070,7 +2110,17 @@ class Run:
         except Exception as failure:  # one field must not hide the others
             ok, how, expected, actual = False, "set_value", None, None
             error = f"{type(failure).__name__}: {str(failure)[:300]}"
-        if how == "emptied":  # nothing wrong stands there: the question is simply open
+        cv_not_taken = False
+        if not ok and field.control == "file" and meaning.meaning == "resume":
+            try:  # once more, only into a box that is still there and empty
+                if self.controls.read("file", self.spec(field), self.frame) == []:
+                    ok, how, expected, actual = self.fill(field, answer, option)
+            except Exception as failure:
+                error = f"{type(failure).__name__}: {str(failure)[:300]}"
+            cv_not_taken = not ok
+        if cv_not_taken:  # the app has the CV: it is never a question, only a plain reason
+            self.left.append(Question(field, CV_FAILED, False, ()))
+        elif how == "emptied":  # nothing wrong stands there: the question is simply open
             if field.required:
                 self.leave_open(field, meaning, "this box does not take the answer as it is")
             else:  # nobody is asked, so the end list is where it is said
@@ -2090,6 +2140,9 @@ class Run:
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail={"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error}, field=field)
+        if cv_not_taken:  # a note on the card: no question and no field
+            self.step("answer", field.key, "skip", ok=False, field=field,
+                      detail={"why": CV_FAILED, "note": CV_FAILED, "check": True})
         if not ok:
             self.page.screenshot(path=self.log.path.with_suffix("") / f"fail-{len(self.readbacks)}.png",
                                  full_page=True)
