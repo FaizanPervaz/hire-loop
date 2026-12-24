@@ -7,6 +7,7 @@ _FIND = """() => {
   const close = /^(close|dismiss|×|✕|x)$/i;
   const agrees = /^(accept|agree|allow|ok|got it|i understand|yes)\\b(?!.*(necessary|essential))/i;
   const banners = [...document.querySelectorAll('[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[role=dialog],[role=alertdialog],[aria-label*=cookie i]')]
+    .concat([...document.querySelectorAll('div,section,aside,footer')].filter(e => getComputedStyle(e).position === 'fixed'))
     .filter(e => e.checkVisibility() && /cookie/i.test(e.textContent) && !e.querySelector('input[type=text],input[type=email],input[type=file],textarea'));
   if (!banners.length) return null;
   const buttons = banners.flatMap(b => [...b.querySelectorAll('button,[role=button],a,input[type=button]')])

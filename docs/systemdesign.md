@@ -61,7 +61,7 @@ hireloop/
   runlog.py     RunLog writer, path hash, token totals
   cache.py      load, look up, save a new version, roll back
   posting.py    company and places from schema.org JobPosting data
-  cookies.py    decline or close a cookie banner, never accept
+  cookies.py    decline or close a cookie banner, known by its id, class, role or by being fixed to the window and speaking of cookies,, never accept
   restricted.py a site that says it restricted us: stop, say so, no retry
   limits.py     a Yes to a question with a figure, a place or a condition, only when proven
   places.py     whether two texts name the same place or the same address
