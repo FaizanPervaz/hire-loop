@@ -91,6 +91,18 @@ _SCAN = r"""() => {
     }
     return block;
   };
+  // A question written as plain text above its controls, with no label or legend to say so.
+  const plainHeading = members => {
+    for (let n = members[0].parentElement, i = 0; n && i < 3 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      if ([...n.querySelectorAll('input:not([type=hidden]),textarea,select')].some(c => !members.includes(c))) break;
+      if (!members.every(m => n.contains(m))) continue;
+      const head = [...n.children].find(c => !c.querySelector('input,textarea,select,button')
+          && !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'LABEL', 'SCRIPT'].includes(c.tagName) && clean(c.textContent));
+      if (head) return clean(head.textContent);
+    }
+    return '';
+  };
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
@@ -128,7 +140,7 @@ _SCAN = r"""() => {
         groups.add(e.name);
         members = same;
         if (control === 'checkbox') control = 'checkbox_group';
-        label = question(e) || groupLabel(group) || label;
+        label = question(e) || groupLabel(group) || plainHeading(members) || label;
       } else {
         const together = sharedHeading(e);
         if (together) {
@@ -139,7 +151,7 @@ _SCAN = r"""() => {
         }
       }
     }
-    if (control === 'file') label = groupLabel(group) || label;
+    if (control === 'file') label = groupLabel(group) || label || plainHeading(members);
     // A lone box keeps its own words: they are what is agreed to. The card's label is read as help.
     const card = question(e), lone = control === 'checkbox';
     if (card && !lone && !['radio', 'checkbox_group'].includes(control)) label = card;

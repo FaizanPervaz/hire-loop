@@ -706,6 +706,9 @@ class Run:
             return False  # Next waits until everything required on this page is done
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
+        missed = census.unlisted(self.controls.scope(self.frame), self.listed.values())
+        if missed:
+            self.log.write("error", message=f"could not read on page {self.page_number + 1}: {'; '.join(missed)}"[:300])
         gaps = self.empty_required()
         self.readbacks.extend(self.check_kept().values())
         self.filled.clear()
@@ -758,10 +761,11 @@ class Run:
         self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
         if not moved:
             return False
-        self.earlier.append(not gaps and here["required_filled"] and here["nothing_unread"]
+        self.earlier.append(not gaps and not missed and here["required_filled"] and here["nothing_unread"]
                             and here["no_visible_errors"])
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
+        self.listed.clear()
         self.next_name = name
         self.page_number += 1
         return True
@@ -1323,6 +1327,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             missed = census.unlisted(agent.controls.scope(agent.frame), agent.listed.values())
         except Exception as failure:
             missed = [f"the page could not be counted ({type(failure).__name__})"]
+        for text in missed:  # one line each: a long reason would cut some off
+            agent.step("read", text, "rule", ok=False, detail={"why": "could not read"})
         if missed:
             judged["nothing_unread"] = False
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
