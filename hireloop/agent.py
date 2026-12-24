@@ -975,7 +975,8 @@ class Run:
         """The file to send for this value, which is a yes to "send my CV", never a path to obey: the app's
         cv.pdf; without the app, the CV or cover letter the profile file itself names. Anything else is refused."""
         folder = self.profile_path.resolve().parent.parent
-        named = [self.app_cv()] if self.app_cv() else [folder / str(self.profile.facts[name])
+        ours = (self.profile_path.resolve().parent / ".hireloop").exists()  # the app's folder: its cv.pdf or nothing
+        named = [self.app_cv()] if self.app_cv() else [] if ours else [folder / str(self.profile.facts[name])
                                                        for name in ("resume", "cover_letter") if self.profile.facts.get(name)]
         asked = (folder / text).resolve()
         if not any(asked == own.resolve() for own in named):
