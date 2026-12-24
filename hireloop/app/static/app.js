@@ -119,6 +119,7 @@ async function profileScreen(countries) {
   const all = entries.flatMap(e => e.path.includes("{country}")
     ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c), label: `${e.label} (${c})` })) : [e])
     .filter(e => e.path !== "facts.resume" && !(e.group === "voluntary" && e.path !== "facts.decline_voluntary" && declined));
+  const rows = {};
   const strays = entry => {  // words from web addresses that were once taken for a company's name
     if (!/^facts\.(prior_employers|interviewed_companies|relative_companies)$/.test(entry.path)) return null;
     const found = (values[entry.path] || []).filter(v => ["j", "job", "jobs", "apply", "careers"].includes(v.trim().toLowerCase()));
@@ -128,7 +129,7 @@ async function profileScreen(countries) {
     const [node, read] = control(entry, values[entry.path]);
     inputs.push([entry.path, read, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
-    return el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
+    return rows[entry.path] = el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
       strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
       entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
@@ -140,7 +141,7 @@ async function profileScreen(countries) {
   const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...list.map(row)) : null;
   const sections = [...new Set(all.map(e => e.section))];
   const needed = ["You", "Right to work", "Standing answers", "Agreements", "Voluntary questions"];
-  const add = el("input", { type: "text", placeholder: "Another country, two letters", maxLength: 2 });
+  const add = el("input", { type: "text", placeholder: "Another country, e.g. Pakistan or PK" });
   const found = all.filter(answered);
   const open = sections.filter(s => needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
   const optional = sections.filter(s => !needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
@@ -152,8 +153,16 @@ async function profileScreen(countries) {
     el("details", {}, el("summary", { textContent: "More you can add (optional)" }), ...optional.filter(Boolean))];
   main.append(...parts.filter(Boolean),
     el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
-      const code = add.value.trim().toUpperCase();
-      if (/^[A-Z]{2}$/.test(code)) { main.replaceChildren(); await profileScreen([...countries, code]); }
+      const { code } = await api("GET", "country?name=" + encodeURIComponent(add.value));
+      if (!code) return say("That is not a country we know. Write its name in English, or its two letters.");
+      if (countries.includes(code)) return say("That country is already on the screen.");
+      say("");
+      countries.push(code);
+      // Added in place: building the screen again would lose what is typed and not yet saved.
+      const added = entries.filter(e => e.path.includes("{country}"))
+        .map(e => ({ ...e, path: e.path.replace("{country}", code), label: `${e.label} (${code})` }));
+      add.closest("p").before(block(`Right to work (${code})`, added));
+      add.value = "";
     } })),
     el("button", { class: "primary", textContent: "Save", onclick: async () => {
       const changes = {};
@@ -164,6 +173,14 @@ async function profileScreen(countries) {
         else if (saved !== undefined) changes[path] = null;
       }
       const saved = await api("PUT", "profile", { changes });
+      // What was good is saved. A refused field is marked where it stands and keeps what was typed.
+      main.querySelectorAll(".refused").forEach(e => e.remove());
+      const wrong = Object.entries(saved.refused);
+      for (const [path, message] of wrong) rows[path]?.append(el("div", { class: "note refused", textContent: message }));
+      if (wrong.length) {
+        rows[wrong[0][0]]?.scrollIntoView({ block: "center" });
+        return say(`Saved, except ${wrong.length === 1 ? "one field" : wrong.length + " fields"}, marked in red.`);
+      }
       await show("apply");
       say(`Saved. ${saved.missing.length} details are not answered; a form that needs one will ask you.`);
     } }),
@@ -191,10 +208,10 @@ function q_link(job) {
 async function filledForm(run, into) {
   const data = await api("GET", `runs/${run}/pages`);
   const warning = () => el("div", {},
-    el("p", {}, el("b", { textContent: "This is a picture. Nothing was submitted. To apply, go to the job site and enter your answers there." })),
+    el("p", {}, el("b", { textContent: "This is a picture. The application was not submitted. The site may already have received your CV and some answers. To apply, go to the job site and enter your answers there." })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
-  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value }),
-    el("td", {}, el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
+  const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
+    el("td", {}, f.value === "True" ? null : el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
   const pages = [];
   for (let n = 1; n <= data.pages.length; n++) {
     if (!data.pages[n - 1]) { pages.push(el("div", {}, warning(), el("p", { textContent: `No picture of page ${n}` }))); continue; }
@@ -249,7 +266,7 @@ function draw(job, card) {
         if (!answers.length) return say("Answer at least one question first.");
         await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
-    done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
+    done ? el("p", { textContent: "The application was not submitted. The site may already have received your CV and some answers. Check the picture, then apply on the site yourself." }) : null,
     done && job.run_id ? el("p", {}, el("button", { class: "primary", textContent: "Look at the filled form", onclick: () => filledForm(job.run_id, card.form) })) : null,
     card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })

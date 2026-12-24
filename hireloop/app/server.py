@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from hireloop import fields, store
-from hireloop.app import home, jobs, view
+from hireloop.app import home, jobs, view, valid
 from hireloop.runlog import RunLog, read_run, totals
 from hireloop.text import normalise
 
@@ -95,16 +95,16 @@ class App:
             read = {item["path"]: item for item in self.cv["found"]}
             profile = self.profile()
             try:
-                updated = home.apply(profile, changes)
+                updated, wrong = home.apply_valid(profile, changes)  # one bad field loses nothing else
             except home.Refused as refused:
                 raise Problem(400, str(refused), refused.path) from None
             for path, value in changes.items():
-                if path in read and read[path]["value"] == value:
+                if path not in wrong and path in read and read[path]["value"] == value:
                     updated["origin"][path] = {"from": "cv", "quote": read[path]["quote"]}
             if (self.folder / "cv.pdf").exists():
                 updated["facts"]["resume"] = str(self.folder / "cv.pdf")
             home.save_profile(self.folder, updated)
-        return {"missing": home.missing(updated)}
+        return {"missing": home.missing(updated), "refused": wrong}
 
     # jobs
 
@@ -156,7 +156,9 @@ class App:
             raise Problem(400, "Nothing to save.")
         # The key of a company is the run's own, never a piece of the address; None means not sure.
         company, saved, once = start.get("answer_key"), [], {"answer_book": {}, "agreed": {}}
-        once["answer_book"] |= {f"{key}|run": value for key, value in view.picked(lines).items()}
+        picks = {f"{key}|run": value for key, value in view.picked(lines).items()}
+        once["answer_book"] |= picks  # what is typed below wins over a pick
+        kept_from: dict = {}  # lent key -> the profile field the answer was also saved to
         shown = start["job"].get("company_name") or ""
         for item in given:
             question = open_questions.get(item.get("question") if isinstance(item, dict) else None)
@@ -185,9 +187,20 @@ class App:
                     store.save_answer(self.folder / "hireloop.db", company, question["key"],
                                       json.dumps(question["options"]), value, jobs.now())
                 once["answer_book"][lent] = value  # this application uses it, kept or not
+                picks.pop(lent, None)
+                if where == "profile":
+                    kept_from[lent] = question["path"]
             saved.append({"question": question["question"], "saved": where if company or where != "agreement"
                           else "nothing"})
         if saved and job["state"] not in ("waiting", "working"):
+            profile = self.profile()
+            belongs = job.setdefault("belongs", {})
+            for key in [k for k, (path, _) in belongs.items() if path == home.PICK]:  # the latest picks only
+                del belongs[key]
+                job["once"]["answer_book"].pop(key, None)
+            picked_for = job.get("picked_for", home.basis(profile, home.PICK))
+            belongs.update({key: (home.PICK, picked_for) for key in picks})
+            belongs.update({key: (path, home.basis(profile, path)) for key, path in kept_from.items()})
             self.jobs.carry_on(job, once)
         return {"saved": saved}
 
@@ -218,7 +231,8 @@ class App:
         else:
             typed = value
         try:
-            self.put_profile({path: typed})
+            if self.put_profile({path: typed})["refused"]:
+                return False
         except Problem:
             return False
         return True
@@ -378,6 +392,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.cv, 202)
             case ("GET", "cv"):
                 return self._json(app.cv)
+            case ("GET", "country"):  # one list of country names: the one that saving uses
+                typed = parse_qs(urlsplit(self.path).query).get("name", [""])[0]
+                return self._json({"code": valid.country(typed[:100])})
             case ("GET", "fields"):
                 return self._json([vars(entry) for entry in fields.ENTRIES])
             case ("GET", "profile"):

@@ -61,6 +61,14 @@ class Jobs:
             job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None}
         self.wake.set()
 
+    def _forget_stale(self, job: dict) -> None:
+        """A lent value belongs to the profile value it came from: changed since, it is forgotten."""
+        profile = home.load_profile(self.folder)
+        for key, (path, was) in list(job.get("belongs", {}).items()):
+            if profile is None or home.basis(profile, path) != was:
+                job["once"]["answer_book"].pop(key, None)
+                del job["belongs"][key]
+
     def _lend(self, once: dict, give: bool) -> None:
         """Answers that may not be kept are in the profile only while their own application runs."""
         with self.lock:
@@ -143,6 +151,10 @@ class Jobs:
         (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
         hosts = job.get("hosts") or ()
+        self._forget_stale(job)
+        # What this run's picks are picked for is what the profile says now, not when the person answers.
+        profile = home.load_profile(self.folder)
+        job["picked_for"] = home.basis(profile, home.PICK) if profile else None
         lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
         self._lend(job.get("once"), True)
         try:  # what was lent is taken back however the run ends, or fails to start

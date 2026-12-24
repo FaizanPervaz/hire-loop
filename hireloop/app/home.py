@@ -111,6 +111,19 @@ def check(path: str, value):
     raise Refused(path, f"That does not fit “{entry.label}”.")
 
 
+def apply_valid(profile: dict, changes: dict) -> tuple[dict, dict]:
+    """``apply`` for every change that can be stored; the others come back as path -> what is wrong."""
+    kept, refused = dict(changes), {}
+    if changes and all(entry_for(path) is None for path in changes):
+        apply(profile, changes)  # nothing here is a field at all: that is an error, not something typed
+    while True:
+        try:
+            return apply(profile, kept), refused
+        except Refused as error:
+            refused[error.path] = str(error)
+            del kept[error.path]
+
+
 def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
     """A changed copy of the profile; all changes or none. None means not answered."""
     updated = json.loads(json.dumps(profile))
@@ -167,6 +180,19 @@ def missing(profile: dict) -> list[str]:
     if have.get("facts.current_role") is True:  # a job still held has no end
         wanted = [path for path in wanted if not path.startswith("facts.current_end_")]
     return [path for path in wanted if path not in have and have.get(f"{path}_complete") is not True]
+
+
+# The profile values a suggestion is picked from.
+_PICKED_FROM = ("facts.street", "facts.city", "facts.state", "facts.postal_code", "facts.country_of_residence",
+                "facts.current_location", "facts.work_location", "facts.school", "facts.degree",
+                "facts.field_of_study", "facts.current_company")
+PICK = "a picked suggestion"
+
+
+def basis(profile: dict, path: str):
+    """What a lent value came from: one field, or for a pick every value it may have been picked for."""
+    have = values(profile)
+    return [have.get(p) for p in _PICKED_FROM] if path == PICK else have.get(path)
 
 
 def delete_everything(folder: Path) -> None:

@@ -120,3 +120,60 @@ def test_what_was_lent_is_taken_back_when_the_run_cannot_start(app):
     app.jobs.carry_on(job, {"answer_book": {"q|run": "x"}, "agreed": {}})
     time.sleep(1.5)
     assert job["state"] == "could_not" and app.profile()["answer_book"] == {}
+
+
+@pytest.mark.parametrize("changed, kept", [({}, True), ({"facts.city": "Boston"}, False),
+                                           ({"facts.first_name": "Sam"}, True)])
+def test_a_picked_place_is_forgotten_when_the_city_changes(app, changed, kept):
+    home.save_profile(app.folder, home.apply(home.new_profile(True), {"facts.city": "Austin"}))
+    job = {"once": {"answer_book": {"where|run": "Austin, Texas"}, "agreed": {}},
+           "belongs": {"where|run": (home.PICK, home.basis(app.profile(), home.PICK))}}
+    if changed:
+        app.put_profile(changed)
+    app.jobs._forget_stale(job)
+    assert ("where|run" in job["once"]["answer_book"]) is kept
+
+
+def test_a_typed_answer_kept_in_the_profile_gives_way_to_a_later_change(app, monkeypatch):
+    job = {"id": "j1", "state": "open", "once": {"answer_book": {}, "agreed": {}}, "earlier": [], "run_id": "r",
+           "link": "u"}
+    run = lines("a.test|alpha")
+    run[1]["target"] = "city"
+    run.insert(1, {"event": "step", "kind": "understand", "target": "city", "method": "rule",
+                   "detail": {"meaning": "city"}})
+    monkeypatch.setattr(app, "job", lambda ident: job)
+    monkeypatch.setattr(app.jobs, "lines", lambda j: run)
+    monkeypatch.setattr(app.jobs, "carry_on", lambda j, once: j["once"]["answer_book"].update(once["answer_book"]))
+    home.save_profile(app.folder, home.new_profile(True))
+    assert app.answers("j1", [{"question": "q0", "value": "Austin"}])["saved"][0]["saved"] == "profile"
+    app.jobs._forget_stale(job)
+    assert job["once"]["answer_book"] == {"city|run": "Austin"}
+    app.put_profile({"facts.city": "Boston"})
+    app.jobs._forget_stale(job)
+    assert job["once"]["answer_book"] == {}
+
+
+def test_a_city_changed_before_the_answer_still_forgets_the_pick(app, monkeypatch):
+    home.save_profile(app.folder, home.apply(home.new_profile(True), {"facts.city": "Austin"}))
+    picked = lines("a.test|alpha")
+    picked.insert(1, {"event": "step", "kind": "fill", "target": "where", "method": "type_then_pick", "ok": True,
+                      "detail": {"label": "Where", "actual": "Austin, Texas"}})
+
+    class Done:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def poll(self):
+            return 0
+
+    app.jobs.start = Done
+    job = app.jobs.add("https://jobs.example.test/1")
+    time.sleep(1)  # the run started while the city was Austin
+    monkeypatch.setattr(app.jobs, "lines", lambda j: picked)
+    app.put_profile({"facts.city": "Seattle"})
+    carried = {}
+    monkeypatch.setattr(app.jobs, "carry_on", lambda j, once: j["once"]["answer_book"].update(once["answer_book"]))
+    job["state"] = "open"
+    app.answers(job["id"], [{"question": "q0", "value": "Blue"}])
+    app.jobs._forget_stale(job)
+    assert "where|run" not in job["once"]["answer_book"] and job["once"]["answer_book"]["q|run"] == "Blue"
