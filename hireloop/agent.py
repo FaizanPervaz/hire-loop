@@ -271,6 +271,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.uploaded: set[str] = set()  # file boxes that already have the file
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
@@ -605,6 +606,15 @@ class Run:
 
     # fill
 
+    def wait_for_upload(self, name: str) -> None:
+        """Until the page shows the file's name, at most 3 seconds: a page that never shows it gets them all."""
+        shown = self.controls.scope(self.frame).get_by_text(name)
+        for _ in range(30):
+            self.page.wait_for_timeout(100)
+            if shown.filter(visible=True).count():
+                self.page.wait_for_timeout(300)  # what the page does with a file starts just after naming it
+                return
+
     def fill(self, field, answer, option) -> tuple[bool, str, object, object]:
         """Fill one field and read it back: (ok, method, expected, actual)."""
         controls, spec, frame = self.controls, self.spec(field), self.frame
@@ -614,7 +624,9 @@ class Run:
         if control == "file":
             path = self.profile_path.resolve().parent.parent / answer.text
             controls.set_file(spec, path, frame)
-            self.page.wait_for_timeout(3000)
+            self.wait_for_upload(path.name)
+            if field.locators:
+                self.uploaded.add(field.locators[0].value)
             ok, actual = self.read_back(field, answer, None, path.name)
             return ok, "set_file", path.name, actual
         if control in ("radio", "checkbox_group"):
@@ -687,13 +699,15 @@ class Run:
         keys: list[str] = []
         passes = 0
         while True:
-            fields = [f for f in self.read(job) if (f.key, f.occurrence) not in handled]
+            # A box that has the file may rename itself ("Replace file"): the same box is not a new question.
+            fields = [f for f in self.read(job) if (f.key, f.occurrence) not in handled
+                      and not (f.control == "file" and f.locators and f.locators[0].value in self.uploaded)]
             if not fields:
                 if self.person and self.waiting:
                     self.ask_person(job)
                     continue
                 if self.go_on(job):
-                    handled, passes = set(), 0
+                    handled, passes, self.uploaded = set(), 0, set()
                     continue
                 self.stop_if_open()
                 return keys
