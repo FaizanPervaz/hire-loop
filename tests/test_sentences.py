@@ -7,7 +7,7 @@ from hireloop.app import home
 from hireloop.browser import open_page
 from tests.test_app import app  # noqa: F401  (the fixture)
 
-OPEN = ("I ", "My ", "These ", "A company", "A close relative", "Companies", "On application pages", "Do not")
+OPEN = ("In all other countries I ", "I ", "My ", "These ", "A company", "A close relative", "Companies", "On application pages", "Do not")
 STATEMENTS = [e for e in fields.ENTRIES if e.group in ("legal", "consent") and e.path not in
               ("facts.relative_companies", "facts.contact_preference", "facts.citizenship")
               ] + [fields_ for fields_ in fields.ENTRIES if fields_.path in
