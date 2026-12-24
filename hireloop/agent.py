@@ -22,7 +22,7 @@ import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, prepared
 from hireloop.browser import open_page
-from hireloop.places import same_place
+from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -869,6 +869,9 @@ class Run:
             return str(expected).replace(" ", "").endswith(actual), actual
         if isinstance(actual, str) and isinstance(expected, str) and "," in expected and same_place(actual, expected):
             return True, actual  # the site's own spelling of the same place ("CA, USA")
+        if isinstance(actual, str) and isinstance(expected, str) and is_address(expected) \
+                and same_address(actual, expected):
+            return True, actual  # and of the same street address: number, town, state and country all agree
         digits, wanted = re.sub(r"\D", "", str(actual)), re.sub(r"\D", "", answer.text)
         if len(wanted) >= 10 and re.fullmatch(r"[\d\s()+.-]+", answer.text) and isinstance(actual, str) \
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
