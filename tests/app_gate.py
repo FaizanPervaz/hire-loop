@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -133,10 +134,12 @@ def one_reading(reading: str, out: Path, port: int, worked_there: bool = False) 
         base, token = address.split("/#")
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+        chosen = {}  # several people: every request names the one that was added
+
         def api(method, path, body=None, raw=None):
             data = raw if raw is not None else None if body is None else json.dumps(body).encode()
             request = urllib.request.Request(f"{base}/api/{path}", data=data, method=method,
-                                             headers={"X-Token": token, "Content-Type": "application/json"})
+                                             headers={"X-Token": token, "Content-Type": "application/json", **chosen})
             with opener.open(request, timeout=30) as reply:
                 return json.load(reply)
 
@@ -148,6 +151,16 @@ def one_reading(reading: str, out: Path, port: int, worked_there: bool = False) 
                 time.sleep(2)
             return seen
 
+        folder = home  # where this person's files are
+        try:
+            api("GET", "people")
+        except urllib.error.HTTPError as error:
+            if error.code != 404:  # 404: a version for one person, which has nobody to choose
+                raise
+        else:
+            ident = api("POST", "people", {"name": "Sam"})["person"]
+            chosen["X-Person"] = ident
+            folder = home / "people" / ident
         make_cv(out / name / "cv.pdf")
         api("POST", "cv", raw=(out / name / "cv.pdf").read_bytes())
         while api("GET", "cv")["state"] == "reading":
@@ -157,24 +170,24 @@ def one_reading(reading: str, out: Path, port: int, worked_there: bool = False) 
             mine["facts.prior_employers"] = ["Example Analytics Ltd", "Acme"]
         saved = api("PUT", "profile", {"changes": mine})
         check(f"{name}: the person is saved", not saved["refused"], saved["refused"])
-        profile = json.loads((home / "profile.json").read_text(encoding="utf-8"))
+        profile = json.loads((folder / "profile.json").read_text(encoding="utf-8"))
         profile["facts"]["resume"] = OLD  # what the released version left behind, as in qa1's walk
         profile.setdefault("answer_book", {}).update({
             "country|127.0.0.1|acme": "PK", "location city|127.0.0.1|acme": "Karachi, Pakistan",
             "resume cv|127.0.0.1|acme": OLD, "cover letter|127.0.0.1|acme": OLD})
-        (home / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
+        (folder / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
 
         written = None
         for visit in VISITS:  # 4 and 5: a second company on the same address
             company = "beta" if visit >= 4 else "acme"
             tag = f"{name} visit {visit}"
             gh_copy.GOT.clear()
-            before = set((home / "runs").glob("*.jsonl"))
+            before = set((folder / "runs").glob("*.jsonl"))
             added = api("POST", "jobs", {"links": [f"http://127.0.0.1:{port}/{company}/jobs/{visit}"]})["jobs"][0]
             seen = ended(added["id"])
             time.sleep(1)
             got = dict(gh_copy.GOT)
-            calls, tokens, purposes = ai_calls(set((home / "runs").glob("*.jsonl")) - before)
+            calls, tokens, purposes = ai_calls(set((folder / "runs").glob("*.jsonl")) - before)
             if visit == 1:  # the control: a log in which no call is ever seen would pass the next two for nothing
                 check(f"{tag}: the first visit did ask the AI (control)", calls > 0, calls)
                 written = got.get("story")
@@ -202,7 +215,7 @@ def one_reading(reading: str, out: Path, port: int, worked_there: bool = False) 
             check(f"{tag}: 'worked for them' is {expected}, nobody named as referrer", got.get("worked") == expected
                   and not got.get("referrer"), (got.get("worked"), got.get("referrer")))
             check(f"{tag}: no bare No where a CV line is near (web project)", got.get("owned") != "No", got.get("owned"))
-            read = read_labels(home)
+            read = read_labels(folder)
             for q in seen["open"]:  # a reason may speak of the person's profile only if the question was read
                 why = str(q.get("why", ""))
                 check(f"{tag}: the reason for '{q['label'][:30]}' is true", "profile" not in why.lower()
