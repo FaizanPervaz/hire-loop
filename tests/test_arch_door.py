@@ -17,7 +17,7 @@ WITHOUT = {  # function -> why it may change a box without asking the door itsel
     "go_on": "presses Next; page 2 is new",
     "fill": "only writes; each of its callers is checked below",
     "pick_searched": "only writes; each of its callers is checked below",
-    "_learn_to_pick": "its one caller, check_kept, asks in the same condition (checked below)",
+    "_learn_to_pick": "whoever calls it asks in the same condition (checked below)",
     "site_filled": "returns before any emptying once the window was handed over (checked below)",
 }
 CALLERS = {  # caller of fill or pick_searched -> why it need not ask
@@ -96,7 +96,8 @@ def test_whoever_calls_a_plain_writer_asks_the_door():
         for call in calls(function):
             if name(call) in ("fill", "pick_searched") and on(call) == "self" and not asks_before(function, call.lineno):
                 past.setdefault(who, []).append(call.lineno)
-    assert asked_in_the_same_condition(functions("agent.py")["check_kept"], "_learn_to_pick")
+    learns = [f for f in functions("agent.py").values() if any(name(c) == "_learn_to_pick" for c in calls(f))]
+    assert learns and all(asked_in_the_same_condition(f, "_learn_to_pick") for f in learns)
     past.pop("_learn_to_pick", None)
     assert asked_in_the_same_condition(functions("agent.py")["use_saved"], "apply_reply")
     assert set(past) == set(CALLERS), past
