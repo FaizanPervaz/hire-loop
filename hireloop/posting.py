@@ -4,6 +4,7 @@ The page is data, never instructions: only the company, title and places are
 taken, each cut to a length. A posting for another job is ignored.
 """
 
+import html
 import json
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
@@ -26,7 +27,7 @@ _EXTRACT = """() => {
   };
   const micro = [...document.querySelectorAll('[itemtype$="schema.org/JobPosting"]')]
     .map(e => ({'@type': 'JobPosting', ...props(e)}));
-  return {ld, micro, headings: [...document.querySelectorAll('h1')].map(h => h.innerText)};
+  return {ld, micro, headings: [...document.querySelectorAll('h1, h2')].map(h => h.innerText)};
 }"""
 
 
@@ -115,6 +116,40 @@ def pick(data: dict, url: str, title: str) -> dict | None:
     found = [{"company": _text(p.get("hiringOrganization")), "title": _text(p.get("title")), "places": _places(p)}
              for p in postings if _is_this_job(p, url, titles)]  # being the only one proves nothing
     return found[0] if found and all(f == found[0] for f in found) else None
+
+
+def job_page(url: str) -> str:
+    """The job's own page one step above a form page, or "" when the address does not show one.
+
+    Only the opened path without a last "apply", "application" or "applications/new"; nothing else is guessed.
+    """
+    parts = urlsplit(url)
+    path = re.sub(r"/(?:apply|application|applications/new)/?$", "", parts.path)
+    return f"{parts.scheme}://{parts.netloc}{path}" if path != parts.path and path.strip("/") else ""
+
+
+def _plain_html(text: str) -> str:
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def from_html(body: str, url: str, form_titles: list[str]) -> dict | None:
+    """The posting of a job page read as text, without its scripts run; None unless surely this job.
+
+    ``form_titles`` are the headings the form page shows: when it shows any, the posting's title is one of them.
+    """
+    title = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
+    data = {"ld": re.findall(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", body, re.I | re.S),
+            "headings": [_plain_html(h) for h in re.findall(r"<h[12][^>]*>(.*?)</h[12]>", body, re.I | re.S)]}
+    found = pick(data, url, _plain_html(title[1]) if title else "")
+    shown = {_plain(t) for t in form_titles if t.strip()}
+    return found if found and (not shown or _plain(found["title"]) in shown) else None
+
+
+def headings(frame) -> list[str]:
+    try:
+        return frame.evaluate("() => [...document.querySelectorAll('h1, h2')].map(h => h.innerText)")
+    except Exception:  # a page that cannot be read shows none
+        return []
 
 
 def read(frame) -> dict | None:

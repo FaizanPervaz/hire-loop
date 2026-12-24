@@ -63,7 +63,7 @@ class Profile:
         if name in _LINKS and (services := _services(label)):
             return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
-        if _about_one_company(name) and meaning.employer in (None, "this") and not _company_words(job.company_name):
+        if about_one_company(name) and meaning.employer in (None, "this") and not _company_words(job.company_name):
             return MissingFact(f"{name}: the page does not surely name the company")
         # The app cannot save an empty list: one confirmed complete and absent is empty.
         if name in _COMPANY_LISTS and (_COMPANY_LISTS[name] in self.facts
@@ -253,7 +253,7 @@ def _named_in_brackets(wanted, options: tuple) -> list:
     return found
 
 
-def _about_one_company(name: str) -> bool:
+def about_one_company(name: str) -> bool:
     return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" \
         or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
