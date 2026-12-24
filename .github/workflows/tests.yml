@@ -7,8 +7,13 @@ permissions:
 
 jobs:
   pytest:
+    # Five groups run side by side, each under the limit; scripts/test_groups.py lists the files of each.
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["1", "2", "3", "4", "5"]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -16,4 +21,6 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -e .[dev]
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q -rs
+      - run: python scripts/test_groups.py check
+      - run: python -m pytest --collect-only -q $(python scripts/test_groups.py files ${{ matrix.group }}) | tail -1
+      - run: python -m pytest -q -rs $(python scripts/test_groups.py files ${{ matrix.group }})

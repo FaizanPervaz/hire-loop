@@ -1379,7 +1379,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame,
                                   read=agent.labels, earlier_pages=agent.earlier)
-        if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
+        if not (keys or agent.labels or agent.earlier) and not agent.controls.has_form():  # no form at all
             judged = {name: False for name in judged}
         empty = agent.empty_required()
         judged["required_filled"] = judged["required_filled"] and not empty
