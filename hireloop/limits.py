@@ -25,6 +25,10 @@ _FIGURE = re.compile(
 # Any count at all, in digits or words.
 _ANY_NUMBER = re.compile(rf"(?<![\w-])(?:{_NUM}|thirteen|fourteen|sixteen|seventeen|eighteen|nineteen|thirty|forty|"
                          r"fifty|hundred|decades?|dozen|half|quarter|once|twice|thrice)(?![a-z])|\d", re.I)
+_SPAN = re.compile(rf"\b(?:within|in|over|during)?\s*(?:the )?(?:next )?{_NUM}\s+(?:years?|months?|weeks?)\b", re.I)
+# A day or a month named: a time today's fact may say nothing about. "may" is a month only where it dates something.
+_WHEN = re.compile(r"\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|june|july|august|"
+                   r"september|october|november|december)\b|\b(?:in|by|from|until|since|beyond|of) may\b", re.I)
 _DAYS_A_WEEK = re.compile(rf"(?:\b({_CAP}|{_MORE}|more than|less than|fewer than)\s+)?(?<![\w/-])({_NUM})"
                           rf"(?:\s*(?:-|–|to|or)\s*({_NUM}))?\s*days?\s*(?:a|per|each|/)\s*week\b", re.I)
 _AT_LEAST_YEARS = re.compile(rf"(?:\b{_MORE}\s+({_NUM})\s*\+?|(?<![\w-])({_NUM})\s*(?:\+|or more\b))\s*(?:years?|yrs?)\b",
@@ -45,6 +49,7 @@ _FOR = {
     "willing_to_relocate": _PLAIN - {"from"},
     "at_least_18": _PLAIN | frozenset("at least years year old older age of or above have".split()),
     "years_experience": _PLAIN | frozenset("have experience professional relevant of".split()),
+    "willing_to_travel": _PLAIN | frozenset("travel travelling traveling occasionally business".split()),
 }
 _LETTERS = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*|\d+")
 
@@ -126,22 +131,20 @@ def judge(meaning, text: str, answer: str, facts: dict, place: str = "") -> str 
     ``text`` is the question with its help and its options, ``place`` the job's.
     """
     name, negative = meaning.meaning, meaning.polarity == "negative"
-    specific = bool(_FIGURE.search(text))
+    specific = bool(_FIGURE.search(text) or _ANY_NUMBER.search(text) or _WHEN.search(text))
     if answer != "yes":
         # A plain "No" from a fact stays; one that would answer a question turned round, with a figure, does not.
         return None if negative and specific else answer
+    if name == "willing_to_travel":  # no fact covers how often or how far: only the plainest question
+        return None if negative or _left_over(text, name) else answer
     if name in _FOR:
-        if negative and (specific or name == "willing_onsite" or facts.get("relocation_places")):
+        if _WHEN.search(text) or negative and (specific or name == "willing_onsite" or facts.get("relocation_places")):
             return None
         return answer if _proven(name, text, place, facts) else None
-    if name == "willing_to_travel":
-        return None if _ANY_NUMBER.search(text) else answer
-    if not specific:
-        return answer
-    if name == "needs_sponsorship" and all(re.search(r"year|month|week", f.group(0), re.I)
-                                           for f in _FIGURE.finditer(text)):
-        return answer  # "now or within two years": a time the person's need covers
-    return None
+    if name == "needs_sponsorship":  # "now or within two years": a time the person's need covers
+        rest = _SPAN.sub(" ", text)
+        return answer if not (_FIGURE.search(rest) or _ANY_NUMBER.search(rest) or _WHEN.search(rest)) else None
+    return None if specific else answer
 
 
 def is_particular(label: str) -> bool:

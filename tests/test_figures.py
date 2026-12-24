@@ -85,6 +85,22 @@ def test_work_status_and_a_no_that_is_a_fact():
     assert judge("willing_onsite", NIUM, "no") == "no"  # their own "not willing" stands
 
 
+@pytest.mark.parametrize("meaning,text", [
+    ("willing_to_travel", "Are you willing to travel Monday to Thursday every week?"),
+    ("willing_to_travel", "Are you willing to travel abroad for long stretches?"),
+    ("work_authorized", "Are you authorized to work in the US beyond 2027?"),
+    ("work_authorized", "Are you authorized to work in the US through June?"),
+    ("prior_employment", "Did you work here on a Saturday?"),
+])
+def test_travel_needs_proof_and_any_count_day_or_month_is_asked(meaning, text):
+    assert judge(meaning, text) is None
+
+
+def test_plain_travel_and_permission_are_still_answered():
+    assert judge("willing_to_travel", "Are you willing to travel occasionally?") == "yes"
+    assert judge("work_authorized", "May we ask: are you authorized to work in the US?") == "yes"
+
+
 def test_an_answer_about_one_office_stays_with_the_company():
     ai = ("willing_onsite", "standard", None)
     assert view.keeps("Can you be in the office 3 days a week?", "k", ai, ["Yes", "No"])[0] != "profile"
