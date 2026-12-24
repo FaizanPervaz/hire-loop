@@ -14,6 +14,7 @@ from hireloop.report import COUNTED, summarise_run
 from hireloop.runlog import read_run
 from hireloop.text import normalise
 
+_COUNTED_RUNS_WORDS = ("empty_or_declining", "open", "written")  # experiments.judge scores those sheets
 VERDICTS = ("right", "wrong", "left_blank", "stopped_correctly", "not_checked")
 
 
@@ -168,6 +169,9 @@ def main(argv: list[str] | None = None) -> int:
     if not sheet_paths or not logs:
         raise SystemExit(f"nothing to score: {len(logs)} run logs, {len(sheet_paths)} sheets")
     sheets = [json.loads(p.read_text(encoding="utf-8")) for p in sheet_paths]
+    newer = {q.get("check") for sheet in sheets for q in sheet.get("questions", [])} & set(_COUNTED_RUNS_WORDS)
+    if newer:  # they would all read "not_checked", and a value in a box that must stay empty would pass
+        raise SystemExit(f"these sheets are of the counted runs ({', '.join(sorted(newer))}): use experiments.pair_row")
     runs = [r for r in (score_run(p, sheets) for p in logs) if r["agent"] != "experiment"]
     board = scoreboard(runs)
     path = write_result(args.out, "score", sheet_paths + logs, {"scoreboard": board, "runs": runs})
