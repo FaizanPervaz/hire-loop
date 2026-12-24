@@ -68,3 +68,18 @@ def test_a_language_switcher_in_the_page_header_is_not_a_question(page, html, co
 
     page.set_content(html)
     assert len(unlisted(page.main_frame, [])) == counted
+
+
+@pytest.mark.parametrize("html,counted", [
+    ('<div><div><h3>Autofill from resume</h3><p>Upload your resume here to autofill key fields.</p>'
+     '<input type="file"><button>Upload file</button></div></div>', 0),
+    ('<div><p>Upload your resume</p><input type="file"></div>', 1),
+    ('<div><p>Autofill from resume</p><input type="file" aria-labelledby="a"><input type="text" aria-labelledby="b">'
+     '<span id="a">Portfolio</span><span id="b">Website</span></div>', 2),
+])
+def test_the_resume_autofill_box_is_never_a_question(page, html, counted):
+    """Ashby: the box is never used, so it cannot be a question nobody read."""
+    from hireloop.census import unlisted
+
+    page.set_content(html)
+    assert len(unlisted(page.main_frame, [])) == counted

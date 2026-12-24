@@ -45,9 +45,18 @@ _COUNT = r"""listed => {
   };
   // A list button in the page's own header, navigation or footer, outside any form: a language switcher.
   const chrome = e => e.tagName === 'BUTTON' && !!e.closest('header, nav, footer') && !e.closest('form');
+  // "Autofill from resume" fills other boxes from a file and is never used: a file box alone in a block saying so.
+  const autofill = e => {
+    if (e.type !== 'file') return false;
+    for (let n = e.parentElement, i = 0; n && i < 3; n = n.parentElement, i++) {
+      if (n.querySelectorAll('input:not([type=hidden]),textarea,select').length > 1) return false;
+      if (/auto-?fill/i.test(n.textContent)) return true;
+    }
+    return false;
+  };
   const found = [];
   for (const e of all)
-    if (e.matches(FILLABLE) && !e.disabled && seen(e) && !accounted(e) && !standIn(e) && !chrome(e)) found.push(name(e));
+    if (e.matches(FILLABLE) && !e.disabled && seen(e) && !accounted(e) && !standIn(e) && !chrome(e) && !autofill(e)) found.push(name(e));
   // A required mark with nothing listed beside it: a question that is there and was not read.
   for (const tag of all.filter(e => e.matches('label,legend'))) {
     const text = clean(tag.textContent);
