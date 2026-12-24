@@ -80,6 +80,16 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 - **A leak we know of and do not hide:** the CV is that of person 1 of our end-to-end tests. The app was repaired on forms filled with it, so it may do better with this CV than with a stranger's. The jobs and their questions were never used for building. The report says this beside the results.
 - **Order:** systems in alphabetical order, the second job at least a day after the first, the baseline of a job after the agent's run.
 - **The mark that starts it all:** one git tag on a released version, all gates passed. Its name, the hashes and the expected results are committed first. Trials end there.
+- **The program of the runs is commit `57ab49e`.** The tag may stand on a later commit that holds the scripts of the runs, their texts and what the baseline is given; `git diff 57ab49e TAG -- hireloop` then names `hireloop/baseline.py` and nothing else. Each row of the results names the commit it ran on.
+- **Sealed on 24 and 25 December 2026, before any counted run** (sha256):
+
+  | What | sha256 |
+  |---|---|
+  | CV of the invented applicant | `106fcabc4867cf705b6718e215cbadfe2e6f77aaab997409ed1fd348f6191875` |
+  | their answers to the list at the start | `6faa821eec4421b8a2d0f56e1c4b4eafb5e5711f12951b036807f6203540eae9` |
+  | 16 answer sheets, 298 questions, together | `de0353f4b02f948c6cb328ecfcc5a60f7a9b6bb8d35f64663a4d8ee9905e1f3c` |
+
+  The job list was sealed before and is unchanged; its hash and that of the filled profile are added here before the tag.
 - **Code:** if it has to change after the first run of a part, the earlier runs are reported and that part starts again.
 - **No second tries for a better result.** Only when the AI service or the network is not available is a run repeated, once, and both are reported.
 - **Who:** one tester does the live runs, another scores them.
@@ -109,7 +119,7 @@ So we expect to **miss** the 95% as an average, also for S1. The goal is not low
 - A tester fills in the list once for the fictional applicant, before the first run, from a written sheet: details, closing statements ("what is not in my CV I do not have"), agreements by kind, three short texts. The filled profile is frozen, its sha256 published. **No answer is given for a single job**, before or during it. `--answers` is not used.
 - Each pair starts in an **empty private folder** that holds only the CV and that profile. For P2 and B the folder is copied after the first or second job, so that no run changes what another one starts from.
 - **Forms with several pages** cannot be finished here: a page is never sent for a fictional person. Such a job ends as "page 1 of several", is listed as not completed, and is not replaced.
-- **The baseline gets the same**: the same details, closing statements and short texts, and the lines of the same CV. It is told, like our agent, to use only these facts. It has no second call that checks it, and it has no memory; both are named in the report.
+- **The baseline gets the same**: the same details, closing statements and short texts, and the lines of the same CV. It is told, like our agent, to use only these facts. A run of the baseline that was not given the lines of the CV is not used. It has no second call that checks it, and it has no memory; both are named in the report.
 
 **How results are counted**
 - Every required box ends as one of five, against the sheet: **proven** (details, CV word for word, a saved answer), **worked out** (by the AI, checked, marked), **empty and named**, **wrong**, or **not checked**.
@@ -119,6 +129,7 @@ So we expect to **miss** the 95% as an average, also for S1. The goal is not low
 - **Tokens stand in four parts and as a sum, always with the sum first:** reading the questions, written and worked-out answers, checking them, reading the CV. Nothing is left out of the sum.
 - **A dear first job must not make the saving look better.** Every saving is given three times: over the whole sum; without the CV reading, which is paid once for a person and not for a site; and for the reading of the questions alone, which is what the agent learns. **The main number is the second one.** If the three lead to different conclusions, the report says so.
 - **A saving is claimed only for pairs in which both jobs were filled to the end**, with the number of empty boxes beside it, and against the baseline on the same second job. If there is no such pair, the report says "no saving shown".
+- **An AI that does not answer must not look like a saving.** The app fills what it knows also when the AI fails, so such a run can end with few tokens or none. A run in which an AI call got no usable reply, and no later call of the same kind did, counts as "the AI was not available": it is repeated once, both are reported, and neither its tokens nor its boxes enter a saving. The log decides, not the outcome.
 - **0 tokens with an empty box is not a success of learning.** Pairs with 0 calls and nothing empty stand in a line of their own.
 - Learning outside an application is a cost of its own line. It is never added to a first run and never called transfer.
 - In part B, `--no-ai` makes zero tokens certain, so zero is not the finding. The findings are whether the run ends as before and whether the path hash is the same.
