@@ -346,6 +346,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.place = ""  # where the job is, as the page or the board says
         self.uploaded: set[str] = set()  # file boxes that already have the file
         self.lent = False  # this application was lent answers ("|*run" keys in the profile)
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
@@ -489,6 +490,7 @@ class Run:
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
+        self.place = place.strip()
         self.about = ", ".join(part for part in ((frame.title() or "").strip(), place.strip()) if part)
         said = ((job_page or {}).get("company"), (form_page or {}).get("company"))
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
@@ -691,7 +693,7 @@ class Run:
             return None, "skip"
         if found.canonical in ("yes", "no"):  # a figure in the question must agree with the person's own
             said = "\n".join([field.label, field.help, *(o.label for o in field.options)])
-            judged = limits.judge(meaning, decode(said), found.canonical, self.profile.facts)
+            judged = limits.judge(meaning, decode(said), found.canonical, self.profile.facts, self.place)
             if judged is None:
                 return None, "skip"
             if judged != found.canonical:

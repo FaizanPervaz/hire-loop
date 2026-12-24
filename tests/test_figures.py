@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from hireloop import agent, limits
+from hireloop import agent, limits, profile as profiles
 from hireloop.browser import open_page
 from hireloop.types import Meaning
 
@@ -68,6 +68,34 @@ def test_every_yes_with_a_figure_needs_a_fact_that_can_be_compared(meaning, text
                                           ("", None), (None, None)])
 def test_the_persons_maximum_as_text_or_number_and_neither_asks(most, expected):
     assert judge("willing_onsite", NIUM, onsite_days_per_week_max=most) == expected
+
+
+PLACES = {"relocation_places": ["Seattle, WA", "Austin, TX"], "city": "San Francisco"}
+
+
+@pytest.mark.parametrize("meaning,text,place,expected", [
+    ("willing_to_relocate", "Are you currently based in, or open to relocate to Stockholm?\nI am open to relocate", "", None),
+    ("willing_to_relocate", "Are you open to relocate to Mumbai?", "", None),
+    ("willing_to_relocate", "Are you willing to relocate to Seattle?", "Stockholm, Sweden", "yes"),
+    ("willing_to_relocate", "Are you willing to relocate?", "Stockholm, Sweden", None),
+    ("willing_to_relocate", "Are you willing to relocate?", "Austin, TX", "yes"),
+    ("willing_to_relocate", "Are you willing to relocate?", "", None),
+    ("willing_onsite", "Can you work from our London office?", "", None),
+    ("willing_onsite", "Are you able to work in the office?", "San Francisco, CA", "yes"),
+    ("willing_onsite", "Are you able to work in the office?", "Stockholm", None),
+    ("willing_onsite", "Are you able to work in our hybrid model?", "", "yes"),
+    ("willing_onsite", "Are you happy to spend at least 50% of your time at the office?", "San Francisco", None),
+])
+def test_a_yes_to_a_place_needs_a_place_the_person_would_move_to(meaning, text, place, expected):
+    assert limits.judge(Meaning(meaning), text, "yes", FACTS | PLACES, place) == expected
+
+
+def test_a_listed_place_is_its_city_not_its_state_or_country(tmp_path):
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"]["relocation_places"] = ["Seattle, Washington, United States"]
+    (tmp_path / "p.json").write_text(json.dumps(data), encoding="utf-8")
+    facts = profiles.load(tmp_path / "p.json").facts
+    assert limits.judge(Meaning("willing_to_relocate"), "Relocate to Austin, Washington?", "yes", facts, "") is None
 
 
 def test_work_status_keeps_its_times_and_loses_its_hours_and_a_no_stays():

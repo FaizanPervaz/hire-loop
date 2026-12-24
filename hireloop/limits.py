@@ -24,6 +24,13 @@ _DAYS = re.compile(rf"(?:\b({_MORE}|{_CAP}|more than|less than|fewer than)\s+)?(
                    rf"(?:\s*(?:-|–|to|or)\s*({_NUM}))?\s*(\+|or more)?\s*(?:full[\s-]+)?days?(?!\w)", re.I)
 _YEARS = re.compile(rf"(?:\b({_MORE})\s+)?(?<![\w-])({_NUM})\s*(\+|or more)?\s*(?:full\s+)?(?:years?|yrs?)(?!\w)", re.I)
 _NOT = re.compile(r"\b(?:not|unable|cannot|can't|never)\b", re.I)
+# A place a question names: after "relocate to", "based in", as "our London office" or "Berlin-based".
+_PLACE = re.compile(
+    r"\b(?i:relocat\w*|move|moving|based|located|living|live|commute|office|hub)\b[^.?!]{0,30}?"
+    r"\b(?i:to|in|at|near|into)\s+(?:(?i:the|our|a)\s+)?([A-Z][\w'-]{2,})"
+    r"|\b(?i:our|the)\s+([A-Z][\w'-]{2,})\s+(?i:office|hub|headquarters|hq|campus)\b"
+    r"|\b([A-Z][\w'-]{2,})[- ]based\b")
+_NO_PLACE = {"office", "our", "the", "this", "hybrid", "role", "team", "person", "you", "are", "monday", "friday"}
 _WORK_STATUS = ("work_authorized", "needs_sponsorship", "authorized_without_sponsorship")
 # The whole working week, said without a digit.
 _FULL_WEEK = re.compile(r"\b(?:fully[\s-]+(?:on[\s-]?site|in[\s-](?:the[\s-])?office)|full[\s-]?time (?:in|at|from) (?:the|our) "
@@ -42,11 +49,37 @@ def _number(text) -> float | None:
         return None
 
 
-def judge(meaning, text: str, answer: str, facts: dict) -> str | None:
+def _listed(value) -> list[str]:
+    """The places a list or a line names; a state's two letters alone say nothing."""
+    items = value if isinstance(value, list) else str(value or "").split(",")
+    return [name for item in items if len(name := str(item).split(",")[0].strip().casefold()) > 2]
+
+
+def _elsewhere(name: str, text: str, place: str, facts: dict) -> bool:
+    """Whether a Yes to moving or working on site may mean a place the person did not say they would move to."""
+    wanted = _listed(facts.get("relocation_places"))
+    if not wanted:
+        return False  # no list: willing means willing
+    good = wanted + _listed(facts.get("city")) + _listed(facts.get("current_location"))[:1]
+    held = lambda words: any(re.search(rf"(?<!\w){re.escape(one)}(?!\w)", words.casefold()) for one in good)  # noqa: E731
+    if held(text):
+        return False
+    if any(word.casefold() not in _NO_PLACE for found in _PLACE.finditer(text) for word in found.groups() if word):
+        return True
+    if place:
+        return not held(place)
+    return name == "willing_to_relocate"  # where to is not said at all: only moving depends on it
+
+
+def judge(meaning, text: str, answer: str, facts: dict, place: str = "") -> str | None:
     """"yes" or "no" as it may be given, or None: the person is asked.
 
-    ``text`` is the question with its help and its options. A box to agree to is the person's when it holds a figure.
+    ``text`` is the question with its help and its options, ``place`` the job's. A box to agree to is the person's
+    when it holds a figure.
     """
+    if answer == "yes" and meaning.meaning in ("willing_to_relocate", "willing_onsite") \
+            and _elsewhere(meaning.meaning, text, place, facts):
+        return None
     if meaning.meaning in ("willing_onsite", "role_terms_ack"):
         text = _FULL_WEEK.sub(" 5 days on site ", text)
     figures = [found.group(0) for found in _FIGURE.finditer(text)]
