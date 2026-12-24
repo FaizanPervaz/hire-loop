@@ -414,7 +414,9 @@ class Controls:
         """Tick a radio button or checkbox."""
         box = self.find(locators, frame, hidden_ok=True)
         drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
-        if drawn.count() == 1 and drawn.is_visible() and not box.is_visible():  # the real input is hidden
+        # Hidden counts as a person sees it: an input of no size or no opacity is not on the screen either.
+        unseen = "e => !e.checkVisibility({opacityProperty: true}) || e.getBoundingClientRect().width <= 1"
+        if drawn.count() == 1 and drawn.is_visible() and (not box.is_visible() or box.evaluate(unseen)):
             if not box.is_checked():
                 self._guard(drawn.element_handle(timeout=self.timeout_ms))
                 drawn.click(timeout=self.timeout_ms)
