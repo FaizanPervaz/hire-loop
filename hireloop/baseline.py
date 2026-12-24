@@ -88,6 +88,9 @@ class Baseline(Run):
         self.log.write("step", kind=kind, page=self.page_number, target=target, method=method, level=level,
                        detail=detail or {}, ok=ok, ms=ms)
 
+    def say_what_stands(self) -> None:
+        """That read is for the closing list of the learning agent. The comparison logs what it always did."""
+
     # looking
 
     def observe(self, job) -> tuple[list, dict]:
