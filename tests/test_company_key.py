@@ -37,7 +37,7 @@ def page():
         yield opened
 
 
-def apply(page, tmp_path, url, body, book=None, agreed=None, once=None):
+def apply(page, tmp_path, url, body, book=None, agreed=None, once=None, lent=False):
     """One run. Returns (end line, what the question box holds, the answer key logged)."""
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
     data |= {"answer_book": book or {}, "agreed": agreed or {}, "once": once or []}
@@ -46,7 +46,7 @@ def apply(page, tmp_path, url, body, book=None, agreed=None, once=None):
     page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
     try:
         end = agent.run(page, url, cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs", profile_path=profile,
-)
+                        lent=lent)
         held = page.locator("#w").input_value()
     finally:
         page.unroute("**/*")
@@ -82,7 +82,7 @@ def test_a_page_without_a_sure_name_has_no_key_and_takes_only_what_was_lent(page
     _, held, key = apply(page, tmp_path, "https://a.test/apply/1", form(), book("a.test|apply") | book("apply"))
     assert key is None and held == ""
     _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form(), book("run", "Because of this run"),
-                       once=[f"{QUESTION}|run"])
+                       once=[f"{QUESTION}|run"], lent=True)
     assert held == "Because of this run"
 
 
@@ -167,7 +167,7 @@ def test_a_company_hinted_by_the_title_is_reused_as_wording_and_never_as_the_emp
                 '<label><input type="radio" name="q" value="y" required>Yes</label>'
                 '<label><input type="radio" name="q" value="n" required>No</label></fieldset>'
                 '<button>Hand in</button></form>')
-        page.route("**/*", lambda route, body=body: route.fulfill(body=body, content_type="text/html"))
+        page.route("**/*", (lambda text: lambda route: route.fulfill(body=text, content_type="text/html"))(body))
         ends.append(agent.run(page, f"https://{host}/apply/1", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
                               profile_path=ROOT / "profiles" / "test.json"))
         assert page.locator("input[name=q]:checked").count() == 0
@@ -182,3 +182,64 @@ def test_a_profile_wide_no_is_not_said_about_a_company_nobody_named(meaning):
     asked = agent.Meaning(meaning, when="past", polarity="positive", employer="this")
     found = profile.answer(asked, agent.job_of("https://boards.greenhouse.io/acme/jobs/1"))
     assert type(found).__name__ == "MissingFact"
+
+
+@pytest.mark.parametrize("opened,stated", [
+    ("https://a.test/careers?job=12", "https://a.test/careers?job=13"),
+    ("https://a.test/careers#/job/12", "https://a.test/careers#/job/13"),
+    ("https://a.test/careers?lang=en", "https://a.test/careers?lang=en&role=7"),
+])
+def test_every_part_the_posting_states_must_be_in_the_opened_address(opened, stated):
+    assert posting.pick(posted(stated, title="Barista"), opened, "Careers") is None
+    assert posting.pick(posted(opened, title="Barista"), opened + ("" if "#" in opened else "&utm_source=x"),
+                        "Careers")["company"] == "Other Corp"
+
+
+# Only the US is ever named; anything else, and any disagreement, is no country.
+@pytest.mark.parametrize("countries,expected", [
+    (("US", "DE", ""), None), (("US", "US", ""), "US"), ((None, "DE", ""), None),
+    ((None, "US", "San Francisco, CA, US"), "US"), ((None, None, "San Francisco, CA, US"), "US"),
+])
+def test_pages_that_disagree_about_the_country_give_none(countries, expected):
+    job_page, form_page, shown = countries
+    data = [{"places": [{"country": c, "text": ""}]} if c else None for c in (job_page, form_page)]
+    assert agent.sure_country(data[0], data[1], shown) == expected
+
+
+@pytest.mark.parametrize("name", ["Confidential", "Anonymous", "Company", "n/a", "Confidential Company"])
+def test_a_name_that_names_nobody_is_no_name(name):
+    assert agent.stated_name(name, None) == "" and agent.answer_key("https://a.test/1", name, None) is None
+
+
+def test_what_was_typed_just_now_wins_over_the_saved_answer(page, tmp_path):
+    _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form("Alpha Bank"),
+                       book("a.test|alpha bank", "Saved before") | book("run", "Typed just now"),
+                       once=[f"{QUESTION}|run"], lent=True)
+    assert held == "Typed just now"
+
+
+@pytest.mark.parametrize("text,filled", [("I admire Alpha Bank.", False), ("I like what Zorp Ltd builds.", False),
+                                         ("I want to build careful software.", True)])
+def test_the_standard_text_is_filled_only_when_it_names_no_company(page, monkeypatch, tmp_path, text, filled):
+    """arch K4: "I admire Alpha Bank." was filled into Acme's form, which ended ready."""
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"] |= {"why_company": text, "prior_employers": ["Alpha Bank"]}
+    data["answer_book"] = {f"something|jobs.test|zorp": "x"}
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps(data), encoding="utf-8")
+    body = ('<title>Join</title><form><label for="w">Why do you want to work at Acme?*</label><input id="w" required>'
+            '<button>Submit application</button></form>')
+    page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
+    try:
+        agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=Acme&token=1", cache_dir=tmp_path / "c",
+                  runs_dir=tmp_path / "r", profile_path=profile)
+        assert page.locator("#w").input_value() == (text if filled else "")
+    finally:
+        page.unroute("**/*")
+
+
+def test_a_left_over_lent_answer_is_ignored_unless_the_run_was_told(page, tmp_path):
+    """arch K3: the app was killed, and "for this application only" reached the next company."""
+    _, held, _ = apply(page, tmp_path, "https://b.test/apply/1", form("Beta Corp"), book("run", "For Alpha only"),
+                       {"i accept the zorp terms|run": "2026-12-24"})
+    assert held == ""

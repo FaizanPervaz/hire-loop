@@ -76,13 +76,6 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-_JOB_IDS = ("gh_jid", "token", "jobid", "job_id", "jid", "id")
-
-
-def _ids(address) -> dict:
-    return {name.casefold(): value for name, value in parse_qsl(address.query) if name.casefold() in _JOB_IDS}
-
-
 def _is_this_job(posting: dict, url: str, titles: set[str]) -> bool:
     """Whether the posting is surely the job that was opened: its address, or its title word for word.
 
@@ -96,7 +89,10 @@ def _is_this_job(posting: dict, url: str, titles: set[str]) -> bool:
             path = there.path.rstrip("/")
             opened = here.path.rstrip("/")
             same = opened == path or opened in (f"{path}/apply", f"{path}/application")
-            return same and _ids(there) == _ids(here)
+            # Every parameter and the part after "#" that the posting states; extra marks of ours do no harm.
+            stated_parts = set(parse_qsl(there.query, keep_blank_values=True))
+            return same and stated_parts <= set(parse_qsl(here.query, keep_blank_values=True)) \
+                and (not there.fragment or there.fragment == here.fragment)
     name = _plain(_text(posting.get("title")))
     return bool(name) and name in titles
 
