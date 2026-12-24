@@ -249,7 +249,7 @@ function draw(job, card) {
       nothing: q.company_known ? "Used for this application only" : unsure,
       agreement: q.company_known ? "Saved for this exact wording at this company only: ticked there next time without asking. Read it on the job page first" : unsure }[q.keeps];
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
-      el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}` }));
+      el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}${q.hint ? " " + q.hint : ""}` }));
   });
   const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),

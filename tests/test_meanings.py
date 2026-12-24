@@ -343,3 +343,17 @@ def test_guard_refuses_an_empty_label_for_a_meaning_that_needs_no_words():
 ])
 def test_an_office_question_is_not_work_authorization(label):
     assert guard(field(label), auth()) == UNKNOWN
+
+
+@pytest.mark.parametrize("label", [
+    "Salary expectation (USD per year) *", "Salary expectations (gross, annual)", "Compensation expectation ($/year)",
+    "Salary expectation (EUR, gross per month)",
+])
+def test_a_unit_in_brackets_is_not_another_question(label):
+    assert understand(Field(key="k", label=label, control="text"), "Acme").meaning == "salary_expectation"
+
+
+@pytest.mark.parametrize("label", ["Salary expectation (at your last job)", "Salary expectation (not required)",
+                                   "Are you authorized to work (per the job posting)?"])
+def test_any_other_bracket_still_counts(label):
+    assert understand(Field(key="k", label=label, control="text"), "Acme").meaning == "unknown"
