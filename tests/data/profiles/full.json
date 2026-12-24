@@ -92,7 +92,8 @@
    "LinkedIn"
   ],
   "why_company": "I want to work on developer tools that teams rely on every day.",
-  "about_you": "Software engineer with five years of backend and data work."
+  "about_you": "Software engineer with five years of backend and data work.",
+  "resume": "tests/data/cvs/cv-a-complete.pdf"
  },
  "work_status": {
   "US": {

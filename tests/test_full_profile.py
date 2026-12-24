@@ -70,3 +70,9 @@ def test_voluntary_questions_are_declined_as_one_choice():
 
 def test_nothing_is_given_for_other_countries():
     assert set(_saved_and_loaded()["work_status"]) == {"US"}
+
+
+def test_the_resume_is_the_cv_a_file_and_exists():
+    resume = json.loads(PROFILE.read_text(encoding="utf-8"))["facts"]["resume"]
+    assert resume == "tests/data/cvs/cv-a-complete.pdf"
+    assert (ROOT / resume).read_bytes().startswith(b"%PDF")
