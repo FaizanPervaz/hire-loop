@@ -171,7 +171,9 @@ def render(changes=()) -> str:
         button = '<button type="submit">Submit application</button>' if last else (
             '<button type="button" class="next">Next</button>')
         hidden = " hidden" if number else ""
-        body.append(f'<section class="page" id="page-{number}"{hidden}>'
+        # A form of several pages says which one this is; without that a Next could be the end.
+        step = f"<p>Step {number + 1} of {len(pages)}</p>" if len(pages) > 1 else ""
+        body.append(f'<section class="page" id="page-{number}"{hidden}>' + step
                     + "".join(map(_control_html, fields)) + button + "</section>")
     return (
         '<!doctype html><meta charset="utf-8"><title>LOCAL COPY - application form</title>'

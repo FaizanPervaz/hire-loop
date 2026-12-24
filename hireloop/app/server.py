@@ -1,0 +1,415 @@
+"""Routes and safety (systemdesign §14). Standard library only.
+
+Only this PC (127.0.0.1, checked Host), only this window (a token in the address
+after #, sent as a header, foreign Origin refused). Errors and the server log
+carry no value.
+"""
+
+import json
+import os
+import secrets
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from hireloop import fields, store
+from hireloop.app import home, jobs, view
+from hireloop.runlog import RunLog, read_run, totals
+from hireloop.text import normalise
+
+STATIC = Path(__file__).with_name("static")
+FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+         "/app.css": ("app.css", "text/css")}
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; "
+       "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+MAX_CV = 10 * 1024 * 1024
+MAX_JSON = 256 * 1024
+_EMPLOYER_LISTS = ("prior_employers", "interviewed_companies", "relative_companies")
+
+
+class Problem(Exception):
+    def __init__(self, status: int, message: str, field: str | None = None):
+        super().__init__(message)
+        self.status, self.field = status, field
+
+
+class App:
+    """What the routes work on."""
+
+    def __init__(self, folder: Path, test_person: bool, start=None):
+        self.folder, self.test_person = folder, test_person
+        self.jobs = jobs.Jobs(folder, start)
+        self.token = secrets.token_urlsafe(32)
+        self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
+        self.lock = self.jobs.lock
+        saved = home.load_profile(folder)
+        if saved and saved.get("once"):  # left by a run that the app did not see end
+            self.jobs._lend({"": ""}, False)
+
+    def profile(self) -> dict:
+        return home.load_profile(self.folder) or home.new_profile(self.test_person)
+
+    # CV
+
+    def upload(self, data: bytes) -> None:
+        if not data.startswith(b"%PDF"):
+            raise Problem(400, "That file is not a PDF.")
+        if self.cv["state"] == "reading":
+            raise Problem(409, "Your CV is still being read.")
+        (self.folder / "cv.pdf").write_bytes(data)
+        self.cv = self.cv | {"state": "reading", "message": "Reading your CV", "found": [], "dropped": 0}
+        threading.Thread(target=self._read_cv, daemon=True).start()
+
+    def _read_cv(self) -> None:
+        log = None
+        try:
+            from hireloop import cv
+
+            log = RunLog(self.folder / "cv-runs", site="cv", company="cv")
+            found = cv.read(self.folder / "cv.pdf", log)
+            state, message = "done", "Read. Check what was found."
+        except Exception as failure:
+            found = {"found": [], "dropped": 0}
+            known = type(failure).__name__ == "CvError"
+            state = "failed"
+            message = str(failure) if known else f"The CV could not be read ({type(failure).__name__})."
+        used = totals(log.lines) if log else {}
+        self.cv = {"state": state, "message": message, "found": found["found"], "dropped": found["dropped"],
+                   "tokens": used.get("total_tokens", 0), "cost_usd": used.get("list_cost_usd") or 0}
+
+    # profile
+
+    def state(self) -> dict:
+        saved = home.load_profile(self.folder)
+        has_cv = (self.folder / "cv.pdf").exists()
+        step = "apply" if saved else "profile" if has_cv else "cv"
+        return {"has_cv": has_cv, "has_profile": bool(saved), "missing": home.missing(self.profile()), "next": step,
+                "test_person": self.test_person}
+
+    def put_profile(self, changes: dict) -> dict:
+        if not isinstance(changes, dict) or len(changes) > 500:
+            raise Problem(400, "Nothing to save.")
+        with self.lock:
+            read = {item["path"]: item for item in self.cv["found"]}
+            profile = self.profile()
+            try:
+                updated = home.apply(profile, changes)
+            except home.Refused as refused:
+                raise Problem(400, str(refused), refused.path) from None
+            for path, value in changes.items():
+                if path in read and read[path]["value"] == value:
+                    updated["origin"][path] = {"from": "cv", "quote": read[path]["quote"]}
+            if (self.folder / "cv.pdf").exists():
+                updated["facts"]["resume"] = str(self.folder / "cv.pdf")
+            home.save_profile(self.folder, updated)
+        return {"missing": home.missing(updated)}
+
+    # jobs
+
+    def add_jobs(self, links) -> dict:
+        if not isinstance(links, list) or not 0 < len(links) <= 20 \
+                or not all(isinstance(x, str) and len(x) < 2000 for x in links):
+            raise Problem(400, "Give between 1 and 20 links.")
+        if not home.load_profile(self.folder):
+            raise Problem(400, "Save your details first.")
+        added = []
+        for link in (x.strip() for x in links if x.strip()):
+            job = self.jobs.add(link, jobs.link_problem(link, self.test_person))
+            added.append({"id": job["id"], "link": link, "problem": job["problem"]})
+        return {"jobs": added}
+
+    def job(self, ident: str) -> dict:
+        job = self.jobs.get(ident)
+        if job is None:
+            raise Problem(404, "There is no such job.")
+        return job
+
+    def allow(self, ident: str) -> dict:
+        """The person says yes to the form being on the other site named; the same application goes on."""
+        job = self.job(ident)
+        host = view.summary(self.jobs.lines(job))["other_site"]
+        if not host or job["state"] in ("waiting", "working"):
+            raise Problem(409, "There is nothing to allow.")
+        job["hosts"] = (*job.get("hosts", ()), host)
+        self.jobs.carry_on(job, {})
+        return {}
+
+    def answers(self, ident: str, given) -> dict:
+        job = self.job(ident)
+        lines = self.jobs.lines(job)
+        open_questions = {q["question"]: q for q in view.summary(lines)["open"]}
+        start = next((x for x in lines if x.get("event") == "run_start"), None)
+        if not isinstance(given, list) or not start:
+            raise Problem(400, "Nothing to save.")
+        company, saved, once = start["job"]["company"], [], {}
+        shown = start["job"].get("company_name") or company
+        for item in given:
+            question = open_questions.get(item.get("question") if isinstance(item, dict) else None)
+            value = str(item.get("value", "")).strip()[:5000] if question else ""
+            if not value:
+                continue
+            where, mine = question["keeps"], f"{question['key']}|{company}"
+            if where == "agreement":
+                if value.lower() != "yes":
+                    continue  # no is no: the box stays unticked
+                with self.lock:
+                    profile = self.profile()
+                    profile.setdefault("agreed", {})[normalise(question["label"], shown)] = jobs.now()[:10]
+                    home.save_profile(self.folder, profile)
+            elif where == "profile" and not self._keep_in_profile(question, value, start):
+                where = "nothing"
+            elif where == "company":
+                with self.lock:
+                    profile = self.profile()
+                    profile["answer_book"][mine] = value
+                    home.save_profile(self.folder, profile)
+                store.save_answer(self.folder / "hireloop.db", company, question["key"],
+                                  json.dumps(question["options"]), value, jobs.now())
+            if where in ("nothing", "profile"):
+                once[mine] = value  # used for this application, also when it may not be kept
+            saved.append({"question": question["question"], "saved": where})
+        if saved and job["state"] not in ("waiting", "working"):
+            self.jobs.carry_on(job, once)
+        return {"saved": saved}
+
+    def _keep_in_profile(self, question: dict, value: str, start: dict) -> bool:
+        """Put a typed answer into its field only when that cannot state something the person did not say."""
+        path, polarity = question["path"], question.get("polarity")
+        entry = home.entry_for(path)
+        said = {"yes": True, "no": False}.get(value.strip().lower())
+        if polarity == "negative" and said is not None:
+            said = not said  # "Are you free of any agreement?" asks the opposite
+        current = home.values(self.profile()).get(path)
+        if path.startswith("facts.") and path[6:] in _EMPLOYER_LISTS:
+            company = start["job"].get("company_name") or start["job"]["company"]
+            if said is not True or polarity not in ("positive", "negative"):
+                return False
+            typed = [*(current or []), company] if company not in (current or []) else current
+        elif entry.control == "yes_no":
+            if said is None or polarity not in ("positive", "negative"):
+                return False
+            typed = said
+        elif polarity is not None:
+            return False  # a yes or no says nothing about a text field
+        elif entry.control in ("list", "many_of", "countries"):
+            if current:
+                return False  # a list is never replaced from here
+            typed = [v.strip() for v in value.split(",") if v.strip()]
+        else:
+            typed = value
+        try:
+            self.put_profile({path: typed})
+        except Problem:
+            return False
+        return True
+
+    def _applications(self) -> list[dict]:
+        """The runs, with the rounds of one application as one line; tokens and time added up."""
+        found: list[dict] = []
+        for row in store.applications(self.folder / "hireloop.db"):
+            path = self.folder / "runs" / f"{row['run_id']}.jsonl"
+            shown = view.summary(read_run(path)[0]) if path.exists() else {"state": "could_not", "open": []}
+            row |= {"state": shown["state"], "waiting_for": len(shown["open"])}
+            last = next((r for r in reversed(found) if r["link"] == row["link"]), None)
+            if last and last["state"] != "ready":
+                found.remove(last)
+                for name in ("tokens", "cost_usd", "ai_calls", "seconds"):
+                    row[name] = None if None in (row[name], last[name]) else row[name] + last[name]
+                row |= {"visit": last["visit"], "rounds": last["rounds"] + 1}
+            else:
+                row["rounds"] = 1
+            found.append(row)
+        first: dict = {}
+        for row in found:
+            base = first.setdefault(row["portal_id"], row)
+            both = base is not row and base["state"] == row["state"] == "ready" and base["tokens"]
+            row["saving"] = round(100 * (1 - row["tokens"] / base["tokens"]), 1) if both else None
+            row["compared_with"] = None if base is row else base["run_id"]
+        return found
+
+    def results(self) -> dict:
+        rows = self._applications()
+        baseline = []
+        for path in sorted((self.folder / "runs").glob("*.jsonl")):
+            lines = read_run(path)[0]
+            if any(x.get("agent") == "baseline" for x in lines):
+                end = next((x for x in lines if x.get("event") == "run_end"), {})
+                baseline.append({"result": end.get("outcome"), "seconds": (end.get("duration_ms") or 0) / 1000}
+                                | totals(lines))
+        return {"runs": rows, "agent": _averages(rows, "tokens", "cost_usd"),
+                "baseline": _averages(baseline, "total_tokens", "list_cost_usd")}
+
+
+def _averages(rows: list[dict], tokens: str, cost: str) -> dict | None:
+    if not rows:
+        return None
+    return {"runs": len(rows), "success_rate": round(100 * sum(r.get("state", r.get("result")) == "ready" for r in rows) / len(rows)),
+            "tokens": round(sum(r[tokens] or 0 for r in rows) / len(rows)),
+            "cost_usd": sum(r[cost] or 0 for r in rows) / len(rows),
+            "seconds": round(sum(r["seconds"] or 0 for r in rows) / len(rows))}
+
+
+class Handler(BaseHTTPRequestHandler):
+    app: App
+    timeout = 30
+
+    def log_message(self, *args) -> None:  # route and status only, never a body
+        pass
+
+    def _send(self, status: int, body: bytes, kind: str) -> None:
+        self.send_response(status)
+        for name, value in (("Content-Type", kind), ("Content-Length", str(len(body))),
+                            ("Content-Security-Policy", CSP), ("X-Content-Type-Options", "nosniff"),
+                            ("Referrer-Policy", "no-referrer"), ("Cache-Control", "no-store")):
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data, status: int = 200) -> None:
+        self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
+    def _body(self, limit: int) -> bytes:
+        length = self.headers.get("Content-Length", "")
+        if not length.isdecimal() or int(length) > limit:
+            raise Problem(413, "That is too large.")
+        return self.rfile.read(int(length))
+
+    def _data(self) -> dict:
+        try:
+            data = json.loads(self._body(MAX_JSON))
+        except ValueError:
+            raise Problem(400, "That could not be read.") from None
+        if not isinstance(data, dict):
+            raise Problem(400, "That could not be read.")
+        return data
+
+    def _allowed(self) -> str:
+        """The path, after the checks every request passes."""
+        port = self.server.server_address[1]
+        hosts = (f"127.0.0.1:{port}", f"localhost:{port}")
+        if self.headers.get("Host") not in hosts:
+            raise Problem(403, "Not allowed.")
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in [f"http://{h}" for h in hosts]:
+            raise Problem(403, "Not allowed.")
+        path = urlsplit(self.path).path
+        token = self.headers.get("X-Token", "").encode("utf-8", "replace")
+        if path.startswith("/api/") and not secrets.compare_digest(token, self.app.token.encode()):
+            raise Problem(403, "Open the app from the address it printed.")
+        return path
+
+    def _handle(self, method: str) -> None:
+        try:
+            self._route(method, self._allowed())
+        except Problem as problem:
+            self._json({"error": str(problem), "field": problem.field}, problem.status)
+        except Exception as failure:
+            print(f"app: {method} {urlsplit(self.path).path}: {type(failure).__name__}", file=sys.stderr)
+            self._json({"error": "Something went wrong in the app.", "field": None}, 500)
+
+    def do_GET(self):
+        self._handle("GET")
+
+    def do_POST(self):
+        self._handle("POST")
+
+    def do_PUT(self):
+        self._handle("PUT")
+
+    def do_DELETE(self):
+        self._handle("DELETE")
+
+    def _route(self, method: str, path: str) -> None:
+        app = self.app
+        parts = path.strip("/").split("/")
+        if method == "GET" and path in FILES:
+            name, kind = FILES[path]
+            return self._send(200, (STATIC / name).read_bytes(), f"{kind}; charset=utf-8")
+        if parts[0] != "api":
+            raise Problem(404, "Not found.")
+        route = (method, *parts[1:])
+        match route:
+            case ("GET", "state"):
+                return self._json(app.state())
+            case ("POST", "cv"):
+                app.upload(self._body(MAX_CV))
+                return self._json(app.cv, 202)
+            case ("GET", "cv"):
+                return self._json(app.cv)
+            case ("GET", "fields"):
+                return self._json([vars(entry) for entry in fields.ENTRIES])
+            case ("GET", "profile"):
+                profile = app.profile()
+                return self._json({"values": home.values(profile), "origin": profile.get("origin", {})})
+            case ("PUT", "profile"):
+                return self._json(app.put_profile(self._data().get("changes")))
+            case ("POST", "jobs"):
+                return self._json(app.add_jobs(self._data().get("links")))
+            case ("GET", "jobs"):
+                return self._json([app.jobs.show(job) for job in app.jobs.items])
+            case ("GET", "jobs", ident):
+                after = parse_qs(urlsplit(self.path).query).get("after", ["-1"])[0]
+                return self._json(app.jobs.show(app.job(ident), int(after) if after.lstrip("-").isdecimal() else -1))
+            case ("GET", "jobs", ident, "picture"):
+                picture = app.jobs.picture(app.job(ident))
+                if not picture:
+                    raise Problem(404, "No picture yet.")
+                return self._send(200, picture.read_bytes(), "image/png")
+            case ("POST", "jobs", ident, "stop"):
+                app.jobs.stop(app.job(ident))
+                return self._json({})
+            case ("POST", "jobs", ident, "answers"):
+                return self._json(app.answers(ident, self._data().get("answers")))
+            case ("POST", "jobs", ident, "allow"):
+                return self._json(app.allow(ident))
+            case ("POST", "jobs", ident, "again"):
+                return self._json(app.add_jobs([app.job(ident)["link"]]))
+            case ("GET", "results"):
+                return self._json(app.results())
+            case ("GET", "portals"):
+                return self._json(store.portals(app.folder / "hireloop.db"))
+            case ("GET", "applications", run_id):
+                return self._json(store.steps(app.folder / "hireloop.db", run_id))
+            case ("DELETE", "everything"):
+                if self._data().get("confirm") != "delete":
+                    raise Problem(400, "Nothing was deleted.")
+                if any(job["state"] in ("waiting", "working") for job in app.jobs.items):
+                    raise Problem(409, "Stop the running jobs first.")
+                home.delete_everything(app.folder)
+                app.jobs.items.clear()
+                return self._json({})
+        raise Problem(404, "Not found.")
+
+
+def serve(app: App, port: int = 0) -> ThreadingHTTPServer:
+    """A server bound to this PC only; the caller runs ``serve_forever``."""
+    handler = type("Bound", (Handler,), {"app": app})
+    return ThreadingHTTPServer(("127.0.0.1", port), handler)
+
+
+def command(args) -> int:
+    """`hireloop app`: serve until Ctrl+C."""
+    folder = home.resolve(args.home)
+    saved = home.load_profile(folder)
+    real = not args.test_person if saved is None else not saved.get("fictional")
+    if real and os.environ.get("CLAUDECODE"):
+        print("hireloop app: a real person's details are not used inside an AI coding session. "
+              "Start it in your own terminal, or add --test-person.", file=sys.stderr)
+        return 1
+    app = App(folder, not real)
+    server = serve(app, args.port)
+    address = f"http://127.0.0.1:{server.server_address[1]}/#{app.token}"
+    print(f"Open this address (it works only on this PC): {address}", flush=True)
+    if not args.no_browser:
+        webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        app.jobs.close()
+        server.server_close()
+    return 0

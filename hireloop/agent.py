@@ -3,7 +3,9 @@
 import contextlib
 import hashlib
 import html
+import ipaddress
 import json
+import socket
 import re
 import subprocess
 import sys
@@ -16,7 +18,8 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, census, cookies, meanings, posting, profile as profiles, success, summary, portal, skills, tiny
+import hireloop.private as personal
+from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -242,6 +245,23 @@ class _OnTheirTurn:
         setattr(self.person, name, value)
 
 
+def public_address(host: str) -> bool:
+    """Whether a host is on the public internet: not this PC, not a private network."""
+    if not host or host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        return False
+    try:
+        return ipaddress.ip_address(host).is_global
+    except ValueError:
+        pass
+    if "." not in host:
+        return False
+    try:
+        found = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError:  # a name that does not resolve reaches nothing
+        return True
+    return all(ipaddress.ip_address(entry[4][0].split("%")[0]).is_global for entry in found)
+
+
 class Run:
     """One application: read, understand, answer, fill, read back, judge."""
 
@@ -251,6 +271,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
         self.labels: set[str] = set()  # every field known on the page in front of us, open ones too
@@ -458,6 +479,13 @@ class Run:
             return []  # nothing is read: the required ones become the person's questions
         if self.no_ai:
             raise Stop("failed", "ai needed: " + "; ".join(f.label for f in fields)[:300])
+        guard = getattr(self.log, "private", None) or []
+        kept = [f for f in fields if not private.find(
+            "\n".join([f.label, f.help, *(o.label for o in f.options)]), guard)]
+        if len(kept) < len(fields):  # the others are still read; these are left to the person
+            self.log.write("ai_refused", purpose="understand", questions=len(fields) - len(kept))
+            read = iter(self.ask_ai(kept) if kept else [])
+            return [next(read) if f in kept else (meanings.UNKNOWN, {}) for f in fields]
         questions = [{"n": n, "label": f.label, "help": f.help,
                       "options": [o.label for o in f.options] if f.options_complete else []}
                      for n, f in enumerate(fields)]
@@ -497,10 +525,18 @@ class Run:
 
     # answer
 
+    def agreed_on(self, job: Job, field) -> str | None:
+        """The date the person agreed to exactly this box text, the company's name aside."""
+        if field.control != "checkbox":
+            return None
+        return self.profile.agreed.get(normalise(field.label, job.company_name))
+
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
         if not meanings.is_question(field):
             return None, "skip"
+        if self.agreed_on(job, field):  # the person's own yes to exactly this text
+            return Answer("yes", "Yes"), "agreed"
         booked = self.profile.book_answer(field.key, job.company)
         if booked:
             return booked, "answer_book"
@@ -664,6 +700,7 @@ class Run:
             if passes > MAX_PASSES:
                 raise Stop("failed", "fields kept appearing")
             self.check_wall()
+            self.check_where()
             handled.update((f.key, f.occurrence) for f in fields)
             keys += [f.key for f in fields]
             fields = [self.options_or_skip(job, f) for f in fields]
@@ -683,6 +720,8 @@ class Run:
                             and self.harmless(field):
                         ask.append(index)
                     continue
+                if self.agreed_on(job, field):
+                    continue  # agreed before: nothing to ask
                 if meaning is None:
                     ask.append(index)
                     continue
@@ -737,6 +776,7 @@ class Run:
             return False
         if self.waiting or self.left or self.empty_required():
             return False  # Next waits until everything required on this page is done
+        self.check_where()
         self.refuse_next_on_a_live_portal()
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
@@ -848,6 +888,10 @@ class Run:
             return None
         personal = [str(self.profile.facts.get(name) or "") for name in
                     ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
+        if self.real_person:  # a real first name too, wherever it stands in the page's words
+            shape_words = json.dumps(pages.structure(self.controls.scope(self.frame)), ensure_ascii=False)
+            if private.find(shape_words, private.values(self.profile)):
+                return None
         try:
             path = pages.save(pages.structure(self.controls.scope(self.frame)),
                               self.pages_dir / re.sub(r"[^a-z0-9.-]+", "-", job.site_type.casefold()), 0, personal)
@@ -866,14 +910,38 @@ class Run:
             pass
 
     def carries_applicant(self, field) -> bool:
-        """Whether the question's text or options hold the name, e-mail, phone, street or a link of the applicant.
+        """Whether the question's text or options hold a name, e-mail, phone, street or link of the applicant.
 
         Such a question is never sent to the AI; it stays open.
         """
-        words = [field.label, field.help, *(option.label for option in field.options)]
-        personal = [str(self.profile.facts.get(name) or "") for name in
-                    ("full_name", "email", "phone", "address", "linkedin", "github", "website")]
-        return any(personal) and pages.holds_personal({"words": words}, personal)
+        words = " ".join([field.label, field.help, *(option.label for option in field.options)])
+        return bool(private.find(words, private.values(self.profile)))
+
+    def check_where(self) -> None:
+        """A real person's details go only to the site they were shown, or one they then allowed.
+
+        The page and the form's frame are both checked: https, a public address, and the pasted link's host.
+        """
+        if not self.real_person:
+            return
+        shown = (urlsplit(self.url).hostname or "").lower()
+        for address in (self.page.url, self.controls.scope(self.frame).url):
+            parts = urlsplit(address)
+            host = (parts.hostname or "").lower()
+            if parts.scheme == "about" or (host == shown == "127.0.0.1"):  # an inline frame; this PC to this PC
+                continue
+            if parts.scheme != "https" or not public_address(host):
+                raise Stop("failed", f"{host or parts.scheme} is not a public https address; nothing was filled there")
+            if host != shown and host not in self.allowed_hosts:
+                self.log.write("human_help", reason="the form is on another site", host=host)
+                raise Stop("needs_person", f"the form is on another site: {host}")
+
+    def may_learn(self, field) -> bool:
+        """Whether nothing of a real person stands in this question's words, so that it may be saved."""
+        if not self.real_person:
+            return True
+        words = " ".join([field.label, field.help, field.key, *(option.label for option in field.options)])
+        return not private.find(words, private.values(self.profile))
 
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
@@ -1129,6 +1197,8 @@ class Run:
         self.step("rescan", field.key, method, ok=ok, field=field)
         if ok:
             for level in ("company", "site_type"):
+                if not self.may_learn(field):
+                    return
                 self.snap.learn_method(self.job, f"fill:{field.key}", method, "kept only what was picked",
                                        level=level)
         return ok
@@ -1166,7 +1236,8 @@ class Run:
         """
         if meaning.meaning in WORK_STATUS and field.options_complete:
             options = self.work_status_options(field)
-        self.learned.append((field, meaning, options, "ai"))
+        if self.may_learn(field):
+            self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
@@ -1193,6 +1264,7 @@ class Run:
         answer, how = self.answer(job, field, meaning)
         if answer and answer.canonical == "yes" \
                 and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
+                and how not in ("agreed", "answer_book") \
                 and self.from_ai(field, method) and not meanings.ai_may_agree(field, meaning):
             answer, how = None, "skip"  # required: stops for a person; optional: left unticked
         option = self.choose(job, field, meaning, answer, saved, method) \
@@ -1244,9 +1316,10 @@ class Run:
             self.history.append((field.label, self.given[place]))
             self.seen.append((field, meaning))
             self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
-            self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
+            if self.may_learn(field):
+                self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
-                  detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
+                  detail={"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error}, field=field)
         if not ok:
             self.page.screenshot(path=self.log.path.with_suffix("") / f"fail-{len(self.readbacks)}.png",
@@ -1281,6 +1354,7 @@ class Run:
         if self.opener:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
         if keys:  # a stopped run does not know the whole form
+            keys = [key for key in keys if not (self.real_person and private.find(key, private.values(self.profile)))]
             self.snap.learn_job(job, keys)
 
 
@@ -1295,13 +1369,15 @@ CLOSED = "you closed the window"
 
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
-        person=None, private: bool = False) -> dict:
+        person=None, private: bool = False, allow_hosts=()) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
     profile = getattr(profiles, "load_real", profiles.load)(profile_path) if private else profiles.load(profile_path)
     guess = job_of(url)
     log = RunLog(runs_dir, site=guess.site_type, company=guess.company, counter=counter)
+    if private:
+        log.private = personal.values(profile)
     (log.path.with_suffix("")).mkdir(parents=True, exist_ok=True)
     if private:
         print(log.run_id, flush=True)  # the app's first line: which log to follow
@@ -1310,6 +1386,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         snap = cache.load(cache_dir, log, meanings.VERSION)
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
+        agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
         agent.real_person = private and json.loads(profile_path.read_text(encoding="utf-8")).get("fictional") is False
         if agent.real_person:
             page.context.add_init_script("window.__hireloopMayPost = true")
@@ -1427,7 +1504,8 @@ def command(args) -> int:
     with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
-                  private=bool(getattr(args, "home", None)))
+                  private=bool(getattr(args, "home", None)),
+                  allow_hosts=getattr(args, "allow_host", None) or ())
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

@@ -1,0 +1,367 @@
+{
+ "schema": 1,
+ "id": "full",
+ "fictional": true,
+ "facts": {
+  "first_name": "Jordan",
+  "last_name": "Sample",
+  "full_name": "Jordan Sample",
+  "preferred_name": "Jordan",
+  "pronouns": [
+   "They/them"
+  ],
+  "email": "jordan.sample@example.com",
+  "phone": "+1 415 555 0132",
+  "phone_country": "US",
+  "street": "100 Example Street",
+  "city": "San Francisco",
+  "state": "California",
+  "postal_code": "94105",
+  "current_location": "San Francisco, California, United States",
+  "country_of_residence": "US",
+  "linkedin": "https://www.linkedin.example.com/in/jordan-sample",
+  "github": "https://github.example.com/jordan-sample",
+  "website": "https://jordan-sample.example.com",
+  "other_links": "https://jordan-sample.example.com/writing",
+  "current_company": "Example Analytics Ltd",
+  "current_title": "Software Engineer",
+  "current_start_month": "January",
+  "current_start_year": "2019",
+  "current_role": false,
+  "years_experience": "5",
+  "languages": [
+   "English (native)"
+  ],
+  "education": "BSc Computer Science, Example University",
+  "school": "Example University",
+  "degree": "BSc",
+  "field_of_study": "Computer Science",
+  "graduation_year": "2019",
+  "education_start_month": "September",
+  "education_start_year": "2015",
+  "education_end_month": "June",
+  "education_end_year": "2019",
+  "job_kinds": [
+   "Software engineering"
+  ],
+  "work_modes": [
+   "Remote",
+   "Hybrid"
+  ],
+  "onsite_days_per_week_max": "2",
+  "willing_onsite": true,
+  "work_location": [
+   "San Francisco, California, United States"
+  ],
+  "willing_to_relocate": true,
+  "relocation_places": [
+   "Seattle, Washington, United States",
+   "Austin, Texas, United States"
+  ],
+  "salary_expectation": {
+   "min": 150000,
+   "max": 180000,
+   "currency": "USD",
+   "period": "year"
+  },
+  "notice_period": "Two weeks",
+  "start_date": "Two weeks",
+  "preferred_office": "Hybrid office in the San Francisco Bay Area",
+  "coding_language": "Python",
+  "citizenship": [
+   "US"
+  ],
+  "at_least_18": true,
+  "legal_name": false,
+  "noncompete": false,
+  "government_official": false,
+  "government_official_relative": false,
+  "government_employment": false,
+  "sanctioned_country": false,
+  "security_clearance": false,
+  "contact_current_employer": false,
+  "contact_preference": "Email",
+  "prior_employers": [
+   "Example Analytics Ltd"
+  ],
+  "prior_employers_complete": true,
+  "interviewed_companies_complete": true,
+  "relative_companies_complete": true,
+  "decline_voluntary": true,
+  "how_heard": [
+   "LinkedIn"
+  ],
+  "why_company": "I want to work on developer tools that teams rely on every day.",
+  "about_you": "Software engineer with five years of backend and data work.",
+  "resume": "tests/data/cvs/cv-a-complete.pdf",
+  "current_end_month": "December",
+  "current_end_year": "2024",
+  "employment_history": [
+   "Software Engineer, Example Analytics Ltd (2019 to 2024)"
+  ]
+ },
+ "work_status": {
+  "US": {
+   "authorized": true,
+   "needs_sponsorship_now": false,
+   "needs_sponsorship_future": false
+  }
+ },
+ "consents": {
+  "privacy_ack": true,
+  "truth_certification": true,
+  "marketing_opt_in": false,
+  "talent_pool_opt_in": false,
+  "message_opt_in": false
+ },
+ "answer_book": {},
+ "skills": [
+  {
+   "name": "Python",
+   "aliases": [],
+   "years": 5
+  },
+  {
+   "name": "SQL",
+   "aliases": [],
+   "years": 5
+  },
+  {
+   "name": "Kubernetes",
+   "aliases": [],
+   "years": 2
+  },
+  {
+   "name": "Technical writing",
+   "aliases": [],
+   "years": 3
+  }
+ ],
+ "origin": {
+  "facts.first_name": {
+   "from": "you"
+  },
+  "facts.last_name": {
+   "from": "you"
+  },
+  "facts.full_name": {
+   "from": "you"
+  },
+  "facts.preferred_name": {
+   "from": "you"
+  },
+  "facts.pronouns": {
+   "from": "you"
+  },
+  "facts.email": {
+   "from": "you"
+  },
+  "facts.phone": {
+   "from": "you"
+  },
+  "facts.phone_country": {
+   "from": "you"
+  },
+  "facts.street": {
+   "from": "you"
+  },
+  "facts.city": {
+   "from": "you"
+  },
+  "facts.state": {
+   "from": "you"
+  },
+  "facts.postal_code": {
+   "from": "you"
+  },
+  "facts.current_location": {
+   "from": "you"
+  },
+  "facts.country_of_residence": {
+   "from": "you"
+  },
+  "facts.linkedin": {
+   "from": "you"
+  },
+  "facts.github": {
+   "from": "you"
+  },
+  "facts.website": {
+   "from": "you"
+  },
+  "facts.other_links": {
+   "from": "you"
+  },
+  "facts.current_company": {
+   "from": "you"
+  },
+  "facts.current_title": {
+   "from": "you"
+  },
+  "facts.current_start_month": {
+   "from": "you"
+  },
+  "facts.current_start_year": {
+   "from": "you"
+  },
+  "facts.current_role": {
+   "from": "you"
+  },
+  "facts.years_experience": {
+   "from": "you"
+  },
+  "skills": {
+   "from": "you"
+  },
+  "facts.languages": {
+   "from": "you"
+  },
+  "facts.education": {
+   "from": "you"
+  },
+  "facts.school": {
+   "from": "you"
+  },
+  "facts.degree": {
+   "from": "you"
+  },
+  "facts.field_of_study": {
+   "from": "you"
+  },
+  "facts.graduation_year": {
+   "from": "you"
+  },
+  "facts.education_start_month": {
+   "from": "you"
+  },
+  "facts.education_start_year": {
+   "from": "you"
+  },
+  "facts.education_end_month": {
+   "from": "you"
+  },
+  "facts.education_end_year": {
+   "from": "you"
+  },
+  "facts.job_kinds": {
+   "from": "you"
+  },
+  "facts.work_modes": {
+   "from": "you"
+  },
+  "facts.onsite_days_per_week_max": {
+   "from": "you"
+  },
+  "facts.willing_onsite": {
+   "from": "you"
+  },
+  "facts.work_location": {
+   "from": "you"
+  },
+  "facts.willing_to_relocate": {
+   "from": "you"
+  },
+  "facts.relocation_places": {
+   "from": "you"
+  },
+  "facts.salary_expectation": {
+   "from": "you"
+  },
+  "facts.notice_period": {
+   "from": "you"
+  },
+  "facts.start_date": {
+   "from": "you"
+  },
+  "facts.preferred_office": {
+   "from": "you"
+  },
+  "facts.coding_language": {
+   "from": "you"
+  },
+  "facts.citizenship": {
+   "from": "you"
+  },
+  "facts.at_least_18": {
+   "from": "you"
+  },
+  "facts.legal_name": {
+   "from": "you"
+  },
+  "facts.noncompete": {
+   "from": "you"
+  },
+  "facts.government_official": {
+   "from": "you"
+  },
+  "facts.government_official_relative": {
+   "from": "you"
+  },
+  "facts.government_employment": {
+   "from": "you"
+  },
+  "facts.sanctioned_country": {
+   "from": "you"
+  },
+  "facts.security_clearance": {
+   "from": "you"
+  },
+  "facts.contact_current_employer": {
+   "from": "you"
+  },
+  "facts.contact_preference": {
+   "from": "you"
+  },
+  "facts.prior_employers": {
+   "from": "you"
+  },
+  "facts.prior_employers_complete": {
+   "from": "you"
+  },
+  "facts.interviewed_companies_complete": {
+   "from": "you"
+  },
+  "facts.relative_companies_complete": {
+   "from": "you"
+  },
+  "consents.privacy_ack": {
+   "from": "you"
+  },
+  "consents.truth_certification": {
+   "from": "you"
+  },
+  "consents.marketing_opt_in": {
+   "from": "you"
+  },
+  "consents.talent_pool_opt_in": {
+   "from": "you"
+  },
+  "consents.message_opt_in": {
+   "from": "you"
+  },
+  "facts.decline_voluntary": {
+   "from": "you"
+  },
+  "facts.how_heard": {
+   "from": "you"
+  },
+  "facts.why_company": {
+   "from": "you"
+  },
+  "facts.about_you": {
+   "from": "you"
+  },
+  "work_status.US.authorized": {
+   "from": "you"
+  },
+  "work_status.US.needs_sponsorship_now": {
+   "from": "you"
+  },
+  "work_status.US.needs_sponsorship_future": {
+   "from": "you"
+  },
+  "facts.employment_history": {
+   "from": "you"
+  }
+ }
+}
