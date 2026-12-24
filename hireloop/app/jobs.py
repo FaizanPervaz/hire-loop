@@ -17,6 +17,8 @@ from hireloop import store
 from hireloop.app import child, home, view
 from hireloop.runlog import read_run
 
+MAX_WAITING = 3  # runs waiting for the person while another one works
+
 
 def link_problem(link: str, test_person: bool) -> str | None:
     """Why this link is not opened, else None. Only https, and nothing on this PC or a private network."""
@@ -39,7 +41,8 @@ class Jobs:
     def __init__(self, folder: Path, start=None):
         self.folder, self.items = folder, []
         self.start = start or self._process
-        self.running = None
+        self.processes: dict = {}  # job id -> its run, working or waiting for the person
+        self._local = threading.local()  # the job a thread is starting
         self.lock = threading.RLock()  # also held by whoever writes the profile
         self.wake = threading.Event()
         threading.Thread(target=self._work, daemon=True).start()
@@ -87,25 +90,42 @@ class Jobs:
             command.append("--lent")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
-        with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
+        with self._output(getattr(self._local, "job", "run")).open("wb") as out:  # its first line is the run id
             process = child.start(command, out)
         if lent:
             self._send(process, {"do": "lent"} | lent)
         return process
 
-    def _run_id(self, before: set) -> str | None:
-        output = self.folder / "last-run.txt"
+    def _output(self, ident: str) -> Path:
+        folder = self.folder / "out"
+        folder.mkdir(exist_ok=True)
+        return folder / f"{ident}.txt"
+
+    def _run_id(self, job: dict, before: set) -> str | None:
+        """The id the run prints first. Guessed from the new logs only while no other run could have made one."""
+        output = self._output(job["id"])
         first = output.read_text(encoding="utf-8", errors="replace").split("\n") if output.exists() else [""]
         ident = first[0].strip()
         if len(first) > 1 and (self.folder / "runs" / f"{ident}.jsonl").exists():
             return ident
+        if len(self.processes) > 1:
+            return None
         new = set((self.folder / "runs").glob("*.jsonl")) - before
         return min(new).stem if new else None
 
     def close(self) -> None:
-        """The app is ending: the running job ends with it."""
-        if self.running and self.running.poll() is None:
-            self._end(self.running)
+        """The app is ending: every run ends with it, working or waiting."""
+        for process in list(self.processes.values()):
+            if process.poll() is None:
+                self._end(process)
+
+    def tell(self, job: dict, message: dict) -> bool:
+        """A line to a run that waits for the person; False when it does not wait."""
+        process = self.processes.get(job["id"])
+        if job["state"] != "needs_you" or process is None:
+            return False
+        self._send(process, message)
+        return True
 
     def stop(self, job: dict) -> None:
         with self.lock:
@@ -129,24 +149,39 @@ class Jobs:
         else:
             process.terminate()
 
+    def _next(self) -> dict | None:
+        """One run works; up to MAX_WAITING more wait for the person; never two on one site at once."""
+        states = [j["state"] for j in self.items]
+        if "working" in states or states.count("needs_you") >= MAX_WAITING:
+            return None
+        busy = {j["host"] for j in self.items if j["state"] == "needs_you"}
+        return next((j for j in self.items if j["state"] == "waiting" and j["host"] not in busy), None)
+
     def _work(self) -> None:
         while True:
-            job = next((j for j in self.items if j["state"] == "waiting"), None)
-            if job is None:
-                self.wake.wait(1)
-                self.wake.clear()
-                continue
-            try:
-                self._run(job)
-            except Exception as failure:  # one job never ends the queue
-                job["state"], job["problem"] = "could_not", f"It could not be started ({type(failure).__name__})."
+            with self.lock:
+                job = self._next()
+                if job:
+                    job["state"], job["started"] = "working", time.monotonic()
+                    threading.Thread(target=self._guarded, args=(job,), daemon=True).start()
+                    continue
+            self.wake.wait(0.5)
+            self.wake.clear()
+
+    def _guarded(self, job: dict) -> None:
+        try:
+            self._run(job)
+        except Exception as failure:  # one job never ends the queue
+            job["state"], job["problem"] = "could_not", f"It could not be started ({type(failure).__name__})."
+        finally:
+            self.processes.pop(job["id"], None)
+            self.wake.set()
 
     def _run(self, job: dict) -> None:
         runs = self.folder / "runs"
         runs.mkdir(exist_ok=True)
         before = set(runs.glob("*.jsonl"))
-        (self.folder / "last-run.txt").unlink(missing_ok=True)
-        job["state"], job["started"] = "working", time.monotonic()
+        self._output(job["id"]).unlink(missing_ok=True)
         hosts = job.get("hosts") or ()
         with self.lock:
             home.use_cv(self.folder)
@@ -156,15 +191,20 @@ class Jobs:
         job["picked_for"] = home.basis(profile, home.PICK) if profile else None
         once = job.get("once") or {}
         lent = {"lent": once} if any(once.values()) else {}
+        self._local.job = job["id"]
         process = self.start(job["link"], *([hosts] if hosts else []), **lent)
-        self.running = process
+        self.processes[job["id"]] = process
         while process.poll() is None:
-            job["run_id"] = job["run_id"] or self._run_id(before)
+            job["run_id"] = job["run_id"] or self._run_id(job, before)
             if job["stop"]:
                 self._end(process)
                 break
+            state = "needs_you" if view.waits(self.lines(job)) else "working"
+            if state != job["state"]:
+                job["state"] = state
+                self.wake.set()
             time.sleep(0.5)
-        job["run_id"] = job["run_id"] or self._run_id(before)
+        job["run_id"] = job["run_id"] or self._run_id(job, before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
         if job["stop"]:
@@ -192,7 +232,7 @@ class Jobs:
         if state == "stopped":
             summary["now"] = "Stopped"
         if summary["seconds"] is None:
-            summary["seconds"] = round(time.monotonic() - job["started"]) if state == "working" else 0
+            summary["seconds"] = round(time.monotonic() - job["started"]) if state in ("working", "needs_you") else 0
         for earlier in job.get("earlier", []):  # one application, however many runs it took
             for name in ("tokens", "ai_calls", "seconds"):
                 summary[name] += earlier[name] or 0

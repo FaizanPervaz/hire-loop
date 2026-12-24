@@ -229,8 +229,8 @@ async function filledForm(run, into) {
 }
 
 function draw(job, card) {
-  const done = !["waiting", "working"].includes(job.state);
-  const stamp = JSON.stringify([job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
+  const done = !["waiting", "working", "needs_you"].includes(job.state);
+  const stamp = JSON.stringify([job.needs, job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
   if (card.stamp === stamp) return;
   card.stamp = stamp;
   const inputs = [];
@@ -277,6 +277,14 @@ function draw(job, card) {
     card.form,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
       : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) })];
+  if (job.state === "needs_you" && job.needs) {
+    const code = el("input", { type: "text", placeholder: "The code you were sent", autocomplete: "off" });
+    parts.push(el("div", {}, el("p", {}, el("b", { textContent: job.needs.why })),
+      job.needs.need === "code"
+        ? el("p", {}, code, " ", el("button", { class: "primary", textContent: "Send the code", onclick: () => api("POST", `jobs/${job.id}/code`, { value: code.value }) }))
+        : el("p", {}, el("button", { class: "primary", textContent: "Show me", onclick: () => api("POST", `jobs/${job.id}/show`) }), " ",
+            el("button", { class: "plain", textContent: "Done", onclick: () => api("POST", `jobs/${job.id}/go_on`) }))));
+  }
   card.body.replaceChildren(...parts.filter(Boolean));
 }
 
