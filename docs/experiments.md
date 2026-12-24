@@ -34,19 +34,19 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 
 | Part | What | Live runs | Entry |
 |---|---|---|---|
-| P1 | pairs S1: two jobs at one company; 8 companies, 2 each on Greenhouse, Lever, Ashby and Workable | 16 | E15 |
-| P2 | pairs S2: a job at a SECOND company, on 6 systems. On those four with the folder as a first job of P1 left it; Teamtailor and Personio get a first job of their own | 8 | E15 |
-| C | baseline, once for the SECOND job of every P1 pair | 8 | E1, E2, E3 |
+| P1 | pairs S1: two jobs at one company; 6 companies: 2 on Ashby, 2 on Greenhouse, 1 on Lever, 1 on Workable | 12 | E15 |
+| P2 | pairs S2: a job at a SECOND company, with the folder as a first job of P1 on the same system left it: Ashby, Greenhouse, Lever. A fourth job, on Teamtailor, is listed as not run: its first company fell away | 3 | E15 |
+| C | baseline, once for the SECOND job of every P1 pair | 6 | E1, E2, E3 |
 | B | the second job of one P1 pair per system once more, `--no-ai` | 4, and 10 on a local copy | E3 |
 | G | links nobody prepared for | 8 | E12 |
 | D | something new on a known form, local copy | none (9 local) | E8 |
 | E | a broken form repairs itself, local copy | none (14 local) | E9 |
 
-44 live runs. Done already and not repeated: H, record and replay (E6), and I, the best method (E10). Parts are given up from the bottom, except that P1, P2, C and G are never given up. Within a part nothing is left out.
+33 live runs. Done already and not repeated: H, record and replay (E6), and I, the best method (E10). Parts are given up from the bottom, except that P1, P2, C and G are never given up. Within a part nothing is left out.
 
 **How often we visit.** Every page load of a system counts, by whatever way: the form, the job page read for the company's name, a job board's own record.
 - At most 3 loads for one company and 10 for one system a day, one at a time, at least 2 minutes apart, spread over the day, written down before each.
-- A run is one load of the form, because the person's prepared answers are given at the start; on some systems one more load finds the company's name. So the runs of one company fall on several days: first job, second job, baseline, repeat. About 75 loads on 4 days, and 1 day in reserve.
+- A run is one load of the form, because the person's prepared answers are given at the start; on some systems one more load finds the company's name. So the runs of one company fall on several days: first job, second job, baseline, repeat. About 55 loads on 4 days, and 1 day in reserve.
 - The first run starts after a full day without any load, the test suite included.
 - **If a system shows a restriction or a check for humans, it is over for that system in this whole plan.** Its open runs are listed as "not run: restricted". Nothing is replaced, repeated or tried from somewhere else.
 - SmartRecruiters is out from the start: it restricted our network on the day of building ("unusual activity"), after we had tested too often.
@@ -55,7 +55,7 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 **This plan was changed three times on 24 December 2026, each time before any counted run existed.**
 1. Pairs were added and put first, because the goal was stated more exactly: on any job site, the second application uses at least 95% fewer tokens than the first.
 2. The product is now an app. The agent no longer waits in an open browser (`--assist`); it lists what is open, the person answers, and the form is filled again.
-3. A job system restricted our network. 72 runs became 44. Dropped: the chain of five Greenhouse companies (A), the separate Lever and Ashby rounds (F), the baseline on first jobs, half of the live repeats, two of ten unseen links.
+3. A job system restricted our network. 72 runs became 33. Dropped: the chain of five Greenhouse companies (A), the separate Lever and Ashby rounds (F), the baseline on first jobs, half of the live repeats, two of ten unseen links. From the sealed job list fell the SmartRecruiters pair and its second-company job, and a Teamtailor pair, because one of its two jobs was closed. Nothing was put in their place: a list filled up afterwards is worth less than a short one.
 
 **What this costs in strength:** fewer runs, no answer to how much the order of companies matters, and a comparison with the baseline on second jobs only; the pairs stay few, so they show what happens, not how often it happens everywhere.
 
@@ -94,7 +94,7 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 **Coverage without any run.** `forms finishing alone with 0 AI calls` is computed from public question lists through the agent's own rules, profile and option matching. It is a planning number for the 25 tuning companies, on two fixed sets: the jobs the rules were written on, and one US software engineering job per company. It is always given for both, called an estimate, and never mixed with runs.
 
 **What these runs cannot show**
-- 8 of 8 pairs only supports "about 68% or more" (Wilson 95% lower bound). One run for each job does not show how much results differ from run to run.
+- 6 of 6 pairs only supports "about 61% or more" (Wilson 95% lower bound), and three second companies support no rate at all: they are three examples. One run for each job does not show how much results differ from run to run.
 - The person is a tester with the answers at hand. How long a real applicant needs is not measured.
 - Repair, new questions and training are shown on a local copy, because a company's site cannot be changed.
 
@@ -219,7 +219,7 @@ If E6 or E7 turns out better than the design, it is adopted and is not presented
 ### E15. Pairs: the second application on the same site
 - **Claim:** the second application on a site uses at least 95% fewer tokens than the first.
 - **Two meanings of "the same site", never mixed:** **S1**, another job at the same company. **S2**, another company on the same system. S1 is easier: most questions return word for word. S2 is the transfer the brief asks for.
-- **Runs:** first job with an empty cache, then a second, different job with what the first one left; through the app; what the person had to answer is listed. S1: 8 companies on 4 systems. S2: 6 systems with two companies each. The systems are Greenhouse, Lever, Ashby and Workable, for S2 also Teamtailor and Personio. SmartRecruiters is left out, because it restricted our network.
+- **Runs:** first job with an empty cache, then a second, different job with what the first one left; through the app; what the person had to answer is listed. S1: 6 companies on 4 systems (Ashby 2, Greenhouse 2, Lever 1, Workable 1). S2: a second company on Ashby, Greenhouse and Lever. SmartRecruiters is left out, because it restricted our network; Teamtailor, because one job of its pair was closed; Personio has no job in the list.
 - **Choice of jobs:** by QA, by a rule fixed beforehand. Both jobs of a pair are chosen before the first is run, and the second is not chosen for being like the first.
 - **Report, one line per pair:** tokens of the first run, tokens of the second, saving; AI calls and what each one was for; completed alone, or what stayed open, in each run; seconds; wrong answers. S1 and S2 have their own tables and their own averages. A saving is given only for pairs in which both runs were completed; the other pairs are listed with the reason.
 - **The first run is allowed to cost.** It learns the whole form, optional questions and all options included, because that is what the second run lives on. So that nobody has to trust this, each first-run call is listed with what was saved from it. A call after which nothing new was saved counts as waste and is reported as such. The saving is also given against the baseline on the same job, which does not depend on how large our first run is.
