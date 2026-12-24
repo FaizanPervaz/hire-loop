@@ -24,7 +24,10 @@ def lines(steps, values: dict | None = None) -> list[str]:
     pending: dict[str, dict] = {}  # understood, and not yet tied to an occurrence
     for step in steps:
         kind, target, detail = step.get("kind"), step.get("target"), step.get("detail") or {}
-        if kind not in ("understand", "answer", "fill"):
+        if kind == "next_page" and step.get("ok"):  # what a site wrote on the page left has gone with it
+            for record in records:
+                record["sent"] = record.get("stands") == "site"
+        if kind not in ("understand", "answer", "fill", "holds"):
             continue
         if kind == "understand":  # it does not say which occurrence: the field's next step does
             pending[target] = {"name": target}
@@ -51,6 +54,8 @@ def lines(steps, values: dict | None = None) -> list[str]:
                 record.pop("ok", None)
                 record.pop("value", None)
                 record["given"] = (values or {}).get(key)
+        elif kind == "holds":  # read at the end: "site" put something there, or ours is "gone"
+            record["stands"] = detail.get("by")
         else:
             record["ok"], record["value"] = step.get("ok"), detail.get("expected")
             record["saved"] = detail.get("saved")
@@ -79,6 +84,9 @@ def _place(record: dict) -> tuple[str, str]:
     value = record.get("given") or record.get("value")
     if "ok" in record and not record["ok"]:
         return "PLEASE CHECK", f"{name}: not filled as intended"
+    if record.get("stands"):  # never "blank", and never what stands there
+        said = "the site filled this in" if record["stands"] == "site" else "filled by the app, empty at the end"
+        return "PLEASE CHECK", f"{name}: {said}" + (", already sent with Next" if record.get("sent") else "")
     person = record.get("how") == "person"
     if "ok" not in record:  # nothing was filled by the agent
         if person and record.get("answered"):

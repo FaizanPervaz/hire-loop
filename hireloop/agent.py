@@ -429,6 +429,9 @@ class Run:
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
+        self.on_this_page: dict = {}  # place -> field, every box read on this page
+        self.window_places: set = set()  # places the person chose or typed in the window
+        self.emptied: set = set()  # places we filled that were empty after the window
         self.handed_over = False  # the person had the window: from then on nothing is emptied or filled over
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -594,6 +597,7 @@ class Run:
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
         self.listed.update({(f.key, f.occurrence): f for f in fields})
+        self.on_this_page.update({(f.key, f.occurrence): f for f in fields})
         self.labels.update(field.label for field in fields)
         return fields
 
@@ -1099,6 +1103,7 @@ class Run:
         boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
         self.untouched.clear()
+        self.on_this_page.clear()
         before = [f.key for f in self.read(job)]
         shown = self.controls.scope(self.frame)
         host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
@@ -1461,10 +1466,11 @@ class Run:
             self.filled.pop(place)  # theirs now: not put back, not held against what we wrote
             self.given.pop(place, None)
             holds = self.holds_something(field)
+            (self.window_places if holds else self.emptied).add(place)
             # "person" drops our old value from the closing list and the card; what they typed is not written.
             self.step("answer", field.key, "person", ok=holds, field=field)
             if field.required and not holds:
-                self.left.append(Question(field, "you emptied this box, so I left it empty", False, ()))
+                self.left.append(Question(field, "filled by the app, empty at the end", False, ()))
         for place, (field, before) in stood.items():
             question = asked.get(place)
             if question:  # not judged by what the agent filled
@@ -1477,6 +1483,7 @@ class Run:
             self.untouched.pop(place, None)
             self.left = [q for q in self.left if (q.field.key, q.field.occurrence) != place]
             if whose == "person":
+                self.window_places.add(place)
                 self.step("answer", field.key, "person", field=field)
             else:
                 why = "I cannot tell whether you or the site chose this: please check it"
@@ -1620,6 +1627,7 @@ class Run:
                 self.left.append(Question(field, why, False, self.said_limits(meaning)))
             return True
         if self.who_filled(field, "") == "person":
+            self.window_places.add(place)
             self.step("answer", field.key, "person", field=field)
         else:
             why = "something is in this box that neither you nor I put there: please check it"
@@ -1772,7 +1780,27 @@ class Run:
         return [field for place, field in self.must_hold.items()
                 if place not in held and not self.holds_something(field)]
 
+    def say_what_stands(self) -> None:
+        """For the closing list: every box that holds something neither we nor the person put there, and
+        every box of ours that is empty. Only that it does is written, never what."""
+        for place, field in self.on_this_page.items():
+            if place in self.filled or place in self.window_places or place in self.given and place not in self.emptied \
+                    or field.control in ("file", "unsupported"):
+                continue
+            try:
+                held = self.controls.held(field.control, self.spec(field), self.frame) \
+                    if field.control in ("select", "combobox") else self.stands(field)
+            except Exception:
+                continue
+            if held or place in self.emptied:
+                self.step("holds", field.key, "rule", field=field, detail={"by": "site" if held else "gone"})
+
     def check_kept(self) -> dict:
+        kept = self.read_kept()
+        self.say_what_stands()
+        return kept
+
+    def read_kept(self) -> dict:
         """Read every filled field again, now: key -> whether it still holds what was filled.
 
         A page can drop a value after it read back (a location box does when it is left, or when
