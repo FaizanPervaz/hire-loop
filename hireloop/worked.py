@@ -55,7 +55,7 @@ class Memory:
                 continue
             if "nothing" in entry:
                 if entry["nothing"] == _all(self.cv_lines, self.details, self.page):
-                    return {}
+                    return {"near": entry["near"]} if "near" in entry else {}
             elif "all" in entry and entry["all"] != _all(self.cv_lines, self.details):
                 continue  # a "No" by absence: any new line or detail may be the thing that was missing
             elif set(entry["rests_on"]["lines"]) <= set(_usable(self.cv_lines)) \
@@ -64,10 +64,13 @@ class Memory:
                 return entry["answer"]
         return None
 
-    def keep(self, question: str, options: list, about_company: bool, answer: dict | None) -> None:
+    def keep(self, question: str, options: list, about_company: bool, answer: dict | None,
+             near: str | None = None) -> None:
         """``answer`` as ``drafts.write`` gave it, or None: nothing known."""
         if answer is None:  # asked again when the page, the CV or a detail says more
             entry, scope = {"nothing": _all(self.cv_lines, self.details, self.page)}, self.job
+            if near:  # the reason on the card stays true on the next visit
+                entry["near"] = near
         elif "used_lines" not in answer:  # a choice that only declines to say
             return
         else:

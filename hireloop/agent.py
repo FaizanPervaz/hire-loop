@@ -148,6 +148,7 @@ NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the firs
 _PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|ctc)\b|\bpay (?:expect\w*|desired|range|rate)\b"
                   r"|\b(?:expect\w*|desired) pay\b|\bpay\b.{0,30}\bexpect")
 _PAY_ALONE = re.compile(r"(?i)\bpay\b")  # in a long text "pay attention" or a product's name is no question of money
+NEAR = "Your CV comes near this, but does not say it. For you to answer."
 TRUTH_YOURS = "This confirms that your answers are true. Some were written or worked out for you: read them, then tick it yourself."
 TRUTH_LATER = "This confirms that your answers are true. Another page follows: read them all, then tick it yourself."
 # A box that certifies what was given; and one that says the person wrote it themselves, which is never ticked.
@@ -1378,11 +1379,13 @@ class Run:
         # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
         here = f"page:{job.url.split('?')[0]}"
         memory = worked.Memory(self.drafting, lines, details, job.answer_key or here, here, self.job_text)
-        found, new = {}, []
+        found, new, close = {}, [], {}
         for entry in asked:
             kept_answer = memory.recall(entry["question"], entry["options"], entry["limit"])
             if kept_answer is None:
                 new.append(entry)
+            elif "near" in kept_answer:
+                close[entry["q"]] = kept_answer["near"]
             elif kept_answer:
                 found[entry["q"]] = kept_answer
         failed: list = []
@@ -1391,11 +1394,12 @@ class Run:
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
         if any(entry["required"] for entry in new):
-            fresh = drafts.write(lines, about, new, self.log, details, failed)
+            fresh = drafts.write(lines, about, new, self.log, details, failed, close)
             found |= fresh
             if lines and not failed:  # without the CV's lines, silence says nothing about the person
                 for entry in new:
-                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]))
+                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]),
+                                close.get(entry["q"]))
                 memory.save()
         if found:  # "did you use AI" is then true, and code says so
             for question in self.waiting:
@@ -1423,11 +1427,27 @@ class Run:
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
             # By wording and place: two boxes can carry the same words (arch W3).
             kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
+        self.come_near(open_now, close, found)
         self.written_count += len(kept)
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
+
+    def come_near(self, open_now: dict, close: dict, found: dict) -> None:
+        """Say why a box stays empty though the CV is called complete; the line is kept beside the log."""
+        beside = {}
+        for q, line in close.items():
+            if q in found:
+                continue
+            field = open_now[q]
+            beside[f"{field.key}|{field.occurrence}"] = line
+            self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": NEAR, "yours": True})
+        if beside:
+            path = self.log.path.with_suffix("") / "near.json"
+            path.parent.mkdir(exist_ok=True)
+            before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            path.write_text(json.dumps(before | beside, ensure_ascii=False), encoding="utf-8")
 
     def tick_truth(self, job: Job) -> None:
         """Tick what certifies the answers only where nothing was written or worked out and no page follows."""
