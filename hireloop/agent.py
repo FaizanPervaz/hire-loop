@@ -129,6 +129,15 @@ class AIDown(Stop):
 _NOT_SET_UP = ("logged_out", "not_installed")  # "later" would not help: the person has to do something
 
 
+def reading_version() -> str:
+    """What makes a reading: the list, rules and guard, and what the AI is told in both reading calls.
+
+    A question the AI could not place is read once more after any of them changes, and only then.
+    """
+    said = "\n".join([meanings.VERSION, UNDERSTAND, tiny.SYSTEM])
+    return "sha256:" + hashlib.sha256(said.encode("utf-8")).hexdigest()
+
+
 def seen_before(cache_dir: Path, site: str) -> bool:
     """Whether a run of this folder was on this kind of site before, learned or not; notes that one is now."""
     path = Path(cache_dir) / "seen-sites.json"
@@ -2432,6 +2441,9 @@ class Run:
             self.unanswered |= places
             return
         readings = list(readings) or [(None, {})] * len(asked)
+        for field, (meaning, _) in zip(asked, readings):  # counted apart: the update bought these, not the form
+            if meaning is not None and self.snap.outdated(field):
+                self.log.write("read_again", reason="read again after update", question=field.key)
         for index, (meaning, options) in zip(ask, readings):
             field = fields[index]
             known, method, level, _ = found[index]
@@ -2728,7 +2740,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         print(log.run_id, flush=True)  # the app's first line: which log to follow
     outcome, reason, judged, agent, job, keys = "failed", None, None, None, None, []
     try:
-        snap = cache.load(cache_dir, log, meanings.VERSION)
+        snap = cache.load(cache_dir, log, reading_version())
         if lent == MISSING:  # filling without them would ask the person the same again, for ever
             raise Stop("needs_person", "your answers did not arrive, so nothing was filled. Run it again.")
         hidden = None  # the browser context after a help window, with its cookies
