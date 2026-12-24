@@ -47,8 +47,10 @@ SUBMIT_BARRIER = """
   for (const type of ['keydown', 'keyup', 'keypress'])
     window.addEventListener(type, e => { if ((e.key === 'Enter' || e.key === ' ') && submitLike(e)) stop(e); }, true);
   // A form with nothing in it a person could fill is a widget talking to its own site; said so in the record.
-  const bare = form => form.querySelector('input:not([type=hidden]),textarea,select,button')
-      ? '' : ' of a form with no field';
+  // form.elements also holds the fields that stand outside their form; a picture button is in neither list.
+  const members = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get;
+  const bare = form => [...members.call(form)].some(e => !(e.tagName === 'INPUT' && e.type === 'hidden'))
+      || form.querySelector('input[type=image]') ? '' : ' of a form with no field';
   HTMLFormElement.prototype.submit = function () { blocked('script form.submit()' + bare(this), this); };
   HTMLFormElement.prototype.requestSubmit = function () { blocked('script form.requestSubmit()' + bare(this), this); };
 })();

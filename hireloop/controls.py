@@ -128,7 +128,6 @@ class Controls:
         self.page = page
         self.submit_locators = submit_locators or []
         self.timeout_ms = timeout_ms
-        self._plumbing: list[str] = []
 
     # finding
 
@@ -246,16 +245,22 @@ class Controls:
         target.press(key, timeout=self.timeout_ms)
 
     def blocked_submits(self) -> int:
-        """Submit events the page barrier had to cancel, over all frames."""
-        return sum(f.evaluate("window.__hireloopBlockedSubmits || 0") for f in self.page.frames) - len(self._plumbing)
+        """Submit events the page barrier had to cancel, over all frames, less the pages' own widgets."""
+        # Both numbers live in the frame: a frame that loads something else starts both again.
+        return sum(f.evaluate("(window.__hireloopBlockedSubmits || 0) - (window.__hireloopApart || 0)")
+                   for f in self.page.frames)
 
     def set_plumbing_apart(self) -> list[str]:
         """Call before anything is filled or clicked: what a script has sent from a form with no field
         by then was the page's own widget, not the application. It stayed cancelled; it is not counted.
         Clicks, keys, submit events and anything later are never set apart.
         """
-        self._plumbing = [what for what in self.blocked_what() if " of a form with no field" in what]
-        return [what.strip() for what in self._plumbing]
+        apart = """() => {
+          const bare = (window.__hireloopBlockedWhat || []).filter(w => w.includes(' of a form with no field'));
+          window.__hireloopApart = bare.length;
+          return bare;
+        }"""
+        return [what.strip() for f in self.page.frames for what in f.evaluate(apart)]
 
     def blocked_what(self) -> list[str]:
         """How and on which element each cancelled submit was tried, over all frames."""
