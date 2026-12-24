@@ -1,17 +1,12 @@
 # Running one pair
 
-All runs of a pair are made from one commit. The person is invented; the sheets and the answers file are written and
+All runs of a pair are made from one commit. The person is invented; the sheets are written and
 hashed before the first run (experiments.md 3).
 
-## The answers file
+## What a pair starts from
 
-One JSON object, question text as the form words it -> answer text:
-
-    {"Where do you live now?": "Seattle, Washington, United States",
-     "companies": {"Acme": {"Why do you want to work here?": "..."}}}
-
-`companies` is optional; its answers win at that company. "Yes" to a box or a Yes/No statement is the person's
-agreement to that text. It holds every answer the person gives, also those the app keeps "for this application only".
+The list at the start, filled once in the app and saved (`profile.json`), the CV, and the `cv.lines.json` the app made
+from that CV. No answer is given for a single job, before or during it: `--answers` is not used.
 
 ## The sheet
 
@@ -19,11 +14,12 @@ A question that may stay empty or hold a value lists both: `"check": "one_of", "
 
 ## Steps
 
-1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --answers A.json --sheets S1.json S2.json`
-2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1, answer from the file, then job 2.
+1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines cv.lines.json --sheets S1.json S2.json`
+2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1, then job 2.
 3. `python -m experiments.pair_folder DIR --repeat`
-4. `python -m hireloop run URL2 --home DIR/repeat --answers DIR/answers.json --lent --no-ai`
-5. For each job: `python -m hireloop baseline URL --home DIR/repeat --answers DIR/answers.json --lent`
+4. `python -m hireloop run URL2 --home DIR/repeat --no-ai`
+5. For each job: `python -m hireloop baseline URL --home DIR/repeat`. Its `run_start` says what it was given
+   (`given`); a run with `cv_lines` 0 is not used.
 6. `python -m experiments.pair_row DIR/app --repeat ... --baseline1 ... --baseline2 ... --sheets DIR/sheets`
 
 The repeat and both baselines write into `DIR/repeat/runs`. Each command prints its run id: note it as you go. In a

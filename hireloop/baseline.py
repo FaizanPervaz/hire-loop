@@ -14,9 +14,9 @@ from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
-from hireloop import prepared
+from hireloop import cvlines, drafts, prepared
 from hireloop import ai, profile as profiles, success
-from hireloop.agent import ANY_SUBMIT, SUBMIT, Run, Stop, _git_sha, job_of
+from hireloop.agent import _TOLD, ANY_SUBMIT, SUBMIT, Run, Stop, _git_sha, job_of
 from hireloop.browser import open_page
 from hireloop.restricted import UNREAD, Unread
 from hireloop.runlog import RunLog
@@ -40,7 +40,9 @@ SYSTEM = (
     "without searching. For a field that takes several options, send one fill per option. "
     "For a checkbox, value is yes or no. "
     "For a file field, value is resume. Tick a box whose text is one of agreed_statements. Use only facts in PROFILE. Leave an optional question with no fact "
-    "blank. If a required one has no fact, stop. Never submit the application."
+    "blank. If a required one has no fact, stop. Never submit the application. "
+    "profile.cv_lines are lines of their CV and task.job_page is what the page says about the job: a written "
+    "question, or one about what they have done, is answered from those, inventing nothing."
 )
 TASK = "Fill every required field correctly, fill optional ones the profile answers, then report done."
 SCHEMA = {
@@ -237,9 +239,11 @@ class Baseline(Run):
         person = {"facts": self.profile.facts, "work_status": self.profile.work_status,
                   "consents": self.profile.consents, "saved_answers": answers,
                   "skills": list(self.profile.skills)}
+        if lines := usable_lines(self.profile_path.parent):
+            person["cv_lines"] = lines
         if agreed:  # nothing of it is sent for a person who agreed to nothing
             person["agreed_statements"] = agreed
-        task = {"goal": TASK, "company": job.wording_name, "job_country": job.country}
+        task = {"goal": TASK, "company": job.wording_name, "job_country": job.country, "job_page": self.job_text}
         for _ in range(MAX_STEPS):
             self.check_wall()
             fields, view = self.observe(job)
@@ -270,6 +274,25 @@ class Baseline(Run):
         raise Stop("failed", "step cap reached")
 
 
+def usable_lines(folder: Path) -> list[str]:
+    """The CV lines our agent may use, as ``drafts`` takes them. Stored by the app, never made here."""
+    return [line["text"] for line in cvlines.stored(folder)
+            if line.get("kind") in drafts._PROVES and line.get("not_done") is False]
+
+
+def given(agent, profile_path: Path) -> dict:
+    """What the comparison was given, by count and length and never by its words.
+
+    It gets every list answer at once, more than any one call of our agent holds: more for the opponent.
+    """
+    profile, lines = agent.profile, usable_lines(profile_path.parent)
+    told = profile.facts | ({"skills": list(profile.skills)} if profile.skills else {})
+    return {"cv_lines": len(lines), "cv_chars": sum(map(len, lines)),
+            "details": sum(told.get(name) not in (None, "", []) for name in _TOLD),
+            "list_answers": len(profile.facts) + len(profile.consents) + sum(map(len, profile.work_status.values())),
+            "job_chars": len(agent.job_text)}
+
+
 def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = False, answers=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
@@ -288,6 +311,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = Fa
         job, _ = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
         log.write("run_start", agent="baseline", url=url, job=asdict(job), cache_version=0, site_known=False,
+                  given=given(agent, profile_path),
                   profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,

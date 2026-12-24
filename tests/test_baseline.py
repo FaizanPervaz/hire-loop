@@ -1,5 +1,6 @@
 """The baseline on the local form copy, with scripted AI replies. No model is called."""
 
+import hashlib
 import json
 import threading
 from pathlib import Path
@@ -167,3 +168,36 @@ def test_a_box_set_to_no_reports_what_the_box_shows(page, ticked, expected):
     agent.controls.read = lambda control, spec, frame: ticked
     assert agent.act({"do": "fill", "field": 0, "value": "no"}, [field("checkbox")]) == expected
     assert not agent.results  # the agent ignores a box it did not tick; so does the check
+
+
+def test_it_gets_the_cv_lines_and_the_job_text_our_agent_gets(page, tmp_path, monkeypatch):
+    """arch Z1: it had neither, so it could write nothing our agent writes: an unfair comparison."""
+    home = tmp_path / "home"
+    home.mkdir()
+    person = json.loads(Path("profiles/test.json").read_text(encoding="utf-8"))
+    (home / "profile.json").write_text(json.dumps(person), encoding="utf-8")
+    (home / "cv.pdf").write_bytes(b"%PDF invented")
+    lines = [{"n": 0, "text": "Built the booking site at Northwind", "kind": "job", "not_done": False},
+             {"n": 1, "text": "Would like to learn Kubernetes", "kind": "job", "not_done": True},
+             {"n": 2, "text": "Robin Example, Seattle", "kind": "other", "not_done": False}]
+    (home / "cv.lines.json").write_text(json.dumps(
+        {"sha256": hashlib.sha256(b"%PDF invented").hexdigest(), "lines": lines}), encoding="utf-8")
+    sent = []
+    monkeypatch.delenv("HIRELOOP_AI_ROUTE", raising=False)
+    monkeypatch.setattr(ai, "_ask_cli", lambda system, prompt, timeout_s, lean=True: (sent.append(json.loads(prompt)), ai._Result(
+        None, dict(TOKENS), 0.01, json.dumps({"actions": [{"do": "stop", "reason": "seen"}]})))[1])
+    server = make_server((), port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        end = baseline.run(page, f"http://127.0.0.1:{server.server_port}{PATH}", profile_path=home / "profile.json",
+                           runs_dir=tmp_path / "runs")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert sent[0]["profile"]["cv_lines"] == [lines[0]["text"]]  # as drafts.py takes them: a kind that proves, done
+    job_text = sent[0]["task"]["job_page"]
+    assert len(job_text) > 20
+    start = read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0][0]
+    assert start["given"]["cv_lines"] == 1 and start["given"]["cv_chars"] == len(lines[0]["text"])
+    assert start["given"]["job_chars"] == len(job_text) and start["given"]["details"] >= 1
+    assert "booking site" not in json.dumps(start) and job_text[:30] not in json.dumps(start)
