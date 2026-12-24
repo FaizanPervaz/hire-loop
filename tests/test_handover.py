@@ -416,3 +416,36 @@ def test_when_the_app_opens_no_window(app, case, words):
     status, body, _ = call(app, f"/api/jobs/{job['id']}/send", "POST", {})
     assert status == 409 and words in body.decode("utf-8")
     assert not job.get("send")
+
+
+# Four safeguards that a second one covered up (mutation table): each pinned by itself.
+def test_after_sent_the_line_says_the_window_is_for_reading(site, tmp_path):
+    """The barrier is shut for good, not only held for the half minute a send may take."""
+    site["page"] = fetching(then="document.body.innerHTML = await answer.text() + '<button id=again>More</button>'")
+    lines = []
+
+    def more(page):
+        page.locator("#again").click()
+        lines.append(page.locator("#hireloop-line").inner_text())
+
+    window(site, tmp_path, [mouse, more])
+    assert lines == ["Sent. This window is for reading now."]
+
+
+def test_a_forbidden_address_is_said_to_get_no_window(site, tmp_path):
+    token = handover.new_token()
+    with open_page(barrier=send_barrier(token)) as page:
+        page.goto(site["url"])
+        handover.hand_over(page, token, handover.Record(tmp_path, "r1"), lambda url: False, at_window=mouse)
+    said = (tmp_path / "r1" / "sending.jsonl").read_text(encoding="utf-8")
+    assert '"no window"' in said and "handed over" not in said
+
+
+def test_a_confirmation_without_an_answer_is_not_sent():
+    assert handover.Ear({"a.test"}).state(True, False) == handover.CANNOT_TELL
+
+
+def test_something_sent_to_the_form_without_a_hand_is_never_not_sent():
+    ear = handover.Ear({"a.test"})
+    ear.leaves("POST", "https://a.test/x", False)
+    assert ear.state(False, True) == handover.CANNOT_TELL
