@@ -10,6 +10,7 @@ from pathlib import Path
 from hireloop import skills
 from hireloop.text import decode, normalise
 from hireloop.text import is_question as text_is_question
+from hireloop import countries
 from hireloop.types import Answer, Field, Meaning, Option
 
 _LIST = {
@@ -651,6 +652,36 @@ _CLAIMS = [
     (rf"(?:but |and )?i will {_NEED} (?:visa )?sponsorship(?: in the future)?", lambda ok, now, later: later),
     (rf"i am (?:currently )?(?:legally )?authori[sz]ed to work{_AT_JOB}", lambda ok, now, later: ok),
 ]
+
+
+# "British Citizen / Visa Required / Visa Holder": choices that name what a person is, not yes or no.
+_CITIZEN = re.compile(r"(.+?) (?:citizen|national)(?:ship)?")
+_VISA_NEEDED = re.compile(r"(?:i )?(?:will )?(?:require|need)s? (?:a )?(?:work )?visa(?: sponsorship)?"
+                          r"|(?:work )?visa (?:sponsorship )?(?:is )?(?:required|needed)")
+
+
+def standing_option(field: Field, country: str | None, status: dict | None, citizenship) -> Option | None:
+    """Of such choices, the one the person's own facts make true for this country, else None.
+
+    Only where the list offers both a citizen of the country and needing a visa. A citizen of it is the first;
+    who said they need sponsorship there, and not that they may work, is the second. A visa already held is
+    never claimed.
+    """
+    citizen, needed = [], []
+    for option in field.options:
+        words = normalise(option.label, "")
+        named = _CITIZEN.fullmatch(words)
+        if named and country in countries.of_nationality(named[1]):
+            citizen.append(option)
+        elif _VISA_NEEDED.fullmatch(words):
+            needed.append(option)
+    if len(citizen) != 1 or len(needed) != 1:
+        return None
+    if country in (citizenship or ()):
+        return citizen[0]
+    if status and status.get("needs_sponsorship_now") is True and status.get("authorized") is not True:
+        return needed[0]
+    return None
 
 
 def work_status_option(field: Field, answer: Answer, status: dict) -> Option | None:

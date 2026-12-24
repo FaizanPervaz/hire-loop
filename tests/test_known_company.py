@@ -10,10 +10,9 @@ import pytest
 from hireloop import agent
 from hireloop.browser import open_page
 
-@pytest.mark.parametrize("second,called", [("beta", True), ("alpha", False)])
-def test_only_at_a_company_already_known_a_new_question_waits_for_the_person(tmp_path, monkeypatch, second, called):
-    """The person is asked something anyway. At a NEW company the one short call is still made: what it reads
-    serves every later form. At the same company it is not."""
+@pytest.mark.parametrize("second,called", [("beta", True), ("alpha", True)])
+def test_a_new_question_is_read_at_a_known_company_too(tmp_path, monkeypatch, second, called):
+    """Nobody is asked in the middle of a run, so no new question waits for a list the person would get anyway."""
     asked = []
 
     def ask(**kwargs):

@@ -3,7 +3,8 @@
 They reproduce a behaviour, not a site: the real sites' own scripts, markup and timing are not here.
 """
 
-PAY = "150000-180000 USD per year"
+PAY = "150,000 to 180,000 USD per year"
+PAY_ELSEWHERE = "60,000 to 70,000 USD per year"  # the line for a job in another country
 
 
 def field(label, ident, control="input", extra="", required=True):
@@ -39,6 +40,15 @@ def page(body, script="", title="Apply for this job"):
             f"<button type=submit id=send>Submit application</button></form><script>{script}</script>")
 
 
+def placed(html, company):
+    """The posting as real boards state it: without a job's country the salary of the person's own country is not used."""
+    head = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting",'
+            '"title":"Software Engineer","hiringOrganization":{"@type":"Organization","name":"%s"},'
+            '"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"San Francisco",'
+            '"addressRegion":"California","addressCountry":"US"}}}</script><h1>Software Engineer</h1>') % company
+    return html.replace("<form", head + "<form", 1)
+
+
 # Lever: the location box writes its own suggestion when it is left, over the typed words.
 LEVER_PLACE = field("Current location", "location") + '<div id="found"></div>'
 LEVER_JS = """
@@ -49,12 +59,17 @@ box.addEventListener("blur", () => setTimeout(() => { if (box.value) box.value =
 """
 
 
-def lever(job):
+def lever(job, place=True):
     extra = field("Current company", "company") if job == 2 else ""
-    return page(CV + NAME + MAIL + PHONE + LEVER_PLACE + extra
+    html = page(CV + NAME + MAIL + PHONE + LEVER_PLACE + extra
                 + radios("Are you legally authorized to work in the United States?", "legal", ("Yes", "No"))
                 + radios("We require at least 3 days in the office, are you able to adhere to this?", "office", ("Yes", "No"))
                 + field("What are your compensation expectations for this role?", "pay", "textarea"), LEVER_JS)
+    return placed(html, "Northwind") if place else html
+
+
+def lever_no_place(job):
+    return lever(job, place=False)
 
 
 # Workable: address and phone country guessed by the site; the CV box renames itself; a textarea inside
@@ -65,7 +80,7 @@ def workable(job):
                '<span>*</span><span>I consent to the collection, processing and storage of my personal data for recruitment purposes, '
                'as described in the Privacy Notice.</span></label></div>')
     athens = '<div><label>*This is a hybrid role for our office in Athens. Are you currently based in this location?<textarea id="athens" required></textarea></label></div>'
-    return page(field("First name", "first") + field("Last name", "last") + MAIL
+    html = page(field("First name", "first") + field("Last name", "last") + MAIL
                 + select("Country", "dial", ("+92", "United States +1"), False).replace("<option>+92", "<option selected>+92")
                 + PHONE + field("Address", "address", extra='value="12 Guessed Road, Elsewhere" ', required=False)
                 + '<div><label for="cv" id="cvlabel">Resume*</label><input type="file" id="cv" required><span id="pick">Choose file</span></div>'
@@ -74,6 +89,7 @@ def workable(job):
                 # As seen: a number typed with +1 moves the country picker to the United States.
                 'document.getElementById("phone").addEventListener("change", e => { if (e.target.value.startsWith("+1")) document.getElementById("dial").value = "United States +1"; });'
                 'document.getElementById("cv").onchange = () => { document.getElementById("cvlabel").textContent = "Resume Replace file*"; document.getElementById("pick").textContent = "Replace file"; };')
+    return placed(html, "Fabrikam")
 
 
 # Ashby: Yes/No as two buttons over a hidden box; an autofill-from-resume box; a number box for salary;
@@ -146,4 +162,4 @@ def teamtailor(job):
                 + field("First name", "first") + field("Last name", "last") + MAIL + PHONE + address + CV + banner, TT_JS)
 
 
-PORTALS = {"lever": lever, "workable": workable, "ashby": ashby, "greenhouse": greenhouse, "teamtailor": teamtailor}
+PORTALS = {"lever": lever, "lever_no_place": lever_no_place, "workable": workable, "ashby": ashby, "greenhouse": greenhouse, "teamtailor": teamtailor}

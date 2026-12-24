@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from hireloop import meanings
 from hireloop import skills as skill_list
+from hireloop import salary as pay
 from hireloop.countries import country as country_of, country_name
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
@@ -23,6 +24,13 @@ _CONSENTS = ("privacy_ack", "truth_certification", "arbitration_agreement", "ai_
 _NOT_LISTED = ("other", "other not listed", "not listed", "other school not listed")
 _EMPLOYER_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
                    "conflict_of_interest": "relative_companies"}
+_SANCTIONED = frozenset(("CU", "IR", "KP", "SY"))
+_CITIZEN = frozenset(("citizen", "citizens", "national", "nationals"))
+_RESIDENT = frozenset(("resident", "residents", "residency", "located", "based"))
+# The words a question may hold besides country names and still ask only where the person is from or lives.
+_ASKS_WHERE_FROM = frozenset(
+    "are you a an the currently citizen citizens national nationals resident residents residency of or and in "
+    "located based ordinarily any following countries country one do hold please confirm is your have permanent".split())
 _EMPLOYER = {"prior_employment": "this", "prior_interview": "this", "product_user": "this", "noncompete": "other"}
 
 
@@ -123,6 +131,8 @@ class Profile:
             return MissingFact(f"{name} for one country")
         if name in _EMPLOYER and meaning.employer != _EMPLOYER[name]:
             return MissingFact(f"{name} about another employer")
+        if name == "sanctioned_country":
+            return self._sanctioned(meaning, label)
         source = self.consents if name in _CONSENTS else self.facts
         value = source.get(name)
         if isinstance(value, bool):
@@ -133,6 +143,43 @@ class Profile:
         if isinstance(value, str) and value:
             return _text(value)
         return MissingFact(name)
+
+    def _sanctioned(self, meaning: Meaning, label: str) -> Answer | MissingFact:
+        """The statement names four countries and says no more than that (arch).
+
+        A question naming anything else goes by citizenship and residence; one with a word not read here (a
+        region, "under sanctions") stays open.
+        """
+        words, named, at = re.findall(r"[a-z]+", label.lower()), set(), 0
+        while at < len(words):
+            for size in (3, 2, 1):
+                phrase = " ".join(words[at:at + size])
+                code = country_of(phrase) if len(phrase) > 2 else None
+                if code and len(words[at:at + size]) == size:
+                    named.add(code)
+                    at += size
+                    break
+            else:
+                if words[at] not in _ASKS_WHERE_FROM:
+                    return MissingFact("sanctions: the question says more than which countries")
+                at += 1
+        if not named or meaning.polarity not in ("positive", "negative"):
+            return MissingFact("sanctions: no country named")
+        # A citizen is not a resident: each word of the question goes by its own detail.
+        of, where = bool(_CITIZEN & set(words)), bool(_RESIDENT & set(words))
+        if not (of or where):
+            return MissingFact("sanctions: citizen or resident not said")
+        said = self.facts.get("sanctioned_country")
+        if said is False and named <= _SANCTIONED or said is True and of and where and named >= _SANCTIONED:
+            return _yes_no(said, meaning.polarity)
+        citizen = self.facts.get("citizenship")
+        citizen = [citizen] if isinstance(citizen, str) else list(citizen or [])
+        lives = self.facts.get("country_of_residence")
+        if of and named & set(citizen) or where and lives in named:
+            return _yes_no(True, meaning.polarity)
+        if (citizen or not of) and (lives or not where):
+            return _yes_no(False, meaning.polarity)
+        return MissingFact("sanctions: citizenship or country of residence")
 
     def status_in(self, country: str | None) -> dict | None:
         """The right to work in one country, from what the person said; None when nothing they said settles it.
@@ -158,6 +205,14 @@ class Profile:
 
     def _work(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         country = job.country if meaning.country == "JOB" else meaning.country
+        if meaning.country == "JOB" and not country:
+            # The job's country and no other (arch F): several are answered only when each gives the same answer.
+            if not job.countries:
+                return MissingFact("work status: this page does not say in which country the job is")
+            found = [self._work(replace(meaning, country=code), job) for code in job.countries]
+            if all(isinstance(a, Answer) for a in found) and len({a.canonical for a in found}) == 1:
+                return found[0]
+            return MissingFact("work status: it differs between the countries of this job")
         status = self.status_in(country)
         if status is None or meaning.polarity not in ("positive", "negative"):
             return MissingFact(f"work status for {country}")
@@ -426,39 +481,16 @@ _LIST_FACTS = ("relocation_places", "how_heard", "pronouns", "work_location", "p
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 
 
-_CURRENCIES = {"USD": r"\busd\b|us ?\$|\bus dollars?\b", "EUR": r"\beur\b|\u20ac|\beuros?\b",
-               "GBP": r"\bgbp\b|\u00a3|\bpounds? sterling\b", "INR": r"\binr\b|\u20b9|\brupees?\b|\blpa\b|\blakhs?\b",
-               "CAD": r"\bcad\b|\bc\$", "AUD": r"\baud\b|\ba\$", "CHF": r"\bchf\b", "SGD": r"\bsgd\b"}
-_USED_IN = {"USD": {"US"}, "GBP": {"GB"}, "INR": {"IN"}, "CAD": {"CA"}, "AUD": {"AU"}, "CHF": {"CH"}, "SGD": {"SG"},
-            "EUR": {"DE", "FR", "NL", "ES", "IT", "IE", "AT", "BE", "FI", "PT", "GR"}}
-_PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\.?)(?!\w)",
-            "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b"}
-
-
 # Marks an answer lent to one application. A company name is normalised and can never hold "*".
 LENT = "*run"
 
 
 def salary_number(salary, choice, question: str, job_country: str | None) -> str | None:
-    """The one figure for a number box, or None: then the person answers. Nothing is ever converted.
-
-    The figure is the end of the range the person chose. The currency must be the person's, named by the
-    question or used where the job is; the period must be stated by the question and be the person's.
-    """
+    """The one figure for a number box from one salary line, or None (``salary.figure``)."""
     if not isinstance(salary, dict):
         return None
-    currency, period = str(salary.get("currency", "")).upper(), str(salary.get("period", "")).lower()
-    named = {code for code, words in _CURRENCIES.items() if re.search(words, question, re.I)}
-    if not named and "$" in question:  # a bare dollar sign means the dollar of the job's country
-        named = {"USD"} if job_country == "US" else {"?"}
-    if named != ({currency} if named else set()) or (not named and job_country not in _USED_IN.get(currency, set())):
-        return None
-    if {name for name, words in _PERIODS.items() if re.search(words, question, re.I)} != {period}:
-        return None
-    low, high = salary.get("min"), salary.get("max")
-    figures = {"lower": low, "middle": None if low is None or high is None else (low + high) // 2, "upper": high}
-    figure = choice if isinstance(choice, int) and not isinstance(choice, bool) else figures.get(str(choice))
-    return None if figure is None else str(int(figure))
+    found = pay.figure({"salary_range": salary}, choice, question, job_country)
+    return found[0] if found else None
 
 
 def load_real(path: Path | str) -> Profile:
@@ -475,10 +507,12 @@ def load_real(path: Path | str) -> Profile:
     for name, value in list(facts.items()):
         if isinstance(value, list) and name not in _LIST_FACTS:
             facts[name] = ", ".join(value)
-    salary = facts.get("salary_expectation")
-    if isinstance(salary, dict):
-        facts["salary_range"] = salary
-        facts["salary_expectation"] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
+    for name, line in (("salary_expectation", "salary_range"), ("salary_abroad", "salary_abroad_range"),
+                       ("salary_other", "salary_other_range")):
+        salary = facts.get(name)
+        if isinstance(salary, dict):
+            facts[line] = salary
+            facts[name] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
     if facts.get("decline_voluntary"):
         # Declining is for what the person has not answered: a value they gave always wins.
         facts |= {name: "decline" for name in _VOLUNTARY if not facts.get(name)}

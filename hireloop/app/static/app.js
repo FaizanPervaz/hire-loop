@@ -62,14 +62,18 @@ async function cvScreen() {
 
 // ---- 2. details
 let lives = "";  // the country of residence, which picks the currency first shown
-const CURRENCY_OF = { PK: "PKR", IN: "INR", GB: "GBP", US: "USD", CA: "CAD", AU: "AUD", AE: "AED", SG: "SGD", CH: "CHF", SA: "SAR" };
-const EURO = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
+// The currencies come from the server (hireloop/salary.py): one list for the screen and for forms.
+let CODES = [], CURRENCY_OF = {};
 const SCALES = { "": 1, k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, cr: 1e7 };
 
 // The server's rule (app/home.py), so that what is shown is what is saved. null: it could be misread.
-const SIGNS = { "$": ["USD", "CAD", "AUD", "SGD"], "€": ["EUR"], "£": ["GBP"], "₹": ["INR"], rs: ["PKR", "INR"] };
-for (const code of ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"]) SIGNS[code.toLowerCase()] = [code];
-const SIGN = Object.keys(SIGNS).sort((a, b) => b.length - a.length).map(s => s.replace("$", "\\$")).join("|");
+const SIGNS = { "$": ["USD", "CAD", "AUD", "SGD"], "€": ["EUR"], "£": ["GBP"], "₹": ["INR"], rs: ["PKR", "INR", "NPR", "LKR"] };
+let SIGN = "";
+function setMoney(money) {
+  CODES = money.codes; CURRENCY_OF = money.currencyOf;
+  for (const code of CODES) SIGNS[code.toLowerCase()] = [code];
+  SIGN = Object.keys(SIGNS).sort((a, b) => b.length - a.length).map(s => s.replace("$", "\\$")).join("|");
+}
 
 function amount(typed, currency) {
   let text = typed.trim().toLowerCase(), sign = "";
@@ -92,7 +96,7 @@ function amount(typed, currency) {
   return Math.abs(number - Math.round(number)) < 1e-6 && number < 1e11 ? Math.round(number) : null;
 }
 
-const currencyOf = code => CURRENCY_OF[code] || (EURO.includes(code) ? "EUR" : "");
+const currencyOf = code => CURRENCY_OF[code] || "";
 let followCountry = () => {};  // set by the salary row while it is on the screen
 
 // The country typed on this screen picks the currency before anything is saved.
@@ -108,11 +112,11 @@ function watchCountry(box) {
   });
 }
 
-function salaryControl(value) {
+function salaryControl(value, preset) {
   // Nothing is chosen for a person whose country we do not know, and year or month is always theirs to say.
-  const first = value ? value.currency : currencyOf(lives);
+  const first = value ? value.currency : preset ? currencyOf(lives) : "";
   let chosen = !!value;  // a currency the person chose, now or at an earlier save, is never changed
-  const known = ["USD", "EUR", "GBP", "CAD", "AUD", "PKR", "INR", "AED", "SAR", "SGD", "CHF"];
+  const known = CODES;
   const currency = el("select", {}, el("option", { value: "", textContent: "Which currency?" }),
     ...(!first || known.includes(first) ? known : [first, ...known]).map(v => el("option", { value: v, textContent: v })));
   const period = el("select", {}, el("option", { value: "", textContent: "Per year or month?" }),
@@ -150,7 +154,7 @@ function salaryControl(value) {
   }
   currency.addEventListener("change", () => { chosen = true; fit(); });
   period.addEventListener("change", fit); fit();
-  followCountry = code => { if (!chosen) { currency.value = currencyOf(code); fit(); } };
+  if (preset) followCountry = code => { if (!chosen) { currency.value = currencyOf(code); fit(); } };
   const [low, high] = ends;
   return [el("div", { class: "money" }, el("div", {}, "From ", low.box, " ", low.bar), el("div", {}, "To ", high.box, " ", high.bar), currency, " ", period, understood),
     () => low.box.value.trim() || high.box.value.trim()
@@ -188,7 +192,8 @@ function control(entry, value) {
     const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "e.g. Pakistani, British (or one per line)" : "One per line" });
     return [box, () => { const all = box.value.split("\n").map(v => v.trim()).filter(Boolean); return all.length ? all : null; }];
   }
-  if (c === "slider_range") return salaryControl(value);
+  // only the line for where the person lives takes its currency from the country; abroad is theirs to choose
+  if (c === "slider_range") return salaryControl(value, entry.path === "facts.salary_expectation");
   const box = c === "long_text" ? el("textarea", { value: value || "" })
     : el("input", { type: "text", inputMode: c === "number" ? "numeric" : "text", value: value ?? "" });
   if (c === "number") box.className = "number";
@@ -205,17 +210,20 @@ const ASKED = ["work_status", "facts.citizenship", "facts.sponsorship_elsewhere"
   "consents.marketing_opt_in", "consents.talent_pool_opt_in", "consents.message_opt_in", "facts.how_heard",
   "facts.country_of_residence", "facts.city", "facts.state", "facts.willing_to_relocate", "facts.relocation_places",
   "facts.willing_onsite", "facts.onsite_days_per_week_max", "facts.work_modes", "facts.salary_expectation",
+  "facts.salary_abroad", "facts.salary_other",
   "facts.start_date", "facts.notice_period", "facts.first_name", "facts.last_name", "facts.email", "facts.phone",
   "facts.linkedin", "facts.github", "facts.website", "facts.how_i_use_ai", "facts.proud_of", "facts.looking_for",
   "facts.cv_is_complete"];
+// The two statements that close a list are not "none of these": each has its own row.
 const NONE_APPLY = { "facts.noncompete": false, "facts.government_official": false, "facts.government_official_relative": false,
-  "facts.security_clearance": false, "facts.prior_employers_complete": true, "facts.relative_companies_complete": true };
+  "facts.security_clearance": false };
 const USUAL = { "consents.privacy_ack": true, "consents.role_terms_ack": true, "consents.marketing_opt_in": false,
   "consents.talent_pool_opt_in": false, "consents.message_opt_in": false };
 
 async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
+  setMoney(profile.money);
   followCountry = () => {};
   const proven = profile.proven || {};
   countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1]),
@@ -223,7 +231,7 @@ async function profileScreen(countries) {
   const inputs = [];
   const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
   const all = entries.flatMap(e => e.path.includes("{country}")
-    ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c), label: `${e.label} (${c})` })) : [e])
+    ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c) })) : [e])
     .filter(e => e.path !== "facts.resume" && !(e.group === "voluntary" && e.path !== "facts.decline_voluntary" && declined));
   const rows = {};
   const strays = entry => {  // words from web addresses that were once taken for a company's name
@@ -244,18 +252,37 @@ async function profileScreen(countries) {
     }
     inputs.push([entry.path, shown, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
-    return rows[entry.path] = el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
+    const said = el("div", { class: "sentence", textContent: sentence(entry) });
+    const listed = entry.path.endsWith("_complete") && rows[entry.path.replace(/_complete$/, "")]?.querySelector("textarea, input");
+    if (listed) listed.addEventListener("input", () => {
+      values[entry.path.replace(/_complete$/, "")] = listed.value.split(/[\n,]/).map(x => x.trim()).filter(Boolean);
+      said.textContent = sentence(entry);
+    });
+    const line = el("div", { class: "row" }, said, el("div", {}, node),
+      from && from.from === "cv changed" ? el("div", { class: "note", textContent: "Your CV has changed: we ask this once more." }) : null,
+      from && from.from === "asked again" ? el("div", { class: "note", textContent: "We ask this more clearly now: your earlier answer was to another wording." }) : null,
       strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
       because ? el("div", { class: "note", textContent: `Filled in because you are a citizen of ${proven[country]}. Change it if that is not so.` }) : null,
-      entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
+      entry.help ? el("div", { class: "note", textContent: help(entry) }) : null);
+    line.dataset.path = entry.path;
+    return rows[entry.path] = line;
   };
   const cv = (await api("GET", "cv"));
   for (const item of cv.found || []) if (!(item.path in values)) { values[item.path] = item.value; profile.origin[item.path] = { from: "cv", quote: item.quote }; }
   lives = values["facts.country_of_residence"] || "";
   const answered = e => e.path in values;
-  all.forEach((e, i) => { if (e.path.endsWith("_complete") && i) e.label = `${all[i - 1].label}: that list is complete`; });
-  const salaryFirst = list => [...list].sort((a, b) => (b.path === "facts.salary_expectation") - (a.path === "facts.salary_expectation"));
+  // The sentence belongs to the field: its country and its list are written into it, never a name by position.
+  const countryName = code => { try { const name = new Intl.DisplayNames(["en"], { type: "region" }).of(code);
+    return ["US", "GB", "AE", "NL", "PH"].includes(code) ? `the ${name}` : name; } catch { return code; } };
+  const sentence = entry => {
+    const code = entry.path.startsWith("work_status.") ? entry.path.split(".")[1] : "";
+    const list = entry.label.includes("{list}") ? values[entry.path.replace(/_complete$/, "")] || [] : [];
+    const said = list.length ? entry.label : entry.label.replace(" except: {list}", "");  // "except: none" reads backwards
+    return said.replace("{country}", countryName(code)).replace("{list}", list.length ? list.join(", ") : "none");
+  };
+  const help = entry => (entry.help || "").replace("{country}", sentence({ path: entry.path, label: "{country}" }));
+  const salaryFirst = list => [...list].sort((a, b) => b.path.startsWith("facts.salary_") - a.path.startsWith("facts.salary_"));
   const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...salaryFirst(list).map(row)) : null;
   const sections = [...new Set(all.map(e => e.section))];
 
@@ -273,6 +300,11 @@ async function profileScreen(countries) {
     count.textContent = ` ${done} of ${asked.length} answered. What you leave is left empty on forms; you are not asked in the middle.`;
   };
   // A button fills only what is empty: never an answer given, now or saved earlier. It can be taken back.
+  // What a button sets, in the fields' own sentences, before it is pressed: never a summary in other words.
+  const whatIsSet = choices => el("ul", { class: "sets" }, ...Object.entries(choices).map(([path, value]) => {
+    const entry = all.find(e => e.path === path);
+    return entry ? el("li", { textContent: `${value ? "Yes" : "No"}: ${sentence(entry)}` }) : null;
+  }).filter(Boolean));
   const once = (label, choices, said) => {
     const told = el("span", { class: "note" });
     let set = [];
@@ -293,13 +325,11 @@ async function profileScreen(countries) {
       told.textContent = ` ${set.length} answers set, ${kept} of yours kept.`;
       moved();
     } });
-    return el("p", {}, press, said, told, " ", undo);
+    return el("div", {}, press, told, " ", undo, said);
   };
   const ask = el("section", { class: "ask" }, el("h2", { textContent: "What application forms often ask" }), el("p", {}, bar, count),
-    once("None of these are true for me", NONE_APPLY,
-      " no non-compete, not a government official or related to one, no clearance, and no earlier work or relatives at a company beyond those listed."),
-    once("Take the usual agreements", USUAL,
-      " yes to privacy notices for this application and to the page's terms; no to other jobs, marketing and text messages."),
+    once("None of these are true for me", NONE_APPLY, whatIsSet(NONE_APPLY)),
+    once("Take the usual agreements", USUAL, whatIsSet(USUAL)),
     ...toAsk.map(row),
     el("p", { class: "note", textContent: "A form of several pages sends what is written to the site when Next is pressed, before you have read it. It is not an application until you submit it yourself." }));
   ask.addEventListener("input", moved); ask.addEventListener("change", moved);
@@ -320,7 +350,7 @@ async function profileScreen(countries) {
       countries.push(code);
       // Added in place: building the screen again would lose what is typed and not yet saved.
       const added = entries.filter(e => e.path.includes("{country}"))
-        .map(e => ({ ...e, path: e.path.replace("{country}", code), label: `${e.label} (${code})` }));
+        .map(e => ({ ...e, path: e.path.replace("{country}", code) }));
       add.closest("p").before(block(`Right to work (${code})`, added));
       add.value = "";
     } })),
@@ -416,7 +446,7 @@ function draw(job, card) {
       el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}${q.hint ? " " + q.hint : ""}` }));
   });
   // At the end nothing is asked. What was worked out stands on top, then what is empty and why, then the rest.
-  const worked = done ? job.filled.filter(f => f.check) : [];
+  const unsure = done ? job.filled.filter(f => f.check) : [];  // read by the AI, filled from the details
   const plain = done ? job.filled.filter(f => !f.check) : job.filled;
   const rows = list => el("table", {}, ...list.map(f => el("tr", {}, el("td", { textContent: f.label }),
     el("td", { textContent: f.value === "True" ? "Ticked" : f.value }), el("td", { class: "note", textContent: f.source || "" }))));
@@ -433,10 +463,11 @@ function draw(job, card) {
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
       : done && job.first_unfinished ? el("p", { textContent: "The first application on this site was not finished, so no saving is counted." }) : null,
-    done && job.filled.length + job.open.length ? el("h2", { textContent: `Filled for you: ${job.filled.length} filled, ${worked.length} worked out, ${job.open.length} empty` }) : null,
+    // "Worked out" counts the list shown under that name, and nothing else: one source.
+    done && job.filled.length + job.written.length + job.open.length ? el("h2", { textContent: `Filled for you: ${job.filled.length} filled, ${job.written.length} worked out, ${job.open.length} empty` }) : null,
     done && job.written.length ? writtenPart(job) : null,
-    worked.length ? el("div", {}, el("h2", { textContent: "Worked out for you, please read" }),
-      el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(worked)) : null,
+    unsure.length ? el("div", {}, el("h2", { textContent: "Please read: the AI read these questions" }),
+      el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(unsure)) : null,
     done && job.open.length ? el("div", {}, el("h2", { textContent: "Left empty" }),
       el("table", {}, ...job.open.map(q => el("tr", {}, el("td", { textContent: q.label }), el("td", { textContent: q.why }))))) : null,
     blank.length ? el("details", {}, el("summary", { textContent: `Left blank, not required: ${blank.length}` }),

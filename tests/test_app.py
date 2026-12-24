@@ -157,6 +157,8 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, screen, monkeypatch, tmp_p
         page.get_by_role("button", name="Save changes and run again").click()
         page.get_by_text("2 rounds").wait_for(timeout=60000)
         page.get_by_text("Filled for you:").wait_for(timeout=60000)
+        assert "First time on this site" not in card.inner_text()  # the same job again is not the first time (E2E G)
+        page.get_by_text("Filled for you:").wait_for(timeout=60000)
         page.get_by_text("Filled: ").click()
         assert "Rob" in card.inner_text() and "Robin" not in card.locator("table").last.inner_text()
         page.get_by_text("Add an answer, if you like").click()

@@ -20,12 +20,12 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import cv, cvlines, drafts, worked, pages, pause, prepared, proof, shared
+from hireloop import cv, cvlines, drafts, worked, pages, pause, prepared, proof, salary, shared
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
 from hireloop.channel import Channel, own_input
-from hireloop.places import is_address, same_address, same_place
+from hireloop.places import is_address, job_places, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -145,6 +145,30 @@ _CHECK_MARKS = """e => {
 }"""
 UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in yourself on the site."
 NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the first screen."
+_PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|ctc)\b|\bpay (?:expect\w*|desired|range|rate)\b"
+                  r"|\b(?:expect\w*|desired) pay\b|\bpay\b.{0,30}\bexpect")
+_PAY_ALONE = re.compile(r"(?i)\bpay\b")  # in a long text "pay attention" or a product's name is no question of money
+TRUTH_YOURS = "This confirms that your answers are true. Some were written or worked out for you: read them, then tick it yourself."
+TRUTH_LATER = "This confirms that your answers are true. Another page follows: read them all, then tick it yourself."
+# A box that certifies what was given; and one that says the person wrote it themselves, which is never ticked.
+_CERTIFIES = re.compile(r"\b(?:certify|confirm|declare|attest)\b.{0,200}\b(?:true|truthful|accurate|correct)\b"
+                        r"|\b(?:information|answers|statements)\b.{0,80}\b(?:is|are)\b.{0,30}\b(?:true|truthful|accurate|correct)\b",
+                        re.I | re.S)
+_OWN_WORK = re.compile(r"\bwithout\b.{0,30}\b(?:ai|artificial intelligence|assistance)\b"
+                       r"|\b(?:written|wrote|authored|completed)\b.{0,30}\b(?:by me|myself)\b|\bmy own words\b", re.I | re.S)
+# A "no" to the sentence the person answered says nothing about a question that asks more than the sentence.
+_ASKS_MORE = {"noncompete": re.compile(r"\bnon.?solicit|\bconfidential|restrictive covenant|\brestriction"
+                                       r"|\b(?:other|another|any) (?:\w+ )?agreement|\bemployment agreement", re.I)}
+def certifies(label: str) -> bool:
+    return bool(_CERTIFIES.search(label))
+
+
+def own_work_box(label: str, control: str, meaning: str) -> bool:
+    """A box that ticks or certifies that the person did the work alone; never a plain question about them."""
+    confirms = control == "checkbox" or meanings.KINDS.get(meaning) == "consent" or certifies(label)
+    return meaning not in WORK_STATUS and confirms and bool(_OWN_WORK.search(label))
+
+
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -182,6 +206,8 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
+# A sentence about the job: five words and a full stop. A title and a place have none.
+_SAYS_SOMETHING = re.compile(r"(?:\b[^\W\d_]+\b[ ,;:'\u2019-]+){4}[^\W\d_]+[.!?]")
 _ONE_OF = ("select", "radio", "combobox")
 # What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
 # nothing legal or voluntary.
@@ -230,10 +256,8 @@ def _country_of_place(place: str) -> str | None:
 
 
 def country_of(location: str) -> str | None:
-    """US when every listed place is in the US; anything else means not stated."""
-    places = [p.strip() for p in re.split(r"[;|]| or ", location) if p.strip()]
-    found = {_country_of_place(place) for place in places}
-    return "US" if found == {"US"} else None
+    """US when every place a location names is in the US; anything else means not stated."""
+    return "US" if job_places(location, _US_CITIES) == {"US"} else None
 
 
 # A box that asks for more only after certain answers to the question before it.
@@ -291,6 +315,20 @@ def posted_country(places: list[dict]) -> str | None:
     found = {("US" if normalise(p["country"], "") in _US_NAMES else None) if p["country"]
              else country_of(p["text"]) for p in places}
     return "US" if found == {"US"} else None
+
+
+def job_countries(postings: list[dict], shown: str) -> tuple:
+    """Every country the job is in, from the posting's places, else from the location shown. () when any place
+    is not known: a guess about where a job is would be a false legal statement (arch F)."""
+    places = [p for data in postings if data for p in data.get("places") or []]
+    found = set()
+    for text in [p.get("country") or p.get("text") or "" for p in places] or [shown]:
+        one = job_places(text.strip(), _US_CITIES) if len(text.strip()) != 2 else \
+            ({countries.country(text.strip())} if places and countries.country(text.strip()) else None)
+        if not one:
+            return ()
+        found |= one
+    return tuple(sorted(found))
 
 
 def canonical_of(label: str) -> str:
@@ -501,6 +539,8 @@ class Run:
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         self.not_taken: Path | None = None  # how often a site refused a saved answer: marks only, never words
         self.from_book: set = set()  # places answered from a saved answer in this run
+        self.written_count = 0  # boxes written or worked out for the person in this run
+        self.truth_boxes: list = []  # (field, answer, option) of boxes that certify: ticked last, or never
         self.counted: set = set()
         self.marks: dict = {}  # what the system's page is recognised by
         self.listed: dict = {}  # (key, occurrence) -> every field read on this page
@@ -607,6 +647,7 @@ class Run:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
+        before_apply = posting.words(self.page.main_frame)  # gone once the form has replaced the job page
         self.reach_form()
         if not banner:  # one that came after the first look would cover the form
             banner = cookies.dismiss(self.page, self.controls)
@@ -635,7 +676,9 @@ class Run:
         if posted and posted["places"]:  # the posting's own words name the place
             place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
-        self.job_text = " ".join(" ".join(texts).split())
+        # For a written answer: what is said about the job, never the form's own labels. No load of its own.
+        said = [description, before_apply, *(posting.words(f) for f in {self.page.main_frame, frame})]
+        self.job_text = " ".join(dict.fromkeys(" ".join(text.split()) for text in said if text.strip()))
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
@@ -644,8 +687,9 @@ class Run:
         said = ((job_page or {}).get("company"), (form_page or {}).get("company"), record)
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
+        where = job_countries([job_page, form_page], location.first.inner_text() if location.count() else listed)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
-                       answer_key=answer_key(self.url, *said)), frame
+                       answer_key=answer_key(self.url, *said), countries=where), frame
 
     def log_opening(self) -> None:
         for kind, target, found in self.opening:
@@ -933,6 +977,12 @@ class Run:
             return None, "skip"
         if meaning.meaning in tiny.SPLIT:
             return self.proven(field, meaning)
+        if meaning.meaning in WORK_STATUS and field.options:
+            country = job.country if meaning.country == "JOB" else meaning.country
+            stands = meanings.standing_option(field, country, self.profile.status_in(country),
+                                              self.profile.facts.get("citizenship"))
+            if stands:
+                return Answer(stands.label, stands.label), "profile"
         if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
             return None, "skip"  # no right to work there is on file: the person says
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
@@ -1007,7 +1057,10 @@ class Run:
                 return next((o for o in field.options if o.label == chosen), None)
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
-            return meanings.work_status_option(field, answer, self.profile.status_in(country) or {})
+            # A job in several countries: the option must be the wholly true one in every one of them (arch F).
+            where = [country] if country or meaning.country != "JOB" or not job.countries else list(job.countries)
+            picked = [meanings.work_status_option(field, answer, self.profile.status_in(code) or {}) for code in where]
+            return picked[0] if all(option == picked[0] for option in picked) else None
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -1230,6 +1283,8 @@ class Run:
                 if self.person and self.waiting:
                     self.ask_person(job)
                     continue
+                # The page has settled: only now is it known whether anything was written for the person.
+                self.tick_truth(job)
                 if self.go_on(job):
                     handled, passes, self.uploaded = set(), 0, set()
                     continue
@@ -1332,6 +1387,10 @@ class Run:
             elif kept_answer:
                 found[entry["q"]] = kept_answer
         failed: list = []
+        # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
+        if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
+                and all(entry["about_company"] for entry in new if entry["required"]):
+            new = [entry for entry in new if not entry["about_company"]]
         if any(entry["required"] for entry in new):
             fresh = drafts.write(lines, about, new, self.log, details, failed)
             found |= fresh
@@ -1365,20 +1424,52 @@ class Run:
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
             # By wording and place: two boxes can carry the same words (arch W3).
             kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
+        self.written_count += len(kept)
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
 
+    def tick_truth(self, job: Job) -> None:
+        """Tick what certifies the answers only where nothing was written or worked out and no page follows."""
+        boxes, self.truth_boxes = self.truth_boxes, []
+        for field, answer, option in boxes:
+            if not self.written_count and self.controls.next_button(self.frame) is None and self.may_write(field):
+                try:
+                    ok, how, expected, actual = self.fill(field, answer, option)
+                except Exception as failure:
+                    self.log.write("error", message=f"not ticked: {field.key}: {type(failure).__name__}")
+                    ok = False
+                if ok:
+                    self.readbacks.append(True)
+                    self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
+                    self.step("fill", field.key, how, field=field,
+                              detail={"agreed": self.agreed_on(job, field), "control": field.control,
+                                      "expected": expected, "actual": actual})
+                    continue
+            why = TRUTH_YOURS if self.written_count else TRUTH_LATER
+            self.step("answer", field.key, "skip", ok=False, field=field,
+                      detail={"why": why, "note": f"{field.label.strip(' *✱')[:90]}: {why}", "check": True, "yours": True})
+            if field.required:
+                self.left.append(Question(field, why, False, ()))
+
     def may_work_out(self, field, meaning: str | None) -> bool:
-        """Never permission to work, consent, legal, health, voluntary or a file; a choice only of one."""
+        """Never permission to work, consent, legal, health, voluntary, salary or a file; a choice only of one.
+
+        A salary worked out would be a conversion by another name."""
+        said = decode(f"{field.label} {field.help}")
+        if meaning == "salary_expectation" or _PAY.search(said) or field.control != "textarea" and _PAY_ALONE.search(said):
+            return False
+        label, help_text = field.label, field.help
+        if field.control == "textarea" and not _PAY.search(said):  # "pay attention", "Google Pay": no amount is asked
+            label, help_text = _PAY_ALONE.sub(" ", label), _PAY_ALONE.sub(" ", help_text)
         kind = meanings.KINDS.get(meaning, "unknown")
         return (kind in ("work", "logistics", "essay", "open", "unknown") and meaning != "salary_expectation"  # arch
                 and (field.control in ("text", "textarea")
                      or field.control in _ONE_OF and bool(field.options)
                      and (field.control != "combobox" or field.options_complete))
-                and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help)
-                and not SENSITIVE.search(decode(field.label)))
+                and wording_may_be_saved(label, help_text) and drafts.may_draft(field.label, field.help)
+                and not SENSITIVE.search(decode(label)))
 
     def room_in(self, field) -> int | None:
         """How many characters the box takes, when it says."""
@@ -1545,7 +1636,7 @@ class Run:
         reply = replies[0] if replies else None
         if isinstance(reply, Option) and reply.label in self.profile.work_status:
             return replace(job, country=reply.label)
-        return job
+        return replace(job, countries=())  # "other / not sure" is their answer: nothing is read off the page instead
 
     def said_above(self, field) -> tuple[str, ...]:
         """What the form holds in the field a question points back to, named by that field's label."""
@@ -2318,6 +2409,9 @@ class Run:
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
+        wider = _ASKS_MORE.get(meaning.meaning)
+        if answer and how == "profile" and answer.canonical == "no" and wider and wider.search(f"{field.label} {field.help}"):
+            answer, how = None, "skip"
         if how == "answer_book":
             self.from_book.add((field.key, field.occurrence))
         if field.control == "file" and meaning.meaning == "resume" and not self.app_cv() \
@@ -2359,6 +2453,12 @@ class Run:
             self.step("fill", field.key, "type_then_pick",
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
             return
+        if answer and own_work_box(field.label, field.control, meaning.meaning):
+            answer, option = None, None  # "written by me, without AI" is not true of a form this app filled
+        yes = answer is not None and answer.canonical == "yes" and (option is not None or not self.needs_options(field))
+        if yes and (meaning.meaning == "truth_certification" or certifies(field.label)):
+            self.truth_boxes.append((field, answer, option))
+            return
         if how == "answer_book" and self.needs_options(field) and option is None:
             self.note_not_taken(job, field)  # the site does not offer it
         if answer is None or (self.needs_options(field) and option is None):
@@ -2372,7 +2472,14 @@ class Run:
             elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                self.leave_open(field, meaning, f"{why} for required {kind} question{offered}")
+                why = f"{why} for required {kind} question"
+                if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
+                    # The true reason, in arch's words: it is the page that does not say, or the countries differ.
+                    silent = [code for code in job.countries if self.profile.status_in(code) is None]
+                    why += ("; this page does not say in which country the job is" if not job.countries else
+                            f"; you have not said whether you may work in {countries.country_name(silent[0])}" if silent
+                            else "; it differs between the countries this job is in")
+                self.leave_open(field, meaning, why + offered)
             elif not gone:  # never left in silently
                 self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
             return
@@ -2384,14 +2491,26 @@ class Run:
                 return
             answer = Answer(figure, figure)
         elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
-            figure = profiles.salary_number(self.profile.facts.get("salary_range"),
-                                            self.profile.facts.get("salary_single"),
-                                            f"{field.label} {field.help}", job.country)
-            if figure is None:  # currency, period or the person's choice is not certain
+            asked = " ".join([field.label, field.help, *(o.label for o in field.options)])
+            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country)
+            if found is None:  # currency, period or the person's choice is not certain
                 if field.required:
-                    self.leave_open(field, meaning, "a single salary figure is for you to give")
+                    self.leave_open(field, meaning, salary.missing(self.profile.facts, asked, job.country))
                 return
-            answer = Answer(figure, figure)
+            answer = Answer(found[0], found[0])
+            if found[1]:
+                self.because[field.key] = found[1]
+        elif meaning.meaning == "salary_expectation" and how == "profile" and not field.options:
+            asked = f"{field.label} {field.help}"
+            text = salary.text_for(self.profile.facts, asked, job.country)
+            room = self.room_in(field) if text else None
+            if text and not (room and len(text) > room):  # never cut: a cut amount says something else
+                answer = Answer(text, text)
+            elif any(isinstance(self.profile.facts.get(name), dict) for name in salary.LINES):
+                if field.required:
+                    self.leave_open(field, meaning, "your salary does not fit into this box without being cut" if text
+                                    else salary.missing(self.profile.facts, asked, job.country))
+                return
         started = time.monotonic()
         if self.kept_after_window(field, meaning):
             return
