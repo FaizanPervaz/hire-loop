@@ -271,7 +271,7 @@ def test_from_which_application_on_we_are_cheaper(cv, first, second, theirs, sta
 def test_the_row_carries_both_running_sums_with_the_cv_once_and_the_first_job_assumed(tmp_path):
     given = pair(tmp_path)
     given.pop("baseline1").unlink()
-    add(given["folder"] / "runs" / "a1.jsonl", ok=True, purpose="cv", input_tokens=8000)
+    readings(given, 8000, 0)
     found = pair_row.row(**given)
     even = found["break_even"]
     assert even["first_comparison"] == "assumed"
@@ -280,24 +280,25 @@ def test_the_row_carries_both_running_sums_with_the_cv_once_and_the_first_job_as
     assert "cheaper from application 3 on" in pair_row.line(found)
     all_ = pair_row.overall([found])
     assert all_["all"]["running_sums_ours_theirs"] == [[8960, 4000], [8960, 8000]]
-    assert all_["all"]["cheaper_from"] == "never" and all_["all"]["from"] == {"3": 1}
+    assert all_["all"]["cheaper_from"] == "not within the 2 applications run" and all_["all"]["from"] == {"3": 1}
     assert all_["greenhouse"] == all_["all"]
 
 
-def test_a_cv_read_in_no_log_gives_no_break_even_until_the_log_is_named(tmp_path):
+def test_a_cv_read_in_no_log_gives_no_break_even_until_both_logs_are_named(tmp_path):
     given = pair(tmp_path)
-    (given["folder"] / "cv.lines.json").write_text("{}", encoding="utf-8")
     with pytest.raises(judge.Refused, match="no CV log"):
         pair_row.row(**given, cv_log=[tmp_path / "nowhere"])
     assert "--cv-log" in pair_row.row(**given)["break_even"]["why_not"]
-    paid = log(tmp_path / "earlier", "z", ONE, record=False)
-    add(paid, ok=True, purpose="cv", input_tokens=700)
-    assert pair_row.row(**given, cv_log=[paid])["break_even"]["tokens"]["cv"] == 700
-    assert pair_row.row(**given, cv_log=[paid.parent])["break_even"]["tokens"]["cv"] == 700
-    upload = log(tmp_path / "list", "z", ONE, record=False)
-    add(upload, ok=True, purpose="cv", input_tokens=50)
-    # Both readings of the CV, each once however often it is named.
-    both = pair_row.row(**given, cv_log=[paid, upload.parent, paid.parent])
+    logs = []
+    for folder, tokens in (("lines", 700), ("list", 50)):
+        logs.append(tmp_path / folder / "cv-runs" / "z.jsonl")
+        logs[-1].parent.mkdir(parents=True)
+        logs[-1].write_text(json.dumps({"event": "ai_call", "purpose": "cv", "ok": True, "tokens_known": True,
+                                        "input_tokens": tokens, "output_tokens": 0, "cache_read_tokens": 0,
+                                        "cache_write_tokens": 0, "list_cost_usd": 0.0}) + "\n", encoding="utf-8")
+    assert "1 CV reading" in pair_row.row(**given, cv_log=[logs[0]])["break_even"]["why_not"]
+    # Each once, however often it is named, as a file or as its folder.
+    both = pair_row.row(**given, cv_log=[logs[0], logs[1].parent, logs[0].parent])
     assert both["break_even"]["tokens"]["cv"] == 750 and both["sides"]["job1"]["tokens"]["cv"] == 750
 
 
@@ -311,6 +312,7 @@ def test_a_pair_that_cannot_be_counted_has_no_break_even_and_is_listed(tmp_path,
 
 def test_the_printed_rows_are_read_back(tmp_path, capsys):
     given = pair(tmp_path)
+    readings(given, 0, 0)
     assert pair_row.main([str(given["folder"]), "--sheets", str(given["sheet_dir"]),
                           "--baseline2", str(given["baseline2"]), "--repeat", str(given["repeat"]),
                           "--baseline1", str(given["baseline1"])]) == 0
@@ -361,8 +363,11 @@ def test_the_comparison_says_how_is_not_known_and_what_each_step_carries(tmp_pat
 
 
 def test_a_pair_that_never_pays_is_counted_in_the_summary(tmp_path):
-    pays = pair_row.row(**pair(tmp_path / "one"))
+    first = pair(tmp_path / "one")
+    readings(first, 0, 0)
+    pays = pair_row.row(**first)
     given = pair(tmp_path / "two")
+    readings(given, 0, 0)
     add(given["folder"] / "runs" / "b.jsonl", ok=True, input_tokens=9000)  # our second dearer than theirs
     never = pair_row.row(**given)
     assert never["break_even"]["tokens"]["from"] == "never" and "cheaper never" in pair_row.line(never)
@@ -424,6 +429,7 @@ def test_a_stop_before_the_end_is_not_to_the_end_even_with_submit_seen(reason):
 def test_a_row_saved_to_a_file_is_read_back_whatever_the_labels(tmp_path):
     """Step 6 of COUNTED_RUNS.md, as a shell does it: a label with signs no code page has."""
     given = pair(tmp_path, steps=filled("Name", "Robin") + filled("Où habitez-vous ✱ 空", "x"))
+    readings(given, 0, 0)
     run = [sys.executable, "-m", "experiments.pair_row"]
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
     saved = tmp_path / "row1.txt"
@@ -436,3 +442,37 @@ def test_a_row_saved_to_a_file_is_read_back_whatever_the_labels(tmp_path):
     for path in (saved, wide):
         done = subprocess.run([*run, "--all", str(path)], capture_output=True, env=env, cwd=ROOT)
         assert done.returncode == 0 and json.loads(done.stdout)["all"]["applications"] == 2
+
+
+def readings(given, *tokens, purpose="cv"):
+    """The CV readings' own log, as cv_lines and the upload leave it."""
+    path = given["folder"] / "cv-runs" / "u.jsonl"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("".join(json.dumps({
+        "event": "ai_call", "purpose": purpose, "ok": True, "tokens_known": True, "input_tokens": n, "output_tokens": 0,
+        "cache_read_tokens": 0, "cache_write_tokens": 0, "list_cost_usd": 0.0}) + "\n" for n in tokens),
+        encoding="utf-8")
+
+
+def test_behind_at_the_last_application_run_is_not_called_never(tmp_path):
+    """S1: two applications were run; "never" is more than they can show."""
+    given = pair(tmp_path)
+    readings(given, 8000, 0)
+    all_ = pair_row.overall([pair_row.row(**given)])["all"]
+    assert all_["cheaper_from"] == "not within the 2 applications run"
+
+
+def test_another_purpose_in_a_cv_log_stops_the_row(tmp_path):
+    """S2: it was dropped from the sum without a word."""
+    given = pair(tmp_path)
+    readings(given, 5, 5, purpose="understand")
+    with pytest.raises(judge.Refused, match="CV log"):
+        pair_row.row(**given)
+
+
+@pytest.mark.parametrize("calls", [(), (700,)])
+def test_fewer_than_two_cv_readings_give_no_break_even(tmp_path, calls):
+    """S3: the lines and the upload are both paid; with one left out, C is too small."""
+    given = pair(tmp_path)
+    readings(given, *calls)
+    assert "CV reading" in pair_row.row(**given)["break_even"]["why_not"]

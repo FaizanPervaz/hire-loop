@@ -152,6 +152,7 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
         "started": _start(counted[0][1]).get("ts") or counted[0][1][0].get("ts"),
         "ai_calls": len(calls), "purposes": dict(Counter(c.get("purpose") for c in calls)),
         "calls_failed": sum(c.get("ok") is not True for c in calls), "ai_lost": lost_calls(every + list(extra)),
+        "cv_readings": sum(c.get("purpose") == "cv" and c.get("ok") is True for c in calls),
         "repeated_without_ai": repeated, "outside_the_plan": outside,
         "seconds": None if None in durations else round(sum(durations) / 1000),
         "human_help": sum(x.get("event") == "human_help" for x in every), "path_hash": end.get("path_hash"),
@@ -201,10 +202,12 @@ def cheaper_from(cv: float, first: float, second: float, theirs_first: float, th
     return 1 if behind <= 0 else math.ceil(behind / (theirs_second - second) - 1e-9) + 1
 
 
-def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | None, cv_missing: bool) -> dict:
+def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | None) -> dict:
     """The two running sums after application 1 and 2, and from which application on we are cheaper."""
-    why = NOT_PLANNED if theirs is None else "the CV reading is in no log given: name it with --cv-log" \
-        if cv_missing else None
+    # Both readings are paid for, the lines and the upload: with one left out, C is too small.
+    readings = one["cv_readings"] + two["cv_readings"]
+    why = NOT_PLANNED if theirs is None else None if readings >= 2 else \
+        f"{readings} CV reading(s) in the logs given, both are needed: name them with --cv-log"
     named = [("job 1", one), ("job 2", two), ("baseline 2", theirs), ("baseline 1", theirs_first)]
     for label, run in named:
         if why or run is None:
@@ -223,8 +226,7 @@ def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | N
     before = theirs if assumed else theirs_first
     out = {"why_not": None, "first_comparison": "assumed" if assumed else "measured"}
     cv = one["tokens"]["cv"] + two["tokens"]["cv"]
-    # Both readings are to be named (the lines and the upload): how many are in C is said beside it.
-    out["cv_readings"] = one["purposes"].get("cv", 0) + two["purposes"].get("cv", 0)
+    out["cv_readings"] = readings
     money = [(run["list_cost_usd"], run["list_cost_cv_usd"]) for run in (one, two)]
     priced = all(None not in pair for pair in money) and None not in (before["list_cost_usd"], theirs["list_cost_usd"])
     measures = {"tokens": (cv, one["tokens"]["sum"] - one["tokens"]["cv"], two["tokens"]["sum"] - two["tokens"]["cv"],
@@ -266,7 +268,9 @@ def _running(members: list, measure: str) -> dict:
     never = starts.count("never")
     return {
         "applications": len(sums), "running_sums_ours_theirs": sums,
-        "cheaper_from": None if not sums else "never" if behind[-1:] == [len(sums)] else (behind or [0])[-1] + 1,
+        # Still behind at the last one run: more applications than that were not looked at.
+        "cheaper_from": None if not sums else f"not within the {len(sums)} applications run"
+        if behind[-1:] == [len(sums)] else (behind or [0])[-1] + 1,
         "never": never, "from": {str(n): starts.count(n) for n in sorted({s for s in starts if s != "never"})},
         "said": f"cheaper from some application on in {len(starts) - never} of {len(starts)} pairs, never in {never}",
     }
@@ -350,7 +354,9 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
         raise Refused("no CV log there: " + ", ".join(missing))
     # Each file once, however often it is named: a reading is paid once.
     cv_logs = list({q.resolve(): q for q in sorted((folder / "cv-runs").glob("*.jsonl")) + named}.values())
-    cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call" and x.get("purpose") == "cv"]
+    cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call"]
+    if others := sorted({str(x.get("purpose")) for x in cv_calls} - {"cv"}):
+        raise Refused("a CV log holds calls of another purpose: " + ", ".join(others))
     sides = {name: side(paths, sheets, name.startswith("baseline"), cv_calls if name == "job1" else (), testers)
              for name, paths in logs.items()}
     one, two = sides["job1"], sides["job2"]
@@ -360,7 +366,7 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
     main = savings["against_job1"]["without_cv"]["percent"]
     paid = "in these logs" if one["tokens"]["cv"] + two["tokens"]["cv"] else \
         "paid earlier, not in these logs" if (folder / "cv.lines.json").is_file() else "no CV was read"
-    even = break_even(one, two, sides.get("baseline1"), sides.get("baseline2"), paid.startswith("paid earlier"))
+    even = break_even(one, two, sides.get("baseline1"), sides.get("baseline2"))
     return {
         "break_even": even,
         "pair": kind_of([one["job"], two["job"]], kind), "system": one["job"].get("site_type"),

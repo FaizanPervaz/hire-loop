@@ -28,7 +28,7 @@ No answer is given for a single job, before or during it: `--answers` is not use
 5. For job 2 only: `python -m hireloop baseline URL2 --home DIR/repeat`. Its `run_start` says what it was given
    (`given`); a run with `cv_lines` 0 is not used.
 6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log DIR0/cv-runs --cv-log LIST/cv-runs > rowN.txt`
-   Both readings of the CV are named: `LIST` is the folder in which the list was filled. Save each pair's row to a file
+   Both readings of the CV are named (with one missing, no break-even is counted): `LIST` is the folder in which the list was filled. Save each pair's row to a file
    of its own.
 7. Break-even, after the last pair: `python -m experiments.pair_row --all row1.txt row2.txt ...` (running sums for each
    portal and in all).
