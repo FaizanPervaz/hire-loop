@@ -1359,7 +1359,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                    level="site_type" if known else None)
         agent.check_wall()
         for what in agent.controls.set_plumbing_apart():  # before anything of ours touches the page
-            agent.step("open", "page", "rule", detail={"cancelled": what, "counted": False})
+            agent.step("open", "page", "rule", detail={"cancelled": what, "counted": False,
+                       "note": "The page tried to send a form of its own while loading (a widget). We stopped it. "
+                               "It was not the application."})
         agent.picture()
         keys = agent.fill_page(job)
         if not keys:
