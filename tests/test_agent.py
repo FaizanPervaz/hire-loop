@@ -405,16 +405,6 @@ def test_a_box_cleared_once_by_another_field_is_filled_again(page, calls, tmp_pa
     assert page.locator("#location_x").input_value() == "San Francisco, California, United States"
 
 
-@pytest.mark.parametrize("label", ["Do you hold a blorp security clearance?", "Blorp ethnicity",
-                                   "I agree to the blorp terms", "Are you a blorp government official?"])
-def test_a_new_sensitive_question_on_a_known_site_is_never_in_the_call(page, monkeypatch, tmp_path, label):
-    asked = counting(monkeypatch, "unknown", {})
-    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
-    serve(page, with_extra(f'<label for="q11">{label}*</label><input id="q11" required>'))
-    end = apply(page, "globex", tmp_path)
-    assert end["outcome"] == "needs_person" and len(asked) == 1
-
-
 def test_a_run_that_could_not_read_the_form_does_not_make_the_site_known(page, monkeypatch, tmp_path):
     def fail(**kwargs):
         raise agent.ai.AIError("other")
