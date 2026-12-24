@@ -282,7 +282,7 @@ function draw(job, card) {
     parts.push(el("div", {}, el("p", {}, el("b", { textContent: job.needs.why })),
       job.needs.need === "code"
         ? el("p", {}, code, " ", el("button", { class: "primary", textContent: "Send the code", onclick: () => api("POST", `jobs/${job.id}/code`, { value: code.value }) }))
-        : el("p", {}, el("button", { class: "primary", textContent: "Show me", onclick: () => api("POST", `jobs/${job.id}/show`) }), " ",
+        : el("p", {}, el("button", { class: "primary", textContent: job.needs.need === "signin" ? "Yes, show me" : "Show me", onclick: () => api("POST", `jobs/${job.id}/show`) }), " ",
             el("button", { class: "plain", textContent: "Done", onclick: () => api("POST", `jobs/${job.id}/go_on`) }))));
   }
   card.body.replaceChildren(...parts.filter(Boolean));

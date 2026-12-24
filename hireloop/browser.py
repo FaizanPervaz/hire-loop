@@ -106,6 +106,9 @@ SUBMIT_BARRIER = """
     at.textContent = words;
   };
   if (signIn) {
+    // Only that a hand did something, never what: the window waits ten minutes from the last one (G12).
+    for (const type of ['keydown', 'click'])
+      window.addEventListener(type, e => { if (e.isTrusted && window.__hireloopActive) window.__hireloopActive(); }, true);
     window.addEventListener('focusin', e => { const at = e.composedPath()[0]; if (at.type === 'password') boxWas.add(at); }, true);
     for (const type of ['input', 'change']) window.addEventListener(type, e => {
       const at = e.composedPath()[0];

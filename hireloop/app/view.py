@@ -2,6 +2,7 @@
 
 import re
 
+from hireloop import signin
 from hireloop import limits
 from hireloop import fields
 from hireloop.person import _wording_may_be_saved, plain_why
@@ -88,6 +89,9 @@ _WALLS = {
     "this portal wants a human all the way": "This site keeps asking to check that you are a person, so I "
                                              "stopped. Nothing was submitted. Try again.",
     "account wall": "This site asks you to sign in, so I stopped. Nothing was submitted. Apply on the site yourself.",
+    "the site did not keep your sign-in": "You signed in, but the site did not keep it, so I stopped. Nothing was "
+                                          "submitted. Apply on the site yourself.",
+    "you have already applied": "The site says you have already applied, so I stopped. Nothing was submitted.",
 }
 _ENDED = {"closed": "You closed the window, so ", "nobody": "Nobody answered in time, so "}
 
@@ -105,6 +109,8 @@ def waits(lines: list[dict]) -> dict | None:
     for line in lines:
         if line.get("event") == "human_help" and "waiting" in line:
             why = _ASKS.get(line.get("reason", ""), line.get("reason", ""))
+            if line.get("need") == "signin":
+                why = signin.ASK if line.get("first") else "This site asks you to sign in. You sign in yourself."
             asked = {"need": line.get("need", "check"), "why": why} if line["waiting"] else None
         elif line.get("event") == "run_end":
             asked = None

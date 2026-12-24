@@ -722,6 +722,10 @@ A card, before anything is typed: "`<host>` wants an account. I would create one
 
 Next job there: the entry exists, so sign in, no card, no AI. Button names and the order of pages are learned like any other form; an unknown label goes to the AI as wording only.
 
+### Signing in (the person's own hands)
+
+A sign-in opens a window only for a real person's profile or on 127.0.0.1, never for LinkedIn or Indeed, and after the person's yes once for each portal. The person signs in and types any code; the app presses nothing and reads no value there. Only an account form (at most 4 text boxes beside the password, no list, radios, file or text area), an address-first box or a code box can send, and only until something was typed into any other form. Elsewhere on the portal only yes, no, not now, skip, continue, next, ok and plain links work. The window ends by itself when the page of the wall is back without a sign-in, else at "Done", or ten minutes after the last key or click. Behind it, what the account already holds is never emptied, written over or replaced, only named.
+
 ### Codes by e-mail
 
 **Linking.** Google's own sign-in in the person's normal browser, a loopback address on 127.0.0.1, PKCE with S256 and a random `state`. The scope is `gmail.readonly`: `gmail.metadata` does not show the text, so it cannot give a code. The person makes the Google project in *Personal mode*, which is limited to their own account and needs no review. `START.md` leads through it. The token lies in the credential store under `hireloop:google`; "Unlink" revokes it at Google, then deletes it.

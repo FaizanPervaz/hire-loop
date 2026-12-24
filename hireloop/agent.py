@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages, pause, prepared
+from hireloop import pages, pause, prepared, signin
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.channel import Channel, own_input
@@ -457,6 +457,7 @@ class Run:
         self.unsure: set = set()  # places where the person or the site may have chosen what stands there
         self.patience = [LOOKS_AGAIN]  # looks still allowed at a page that cannot be read
         self.handed_over = False  # the person had the window: from then on nothing is emptied or filled over
+        self.account = False  # behind the person's sign-in: what the account holds is theirs (G17)
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
@@ -602,6 +603,16 @@ class Run:
             raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
                                        "I will not try again by myself.")
 
+
+    def stop_if_applied_already(self) -> None:
+        """Behind a sign-in the portal may say so: never a second application (G18)."""
+        try:
+            text = self.page.locator("body").inner_text(timeout=2000).lower()
+        except Exception:
+            return  # the reading of the page has its own guard
+        if any(words in text for words in ("you have already applied", "you've already applied",
+                                           "you already applied", "application already submitted")):
+            raise Stop("needs_person", "you have already applied")
 
     def check_wall(self) -> None:
         said = restriction(self.page)
@@ -1617,6 +1628,12 @@ class Run:
         # A page sets the country code from the number typed into it: that one is the person's.
         return "" if field.control in ("select", "combobox") and self.profile.fits_number(held) else held
 
+    def stands_or_unread(self, field) -> str:
+        try:
+            return self.stands(field)
+        except Exception:
+            return "unread"
+
     def hand_touched(self, field) -> bool:
         try:
             return any(self.controls.touched(box, self.frame)[0] for box in self.boxes_of(field))
@@ -1642,7 +1659,18 @@ class Run:
         except Exception:
             return False
 
-    def kept_after_window(self, field, meaning: Meaning) -> bool:
+    def file_of_the_account(self, field) -> str:
+        """A file the account already holds is named on the page and is not in the box."""
+        if field.control != "file":
+            return ""
+        try:
+            text = self.controls.scope(self.frame).locator("body").inner_text(timeout=2000)
+        except Exception:
+            return "unread"  # not known to be none: nothing is put over it
+        found = re.search(r"[\w().-]+\.(?:pdf|docx?|rtf|odt)\b", text, re.I)
+        return found[0] if found else ""
+
+    def kept_after_window(self, field, meaning: Meaning, job: Job | None = None) -> bool:
         """After the window, a box that holds something the agent did not put there stays as it is.
 
         True when this box is done with: the person's (a hand touched it), or else named for them to
@@ -1651,6 +1679,17 @@ class Run:
         place = (field.key, field.occurrence)
         if not self.handed_over or place in self.filled or field.control == "unsupported":
             return False
+        if self.account:  # before anything: what stands in a box came from the account (G17, arch b)
+            there = self.file_of_the_account(field) or self.stands_or_unread(field)
+            if not there:
+                return False
+            self.untouched.pop(place, None)
+            ours = self.answer(job, field, meaning)[0] if job else None
+            if ours is None or ours.text != there:  # equal to what we would write: not worth a word
+                why = "your account already holds this: I left it as it is, please check it"
+                self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
+                self.left.append(Question(field, why, False, self.said_limits(meaning)))
+            return True
         held, empty = self.site_filled(field)
         touched = self.hand_touched(field)
         if empty and not held and not touched:
@@ -1969,7 +2008,7 @@ class Run:
                 self.leave_open(field, meaning, "this box is locked by the page" +
                                 (f"; the site suggests: {held[:80]}" if held else " and is empty"))
             return
-        if self.kept_after_window(field, meaning):
+        if self.kept_after_window(field, meaning, job):
             return
         suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
         if suggested:
@@ -2157,9 +2196,12 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         if lent == MISSING:  # filling without them would ask the person the same again, for ever
             raise Stop("needs_person", "your answers did not arrive, so nothing was filled. Run it again.")
         hidden = None  # the browser context after a help window, with its cookies
+        signed_in = False
         for attempt in (1, 2):
             try:
                 agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
+                if signed_in:  # nothing of the account is emptied or written over
+                    agent.account = agent.handed_over = True
                 agent.no_rules = no_rules
                 log.doing("opening the page")
                 agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
@@ -2222,6 +2264,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                            detail={"by": "page marks"} if system else None,
                            level="site_type" if known else None)
                 agent.check_wall()
+                if signed_in:
+                    agent.stop_if_applied_already()
                 for what in agent.controls.set_plumbing_apart():  # before anything of ours touches the page
                     agent.step("open", "page", "rule", detail={"cancelled": what, "counted": False,
                                "note": "The page tried to send a form of its own while loading (a widget). We stopped it. "
@@ -2235,7 +2279,10 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                                else "no application form, and no plain Apply or Application control found")
                 break
             except Wall as wall:
-                if channel is None or wall.reason != "captcha":  # no sign-in before accounts exist
+                signing = wall.reason == "account wall"
+                if signing and attempt == 2 and signed_in:  # one round (G16)
+                    raise Stop("needs_person", "the site did not keep your sign-in") from wall
+                if channel is None or signing and not signin.may_sign_in(wall.url, profile_path, private):
                     record()
                     raise
                 if attempt == 2:  # one round: asking again would be wearing the check down
@@ -2244,7 +2291,11 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 browser = page.context.browser
                 page.context.close()  # nothing of the application stands anywhere while the person looks
                 try:
-                    state = pause.help_window(browser, wall.url, channel, log, wall.reason, at_window, job_urls=[url, form])
+                    portal = signin.portal_hosts([wall.url, url, form], SITE_HOSTS) if signing else None
+                    state = pause.help_window(browser, wall.url, channel, log, wall.reason, at_window,
+                                              job_urls=[url, form], portal=portal,
+                                              folder=profile_path.parent if private else Path(runs_dir).parent)
+                    signed_in = signing and state is not None
                 except BaseException as said:  # also a run that is stopped while it waits has its record
                     record()
                     if not isinstance(said, pause.Restricted):
