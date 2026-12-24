@@ -356,12 +356,19 @@ _RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:curr
                       r" (?:the )?xx([a-z][a-z])")
 
 
+# A bracket that only names the unit of the answer. It is put aside for matching; the label keeps it.
+_UNIT = (r"(?:usd|eur|gbp|inr|pkr|cad|aud|chf|sgd|[$€£₹]|gross|net|annual(?:ly)?|yearly|monthly|hourly|per|a|in|/"
+         r"|year|annum|month|hour)")
+_UNIT_BRACKET = re.compile(rf"\(\s*{_UNIT}(?:[\s,/]*{_UNIT})*\s*\)", re.I)
+
+
 def _rule_text(label: str, company: str) -> str:
     text = decode(label).replace("’", "'")
     text = re.sub(r"\((?:hyper)?link\)|\(opens in (?:a )?new (?:tab|window)\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
     text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+(?:etc\.?)?\)", " ", text, flags=re.I)
+    text = _UNIT_BRACKET.sub(" ", text)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
         text = re.sub(pattern, f" xx{code.lower()} ", text)

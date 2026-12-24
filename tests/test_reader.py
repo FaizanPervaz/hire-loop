@@ -69,3 +69,10 @@ def test_a_page_with_no_body_for_a_moment_is_read_again(blank):
     blank.evaluate("() => { const body = document.body; body.remove(); "
                   "setTimeout(() => document.documentElement.append(body), 700); }")
     assert [f.label for f in read_fields(blank, company="Acme")] == ["Full name*"]
+
+
+def test_a_frame_that_never_has_a_body_holds_nothing_and_ends_nothing(blank):
+    """Seen on one Greenhouse run in three: the retry met the same missing body."""
+    blank.set_content('<form><label for="n">Full name*</label><input id="n" required></form>')
+    blank.evaluate("() => document.body.remove()")
+    assert read_fields(blank, company="Acme") == []

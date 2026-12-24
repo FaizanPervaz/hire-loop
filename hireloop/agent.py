@@ -1014,7 +1014,8 @@ class Run:
             facts += self.said_above(field)
         self.waiting.append(Question(field, why, may_save, facts))
         self.step("answer", field.key, "skip", ok=False, field=field,
-                  detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]})
+                  detail={"why": why, "options": [o.label for o in field.options][:MAX_OPTIONS]}
+                  | ({"number": True} if field.control == "text" and self.is_number_box(field) else {}))
 
     def ask_country(self, job: Job) -> Job:
         """Ask once which country the job is in. Used for this run only, never saved."""
