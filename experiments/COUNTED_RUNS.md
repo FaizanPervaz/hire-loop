@@ -5,12 +5,13 @@ hashed before the first run (experiments.md 3).
 
 ## What a pair starts from
 
-The list at the start, filled once in the app and saved (`profile.json`), the CV, and the `cv.lines.json` the app made
-from that CV. No answer is given for a single job, before or during it: `--answers` is not used.
+The list at the start, filled once in the app and saved (`profile.json`), and the CV. The app makes `cv.lines.json`
+from the CV in the first run that needs it, not at upload: give it with `--cv-lines` when there is one; else that run
+pays for it, and the price is named. No answer is given for a single job, before or during it: `--answers` is not used.
 
 ## Steps
 
-1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines cv.lines.json --sheets S1.json S2.json`
+1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf [--cv-lines cv.lines.json] --sheets S1.json S2.json`
 2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1, then job 2.
 3. `python -m experiments.pair_folder DIR --repeat`
 4. `python -m hireloop run URL2 --home DIR/repeat --no-ai`

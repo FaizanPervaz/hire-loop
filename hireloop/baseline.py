@@ -14,7 +14,8 @@ from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
-from hireloop import cvlines, drafts, prepared
+from hireloop import cvlines, drafts, fields as listed, prepared
+from hireloop.countries import country_name
 from hireloop import ai, profile as profiles, success
 from hireloop.agent import _TOLD, ANY_SUBMIT, SUBMIT, Run, Stop, _git_sha, job_of
 from hireloop.browser import open_page
@@ -34,17 +35,20 @@ SYSTEM = (
     'Reply with JSON only: {"actions": [{"do": "fill", "field": 0, "value": "..."}]}. '
     'do is "fill" (field is the number from page.fields), "search" (value is part of an option label of any '
     'field that has options; the matches come back in history), "next" (go to the next page), "done" (every '
-    'required field is filled and the final submit button is in view) or "stop" (with "reason"). '
+    'field you can fill is filled and the final submit button is in view) or "stop" (with "reason"). '
     "In one reply give every fill you can for this page. "
     "For a field with options, value is exactly one option label; for a long_list you may give the exact label "
     "without searching. For a field that takes several options, send one fill per option. "
     "For a checkbox, value is yes or no. "
-    "For a file field, value is resume. Tick a box whose text is one of agreed_statements. Use only facts in PROFILE. Leave an optional question with no fact "
-    "blank. If a required one has no fact, stop. Never submit the application. "
+    "For a file field, value is resume. Tick a box whose text is one of agreed_statements, or that falls under a "
+    "sentence in profile.consents answered Yes, as far as its means says; never one answered No, and never "
+    "contracts, arbitration, background checks or recordings. Use only facts in PROFILE. Leave a question with no "
+    "fact blank. If a required one has no fact, leave it empty and fill the others, then report done. Never submit "
+    "the application. "
     "profile.cv_lines are lines of their CV and task.job_page is what the page says about the job: a written "
     "question, or one about what they have done, is answered from those, inventing nothing."
 )
-TASK = "Fill every required field correctly, fill optional ones the profile answers, then report done."
+TASK = "Fill every field the profile answers, correctly; leave the rest empty; then report done."
 SCHEMA = {
     "type": "object", "required": ["actions"],
     "properties": {"actions": {"type": "array", "items": {
@@ -236,14 +240,13 @@ class Baseline(Run):
         """Look, ask, act, until the model ends the run or the caps do."""
         history, stalls = [], 0
         answers, agreed = self.prepared(job)
-        person = {"facts": self.profile.facts, "work_status": self.profile.work_status,
-                  "consents": self.profile.consents, "saved_answers": answers,
-                  "skills": list(self.profile.skills)}
+        person = {**as_listed(self.profile), "saved_answers": answers, "skills": list(self.profile.skills)}
         if lines := usable_lines(self.profile_path.parent):
             person["cv_lines"] = lines
         if agreed:  # nothing of it is sent for a person who agreed to nothing
             person["agreed_statements"] = agreed
-        task = {"goal": TASK, "company": job.wording_name, "job_country": job.country, "job_page": self.job_text}
+        task = {"goal": TASK, "company": job.wording_name, "job_country": job.country,
+                "job_page": self.job_text[:drafts._JOB_CHARS]}  # as long as our agent's work-out call gets it
         for _ in range(MAX_STEPS):
             self.check_wall()
             fields, view = self.observe(job)
@@ -274,6 +277,31 @@ class Baseline(Run):
         raise Stop("failed", "step cap reached")
 
 
+def as_listed(profile) -> dict:
+    """The list answers in the words the person read, never the program's names for them (arch)."""
+    entries = listed.by_path()
+
+    def said(path: str, name: str, value, country: str = "") -> tuple:
+        entry = entries.get(path)
+        if entry is None:
+            return name, value
+        label = entry.label.replace("{country}", country_name(country) or country)
+        if "{list}" in label:
+            held = profile.facts.get(name.removesuffix("_complete")) or []
+            label = label.replace("{list}", ", ".join(held)) if held else label.replace(" except: {list}", "").replace("{list}", "none")
+        return label, ("Yes" if value else "No") if isinstance(value, bool) else value
+
+    consents = {}
+    for name, value in profile.consents.items():
+        label, answer = said(f"consents.{name}", name, value)
+        entry = entries.get(f"consents.{name}")
+        consents[label] = {"answer": answer, "means": entry.help} if entry else answer
+    return {"facts": dict(said(f"facts.{name}", name, value) for name, value in profile.facts.items()),
+            "work_status": dict(said(f"work_status.{{country}}.{name}", f"{country} {name}", value, country)
+                                for country, status in profile.work_status.items() for name, value in status.items()),
+            "consents": consents}
+
+
 def usable_lines(folder: Path) -> list[str]:
     """The CV lines our agent may use, as ``drafts`` takes them. Stored by the app, never made here."""
     return [line["text"] for line in cvlines.stored(folder)
@@ -290,7 +318,7 @@ def given(agent, profile_path: Path) -> dict:
     return {"cv_lines": len(lines), "cv_chars": sum(map(len, lines)),
             "details": sum(told.get(name) not in (None, "", []) for name in _TOLD),
             "list_answers": len(profile.facts) + len(profile.consents) + sum(map(len, profile.work_status.values())),
-            "job_chars": len(agent.job_text)}
+            "job_chars": len(agent.job_text[:drafts._JOB_CHARS])}
 
 
 def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = False, answers=None) -> dict:
