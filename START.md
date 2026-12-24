@@ -4,9 +4,9 @@
 
 **2. Upload your CV.** Choose your CV as a PDF. The app reads it and shows what it found.
 
-**3. Answer.** Check the filled-in details. Answer only the questions the app asks you. Anything you leave out stays "not answered".
+**3. Answer.** Check the filled-in details. The app lists many questions: some are optional, some are about you in general. Answer what you can. Anything you leave out stays "not answered", and the app asks again only when it needs the answer.
 
-**4. Paste a job link.** Copy the link of a job application and paste it into the app. Watch it work. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled.
+**4. Paste a job link.** Copy the link of a job application and paste it into the app. Watch it work. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. The app has no Submit button and no window to press it in: its browser goes offline and closes when it has finished. You get a picture of the filled form. To apply, go to the job site yourself and enter the answers there.
 
 **5. A second link.** Paste another link. A job site the app has seen before is filled faster.
 
