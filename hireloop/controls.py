@@ -32,6 +32,29 @@ _DESCRIBE = """el => {
   return {buttonLike, submitType, names: names.map(n => (n || '').trim()).filter(Boolean)};
 }"""
 
+_HELD = r"""e => {
+  if (e.type === 'checkbox' || e.type === 'radio') return e.checked ? 'ticked' : '';
+  if (e.tagName === 'SELECT') {
+    const o = e.selectedOptions[0];
+    return !o || !o.value || /^\s*(-+|—+|select\b|choose\b|please\b)/i.test(o.label) ? '' : o.label.trim();
+  }
+  return ['file', 'submit', 'button', 'hidden'].includes(e.type) ? '' : (e.value || '').trim();
+}"""
+
+# Emptied the way the page notices: with the events a person's own change would send.
+_EMPTY = r"""e => {
+  if (e.type === 'checkbox' || e.type === 'radio') e.checked = false;
+  else if (e.tagName === 'SELECT') {
+    const blank = [...e.options].findIndex(o => !o.value || /^\s*(-+|—+|select\b|choose\b|please\b)/i.test(o.label));
+    e.selectedIndex = blank;  // -1 shows nothing when the list has no blank
+  } else {
+    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set;
+    set.call(e, '');
+  }
+  e.dispatchEvent(new Event('input', {bubbles: true}));
+  e.dispatchEvent(new Event('change', {bubbles: true}));
+}"""
+
 _READ_COMBOBOX = """e => {
   const box = e.closest('.select__control');
   if (!box && 'hireloopBlank' in e.dataset) {  // a button that opens a list: what it says now, unless unchanged
@@ -483,6 +506,29 @@ class Controls:
         self.press(box, "Escape")
         box.fill("", timeout=self.timeout_ms)
         return labels
+
+    def held(self, control: str, locators: list[dict], frame: list[str] | None = None) -> str:
+        """What stands in a box now, in words; "" for nothing or a placeholder."""
+        if control in ("combobox", "multiselect"):
+            shown = self.read(control, locators, frame)
+            return ", ".join(shown) if isinstance(shown, list) else str(shown or "")
+        return self.find(locators, frame, hidden_ok=control == "checkbox").evaluate(_HELD)
+
+    def empty(self, control: str, locators: list[dict], frame: list[str] | None = None) -> bool:
+        """Take out what stands in a box; True when nothing is left in it."""
+        self._seal()
+        try:
+            box = self.find(locators, frame, hidden_ok=control == "checkbox")
+            if control in ("combobox", "multiselect"):
+                clear = box.locator("xpath=ancestor::*[contains(@class,'select__control')][1]").locator(
+                    ".select__clear-indicator, .select__multi-value__remove")
+                for _ in range(clear.count()):
+                    clear.first.click(timeout=self.timeout_ms)
+            else:
+                box.evaluate(_EMPTY)
+            return self.held(control, locators, frame) == ""
+        except Exception:
+            return False
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""

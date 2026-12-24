@@ -1,0 +1,61 @@
+"""What a site puts into a box by itself is not an answer (ini-51r.43)."""
+
+import json
+
+import pytest
+
+from hireloop import agent, profile
+from hireloop.types import Job, Meaning
+from tests.test_agent import page  # noqa: F401  (fixtures)
+
+FORM = """<title>Job at Acme</title><form><label for="first_name">First Name*</label><input id="first_name" required
+value="Somebody"><label for="z">Zorp town</label><input id="z" value="Lahore">
+<label for="r">Zorp region*</label><input id="r" value="Punjab" required>
+<label for="c">Zorp channel</label><select id="c"><option value="">Select...</option>
+<option value="1" selected>Partner site</option></select>
+<label><input type="checkbox" id="news" checked> Send me offers</label>
+<button type="submit">Submit application</button></form>"""
+
+
+def run(page, tmp_path, monkeypatch, body=FORM):
+    monkeypatch.setattr(agent.ai, "ask", lambda **kw: {"answers": [
+        {"n": q["n"], "meaning": {"meaning": "unknown"}, "options": {}} for q in json.loads(kw["prompt"])["questions"]]})
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "work_status": {}, "consents": {},
+                                "answer_book": {}, "facts": {"first_name": "Robin"}}), encoding="utf-8")
+    page.route("**/*", lambda r: r.fulfill(body=body, content_type="text/html"))
+    end = agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "c", runs_dir=tmp_path / "runs",
+                    profile_path=path)
+    log = (tmp_path / "runs" / f"{end['run_id']}.jsonl").read_text(encoding="utf-8")
+    return end, log
+
+
+def test_ours_goes_in_the_rest_is_emptied_and_the_required_one_names_the_suggestion(page, tmp_path, monkeypatch):
+    end, log = run(page, tmp_path, monkeypatch)
+    assert page.locator("#first_name").input_value() == "Robin"
+    assert page.locator("#z").input_value() == "" and page.locator("#r").input_value() == ""
+    assert page.locator("#c").input_value() == "" and not page.locator("#news").is_checked()
+    assert end["outcome"] == "needs_person" and "the site suggests: Punjab" in end["reason"]
+    assert "The site had filled in Zorp town by itself; I took it out." in log
+    assert not end["success"]["required_filled"]
+
+
+def test_a_box_that_cannot_be_emptied_is_never_left_in_silently(page, tmp_path, monkeypatch):
+    body = FORM.replace('<input id="z" value="Lahore">', '<input id="z" value="Lahore" readonly '
+                        'onchange="this.value=\'Lahore\'">')
+    end, log = run(page, tmp_path, monkeypatch, body)
+    assert "could not empty it" in log and end["outcome"] != "ready"
+
+
+@pytest.mark.parametrize("phone, home, expected", [
+    ("+92 300 1234567", "PK", "Pakistan (+92)"), ("+1 415 555 0132", "US", "United States (+1)"),
+    ("+1 415 555 0132", "", None), ("0300 1234567", "PK", None),
+])
+def test_the_phone_country_fits_the_persons_number(tmp_path, phone, home, expected):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "work_status": {}, "consents": {},
+                                "answer_book": {}, "facts": {"phone": phone, "country_of_residence": home}}),
+                    encoding="utf-8")
+    options = ("Pakistan (+92)", "Canada (+1)", "United States (+1)")
+    found = profile.load(path).answer(Meaning("phone_country"), Job("u", "g", "c", "1", "US", "C"), "Country", options)
+    assert getattr(found, "text", None) == expected

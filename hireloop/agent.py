@@ -1322,6 +1322,25 @@ class Run:
         self.step("answer", question.field.key, "skip", ok=False, field=question.field)
         self.left.append(question)
 
+    def site_filled(self, field) -> tuple[str, bool]:
+        """What the site itself put into a box, taken out before we answer: (what it was, whether it is gone).
+
+        What stands in a box and does not come from the person is not an answer (a guess from where
+        this PC is, a ticked box, a default choice).
+        """
+        if field.control in ("file", "unsupported"):
+            return "", True
+        try:
+            if field.control in ("radio", "checkbox_group"):
+                chosen = [(o.label, [{"by": "id", "value": o.dom_id}]) for o in field.options
+                          if o.dom_id and self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame)]
+                gone = [self.controls.empty("checkbox", at, self.frame) for _, at in chosen]
+                return ", ".join(label for label, _ in chosen), all(gone)
+            held = self.controls.held(field.control, self.spec(field), self.frame)
+            return held, not held or self.controls.empty(field.control, self.spec(field), self.frame)
+        except Exception:  # a box that cannot be read holds nothing we can name
+            return "", True
+
     def holds_something(self, field) -> bool:
         """Whether the page has a value in this field; a placeholder choice is not one."""
         try:
@@ -1515,6 +1534,11 @@ class Run:
             self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
+        suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
+        if suggested:
+            self.step("read", field.key, "rule", field=field,
+                      detail={"note": f"The site had filled in {field.label.strip(' *✱')[:60]} by itself; "
+                                      + ("I took it out." if gone else "I could not take it out.")})
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         self.read_as[(field.key, field.occurrence)] = meaning.meaning
         if method == "ai" and meaning.meaning in WORK_STATUS:
@@ -1564,12 +1588,15 @@ class Run:
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
             return
         if answer is None or (self.needs_options(field) and option is None):
+            offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
-                self.leave_open(field, meaning, "question text not read")
+                self.leave_open(field, meaning, "question text not read" + offered)
             elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                self.leave_open(field, meaning, f"{why} for required {kind} question")
+                self.leave_open(field, meaning, f"{why} for required {kind} question{offered}")
+            elif not gone:  # never left in silently
+                self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
             return
         if how == "answer_book" and self.is_number_box(field):  # their own figure, as they gave it
             figure = one_number(answer.text)
