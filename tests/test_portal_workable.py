@@ -64,3 +64,17 @@ def test_icon_fallback_text_does_not_make_a_read_label_look_unread(page):
     read = [f.label for f in read_fields(page, "Acme")]
     judged = success.evaluate(Controls(page), [{"by": "css", "value": "button"}], [], [], read=read)
     assert judged["nothing_unread"], read
+
+
+@pytest.mark.parametrize("control", ['<textarea id="a" required></textarea>',
+                                     '<select id="a" required><option>Athens</option></select>'])
+def test_an_answer_inside_its_label_does_not_change_the_question(page, control):
+    from hireloop import success
+    from hireloop.controls import Controls
+
+    serve(page, f"<form><label>Are you based in Athens? *{control}</label><button>Submit</button></form>")
+    page.goto("https://apply.example.test/j/1")
+    read = [f.label for f in read_fields(page, "Acme")]
+    page.evaluate("() => { const e = document.getElementById('a'); if (e.tagName === 'TEXTAREA') e.textContent = e.value = 'No, I am in Austin' }")
+    judged = success.evaluate(Controls(page), [{"by": "css", "value": "button"}], [], [], read=read)
+    assert judged["nothing_unread"], read
