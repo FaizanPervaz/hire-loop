@@ -2,6 +2,7 @@
 
 import re
 
+from hireloop import limits
 from hireloop import fields
 from hireloop.person import _wording_may_be_saved, plain_why
 from hireloop.runlog import totals
@@ -45,7 +46,10 @@ def keeps(label: str, key: str, understood: tuple | None, options: list | None =
         return "agreement", None  # the person's own decision, saved by its exact text
     meaning, method, country = (*(understood or ("unknown", "")), None)[:3]
     path = _field_path(meaning)
-    if path and method in ("rule", "standard") and country is None:
+    # A yes or no about one figure or place says nothing about the next one: it is this company's.
+    particular = yes_no and meaning in ("willing_onsite", "willing_to_relocate", "at_least_18", "years_experience") \
+        and limits.is_particular(label)
+    if path and method in ("rule", "standard") and country is None and not particular:
         return "profile", path
     if _wording_may_be_saved(Field(key=key, label=label, control="text")):
         return "company", None
