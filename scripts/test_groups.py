@@ -34,6 +34,7 @@ GROUPS = {
         "tests/test_cli_overhead.py",
     ],
     "3": [
+        "tests/test_zz_red.py",
         "tests/test_next_rule.py",
         "tests/test_open_form.py",
         "tests/test_ashby.py",
