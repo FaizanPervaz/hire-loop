@@ -194,7 +194,8 @@ def listed_job(page, job: Job) -> tuple[str, str, str]:
 def job_page_posting(page, url: str, form_titles: list[str]) -> dict | None:
     """What the job page one step above the form states, by one plain request without scripts."""
     address = posting.job_page(url)
-    if not address:
+    dropped = any(not part.startswith("utm_") for part in urlsplit(url).query.split("&") if part)
+    if not address or dropped and not form_titles:  # nothing would say it is this job's page
         return None
     try:
         found = page.request.get(address, timeout=10000, max_redirects=0)  # the same host, or nothing
@@ -316,9 +317,13 @@ def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> s
     return found.pop() if len(found) == 1 else None
 
 
-_LEGAL_FORM = re.compile(r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b")
 # Words by which a question speaks of the company whose form it is, without naming it.
 _THIS_COMPANY = re.compile(r"\{company\}|\b(?:for|at|by|with) us\b|\b(?:this|our|the) (?:company|organi[sz]ation|firm)\b|\bhere\b")
+
+
+def _bare_name(name: str) -> str:
+    """The name without its legal form, for comparing and for keys; a name that is only that stays itself."""
+    return profiles.company_words(name) or normalise(name, "")
 
 
 def stated_name(posted_job, posted_form, record: str = "") -> str:
@@ -329,7 +334,7 @@ def stated_name(posted_job, posted_form, record: str = "") -> str:
     """
     said = [name for name in (posted_job, posted_form, record)
             if name and normalise(name, "") and not _names_nobody(name)]
-    plain = {" ".join(_LEGAL_FORM.sub(" ", normalise(name, "")).split()) or normalise(name, "") for name in said}
+    plain = {_bare_name(name) for name in said}
     return said[0] if said and len(plain) == 1 else ""
 
 
@@ -339,7 +344,7 @@ def answer_key(url: str, posted_job, posted_form, record: str = "") -> str | Non
     The one key under which an answer or an agreement of the person may be reused.
     """
     host = (urlsplit(url).hostname or "").lower()
-    name = normalise(stated_name(posted_job, posted_form, record), "").replace("|", " ")
+    name = _bare_name(stated_name(posted_job, posted_form, record)).replace("|", " ")
     return f"{host}|{name}" if host and name else None
 
 
@@ -694,6 +699,15 @@ class Run:
         return any(plain and f" {plain} " in words
                    for plain in (" ".join(legal.sub(" ", normalise(name, "")).split()) for name in names))
 
+    @staticmethod
+    def names_another_company(meaning: Meaning, label: str, company: str) -> bool:
+        """Whether a question about one company may mean another than the one whose form this is."""
+        if not profiles.about_one_company(meaning.meaning):
+            return False
+        if meaning.meaning.split("_")[0] in ("referred", "referral") and not re.search(r"\b(?:at|for|with|of)\b", label, re.I):
+            return False  # "Who referred you?" names no company at all
+        return not _THIS_COMPANY.search(normalise(label, _bare_name(company)))
+
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
@@ -711,8 +725,7 @@ class Run:
         if meaning.meaning == "unknown":
             return None, "skip"
         # The board's name may be a group: a question naming another company is about another employer.
-        if profiles.about_one_company(meaning.meaning) and job.company_name \
-                and not _THIS_COMPANY.search(normalise(field.label, job.company_name)):
+        if job.company_name and self.names_another_company(meaning, field.label, job.company_name):
             return None, "skip"
         if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
             return None, "skip"  # no right to work there is on file: the person says

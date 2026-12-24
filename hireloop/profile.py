@@ -63,7 +63,7 @@ class Profile:
         if name in _LINKS and (services := _services(label)):
             return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
-        if about_one_company(name) and meaning.employer in (None, "this") and not _company_words(job.company_name):
+        if about_one_company(name) and meaning.employer in (None, "this") and not company_words(job.company_name):
             return MissingFact(f"{name}: the page does not surely name the company")
         # The app cannot save an empty list: one confirmed complete and absent is empty.
         if name in _COMPANY_LISTS and (_COMPANY_LISTS[name] in self.facts
@@ -152,11 +152,11 @@ class Profile:
     def _employer(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         """In the person's list: yes. Not in it: no, only when the person says the list is complete."""
         key = _EMPLOYER_LISTS[meaning.meaning]
-        company = _company_words(job.company_name)  # no stated name = an open question, never a No
+        company = company_words(job.company_name)  # no stated name = an open question, never a No
         if meaning.polarity not in ("positive", "negative") or not company \
                 or meaning.employer not in (None, "this"):
             return MissingFact(f"{meaning.meaning} about another employer")
-        names = [_company_words(name) for name in self.facts[key]]
+        names = [company_words(name) for name in self.facts[key]]
         listed = company in names  # compared whole: Acme is not Acme Health; near but not equal is asked
         near = any(set(company.split()) & set(name.split()) for name in names)
         if not listed and (near or self.facts.get(f"{key}_complete") is not True):
@@ -206,10 +206,10 @@ class Profile:
 
     def _at_company(self, meaning: Meaning, job: Job, listed: str) -> Answer | MissingFact:
         """Yes when this employer is on the list. No only when the list is complete and nothing comes near."""
-        company = _company_words(job.company_name)
+        company = company_words(job.company_name)
         if meaning.employer != "this" or meaning.polarity not in ("positive", "negative") or not company:
             return MissingFact(f"{meaning.meaning} about that employer")
-        names = [_company_words(name) for name in self.facts.get(listed, [])]
+        names = [company_words(name) for name in self.facts.get(listed, [])]
         if company in names:
             return _yes_no(True, meaning.polarity)
         near = any(set(company.split()) & set(name.split()) for name in names)
@@ -258,7 +258,7 @@ def about_one_company(name: str) -> bool:
         or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
 
-def _company_words(name: str) -> str:
+def company_words(name: str) -> str:
     return " ".join(re.sub(_LEGAL_FORMS, " ", normalise(name, "")).split())
 
 

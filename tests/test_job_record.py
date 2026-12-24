@@ -147,3 +147,21 @@ def test_the_job_page_is_asked_once_and_only_when_no_name_is_known(tmp_path, mon
     facts = {"prior_employers": ["Block"], "prior_employers_complete": True}
     assert run(tmp_path, monkeypatch, ASK.format("Block"), "", **facts) == "y" and len(fetched) == 1
     assert run(tmp_path, monkeypatch, ASK.format("Block"), "Block", **facts) == "y" and len(fetched) == 1
+
+
+@pytest.mark.parametrize("question,open_", [
+    ("Who referred you?", False), ("Were you referred by a current employee?", False),
+    ("Were you referred by someone at Cash App?", True), ("Were you referred by someone at Block?", False),
+])
+def test_a_referral_question_naming_no_company_is_this_ones(question, open_):
+    meaning = agent.Meaning("referred", polarity="positive")
+    assert agent.Run.names_another_company(meaning, question, "Block, Inc.") is open_
+
+
+def test_the_key_is_the_same_whichever_voice_spelled_the_name():
+    one = agent.answer_key("https://a.test/1", "Acme Inc", None, "Acme")
+    assert one == agent.answer_key("https://a.test/1", None, None, "Acme") == "a.test|acme"
+
+
+def test_a_dropped_query_and_no_heading_fetch_nothing():
+    assert agent.job_page_posting(None, "https://a.test/careers/apply?id=5", []) is None

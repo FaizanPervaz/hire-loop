@@ -27,7 +27,7 @@ _EXTRACT = """() => {
   };
   const micro = [...document.querySelectorAll('[itemtype$="schema.org/JobPosting"]')]
     .map(e => ({'@type': 'JobPosting', ...props(e)}));
-  return {ld, micro, headings: [...document.querySelectorAll('h1, h2')].map(h => h.innerText)};
+  return {ld, micro, headings: [...document.querySelectorAll('h1')].map(h => h.innerText)};
 }"""
 
 
