@@ -9,7 +9,9 @@ import pytest
 
 from hireloop import agent, handover, store
 from hireloop.browser import SUBMIT_BARRIER, open_page, send_barrier
+from hireloop.app import home
 from hireloop.controls import Controls, SubmitRefused
+from tests.test_app import app, call  # noqa: F401  (fixtures)
 
 THANKS = "<p>Thank you for applying.</p>"
 
@@ -185,8 +187,8 @@ def test_a_double_click_on_a_script_form_sends_once(site, tmp_path):
 
 def test_a_script_form_that_was_refused_can_be_sent_again(site, tmp_path):
     site["page"], site["status"] = fetching(then="0"), 422
-    said = window(site, tmp_path, lambda p: (mouse(p), p.wait_for_timeout(2500), mouse(p)))
-    assert site["posts"] == 2 and said == handover.CANNOT_TELL
+    assert window(site, tmp_path, [mouse, mouse]) == handover.CANNOT_TELL
+    assert site["posts"] == 2
 
 
 def test_a_window_closed_before_the_answer_is_cannot_tell(site, tmp_path):
@@ -336,3 +338,81 @@ def test_a_job_is_known_under_the_key_of_its_number_and_of_its_address(tmp_path)
     for key in first:
         store.mark_sent(database, key, "sent", "seen")
     assert store.sent_any(database, later)["state"] == "sent" and store.sent_any(database, ["other"]) is None
+
+
+# Boundaries that need their own test before the mutation table.
+def test_a_wrong_token_arms_nothing(site, tmp_path):
+    with open_page(barrier=send_barrier(handover.new_token())) as page:
+        page.goto(site["url"])
+        page.evaluate("window.__hireloopArm('guessed')")
+        mouse(page)
+    assert site["posts"] == 0
+
+
+def test_a_second_press_while_the_first_is_out_sends_nothing(site, tmp_path):
+    site["page"] = fetching()
+    out = []
+
+    def first(page):
+        page.route("**/posted", lambda route: out.append(route))  # never answered
+        page.locator("#go").click()
+
+    def second(page):
+        page.locator("#go").click()  # at once after the first: no time for the loop to have looked
+        page.wait_for_timeout(800)
+
+    window(site, tmp_path, lambda page: (first(page), page.wait_for_timeout(100), second(page)))
+    assert len(out) == 1
+
+
+def test_after_sent_the_window_sends_no_more(site, tmp_path):
+    site["page"] = fetching(then="document.body.innerHTML = await answer.text() + '<button id=again>More</button>'; "
+                                 "again.onclick = () => fetch('/posted', {method: 'POST', body: 'y'})")
+
+    def more(page):
+        page.locator("#again").click()
+        page.wait_for_timeout(800)
+
+    assert window(site, tmp_path, [mouse, more]) == handover.SENT
+    assert site["posts"] == 1
+
+
+def test_a_next_document_that_may_not_be_armed_gets_no_button(site, tmp_path):
+    token = handover.new_token()
+    with open_page(barrier=send_barrier(token)) as page:
+        page.route("**/other", lambda r: r.fulfill(body=form(), content_type="text/html"))
+        page.goto(site["url"])
+
+        def act(shown):
+            shown.goto(site["url"].replace("/f", "/other"))
+            shown.wait_for_timeout(500)
+            mouse(shown)
+
+        handover.hand_over(page, token, handover.Record(tmp_path, "r1"), lambda url: not url.endswith("/other"),
+                           at_window=act)
+    assert site["posts"] == 0
+
+
+def card(app, link="https://jobs.example.test/1"):
+    """A filled job's card, without a run behind it."""
+    job = app.jobs.add(link, problem="made by hand")
+    job |= {"state": "ready", "run_id": "none", "problem": None}
+    return job
+
+
+def own_person(app, fictional=False):
+    home.save_profile(app.folder, home.new_profile(True) | {"fictional": fictional})
+
+
+@pytest.mark.parametrize("case, words", [("made-up person", "Only your own profile"), ("open window", "Close the window"),
+                                         ("sent before", "may have sent")])
+def test_when_the_app_opens_no_window(app, case, words):
+    own_person(app, fictional=case == "made-up person")
+    job = card(app)
+    if case == "open window":
+        card(app, "https://jobs.example.test/2").update(state="working", send=True)
+    if case == "sent before":
+        store.mark_sent(app.folder / "hireloop.db", handover.job_key(job["link"]), "sent", "you")
+    status, body, _ = call(app, f"/api/jobs/{job['id']}/send", "POST", {})
+    assert status == 409 and words in body.decode("utf-8")
+    assert not job.get("send")

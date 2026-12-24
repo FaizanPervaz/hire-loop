@@ -199,6 +199,7 @@ def form_frames(page, what: str = _A_FORM) -> list:
 def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_window=None) -> str:
     """Shut our own hand, open the button to the person's, and listen until they close the window.
 
+    ``at_window`` may be several steps: what the window hears is looked at between them.
     ``allowed(url)`` says whether a document at that address may be armed (``may_release``); it is asked for
     every document, new ones too. ``at_window`` stands for the person in tests: it gets the page, and the
     call returns after it.
@@ -221,6 +222,8 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
     def on_request(request):
         if request.resource_type in ("document", "xhr", "fetch"):
             ear.leaves(request.method, request.url, request.is_navigation_request())
+            if ear.waiting and not request.is_navigation_request():  # at once: the next press must not get in
+                _in_every_frame(page, "() => window.__hireloopPending && window.__hireloopPending()")
 
     def arm_all():
         for frame in page.frames:
@@ -265,8 +268,12 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
                 arm_all()
 
     try:
-        if at_window:
-            at_window(page)
+        steps = at_window if isinstance(at_window, list) else [at_window] if at_window else []
+        for number, step in enumerate(steps):
+            step(page)
+            for _ in range(8 if number + 1 < len(steps) else 0):
+                page.wait_for_timeout(300)
+                look()
         while True:
             page.wait_for_timeout(300)
             look()
