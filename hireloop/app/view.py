@@ -8,6 +8,7 @@ from hireloop.person import _wording_may_be_saved, plain_why
 from hireloop.runlog import totals
 from hireloop.types import Field
 
+_SITE_FILLED = "The site filled this in, please check"
 _STATE = {"ready": "ready", "needs_person": "open", "failed": "could_not"}
 
 
@@ -138,6 +139,16 @@ def summary(lines: list[dict]) -> dict:
             del places[at], out["filled"][at]
             if not line.get("ok") and detail.get("required"):
                 questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "you emptied it"})
+        elif name == "step" and kind == "holds" and detail.get("by") == "site" \
+                and (line["target"], detail.get("occurrence", 0)) in questions:
+            at = (line["target"], detail.get("occurrence", 0))
+            questions[at] = (questions[at][0], questions[at][1] | {"why": _SITE_FILLED})
+        elif name == "step" and kind == "answer" and not line.get("ok") \
+                and any(word in str(detail.get("why")) for word in ("could not empty", "neither you nor I", "cannot tell")):
+            # A value we did not put there and leave standing is the person's to check, required or not.
+            said = detail["why"] if "cannot tell" in str(detail.get("why")) else _SITE_FILLED
+            questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": said})
+            event(line, "open_question", f"Left for you: {label}")
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
             event(line, "open_question", f"Left for you: {label}")

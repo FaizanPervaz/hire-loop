@@ -432,6 +432,7 @@ class Run:
         self.on_this_page: dict = {}  # place -> field, every box read on this page
         self.window_places: set = set()  # places the person chose or typed in the window
         self.emptied: set = set()  # places we filled that were empty after the window
+        self.unsure: set = set()  # places where the person or the site may have chosen what stands there
         self.handed_over = False  # the person had the window: from then on nothing is emptied or filled over
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -1100,6 +1101,8 @@ class Run:
         gaps = self.empty_required()
         kept = self.check_kept()
         self.readbacks.extend(kept.values())
+        if self.left or self.waiting or not all(kept.values()):
+            return False  # the last look found something: it is not sent in the person's name
         boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
         self.untouched.clear()
@@ -1486,6 +1489,7 @@ class Run:
                 self.window_places.add(place)
                 self.step("answer", field.key, "person", field=field)
             else:
+                self.unsure.add(place)
                 why = "I cannot tell whether you or the site chose this: please check it"
                 self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
                 self.left.append(Question(field, why, False, ()))
@@ -1626,11 +1630,15 @@ class Run:
                 self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
                 self.left.append(Question(field, why, False, self.said_limits(meaning)))
             return True
-        if self.who_filled(field, "") == "person":
+        whose = self.who_filled(field, "")
+        if whose == "person":
             self.window_places.add(place)
             self.step("answer", field.key, "person", field=field)
         else:
-            why = "something is in this box that neither you nor I put there: please check it"
+            if whose == "unsure":
+                self.unsure.add(place)
+            why = "I cannot tell whether you or the site chose this: please check it" if whose == "unsure" \
+                else "something is in this box that neither you nor I put there: please check it"
             self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": why})
             self.left.append(Question(field, why, False, self.said_limits(meaning)))
         return True
@@ -1793,7 +1801,8 @@ class Run:
             except Exception:
                 continue
             if held or place in self.emptied:
-                self.step("holds", field.key, "rule", field=field, detail={"by": "site" if held else "gone"})
+                by = "gone" if not held else "unsure" if place in self.unsure else "site"
+                self.step("holds", field.key, "rule", field=field, detail={"by": by})
 
     def check_kept(self) -> dict:
         kept = self.read_kept()

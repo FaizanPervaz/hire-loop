@@ -78,3 +78,14 @@ def test_a_value_of_the_site_on_page_one_is_said_to_be_sent_and_page_two_is_not(
     assert page.input_value("#g") == "GuessTown"  # the box of page 1 went on with Next
     assert "Zorp town: the site filled this in, already sent with Next" in text
     assert "Blorp town: the site filled this in\n" in text + "\n"
+
+
+@pytest.mark.parametrize("required", [False, True], ids=["optional", "required"])
+def test_the_card_names_a_guess_that_could_not_be_emptied(page, calls, tmp_path, required):
+    star, attr = ("*", " required") if required else ("", "")
+    serve(page, body(f'<label for="g">Zorp town{star}</label><input id="g"{attr}><script>const g = '
+                     'document.querySelector("#g"); g.value = "GuessTown"; g.addEventListener("input", () => '
+                     'setTimeout(() => g.value = "GuessTown", 20));</script>'))
+    end = apply(page, "acme", tmp_path)
+    card = view.summary(read_run(tmp_path / "runs" / f"{end['run_id']}.jsonl")[0])
+    assert [x["why"] for x in card["open"] if "Zorp town" in x["label"]] == ["The site filled this in, please check"]
