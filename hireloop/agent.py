@@ -1063,9 +1063,11 @@ class Run:
         """The question as searched for the person's details.
 
         An option the form offers that the person once saved as an answer is the form's wording, not theirs.
+        So is a list too long to be sent: a list of countries holds "Jordan" and "Chad".
         """
         saved = {str(value).strip().casefold() for value in self.profile.answer_book.values()}
-        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved]
+        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved] \
+            if field.options_complete else []
         return " ".join([field.label, field.help, *offered])
 
     def carries_applicant(self, field) -> bool:
