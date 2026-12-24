@@ -1,0 +1,146 @@
+"""The local app: only this PC and this window, the private folder, and the way through the screens."""
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+from hireloop import agent, cv
+from hireloop.app import home, jobs, server
+from hireloop.browser import open_page
+
+
+@pytest.fixture
+def app(tmp_path):
+    made = server.App(tmp_path / "home" if (tmp_path / "home").mkdir() is None else tmp_path, True)
+    running = server.serve(made)
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+    made.url = f"http://127.0.0.1:{running.server_port}"
+    yield made
+    running.shutdown()
+    running.server_close()
+
+
+def call(app, path, method="GET", body=None, token=True, **headers):
+    data = body if isinstance(body, bytes) or body is None else json.dumps(body).encode()
+    request = urllib.request.Request(app.url + path, data=data, method=method,
+                                     headers=({"X-Token": app.token} if token else {}) | headers)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            return reply.status, reply.read(), reply.headers
+    except urllib.error.HTTPError as error:
+        return error.code, error.read(), error.headers
+
+
+def test_only_this_window_on_this_pc_is_answered(app):
+    assert call(app, "/api/state")[0] == 200
+    assert call(app, "/api/state", token=False)[0] == 403
+    assert call(app, "/api/state", **{"X-Token": "wrong"})[0] == 403
+    assert call(app, "/api/state", Host="evil.example:80")[0] == 403
+    assert call(app, "/api/state", Origin="https://evil.example")[0] == 403
+    status, _, headers = call(app, "/", token=False)
+    assert status == 200 and "default-src 'none'" in headers["Content-Security-Policy"]
+    assert headers["Access-Control-Allow-Origin"] is None
+    assert call(app, "/api/nothing")[0] == 404 and call(app, "/../server.py", token=False)[0] == 404
+
+
+def test_a_refused_value_is_named_by_field_and_not_repeated(app):
+    status, body, _ = call(app, "/api/profile", "PUT", {"changes": {"facts.years_experience": "SECRET-7", "facts.city": "X"}})
+    assert status == 400 and b"SECRET" not in body and b"facts.years_experience" in body
+    assert json.loads(call(app, "/api/profile")[1])["values"] == {}
+    assert call(app, "/api/profile", "PUT", {"changes": {"facts.nonsense": "1"}})[0] == 400
+
+
+def test_not_answered_is_never_stored_as_no(app):
+    changes = {"facts.city": "Austin", "work_status.US.authorized": True, "facts.government_official": None}
+    assert call(app, "/api/profile", "PUT", {"changes": changes})[0] == 200
+    values = json.loads(call(app, "/api/profile")[1])["values"]
+    assert values == {"facts.city": "Austin", "work_status.US.authorized": True}
+    assert "facts.government_official" in json.loads(call(app, "/api/state")[1])["missing"]
+
+
+def test_the_private_folder_is_refused_inside_git(tmp_path):
+    (tmp_path / ".git").mkdir()
+    with pytest.raises(SystemExit):
+        home.resolve(str(tmp_path / "inside"))
+
+
+@pytest.mark.parametrize("link", ["http://example.com/x", "https://127.0.0.1/x", "https://10.0.0.5/x", "file:///c:/x"])
+def test_a_real_persons_links_are_https_and_public(link):
+    assert jobs.link_problem(link, test_person=False)
+
+
+FORM = """<title>Job Application for Engineer at Acme</title><form>
+<label for="first_name">First Name*</label><input id="first_name" required>
+<label for="email">Email*</label><input id="email" type="email" required>
+<label for="q">Zorp preference*</label><input id="q" required>
+<button type="submit">Submit application</button></form>"""
+
+
+class Threaded:
+    """The agent in a thread of this process, so the AI can be stood in for."""
+
+    def __init__(self, app, link):
+        def work():
+            with open_page() as page:
+                page.route("https://jobs.example.test/**", lambda r: r.fulfill(body=FORM, content_type="text/html"))
+                agent.run(page, link, cache_dir=app.folder / "cache", runs_dir=app.folder / "runs",
+                          profile_path=app.folder / "profile.json", private=True)
+
+        self.thread = threading.Thread(target=work)
+        self.thread.start()
+
+    def poll(self):
+        return None if self.thread.is_alive() else 0
+
+    def terminate(self):
+        pass
+
+
+def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
+    def read(path, log, **kwargs):
+        return {"found": [{"path": "facts.first_name", "value": "Robin", "quote": "Robin Example"},
+                          {"path": "facts.email", "value": "robin@example.com", "quote": "robin@example.com"}],
+                "dropped": 0}
+
+    def ask(**kwargs):
+        count = kwargs["prompt"].count('"n":')
+        return {"answers": [{"n": n, "meaning": {"meaning": "unknown"}, "options": {}} for n in range(count)]}
+
+    monkeypatch.setattr(cv, "read", read)
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
+    app.jobs.start = lambda link: Threaded(app, link)
+    pdf = tmp_path / "cv.pdf"
+    pdf.write_bytes(b"%PDF-1.4 invented")
+    with open_page() as page:
+        page.goto(f"{app.url}/#{app.token}")
+        page.locator("input[type=file]").set_input_files(pdf)
+        page.get_by_role("button", name="Read my CV").click()
+        page.get_by_role("button", name="Next: check your details").click()
+        page.get_by_text("From your CV: “Robin Example”").wait_for()
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_placeholder("Paste job links, one per line").fill("https://jobs.example.test/acme/1")
+        page.get_by_role("button", name="Fill these applications").click()
+        page.get_by_text("Still needed from you").wait_for(timeout=60000)
+        card = page.locator(".card")
+        assert "Robin" in card.inner_text() and "Zorp preference" in card.inner_text()
+        assert "Nothing was submitted" in card.inner_text()
+        page.locator(".card .row input[type=text]").fill("Quux")
+        page.get_by_role("button", name="Save and fill again").click()
+        page.get_by_text("Filled and ready for you to check").wait_for(timeout=60000)
+        for _ in range(100):  # the screen reads the log a moment before the job is recorded
+            if app.jobs.items[1]["state"] == "ready":
+                break
+            time.sleep(0.1)
+        page.get_by_role("button", name="4. Results").click()
+        page.get_by_text("How we applied here").wait_for()
+        assert "needed you" in page.locator("main").inner_text() and "filled" in page.locator("main").inner_text()
+    time.sleep(0.2)
+    saved = json.loads((app.folder / "profile.json").read_text(encoding="utf-8"))
+    assert saved["facts"]["first_name"] == "Robin" and saved["origin"]["facts.first_name"]["from"] == "cv"
+    database = (app.folder / "hireloop.db").read_bytes()
+    assert b"robin@example.com" not in database

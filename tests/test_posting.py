@@ -98,6 +98,7 @@ def test_a_phone_is_compared_by_digits(shown, ok):
     ("Are you willing to relocate?", None, None, False),
     ("Are you open to relocating to Stockholm?", None, "US", False),
     ("Are you willing to relocate to San Francisco, CA?", None, "US", True),
+    ("Are you Open to Relocate to Mumbai?", None, "US", False),
     ("Are you willing to relocate?", "SE", "US", False),
 ])
 def test_relocation_is_answered_only_where_work_status_is_on_file(label, named, job, answered):

@@ -91,6 +91,8 @@ class Jobs:
                 process.terminate()
             time.sleep(0.5)
         job["run_id"] = job["run_id"] or self._run_id(before)
+        if job["run_id"]:  # recorded before the job reads as ended
+            store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
         if job["stop"]:
             job["state"] = "stopped"
         elif job["run_id"] is None:
@@ -98,8 +100,6 @@ class Jobs:
         else:
             summary = view.summary(self.lines(job))
             job["state"] = summary["state"] if summary["state"] != "working" else "could_not"
-        if job["run_id"]:
-            store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
 
     def lines(self, job: dict) -> list[dict]:
         path = self.folder / "runs" / f"{job['run_id']}.jsonl"

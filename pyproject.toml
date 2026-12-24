@@ -19,3 +19,6 @@ include = ["hireloop*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.setuptools.package-data]
+hireloop = ["*.json", "app/static/*"]
