@@ -206,7 +206,7 @@ _SCAN = r"""() => {
   }
   // Lists opened by a button (no input behind them), and marked questions with nothing here to operate.
   const OPENS = 'button[aria-haspopup], [aria-haspopup=listbox], [role=combobox]:not(input):not(select), '
-      + 'button[aria-expanded]';
+      + 'button[aria-expanded], button[aria-required][aria-labelledby]';
   const ANY = 'input:not([type=hidden]), textarea, select, [role=combobox], button';
   const near = (e, wanted) => {
     for (let n = e.parentElement, i = 0; n && i < 3 && n !== document.body && n.tagName !== 'FORM';
