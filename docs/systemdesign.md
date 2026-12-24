@@ -305,7 +305,7 @@ cache/versions/12.json   never edited after it is written
 
 **Reading.** A run loads one version at the start and uses only that version to the end. A missing cache is an empty cache. Any failure to read or check the file (bad JSON, too deeply nested, an unknown `schema`, an extra field, a missing or wrongly typed one) refuses it: the run logs `cache_refused`, starts empty, and leaves the bad file in place.
 
-**Saving.** Once, at the end of a run that reached `run_end`, whatever its outcome. A question entry is saved when the AI's meaning passed the guard, even if the field was left blank or its fill failed: readback proves the filling, not the meaning. Locators, methods and recipes are saved only when their step passed readback, and nothing is saved from a failed repair. Meanings found by a standard field or a rule are not saved, because they are free to find again. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
+**Saving.** Once, at the end of a run that reached `run_end`, whatever its outcome. A question entry is saved when the AI's meaning passed the guard, even if the field was left blank or its fill failed: readback proves the filling, not the meaning. Locators, methods and recipes are saved only when their step passed readback, and nothing is saved from a failed repair. Meanings found by a standard field or a rule are not saved, because they are free to find again. Under `cache/.lock` the writer loads `CURRENT`, applies its own entries on top, writes the next unused version number to a temporary file, renames it, then replaces `CURRENT`. Two runs at once therefore both keep their learning. A lock whose owner is gone is judged and removed by one process at a time (`.lock.take`, held through the system), so that two that saw it cannot take away a living one. If both learned different meanings for one key, neither is kept and the clash is logged. A lock that cannot be taken in 10 seconds means the run does not save, and says so. Nothing learned means no new version.
 
 **Rollback** points `CURRENT` at an older version. No version file is deleted.
 
@@ -532,7 +532,7 @@ One private folder, `%LOCALAPPDATA%\hireloop` (elsewhere `~/.local/share/hireloo
 people.json          [{id, name, added}], id random: "p-" and 12 hex
 people/<id>/         one person: profile.json, profile.answers.json, cv.pdf, cv-runs/, runs/, cache/, structures/, hireloop.db
 shared/systems.json  what may be shared (section 5)
-app.lock             one app at a time for this folder
+app.lock             one app at a time: held through the system while the app runs, so a dead app holds nothing
 ```
 
 - **One person per app process,** chosen or added before anything else is answered. To change the person the app is closed and started again, so no job, lent answer or CV being read can pass from one to the other.

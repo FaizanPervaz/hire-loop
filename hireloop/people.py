@@ -14,12 +14,11 @@ import re
 import secrets
 import shutil
 import sys
-import time
 from datetime import date
 from pathlib import Path
 
 from hireloop.app import home
-from hireloop.cache import process_started
+from hireloop.cache import held_alone
 
 LIST, PEOPLE, SHARED = "people.json", "people", "shared"
 MOVING, DELETING, LOCK = "moving.json", "deleting.json", "app.lock"
@@ -210,40 +209,18 @@ def finish_delete(root: Path) -> None:
     record.unlink()
 
 
-def take(root: Path) -> Path:
-    """One app at a time for one root. Returns the lock, which ``release`` removes."""
-    lock = root / LOCK
-    for _ in range(3):
-        try:
-            handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except (FileExistsError, PermissionError):
-            if _held(lock):
-                break
-            try:
-                os.replace(lock, lock.with_name(f"{LOCK}.left.{os.getpid()}"))  # only one of two gets it
-                lock.with_name(f"{LOCK}.left.{os.getpid()}").unlink()
-            except OSError:
-                pass
-            continue
-        try:
-            os.write(handle, json.dumps({"pid": os.getpid(), "started": process_started(os.getpid())}).encode())
-        finally:
-            os.close(handle)
-        return lock
-    raise PeopleError("hireloop is already open for this folder. Use that window, or close it first.")
+def take(root: Path):
+    """One app at a time for one root. Returns the hold, which ``release`` lets go.
+
+    The system holds it for as long as this process runs and lets go when it ends, however it ends: there is no
+    dead lock to judge or take over, so two starts can never both get in.
+    """
+    hold = held_alone(root / LOCK)
+    if not hold.__enter__():
+        hold.__exit__(None, None, None)
+        raise PeopleError("hireloop is already open for this folder. Use that window, or close it first.")
+    return hold
 
 
-def _held(lock: Path) -> bool:
-    """A live owner holds its lock however long it runs; one not yet written is held for a minute."""
-    try:
-        owner = json.loads(lock.read_text(encoding="utf-8"))
-        return process_started(int(owner["pid"])) == owner["started"]
-    except (OSError, ValueError, KeyError, TypeError):
-        try:
-            return time.time() - lock.stat().st_mtime < 60
-        except OSError:
-            return False
-
-
-def release(lock: Path) -> None:
-    lock.unlink(missing_ok=True)
+def release(hold) -> None:
+    hold.__exit__(None, None, None)

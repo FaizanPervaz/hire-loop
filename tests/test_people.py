@@ -134,11 +134,12 @@ def test_a_version_of_one_person_refuses_the_new_folder(root):
         home.resolve(str(root))  # what the one-person version does at its start
 
 
-def test_one_app_at_a_time_and_a_dead_ones_lock_is_taken(root):
-    lock = people.take(root)
+def test_one_app_at_a_time_and_what_a_dead_one_left_does_not_stand_in_the_way(root):
+    (root / people.LOCK).write_text(json.dumps({"pid": 999999999, "started": 1}), encoding="utf-8")
+    hold = people.take(root)
     with pytest.raises(people.PeopleError):
         people.take(root)
-    lock.write_text(json.dumps({"pid": 999999999, "started": 1}), encoding="utf-8")
+    people.release(hold)
     people.release(people.take(root))
 
 

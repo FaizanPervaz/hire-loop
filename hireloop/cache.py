@@ -63,7 +63,7 @@ def process_started(pid: int) -> int | None:
 
 
 @contextlib.contextmanager
-def _one_at_a_time(path: Path):
+def held_alone(path: Path):
     """Held by one process, and let go by the system when that process ends. Gives False when another has it."""
     with open(path, "a+b") as handle:
         handle.seek(0)
@@ -93,7 +93,7 @@ def _take_over(lock: Path) -> None:
     One process at a time judges and removes: two that saw the same dead lock would else remove it twice, the
     second time taking away the living lock of the first.
     """
-    with _one_at_a_time(lock.with_name(".lock.take")) as mine:
+    with held_alone(lock.with_name(".lock.take")) as mine:
         if mine:
             _remove_if_left(lock)
 
