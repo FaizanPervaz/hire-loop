@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -56,38 +57,67 @@ def test_both_commands_take_the_file():
         assert cli.build_parser().parse_args([command, "u", "--answers", "a.json"]).answers == "a.json"
 
 
-def test_one_command_makes_the_pair_folder_and_the_repeat(tmp_path, capsys):
-    cv = tmp_path / "my.pdf"
-    cv.write_bytes(b"%PDF-1.4")
+def filled_list(tmp_path) -> Path:
+    """LIST as the app leaves it after the upload and the saved details."""
+    listed = tmp_path / "LIST"
+    (listed / "cv-runs").mkdir(parents=True)
+    sha = hashlib.sha256(b"%PDF-1.4").hexdigest()
+    (listed / "cv.pdf").write_bytes(b"%PDF-1.4")
+    shutil.copy(ROOT / "profiles" / "test.json", listed / "profile.json")
+    (listed / "cv.lines.json").write_text(json.dumps(
+        {"sha256": sha, "lines": [{"n": 0, "text": "Built a site", "kind": "job", "not_done": False}]}), encoding="utf-8")
+    (listed / "cv.sentences.json").write_text(json.dumps(
+        {"sha256": sha, "sentences": [{"line": 0, "text": "I built a site."}]}), encoding="utf-8")
+    (listed / "cv-runs" / "a.jsonl").write_text("".join(
+        json.dumps({"event": "ai_call", "purpose": kind, "ok": True}) + "\n" for kind in ("cv", "cv_lines", "cv_check")),
+        encoding="utf-8")
+    return listed
+
+
+def sheet_in(tmp_path) -> Path:
     sheet = tmp_path / "backend.json"
     sheet.write_text("{}", encoding="utf-8")
-    made = tmp_path / "cv.lines.json"
-    made.write_text(json.dumps({"sha256": hashlib.sha256(b"%PDF-1.4").hexdigest(),
-                                "lines": [{"n": 0, "text": "Built a site", "kind": "job", "not_done": False}]}),
-                    encoding="utf-8")
+    return sheet
+
+
+def test_one_command_makes_the_pair_folder_and_the_repeat(tmp_path, capsys):
+    listed, sheet = filled_list(tmp_path), sheet_in(tmp_path)
     folder = tmp_path / "pair"
-    assert pair_folder.main([str(folder), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
-                             "--cv-lines", str(made), "--sheets", str(sheet)]) == 0
+    assert pair_folder.main([str(folder), "--list", str(listed), "--sheets", str(sheet)]) == 0
     saved = json.loads((folder / "app" / "profile.json").read_text(encoding="utf-8"))
     assert saved["facts"]["resume"] == str((folder / "app" / "cv.pdf").resolve())
     assert (folder / "sheets" / "backend.json").is_file() and not (folder / "answers.json").exists()
-    assert (folder / "app" / "cv.lines.json").is_file()
-    with pytest.raises(SystemExit):  # a pair without lines would write from no CV while others do
-        pair_folder.main([str(tmp_path / "bare"), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
-                          "--sheets", str(sheet)])
-    stale = tmp_path / "other.pdf"
-    stale.write_bytes(b"%PDF-1.4 another")
-    with pytest.raises(SystemExit):  # lines of another CV are no lines
-        pair_folder.main([str(tmp_path / "pair2"), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(stale),
-                          "--cv-lines", str(made), "--sheets", str(sheet)])
+    for name in ("cv.lines.json", "cv.sentences.json"):
+        assert (folder / "app" / name).read_bytes() == (listed / name).read_bytes()
     for name in ("cache/x.json", "runs/r.jsonl", "hireloop.db"):
         (folder / "app" / name).parent.mkdir(exist_ok=True)
         (folder / "app" / name).write_text("x", encoding="utf-8")
     assert pair_folder.main([str(folder), "--repeat"]) == 0
-    assert (folder / "repeat" / "cache" / "x.json").is_file()
+    assert (folder / "repeat" / "cache" / "x.json").is_file() and (folder / "repeat" / "cv.sentences.json").is_file()
     assert not (folder / "repeat" / "runs").exists() and not (folder / "repeat" / "hireloop.db").exists()
     said = capsys.readouterr().out
     assert "--no-ai" in said and "--answers" not in said
+
+
+@pytest.mark.parametrize("spoil,why", [
+    ("profile.json", "profile.json"), ("cv.pdf", "cv.pdf"), ("cv.lines.json", "cv.lines.json"),
+    ("cv.sentences.json", "cv.sentences.json"), ("another cv", "not made from the CV"),
+    ("changed", "changed or struck"), ("struck", "changed or struck"),
+])
+def test_a_list_folder_with_something_missing_or_changed_makes_no_pair(tmp_path, spoil, why):
+    """arch: a missing file stops, never "found beside"; a sentence the person changed or struck stops."""
+    listed, sheet = filled_list(tmp_path), sheet_in(tmp_path)
+    if spoil == "another cv":
+        (listed / "cv.pdf").write_bytes(b"%PDF-1.4 another")
+    elif spoil == "changed":
+        (listed / "cv.sentences.yours.json").write_text('{"changed": {"Built a site": "I did it all."}, "struck": []}')
+    elif spoil == "struck":
+        (listed / "cv.sentences.yours.json").write_text('{"changed": {}, "struck": ["Built a site"]}')
+    else:
+        (listed / spoil).unlink()
+    with pytest.raises(SystemExit, match=why):
+        pair_folder.main([str(tmp_path / "pair"), "--list", str(listed), "--sheets", str(sheet)])
+    assert not (tmp_path / "pair").exists()
 
 
 def test_the_row_has_a_header_and_says_when_answers_were_given(tmp_path):
@@ -120,17 +150,8 @@ def test_the_baseline_gets_the_file_by_question_text():
 
 
 def pair_of_folders(tmp_path) -> Path:
-    cv = tmp_path / "my.pdf"
-    cv.write_bytes(b"%PDF-1.4")
-    sheet = tmp_path / "backend.json"
-    sheet.write_text("{}", encoding="utf-8")
-    made = tmp_path / "cv.lines.json"
-    made.write_text(json.dumps({"sha256": hashlib.sha256(b"%PDF-1.4").hexdigest(),
-                                "lines": [{"n": 0, "text": "Built a site", "kind": "job", "not_done": False}]}),
-                    encoding="utf-8")
     folder = tmp_path / "pair"
-    assert pair_folder.main([str(folder), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
-                             "--cv-lines", str(made), "--sheets", str(sheet)]) == 0
+    assert pair_folder.main([str(folder), "--list", str(filled_list(tmp_path)), "--sheets", str(sheet_in(tmp_path))]) == 0
     assert pair_folder.main([str(folder), "--repeat"]) == 0
     return folder
 
@@ -193,14 +214,8 @@ def ready(tmp_path, monkeypatch):
     for n, url in enumerate(links):
         (folder / "sheets" / f"{n}.json").write_text(json.dumps({"url": url, "questions": []}), encoding="utf-8")
     (folder / "sheets" / "backend.json").unlink()
-    logs = []
-    for name in ("DIR0", "LIST"):
-        path = tmp_path / name / "cv-runs" / "a.jsonl"
-        path.parent.mkdir(parents=True)
-        path.write_text(json.dumps({"event": "ai_call", "purpose": "cv", "ok": True}) + "\n", encoding="utf-8")
-        logs.append(path.parent)
     monkeypatch.setattr(pair_folder, "uncommitted", lambda: "")
-    args = [str(folder), "--check", "--links", *links, "--cv-log", str(logs[0]), "--cv-log", str(logs[1])]
+    args = [str(folder), "--check", "--links", *links, "--cv-log", str(tmp_path / "LIST" / "cv-runs")]
     return folder, args
 
 
@@ -211,8 +226,9 @@ def test_a_ready_folder_passes_the_check(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("spoil,why", [
-    ("one log twice", "two different"), ("uncommitted", "uncommitted"), ("in git", "git folder"), ("no sheet", "no sheet"), ("no links", "--links"),
-    ("one log", "--cv-log"), ("empty log", "CV reading"), ("no usable line", "usable"),
+    ("two logs", "once"), ("uncommitted", "uncommitted"), ("in git", "git folder"), ("no sheet", "no sheet"), ("no links", "--links"),
+    ("no log", "--cv-log"), ("empty log", "CV reading"), ("no check in log", "check of the sentences"),
+    ("no sentences", "usable sentence"), ("sentence changed", "changed or struck"), ("other sentences", "not the same"), ("no usable line", "usable"),
     ("other profile", "not the same"), ("real person", "invented"),
 ])
 def test_the_check_before_a_load_stops_and_says_why(tmp_path, monkeypatch, capsys, spoil, why):
@@ -220,8 +236,18 @@ def test_the_check_before_a_load_stops_and_says_why(tmp_path, monkeypatch, capsy
     folder, args = ready(tmp_path, monkeypatch)
     path = folder / "repeat" / "profile.json"
     person = json.loads(path.read_text(encoding="utf-8"))
-    if spoil == "one log twice":
-        args[-1] = args[-3]
+    if spoil == "two logs":
+        args += args[-2:]
+    elif spoil == "no check in log":
+        log = tmp_path / "LIST" / "cv-runs" / "a.jsonl"
+        log.write_text("".join(log.read_text(encoding="utf-8").splitlines(True)[:2]), encoding="utf-8")
+    elif spoil == "no sentences":
+        (folder / "repeat" / "cv.sentences.json").unlink()
+    elif spoil == "sentence changed":
+        (folder / "app" / "cv.sentences.yours.json").write_text('{"changed": {}, "struck": ["Built a site"]}')
+    elif spoil == "other sentences":
+        path_ = folder / "repeat" / "cv.sentences.json"
+        path_.write_text(path_.read_text(encoding="utf-8").replace("I built a site.", "I built two."), encoding="utf-8")
     elif spoil == "uncommitted":
         monkeypatch.setattr(pair_folder, "uncommitted", lambda: " M hireloop/agent.py")
     elif spoil == "in git":
@@ -230,7 +256,7 @@ def test_the_check_before_a_load_stops_and_says_why(tmp_path, monkeypatch, capsy
         (folder / "sheets" / "1.json").unlink()
     elif spoil == "no links":
         args = [str(folder), "--check"]
-    elif spoil == "one log":
+    elif spoil == "no log":
         args = args[:-2]
     elif spoil == "empty log":
         (tmp_path / "LIST" / "cv-runs" / "a.jsonl").write_text("", encoding="utf-8")

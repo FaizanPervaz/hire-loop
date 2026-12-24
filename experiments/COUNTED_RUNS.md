@@ -7,25 +7,25 @@ hashed before the first run (experiments.md 3).
 
 ## What a pair starts from
 
-The list at the start, filled once in the app and saved (`profile.json`), the CV, and its lines, made once per CV before
-any pair: `python -m experiments.cv_lines DIR0 --cv CV.pdf --profile P.json`. It prints the tokens and the sha256 of
-`cv.lines.json`; the hash goes into the plan with the other seals. The same file goes into every pair, for both agents.
-No pair pays for it; the sum does.
+A folder `LIST` in which the tester filled the list once in the app: the CV uploaded, the details saved. The app then
+holds `profile.json`, `cv.pdf`, `cv.lines.json` and `cv.sentences.json`; nothing is made a second time, and the same
+files go into every pair. Nobody changes or strikes out a sentence: that would be a statement the comparison does not
+have. The comparison gets the CV lines, not the sentences: it writes itself. The hashes of the profile, the lines and
+the sentences go into the plan with the other seals.
 
-The price of the CV, C, is two readings, both once and both in OUR sum: what `experiments.cv_lines` prints, plus what
-the app spent when the tester uploaded the CV and it found the details (the log in `cv-runs/` of the folder in which
-the list was filled).
+The price of the CV, C, is every call in `LIST/cv-runs` (details, lines with sentences, their check; a repeated upload
+included). It is paid once for the person, by no pair, and counts in OUR sum.
 
 No answer is given for a single job, before or during it: `--answers` is not used.
 
 ## Steps
 
-`DIR`, `DIR0` and `LIST` lie outside any git folder, which the app refuses. Before every run that loads a page,
-`python -m experiments.pair_folder DIR --check --links URL1 URL2 --cv-log DIR0/cv-runs --cv-log LIST/cv-runs` must say
-`checked`: the CV and its lines in each folder, one invented profile, a sheet for each link, both CV logs, nothing
-uncommitted. `DIR/repeat` is looked at once it is there, so run it again after step 3.
+`DIR` and `LIST` lie outside any git folder, which the app refuses. Before every run that loads a page,
+`python -m experiments.pair_folder DIR --check --links URL1 URL2 --cv-log LIST/cv-runs` must say
+`checked`: the CV, its lines and sentences in each folder and the same in both, one invented profile, a sheet for each
+link, the three upload calls in the CV log, nothing uncommitted. `DIR/repeat` is looked at once it is there, so run it again after step 3.
 
-1. `python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines DIR0/cv.lines.json --sheets S1.json S2.json`
+1. `python -m experiments.pair_folder DIR --list LIST --sheets S1.json S2.json`
 2. `python -m hireloop app --test-person --home DIR/app`: apply to job 1; job 2 comes at least a day later, from the same folder. At least 2 minutes between two loads of a live page, and each load is written down before it is made.
 3. For every pair: `python -m experiments.pair_folder DIR --repeat`. It makes `DIR/repeat`, which the comparison runs
    from.
@@ -35,9 +35,8 @@ uncommitted. `DIR/repeat` is looked at once it is there, so run it again after s
 5b. ON LOCAL COPIES ONLY (dry pairs, part F), never on a live page: `python -m hireloop baseline URL1 --home
    DIR/repeat`, after step 5, from the same folder. Its log goes into step 6 as `--baseline1 B1.jsonl`. On live pairs it
    is left out: it would be one more visit; the row then assumes the first call of the run on job 2 and says so.
-6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log DIR0/cv-runs --cv-log LIST/cv-runs > rowN.txt`
-   Both readings of the CV are named (with one missing, no break-even is counted): `LIST` is the folder in which the list was filled. Save each pair's row to a file
-   of its own.
+6. `python -m experiments.pair_row DIR/app --sheets DIR/sheets --repeat R.jsonl --baseline2 B2.jsonl --cv-log LIST/cv-runs > rowN.txt`
+   Save each pair's row to a file of its own.
 7. Break-even, after the last pair: `python -m experiments.pair_row --all row1.txt row2.txt ...` (running sums for each
    portal and in all).
 
