@@ -84,4 +84,4 @@ def test_the_salary_question_is_answered_from_the_salary_details_without_ai(tmp_
     salary = {"currency": "USD", "period": "year", "min": 150000, "max": 180000}
     box = f'<label for="c">{label}*</label><input id="c" required>'
     end, held = go(tmp_path, monkeypatch, box, person(tmp_path, salary_expectation=salary))
-    assert held == "150000-180000 USD per year", end["reason"]
+    assert held == "150,000 to 180,000 USD per year", end["reason"]  # arch: one line given, no place: that one (P3)
