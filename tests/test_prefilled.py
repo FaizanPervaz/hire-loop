@@ -41,7 +41,7 @@ def test_ours_goes_in_the_rest_is_emptied_and_the_required_one_names_the_suggest
 
 
 def test_a_box_that_cannot_be_emptied_is_never_left_in_silently(page, tmp_path, monkeypatch):
-    body = FORM.replace('<input id="z" value="Lahore">', '<input id="z" value="Lahore" readonly '
+    body = FORM.replace('<input id="z" value="Lahore">', '<input id="z" value="Lahore" '
                         'onchange="this.value=\'Lahore\'">')
     end, log = run(page, tmp_path, monkeypatch, body)
     assert "could not empty it" in log and end["outcome"] != "ready"
@@ -118,3 +118,22 @@ def test_a_typed_number_without_its_country_code_is_not_ready(page, tmp_path, mo
     assert page.locator("#c").input_value() == "" and page.locator("#phone").input_value() == "+92 300 1234567"
     assert end["outcome"] == "needs_person" and "country code" in end["reason"] and "Zorp code" in end["reason"]
     assert not end["success"]["required_filled"]
+
+
+# arch B1 and B2 (read of the release candidate).
+FAR = '<label for="ref2">How far is your home from us?</label><input id="ref2">'
+LATE = """<script>document.getElementById("first_name").addEventListener("input", () => { if (!window.t)
+window.t = setTimeout(() => setInterval(() => { const e = document.getElementById("ref2");
+if (!e.value) e.value = "12 km" }, 20), 1500) })</script>"""
+
+
+@pytest.mark.parametrize("lock", ["readonly", 'aria-readonly="true"'])
+def test_a_box_a_person_cannot_change_is_never_emptied(page, tmp_path, monkeypatch, lock):
+    end, _ = run(page, tmp_path, monkeypatch, NAME + f'<label for="pos">Position</label><input id="pos" value="Engineer (REQ-77)" {lock}>' + SUBMIT)
+    assert page.locator("#pos").input_value() == "Engineer (REQ-77)" and end["outcome"] == "ready", end["reason"]
+
+
+def test_a_guess_seen_at_the_last_look_and_still_there_is_not_ready(page, tmp_path, monkeypatch):
+    end, _ = run(page, tmp_path, monkeypatch, NAME + FAR + SUBMIT + LATE)
+    assert page.locator("#ref2").input_value() == "12 km"  # the page puts it back at once
+    assert end["outcome"] == "needs_person"

@@ -108,6 +108,9 @@ class Stop(Exception):
         self.outcome, self.reason = outcome, reason
 
 
+_THE_JOB = ("position", "department", "position applied for", "position you are applying for")
+
+
 def site_type_of(url: str) -> str:
     """The site type from the host of the frame that holds the form."""
     host = urlsplit(url).hostname or ""
@@ -1464,12 +1467,29 @@ class Run:
             self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
             return "", False
 
+    def sites_own(self, field) -> bool:
+        """A box the person cannot change, or one the page fills with the job itself (arch B1)."""
+        if field.control in ("file", "unsupported"):
+            return False
+        if normalise(field.label.strip(" *✱"), "") in _THE_JOB and self.holds_something(field):
+            return True
+        if field.control in ("radio", "checkbox_group"):
+            boxes = [[{"by": "id", "value": o.dom_id}] for o in field.options if o.dom_id]
+            return bool(boxes) and all(self.controls.locked("radio", at, self.frame) for at in boxes)
+        return self.controls.locked(field.control, self.spec(field), self.frame)
+
     def empty_again(self) -> None:
         """A box left unfilled must still be empty: a site can fill it after we passed it."""
+        looked = []
         for place, (field, meaning) in self.untouched.items():
             if place in self.filled:  # the person's reply filled it
                 continue
             late, gone = self.site_filled(field)
+            looked.append((field, meaning, late, gone))
+        if any(late for _, _, late, _ in looked):
+            self.page.wait_for_timeout(SETTLE_MS)  # a page may put its guess straight back
+        for field, meaning, late, gone in looked:
+            gone = gone and not (late and self.holds_something(field))
             if late:
                 self.step("read", field.key, "rule", field=field,
                           detail={"note": f"The site filled in {field.label.strip(' *✱')[:60]} later; "
@@ -1690,6 +1710,12 @@ class Run:
             self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
+        if self.sites_own(field):
+            self.step("read", field.key, "rule", field=field,
+                      detail={"note": f"{field.label.strip(' *✱')[:60]} is set by the site: left as it is"})
+            if field.required and not self.holds_something(field):
+                self.leave_open(field, meaning, "this box is locked by the page and is empty")
+            return
         suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
         if suggested:
             self.step("read", field.key, "rule", field=field,
@@ -1975,6 +2001,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         elif boxes and not has_cv and keys:  # ready as far as it can be: the person is told what is missing
             agent.step("read", "cv", "rule", detail={"note": "No CV is attached: you have not uploaded one, "
                                                              "and this form has a place for it"})
+        if reason is None and (agent.left or agent.waiting):  # opened at the last look (arch B2)
+            outcome, reason = "needs_person", "; ".join(f"{q.why}: {q.field.label}"
+                                                        for q in agent.left + agent.waiting)[:600]
         if agent.no_code:
             judged["required_filled"] = False
             if reason is None:
