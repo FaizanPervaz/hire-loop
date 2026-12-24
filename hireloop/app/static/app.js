@@ -18,7 +18,7 @@ function el(tag, props = {}, ...children) {
 const say = text => { document.getElementById("message").textContent = text || ""; };
 
 // An app that is gone is said after three misses in a row, then asked less often. An answer with an error is an answer.
-const GONE = "The app is not answering. Is its start window still open? This page goes on by itself when it is back.";
+const GONE = "The app is not answering. Is its start window still open? If not, start it again and use the page it opens.";
 let misses = 0;
 function answered() {
   misses = 0;
