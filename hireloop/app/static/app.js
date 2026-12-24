@@ -412,7 +412,7 @@ function draw(job, card) {
       el("div", { class: "note", textContent: `${q.why}. ${q.adds || where + "."}${q.hint ? " " + q.hint : ""}` }));
   });
   // At the end nothing is asked. What was worked out stands on top, then what is empty and why, then the rest.
-  const worked = done ? job.filled.filter(f => f.check) : [];
+  const unsure = done ? job.filled.filter(f => f.check) : [];  // read by the AI, filled from the details
   const plain = done ? job.filled.filter(f => !f.check) : job.filled;
   const rows = list => el("table", {}, ...list.map(f => el("tr", {}, el("td", { textContent: f.label }),
     el("td", { textContent: f.value === "True" ? "Ticked" : f.value }), el("td", { class: "note", textContent: f.source || "" }))));
@@ -428,10 +428,11 @@ function draw(job, card) {
     el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
       : done && job.first_unfinished ? el("p", { textContent: "The first application on this site was not finished, so no saving is counted." }) : null,
-    done && job.filled.length + job.open.length ? el("h2", { textContent: `Filled for you: ${job.filled.length} filled, ${worked.length} worked out, ${job.open.length} empty` }) : null,
+    // "Worked out" counts the list shown under that name, and nothing else: one source.
+    done && job.filled.length + job.written.length + job.open.length ? el("h2", { textContent: `Filled for you: ${job.filled.length} filled, ${job.written.length} worked out, ${job.open.length} empty` }) : null,
     done && job.written.length ? writtenPart(job) : null,
-    worked.length ? el("div", {}, el("h2", { textContent: "Worked out for you, please read" }),
-      el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(worked)) : null,
+    unsure.length ? el("div", {}, el("h2", { textContent: "Please read: the AI read these questions" }),
+      el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(unsure)) : null,
     done && job.open.length ? el("div", {}, el("h2", { textContent: "Left empty" }),
       el("table", {}, ...job.open.map(q => el("tr", {}, el("td", { textContent: q.label }), el("td", { textContent: q.why }))))) : null,
     blank.length ? el("details", {}, el("summary", { textContent: `Left blank, not required: ${blank.length}` }),
