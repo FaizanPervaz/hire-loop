@@ -1,0 +1,581 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51711/duolingo",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51711/duolingo",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862815002",
+        "id": "~",
+        "tag": "label",
+        "text": "Preferred First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_36862815002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862816002",
+        "id": "~",
+        "tag": "label",
+        "text": "How do you pronounce your name? (e.g., 'An-na' or 'Ah-na')"
+       },
+       {
+        "id": "question_36862816002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862817002",
+        "id": "~",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_36862817002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_38732835002",
+        "id": "~",
+        "tag": "label",
+        "text": "Based on the job description, which team are you most interested in? (Please note this does not guarantee team placement.)*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_38732835002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_38646276002",
+        "id": "~",
+        "tag": "label",
+        "text": "This role requires working from a Duolingo office four days per week. Please select all office locations where you would be willing to work. (Note: some roles may be limited to specific offices)*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_38646276002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862819002",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you authorized to work lawfully in the United States for Duolingo?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862819002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862820002",
+        "id": "~",
+        "tag": "label",
+        "text": "Will you now, or in the future, require sponsorship (i.e. H-1B visa, etc.) to legally work in the U.S.?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862820002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862821002",
+        "id": "~",
+        "tag": "label",
+        "text": "If so, are you eligible or currently in a period of Optional Practical Training (OPT)?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862821002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862822002",
+        "id": "~",
+        "tag": "label",
+        "text": "After the OPT, are you eligible for a 24-month OPT extension or are currently in a 24-month OPT extension based upon a degree from a qualifying U.S. institution in Science, Technology, Engineering, or Mathematics after the Optional Practical Training (OPT)?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862822002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862823002",
+        "id": "~",
+        "tag": "label",
+        "text": "If you're less than 3 years out of school, what is your undergraduate GPA?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_36862823002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862824002",
+        "id": "~",
+        "tag": "label",
+        "text": "Where did you hear about this job?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862824002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862825002",
+        "id": "~",
+        "tag": "label",
+        "text": "How has AI changed the way you approach your work?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_36862825002",
+        "tag": "textarea"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862826002",
+        "id": "~",
+        "tag": "label",
+        "text": "How would you describe your current level of experience using AI tools or technologies in your work? Select the option that best fits.*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862826002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_36862827002",
+        "id": "~",
+        "tag": "label",
+        "text": "As part of the interview process, you will go through a series of technical assessments. What is your preferred coding language?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_36862827002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "4028533002",
+        "id": "4028533002-label",
+        "tag": "label",
+        "text": "How would you describe your gender identity? (mark all that apply)"
+       },
+       {
+        "aria-labelledby": "4028533002-label",
+        "autocomplete": "off",
+        "id": "4028533002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "4028533002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "4028534002",
+        "id": "4028534002-label",
+        "tag": "label",
+        "text": "How would you describe your racial/ethnic background? (mark all that apply)"
+       },
+       {
+        "aria-labelledby": "4028534002-label",
+        "autocomplete": "off",
+        "id": "4028534002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "4028534002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "4028535002",
+        "id": "4028535002-label",
+        "tag": "label",
+        "text": "How would you describe your sexual orientation? (mark all that apply)"
+       },
+       {
+        "aria-labelledby": "4028535002-label",
+        "autocomplete": "off",
+        "id": "4028535002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "4028535002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "4028536002",
+        "id": "4028536002-label",
+        "tag": "label",
+        "text": "Do you identify as transgender?"
+       },
+       {
+        "aria-labelledby": "4028536002-label",
+        "autocomplete": "off",
+        "id": "4028536002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "4028536002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "4028537002",
+        "id": "4028537002-label",
+        "tag": "label",
+        "text": "Do you have a disability or chronic condition (physical, visual, auditory, cognitive, mental, emotional, other) that substantially limits one or more of your major life activities, including mobility, communication (seeing, hearing, speaking), & learning"
+       },
+       {
+        "aria-labelledby": "4028537002-label",
+        "autocomplete": "off",
+        "id": "4028537002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "4028537002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "4028538002",
+        "id": "4028538002-label",
+        "tag": "label",
+        "text": "Are you a veteran or active member of the United States Armed Forces?"
+       },
+       {
+        "aria-labelledby": "4028538002-label",
+        "autocomplete": "off",
+        "id": "4028538002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "4028538002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

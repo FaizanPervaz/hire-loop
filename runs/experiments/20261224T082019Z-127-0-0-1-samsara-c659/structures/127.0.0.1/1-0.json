@@ -1,0 +1,602 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51819/samsara",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51819/samsara",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone"
+       },
+       {
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV"
+       },
+       {
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852742",
+        "id": "question_64852742-label",
+        "tag": "label",
+        "text": "Preferred First Name*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-required": "true",
+        "id": "question_64852742",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "If you do not have a preferred name, please enter your legal name."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852743",
+        "id": "question_64852743-label",
+        "tag": "label",
+        "text": "Preferred Last Name*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-required": "true",
+        "id": "question_64852743",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "If you do not have a preferred name, please enter your legal name."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852744",
+        "id": "question_64852744-label",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_64852744",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852745",
+        "id": "question_64852745-label",
+        "tag": "label",
+        "text": "Will you now or in the future require Samsara to commence (“sponsor”) an immigration case in order to employ you?*"
+       },
+       {
+        "aria-labelledby": "question_64852745-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852745",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852745-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852746",
+        "id": "question_64852746-label",
+        "tag": "label",
+        "text": "Are you currently legally authorized to work in the country in which this job is based (e.g. you are a citizen, you have a visa, etc.)?*"
+       },
+       {
+        "aria-labelledby": "question_64852746-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852746",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852746-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852747",
+        "id": "question_64852747-label",
+        "tag": "label",
+        "text": "At Samsara, we encourage employees to bring their whole selves to work (this includes applicants too!) Feel free to share your preferred name and pronouns (she/her, they/them, he/him, ze/zir etc.)."
+       },
+       {
+        "id": "question_64852747",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852748",
+        "id": "question_64852748-label",
+        "tag": "label",
+        "text": "Processing of Personal Data*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_64852748-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852748",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852748-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "When you apply to a job on this site, the personal data contained in your application will be collected by Samsara Inc. and/or one of its subsidiaries (“Samsara”) using Greenhouse Software, Inc., a cloud services provider located in the United States of America (\"Greenhouse\"). Greenhouse is engaged "
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852750",
+        "id": "question_64852750-label",
+        "tag": "label",
+        "text": "[Relocation] Samsara will not provide relocation assistance for this role. Do you require relocation assistance?*"
+       },
+       {
+        "aria-labelledby": "question_64852750-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852750",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852750-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852751",
+        "id": "question_64852751-label",
+        "tag": "label",
+        "text": "[Compensation] Do you accept the listed salary range for this position?*"
+       },
+       {
+        "aria-labelledby": "question_64852751-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852751",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852751-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852752",
+        "id": "question_64852752-label",
+        "tag": "label",
+        "text": "What is the zip code of your primary residence?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_64852752",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852753",
+        "id": "question_64852753-label",
+        "tag": "label",
+        "text": "How did you hear about this opportunity?*"
+       },
+       {
+        "aria-labelledby": "question_64852753-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852753",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852753-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852754",
+        "id": "question_64852754-label",
+        "tag": "label",
+        "text": "AI Policy for Interviewers*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_64852754-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_64852754",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_64852754-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Our interview process is designed to assess a candidate’s fundamental, non-AI-assisted skills. Please do not use any AI tools during any part of the interview process. Please indicate “Yes” if you have read and agree. Candidates found to be in violation of this policy may be immediately disqualified"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_64852755",
+        "id": "question_64852755-label",
+        "tag": "label",
+        "text": "Most Recent Employer*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_64852755",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_66377052",
+        "id": "question_66377052-label",
+        "tag": "label",
+        "text": "Where have you learned about Samsara? Select all that apply.*"
+       },
+       {
+        "aria-labelledby": "question_66377052-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_66377052",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_66377052-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_66380987",
+        "id": "question_66380987-label",
+        "tag": "label",
+        "text": "If you selected 'Other' for where you learned about Samsara, please share additional details."
+       },
+       {
+        "id": "question_66380987",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_67406788",
+        "id": "question_67406788-label",
+        "tag": "label",
+        "text": "Have you previously worked at Samsara?*"
+       },
+       {
+        "aria-labelledby": "question_67406788-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_67406788",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_67406788-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "498",
+        "id": "498-label",
+        "tag": "label",
+        "text": "How do you identify? (gender identity)*"
+       },
+       {
+        "aria-labelledby": "498-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "498",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "498-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "500",
+        "id": "500-label",
+        "tag": "label",
+        "text": "How do you identify? (race/ethnicity)*"
+       },
+       {
+        "aria-labelledby": "500-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "500",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "500-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "501",
+        "id": "501-label",
+        "tag": "label",
+        "text": "If you are based in the US, what is your veteran status?*"
+       },
+       {
+        "aria-labelledby": "501-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "501",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "501-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "502",
+        "id": "502-label",
+        "tag": "label",
+        "text": "Do you have a physical or mental disability, impairment, or condition that substantially limits major life activity?*"
+       },
+       {
+        "aria-labelledby": "502-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "502",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "502-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

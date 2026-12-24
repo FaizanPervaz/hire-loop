@@ -1,0 +1,423 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:63941/instacart",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:63941/instacart",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV"
+       },
+       {
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202324",
+        "id": "question_65202324-label",
+        "tag": "label",
+        "text": "Are you authorized to work in the United States?*"
+       },
+       {
+        "aria-labelledby": "question_65202324-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65202324",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65202324-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202325",
+        "id": "question_65202325-label",
+        "tag": "label",
+        "text": "Do you, now or in the future, require sponsorship to work in the United States?*"
+       },
+       {
+        "aria-labelledby": "question_65202325-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65202325",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65202325-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202326",
+        "id": "question_65202326-label",
+        "tag": "label",
+        "text": "Are you currently, or have you previously, worked at Instacart?*"
+       },
+       {
+        "aria-labelledby": "question_65202326-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65202326",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65202326-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202327",
+        "id": "question_65202327-label",
+        "tag": "label",
+        "text": "How did you hear about this job?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_65202327",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202328",
+        "id": "question_65202328-label",
+        "tag": "label",
+        "text": "LinkedIn Profile:*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-required": "true",
+        "id": "question_65202328",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Provide link to your LinkedIn Profile. If none, specify N/A."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202329",
+        "id": "question_65202329-label",
+        "tag": "label",
+        "text": "Website(s)"
+       },
+       {
+        "id": "question_65202329",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65202330",
+        "id": "question_65202330-label",
+        "tag": "label",
+        "text": "Which state or province do you currently live in?*"
+       },
+       {
+        "aria-labelledby": "question_65202330-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65202330",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65202330-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "908",
+        "id": "908-label",
+        "tag": "label",
+        "text": "What is your gender or gender identity?*"
+       },
+       {
+        "aria-labelledby": "908-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "908",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "908-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "909",
+        "id": "909-label",
+        "tag": "label",
+        "text": "Do you identify as a member of the LGBT2QIA+ community?*"
+       },
+       {
+        "aria-labelledby": "909-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "909",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "909-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "910",
+        "id": "910-label",
+        "tag": "label",
+        "text": "What is your race and/or ethnicity? Please check all that apply.*"
+       },
+       {
+        "aria-labelledby": "910-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "910",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "910-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "911",
+        "id": "911-label",
+        "tag": "label",
+        "text": "Military Veteran Status*"
+       },
+       {
+        "aria-labelledby": "911-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "911",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "911-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1213",
+        "id": "1213-label",
+        "tag": "label",
+        "text": "Disability Status*"
+       },
+       {
+        "aria-labelledby": "1213-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1213",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1213-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

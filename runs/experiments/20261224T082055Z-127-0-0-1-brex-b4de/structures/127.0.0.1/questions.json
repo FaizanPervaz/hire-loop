@@ -1,0 +1,223 @@
+[
+ {
+  "page": 0,
+  "label": "Are you authorized to work in the stated location of this role?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Do you consent to Brex processing your personal information for the purpose of assessing your candidacy for this position in accordance with Brex’s Applicant Privacy Policy?*",
+  "required": true,
+  "options": [
+   "Consent"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Do you currently live in, or plan to relocate to, the specified location to meet this in-office requirement?*",
+  "required": true,
+  "options": [
+   "Yes, I live here",
+   "Yes, I plan to relocate",
+   "No"
+  ],
+  "meaning": "willing_to_relocate"
+ },
+ {
+  "page": 0,
+  "label": "Do you currently, or have you previously, worked at Capital One or a company acquired by Capital One as an employee, contractor, consultant, or temp? (For example Capital One Bank, N.A., Capital One Services, Inc., Chevy Chase Bank, Discover, Hibernia, ING Direct, North Fork Bank)*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Have you previously worked at Brex?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about us?*",
+  "required": true,
+  "options": [
+   "Career Page",
+   "Referral",
+   "LinkedIn",
+   "Social Media (Instagram, X)",
+   "Glassdoor",
+   "RepVue",
+   "Brex Blog / Employee Stories",
+   "Brex Video / Ad",
+   "Event / Conference",
+   "News / Media / Podcast",
+   "Other"
+  ],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "If you currently work, or have previously worked, at Capital One or a company acquired by Capital One, please provide your Employee ID (EID). This information is required for former/current employees.*",
+  "required": true,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "If you heard about us through a referral, please state the Brex employee's name.",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "If you're not authorized to work at the stated location, what sponsorship would you require for the role?",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone",
+  "required": false,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV",
+  "required": false,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "This role requires in-office work three days per week (Mon, Wed, Thurs). Do you acknowledge and agree to this requirement?*",
+  "required": true,
+  "options": [
+   "Yes, I’m currently located here",
+   "Yes, I’d relocate prior to the start of the role",
+   "No, I’m not located nearby"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Website or GitHub",
+  "required": false,
+  "options": [],
+  "meaning": "other_links"
+ },
+ {
+  "page": 0,
+  "label": "What are your preferred gender pronouns? (She/Her/Hers; He/Him/His; They/Them/Theirs, etc.)",
+  "required": false,
+  "options": [],
+  "meaning": "pronouns"
+ },
+ {
+  "page": 0,
+  "label": "What country are you based in?*",
+  "required": true,
+  "options": [
+   "Brazil",
+   "Canada",
+   "USA",
+   "Netherlands",
+   "United Kingdom",
+   "Other"
+  ],
+  "meaning": "country_of_residence"
+ }
+]

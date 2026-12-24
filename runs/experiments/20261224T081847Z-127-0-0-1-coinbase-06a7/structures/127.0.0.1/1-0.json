@@ -1,0 +1,439 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51679/coinbase",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51679/coinbase",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_55716134",
+        "id": "question_55716134-label",
+        "tag": "label",
+        "text": "Linkedin Profile URL*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_55716134",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_55716138",
+        "id": "question_55716138-label",
+        "tag": "label",
+        "text": "Are you at least 18 years of age?*"
+       },
+       {
+        "aria-labelledby": "question_55716138-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_55716138",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_55716138-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_55716139",
+        "id": "question_55716139-label",
+        "tag": "label",
+        "text": "Have you previously been employed by Coinbase in any capacity?*"
+       },
+       {
+        "aria-labelledby": "question_55716139-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_55716139",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_55716139-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_55716140",
+        "id": "question_55716140-label",
+        "tag": "label",
+        "text": "How did you hear about this job?*"
+       },
+       {
+        "aria-labelledby": "question_55716140-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_55716140",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_55716140-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_55716141",
+        "id": "question_55716141-label",
+        "tag": "label",
+        "text": "Please confirm receipt of the above linked Global Data Privacy Notice and US Arbitration Agreement.*"
+       },
+       {
+        "aria-labelledby": "question_55716141-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_55716141",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_55716141-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_58648995",
+        "id": "question_58648995-label",
+        "tag": "label",
+        "text": "I understand that Coinbase may use AI tools to assist in the application and interview process.*"
+       },
+       {
+        "aria-labelledby": "question_58648995-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_58648995",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_58648995-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_60402745",
+        "id": "question_60402745-label",
+        "tag": "label",
+        "text": "Are you legally authorized to work in the country where this position is located?*"
+       },
+       {
+        "aria-labelledby": "question_60402745-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_60402745",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_60402745-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_60402747",
+        "id": "question_60402747-label",
+        "tag": "label",
+        "text": "Will you require sponsorship for employment visa status now or in the future?*"
+       },
+       {
+        "aria-labelledby": "question_60402747-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_60402747",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_60402747-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_60424188",
+        "id": "question_60424188-label",
+        "tag": "label",
+        "text": "Are you a current government official or were you a government official in the last five years (e.g., employee of a government agency or a government owned/controlled company, holder of public office or a civil service position)?*"
+       },
+       {
+        "aria-labelledby": "question_60424188-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_60424188",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_60424188-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_60424198",
+        "id": "question_60424198-label",
+        "tag": "label",
+        "text": "Are you a close relative of a government official (i.e., child/step-child, spouse/partner, parent/guardian, aunt/uncle, first cousin, in-law)?*"
+       },
+       {
+        "aria-labelledby": "question_60424198-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_60424198",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_60424198-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61477078",
+        "id": "question_61477078-label",
+        "tag": "label",
+        "text": "To your knowledge, do you or a close relative currently hold a role, have a significant financial interest in, or maintain a close personal relationship with a senior leader at a company connected to Coinbase that could create an actual or perceived conflict of interest?*"
+       },
+       {
+        "aria-labelledby": "question_61477078-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_61477078",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_61477078-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_61477080",
+        "id": "question_61477080-label",
+        "tag": "label",
+        "text": "To your knowledge, were you referred to this position by a senior leader or decision‑maker at a current or prospective institutional client, business partner, or vendor of Coinbase?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_61477080-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_61477080",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_61477080-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "( Note: Personal use of the Coinbase or Base app as a regular retail customer does not qualify as a client relationship for this question)"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

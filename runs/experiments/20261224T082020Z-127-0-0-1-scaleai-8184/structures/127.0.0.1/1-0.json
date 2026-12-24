@@ -1,0 +1,436 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51822/scaleai",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51822/scaleai",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV"
+       },
+       {
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_7908942005",
+        "id": "~",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_7908942005",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_7908943005",
+        "id": "~",
+        "tag": "label",
+        "text": "Website"
+       },
+       {
+        "id": "question_7908943005",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_6261250005",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you have a security clearance?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_6261250005",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please select the active US Federal Government security clearance you hold to the best of your knowledge. This will be verified later."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_6261251005",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you a current or former civilian or military employee of the United States Government? (If yes, when/where were you last employed and what was your highest grade/rank and title?)*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_6261251005",
+        "tag": "textarea"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_6261252005",
+        "id": "~",
+        "tag": "label",
+        "text": "Do you have any restrictions on post-government employment? (If yes, please describe.)*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_6261252005",
+        "tag": "textarea"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_8384121005",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you currently bound by any agreements with a current or former employer that may restrict your ability to work for Scale AI or perform the duties of the position for which you are applying? This includes, but is not limited to, non-compete agreements, non-solicitation agreements, confidentiality"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_8384121005",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_8384122005",
+        "id": "~",
+        "tag": "label",
+        "text": "If yes, please provide further explanation below."
+       },
+       {
+        "id": "question_8384122005",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_8384123005",
+        "id": "~",
+        "tag": "label",
+        "text": "Are you legally authorized to work in the country where the job is located?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_8384123005",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_8384124005",
+        "id": "~",
+        "tag": "label",
+        "text": "Will you now or in the future require company sponsorship to retain or extend your work authorization in the country where the job is located?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_8384124005",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_8750989005",
+        "id": "~",
+        "tag": "label",
+        "text": "Who is your current or most recent employer?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_8750989005",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_8751003005",
+        "id": "~",
+        "tag": "label",
+        "text": "What is your current or more recent job title?*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_8751003005",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

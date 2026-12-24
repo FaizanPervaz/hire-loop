@@ -1,0 +1,161 @@
+[
+ {
+  "page": 0,
+  "label": "Additional Information",
+  "required": false,
+  "options": [],
+  "meaning": "additional_info"
+ },
+ {
+  "page": 0,
+  "label": "Are you authorized to work in the country for which you applied?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "From where do you intend to work?*",
+  "required": true,
+  "options": [],
+  "meaning": "work_location"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Have you ever worked for Figma before, as an employee or a contractor/consultant?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Other Website",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Preferred First Name",
+  "required": false,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Pronouns",
+  "required": false,
+  "options": [
+   "she/her/hers",
+   "he/him/his",
+   "they/them/theirs",
+   "self-describe"
+  ],
+  "meaning": "pronouns"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Why do you want to join Figma?*",
+  "required": true,
+  "options": [],
+  "meaning": "why_company"
+ }
+]

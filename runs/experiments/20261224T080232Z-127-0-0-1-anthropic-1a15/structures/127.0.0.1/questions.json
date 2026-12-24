@@ -1,0 +1,256 @@
+[
+ {
+  "page": 0,
+  "label": "(Optional) Personal Preferences*",
+  "required": true,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "AI Policy for Application*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Additional Information*",
+  "required": true,
+  "options": [],
+  "meaning": "additional_info"
+ },
+ {
+  "page": 0,
+  "label": "Agreement to Arbitrate*",
+  "required": true,
+  "options": [
+   "I understand and agree to the terms of the Agreement to Arbitrate set forth above."
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you open to relocation for this role?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "willing_to_relocate"
+ },
+ {
+  "page": 0,
+  "label": "Are you open to working in-person in one of our offices 25% of the time?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "willing_onsite"
+ },
+ {
+  "page": 0,
+  "label": "Coding Language Preference*",
+  "required": true,
+  "options": [
+   "C++",
+   "Java",
+   "JavaScript",
+   "Python",
+   "Ruby",
+   "TypeScript",
+   "Kotlin",
+   "Go",
+   "Swift"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Do you have any deadlines or timeline considerations we should be aware of?",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "GitHub URL",
+  "required": false,
+  "options": [],
+  "meaning": "github"
+ },
+ {
+  "page": 0,
+  "label": "Have you ever interviewed at Anthropic before?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_interview"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Please read the arbitration agreement below*",
+  "required": true,
+  "options": [
+   "I will read the arbitration agreement below."
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Preferred First Name",
+  "required": false,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Publications (e.g. Google Scholar) URL",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Website",
+  "required": false,
+  "options": [],
+  "meaning": "website"
+ },
+ {
+  "page": 0,
+  "label": "What is the address from which you plan on working? If you would need to relocate, please type \"relocating\".",
+  "required": false,
+  "options": [],
+  "meaning": "address"
+ },
+ {
+  "page": 0,
+  "label": "When is the earliest you would want to start working with us?",
+  "required": false,
+  "options": [],
+  "meaning": "start_date"
+ },
+ {
+  "page": 0,
+  "label": "Why Anthropic?*",
+  "required": true,
+  "options": [],
+  "meaning": "why_company"
+ },
+ {
+  "page": 0,
+  "label": "Will you now or will you in the future require employment visa sponsorship to work in the country in which the job you're applying for is located?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ }
+]

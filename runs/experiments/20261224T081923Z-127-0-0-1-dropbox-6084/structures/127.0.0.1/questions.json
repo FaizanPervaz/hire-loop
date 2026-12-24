@@ -1,0 +1,277 @@
+[
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Current Location*",
+  "required": true,
+  "options": [
+   "Australia",
+   "Canada - Alberta",
+   "Canada - British Columbia",
+   "Canada - Ontario",
+   "Canada - Quebec",
+   "Canada - Saskatchewan",
+   "Canada - New Brunswick",
+   "Canada - Newfoundland and Labrador",
+   "Canada - Northwest Territories",
+   "Canada - Nova Scotia",
+   "Canada - Nunavut",
+   "Canada - Manitoba",
+   "Canada - Prince Edward Island",
+   "Canada - Yukon",
+   "United Kingdom",
+   "France",
+   "Germany",
+   "Ireland",
+   "Israel",
+   "Japan",
+   "Mexico",
+   "Netherlands",
+   "Poland",
+   "Singapore",
+   "Sweden",
+   "Switzerland",
+   "Taiwan",
+   "US - Alabama",
+   "US - Alaska",
+   "US - Arizona",
+   "US - Arkansas",
+   "US - California",
+   "US - Colorado",
+   "US - Connecticut",
+   "US - Delaware",
+   "US - Florida",
+   "US - Georgia",
+   "US - Hawaii",
+   "US - Idaho",
+   "US - Illinois",
+   "US - Indiana",
+   "US - Iowa",
+   "US - Kansas",
+   "US - Kentucky",
+   "US - Louisiana",
+   "US - Maine",
+   "US - Maryland",
+   "US - Massachusetts",
+   "US - Michigan",
+   "US - Minnesota"
+  ],
+  "meaning": "current_location"
+ },
+ {
+  "page": 0,
+  "label": "Do you have at least 5 years of full time relevant working experience?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "Fingerprint",
+  "required": false,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Have you previously worked for Dropbox?*",
+  "required": true,
+  "options": [
+   "Yes, former employee",
+   "Yes, former contingent worker or vendor",
+   "No, I have not previously worked for Dropbox"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about this role? (Please select all that apply)*",
+  "required": true,
+  "options": [
+   "BuiltIn",
+   "Contacted by Recruiter",
+   "Dropbox Career Site",
+   "Dropbox Talent Community",
+   "Facebook",
+   "Glassdoor",
+   "Google Search",
+   "In Person Event",
+   "Indeed",
+   "InHerSight",
+   "Instagram",
+   "LinkedIn",
+   "Referral from Dropboxer",
+   "The Muse"
+  ],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Location Cost Tier",
+  "required": false,
+  "options": [
+   "High Cost",
+   "Mid Cost",
+   "Low Cost",
+   "Unknown"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Please email me about future job openings*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Please provide the zip code of your primary residence.*",
+  "required": true,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Website",
+  "required": false,
+  "options": [],
+  "meaning": "website"
+ },
+ {
+  "page": 0,
+  "label": "What are your personal pronouns?",
+  "required": false,
+  "options": [
+   "She / Her / Hers",
+   "He / Him / His",
+   "They / Them / Their",
+   "Zie / Ze / Zir / Hir / Zir",
+   "Please use my name",
+   "Multiple pronouns - Please ask me",
+   "Other - Please ask me"
+  ],
+  "meaning": "pronouns"
+ },
+ {
+  "page": 0,
+  "label": "What is your legal first name?*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Will you now or in the future require sponsorship or a visa transfer for employment visa status (ie: H-1B visa)?*",
+  "required": true,
+  "options": [
+   "No, I can work for any US employer without sponsorship (eg: US citizen, permanent resident, EAD, etc.)",
+   "Yes, I require sponsorship or a visa transfer (eg: J-1, F-1 CPT/OPT, H-1B, TN, etc.)"
+  ],
+  "meaning": "unknown"
+ }
+]

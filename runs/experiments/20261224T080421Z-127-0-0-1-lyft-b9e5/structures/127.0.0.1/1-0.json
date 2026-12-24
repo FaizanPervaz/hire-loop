@@ -1,0 +1,483 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:63961/lyft",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:63961/lyft",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548138002",
+        "id": "~",
+        "tag": "label",
+        "text": "Please enter your relevant employment and military service above using the + Add Another Employment link.*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548138002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548139002",
+        "id": "~",
+        "tag": "label",
+        "text": "May we contact your current employer?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548139002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548140002",
+        "id": "~",
+        "tag": "label",
+        "text": "Can you perform these essential functions of the job with reasonable accommodation?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548140002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548141002",
+        "id": "~",
+        "tag": "label",
+        "text": "Please describe any need for a reasonable accommodation for this hiring process (no documentation required)."
+       },
+       {
+        "id": "question_35548141002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548142002",
+        "id": "~",
+        "tag": "label",
+        "text": "Work Authorization*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548142002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548143002",
+        "id": "~",
+        "tag": "label",
+        "text": "Please review the linked document:*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548143002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Lyft Candidate Privacy Policy (United States)"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548144002",
+        "id": "~",
+        "tag": "label",
+        "text": "Please share your gender pronouns."
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "~",
+        "autocomplete": "off",
+        "id": "question_35548144002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Lyft is committed to maintaining the same safe and inclusive environment for candidates as for our team members. Addressing you by the correct pronoun is an important part of this commitment."
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548145002",
+        "id": "~",
+        "tag": "label",
+        "text": "LinkedIn Profile"
+       },
+       {
+        "id": "question_35548145002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548146002",
+        "id": "~",
+        "tag": "label",
+        "text": "Have you been employed by Lyft, or any subsidiary, affiliate, or business unit of Lyft, in the past (whether on a full-time or part-time basis)?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548146002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548147002",
+        "id": "~",
+        "tag": "label",
+        "text": "Zip / postal code*"
+       },
+       {
+        "aria-required": "true",
+        "id": "question_35548147002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548148002",
+        "id": "~",
+        "tag": "label",
+        "text": "This position is based in the United States. Do you currently reside in commutable proximity to a Lyft Office located in San Francisco or are you open to relocating?*"
+       },
+       {
+        "aria-labelledby": "~",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_35548148002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "~",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_35548149002",
+        "id": "~",
+        "tag": "label",
+        "text": "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the f"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-required": "true",
+        "id": "question_35548149002",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please enter your full name and today's date to signify your electronic signature for this statement."
+     },
+     {
+      "kids": [
+       {
+        "for": "veteran_status",
+        "id": "veteran_status-label",
+        "tag": "label",
+        "text": "VeteranStatus*"
+       },
+       {
+        "aria-labelledby": "veteran_status-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "veteran_status",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "veteran_status-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "race",
+        "id": "race-label",
+        "tag": "label",
+        "text": "Race*"
+       },
+       {
+        "aria-labelledby": "race-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "race",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "race-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "gender",
+        "id": "gender-label",
+        "tag": "label",
+        "text": "Gender*"
+       },
+       {
+        "aria-labelledby": "gender-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "gender",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "gender-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

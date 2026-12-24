@@ -1,0 +1,203 @@
+[
+ {
+  "page": 0,
+  "label": "Are you a person of transgender experience?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you a veteran/have you served in the military?*",
+  "required": true,
+  "options": [
+   "Active Reserve",
+   "Inactive Reserve",
+   "Other Protected Veteran",
+   "Retired",
+   "Unspecified Veteran",
+   "Vietnam Era Veteran",
+   "Vietnam Veteran and Other Protected Veteran",
+   "No military service",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Are you currently authorized to work in the U.S.?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "By selecting \"I agree,\" I understand that the information I have provided as part of this job application will be processed in accordance with Reddit's Candidate Privacy Policy.*",
+  "required": true,
+  "options": [
+   "I agree"
+  ],
+  "meaning": "privacy_ack"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Do you live with a disability (as outlined by the ADA)?*",
+  "required": true,
+  "options": [
+   "Yes, I have a disability, or have a history/record of having a disability",
+   "No, I do not have a disability, or have a history/record of having a disability",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Do you now, or will you in the future, require immigration sponsorship to work at Reddit?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about this job?*",
+  "required": true,
+  "options": [],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Please provide the name of your current (or most recent) company*",
+  "required": true,
+  "options": [],
+  "meaning": "current_company"
+ },
+ {
+  "page": 0,
+  "label": "Please select up to 2 ethnicities that you most closely identify with.*",
+  "required": true,
+  "options": [
+   "American Indian or Alaska Native",
+   "Black or African American",
+   "East Asian",
+   "South Asian",
+   "Hispanic or Latinx",
+   "Middle Eastern or North African",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Preferred First Name",
+  "required": false,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "What gender identity do you most closely identify with?*",
+  "required": true,
+  "options": [
+   "Agender",
+   "Genderfluid",
+   "Gender non-conforming",
+   "Genderqueer",
+   "Female",
+   "Male",
+   "Non-binary",
+   "Not listed",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "What sexual orientation do you most closely identify with?*",
+  "required": true,
+  "options": [
+   "Asexual",
+   "Bisexual",
+   "Gay",
+   "Heterosexual",
+   "Lesbian",
+   "Pansexual",
+   "Queer",
+   "Not listed",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ }
+]

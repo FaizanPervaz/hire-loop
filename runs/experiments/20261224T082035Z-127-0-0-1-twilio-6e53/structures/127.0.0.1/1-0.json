@@ -1,0 +1,467 @@
+{
+ "assets": [],
+ "page": "127.0.0.1:51855/twilio",
+ "schema": 1,
+ "tree": {
+  "kids": [
+   {
+    "tag": "h1",
+    "text": "LOCAL COPY (not the live site)"
+   },
+   {
+    "action": "127.0.0.1:51855/twilio",
+    "id": "application-form",
+    "kids": [
+     {
+      "kids": [
+       {
+        "for": "first_name",
+        "id": "first_name-label",
+        "tag": "label",
+        "text": "First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "first_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "last_name",
+        "id": "last_name-label",
+        "tag": "label",
+        "text": "Last Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "last_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "preferred_name",
+        "id": "preferred_name-label",
+        "tag": "label",
+        "text": "Preferred First Name*"
+       },
+       {
+        "aria-required": "true",
+        "id": "preferred_name",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "email",
+        "id": "email-label",
+        "tag": "label",
+        "text": "Email*"
+       },
+       {
+        "aria-required": "true",
+        "id": "email",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "country",
+        "id": "country-label",
+        "tag": "label",
+        "text": "Country*"
+       },
+       {
+        "aria-labelledby": "country-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "country",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "country-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "phone",
+        "id": "phone-label",
+        "tag": "label",
+        "text": "Phone*"
+       },
+       {
+        "aria-required": "true",
+        "id": "phone",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "resume",
+        "id": "resume-label",
+        "tag": "label",
+        "text": "Resume/CV*"
+       },
+       {
+        "aria-required": "true",
+        "id": "resume",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "cover_letter",
+        "id": "cover_letter-label",
+        "tag": "label",
+        "text": "Cover Letter"
+       },
+       {
+        "id": "cover_letter",
+        "tag": "input",
+        "type": "file"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65251996",
+        "id": "question_65251996-label",
+        "tag": "label",
+        "text": "LinkedIn Profile URL"
+       },
+       {
+        "id": "question_65251996",
+        "tag": "input",
+        "type": "text"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65251997",
+        "id": "question_65251997-label",
+        "tag": "label",
+        "text": "How did you hear about Twilio?*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_65251997-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65251997",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65251997-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Please click all that apply"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65251998",
+        "id": "question_65251998-label",
+        "tag": "label",
+        "text": "Are you legally authorized to work in the United States?*"
+       },
+       {
+        "aria-labelledby": "question_65251998-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65251998",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65251998-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65251999",
+        "id": "question_65251999-label",
+        "tag": "label",
+        "text": "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?*"
+       },
+       {
+        "aria-labelledby": "question_65251999-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65251999",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65251999-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65252000",
+        "id": "question_65252000-label",
+        "tag": "label",
+        "text": "Please indicate whether you are either a citizen or resident of any of the following countries: Cuba, Iran, North Korea, Syria or Crimea Region of Ukraine.*"
+       },
+       {
+        "aria-labelledby": "question_65252000-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65252000",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65252000-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65252001",
+        "id": "question_65252001-label",
+        "tag": "label",
+        "text": "By clicking the \"Acknowledge\" button, you acknowledge that Twilio processes data in accordance with the Twilio Applicant Privacy Policy.*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_65252001-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65252001",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65252001-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Twilio Applicant Privacy Policy"
+     },
+     {
+      "kids": [
+       {
+        "for": "question_65252002",
+        "id": "question_65252002-label",
+        "tag": "label",
+        "text": "By checking this box, I confirm I have read, reviewed and understood the guidelines outlined in the Candidate AI Responsible Use Policy. I affirm that all the information and materials I submit throughout my application and candidacy will reflect my own work and experience.*"
+       },
+       {
+        "aria-describedby": "~",
+        "aria-labelledby": "question_65252002-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "question_65252002",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "question_65252002-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "id": "~",
+      "tag": "div",
+      "text": "Candidate AI Responsible Use Policy"
+     },
+     {
+      "kids": [
+       {
+        "for": "1712",
+        "id": "1712-label",
+        "tag": "label",
+        "text": "Disability Status*"
+       },
+       {
+        "aria-labelledby": "1712-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1712",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1712-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1713",
+        "id": "1713-label",
+        "tag": "label",
+        "text": "Voluntary Self-Identification of Gender*"
+       },
+       {
+        "aria-labelledby": "1713-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1713",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1713-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1714",
+        "id": "1714-label",
+        "tag": "label",
+        "text": "Voluntary Self-Identification of Race/Ethnicity*"
+       },
+       {
+        "aria-labelledby": "1714-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1714",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1714-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1715",
+        "id": "1715-label",
+        "tag": "label",
+        "text": "Protected Veteran Status*"
+       },
+       {
+        "aria-labelledby": "1715-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1715",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1715-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "kids": [
+       {
+        "for": "1716",
+        "id": "1716-label",
+        "tag": "label",
+        "text": "Voluntary Self-Identification of Sexual Orientation*"
+       },
+       {
+        "aria-labelledby": "1716-label",
+        "aria-required": "true",
+        "autocomplete": "off",
+        "id": "1716",
+        "role": "combobox",
+        "tag": "input"
+       },
+       {
+        "id": "1716-list",
+        "role": "listbox",
+        "tag": "ul"
+       }
+      ],
+      "tag": "div"
+     },
+     {
+      "tag": "button",
+      "text": "Submit application",
+      "type": "submit"
+     }
+    ],
+    "method": "post",
+    "tag": "form"
+   }
+  ],
+  "tag": "body"
+ }
+}

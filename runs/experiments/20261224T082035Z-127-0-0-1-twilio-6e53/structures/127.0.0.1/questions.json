@@ -1,0 +1,199 @@
+[
+ {
+  "page": 0,
+  "label": "Are you legally authorized to work in the United States?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "By checking this box, I confirm I have read, reviewed and understood the guidelines outlined in the Candidate AI Responsible Use Policy. I affirm that all the information and materials I submit throughout my application and candidacy will reflect my own work and experience.*",
+  "required": true,
+  "options": [
+   "Acknowledge"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "By clicking the \"Acknowledge\" button, you acknowledge that Twilio processes data in accordance with the Twilio Applicant Privacy Policy.*",
+  "required": true,
+  "options": [
+   "Acknowledge"
+  ],
+  "meaning": "privacy_ack"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Disability Status*",
+  "required": true,
+  "options": [
+   "Yes, I have a disability, or have had one in the past",
+   "No, I do not have a disability and have not had one in the past",
+   "I don't wish to answer"
+  ],
+  "meaning": "disability_status"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "How did you hear about Twilio?*",
+  "required": true,
+  "options": [
+   "Careers Website",
+   "LinkedIn",
+   "Twitter",
+   "Glassdoor",
+   "Indeed",
+   "Twilio Blog",
+   "Conference or Event",
+   "Content (e.g. videos, ads, billboards etc)",
+   "Other"
+  ],
+  "meaning": "how_heard"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "LinkedIn Profile URL",
+  "required": false,
+  "options": [],
+  "meaning": "linkedin"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Please indicate whether you are either a citizen or resident of any of the following countries: Cuba, Iran, North Korea, Syria or Crimea Region of Ukraine.*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Preferred First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "preferred_name"
+ },
+ {
+  "page": 0,
+  "label": "Protected Veteran Status*",
+  "required": true,
+  "options": [
+   "I am not a protected veteran",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I identify as a veteran but not a protected veteran",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV*",
+  "required": true,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "Voluntary Self-Identification of Gender*",
+  "required": true,
+  "options": [
+   "Male",
+   "Female",
+   "Transgender",
+   "Gender Nonconforming",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Voluntary Self-Identification of Race/Ethnicity*",
+  "required": true,
+  "options": [
+   "Native American or Alaska Native",
+   "Asian",
+   "Black or African American",
+   "Hispanic or Latino",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Two or More Races",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Voluntary Self-Identification of Sexual Orientation*",
+  "required": true,
+  "options": [
+   "Bisexual",
+   "Heterosexual",
+   "Homosexual",
+   "I don't wish to answer"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ }
+]

@@ -1,0 +1,242 @@
+[
+ {
+  "page": 0,
+  "label": "Are you authorized to work in the location(s) you selected in your previous response?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "work_authorized"
+ },
+ {
+  "page": 0,
+  "label": "Country*",
+  "required": true,
+  "options": [
+   "United States +1",
+   "Canada +1",
+   "United Kingdom +44",
+   "India +91"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Cover Letter",
+  "required": false,
+  "options": [],
+  "meaning": "cover_letter"
+ },
+ {
+  "page": 0,
+  "label": "Do you opt-in to receive WhatsApp messages from Stripe Recruiting?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Email*",
+  "required": true,
+  "options": [],
+  "meaning": "email"
+ },
+ {
+  "page": 0,
+  "label": "First Name*",
+  "required": true,
+  "options": [],
+  "meaning": "first_name"
+ },
+ {
+  "page": 0,
+  "label": "Gender",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Female",
+   "Male"
+  ],
+  "meaning": "gender"
+ },
+ {
+  "page": 0,
+  "label": "Have you ever been employed by Stripe or a Stripe affiliate?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "prior_employment"
+ },
+ {
+  "page": 0,
+  "label": "If located in the US, in what city and state do you reside?*",
+  "required": true,
+  "options": [],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "If this role offers the option to work from a remote location, do you plan to work remotely?*",
+  "required": true,
+  "options": [
+   "Yes, I intend to work remotely.",
+   "No, I intend to work from an office location."
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "Last Name*",
+  "required": true,
+  "options": [],
+  "meaning": "last_name"
+ },
+ {
+  "page": 0,
+  "label": "Phone*",
+  "required": true,
+  "options": [],
+  "meaning": "phone"
+ },
+ {
+  "page": 0,
+  "label": "Please select the country or countries you anticipate working in for the role in which you are applying.*",
+  "required": true,
+  "options": [
+   "Australia",
+   "Belgium",
+   "Brazil",
+   "Canada",
+   "France",
+   "Germany",
+   "India",
+   "Indonesia",
+   "Ireland",
+   "Israel",
+   "Italy",
+   "Japan",
+   "Luxembourg",
+   "Malaysia",
+   "Mexico",
+   "New Zealand",
+   "Poland",
+   "Portugal",
+   "Romania",
+   "Singapore",
+   "South Korea",
+   "Spain",
+   "Sweden",
+   "Switzerland",
+   "Taiwan",
+   "Thailand",
+   "The Netherlands",
+   "UAE",
+   "UK",
+   "US"
+  ],
+  "meaning": "work_location"
+ },
+ {
+  "page": 0,
+  "label": "Please select the country where you currently reside.*",
+  "required": true,
+  "options": [
+   "Australia",
+   "Belgium",
+   "Brazil",
+   "Canada",
+   "Egypt",
+   "France",
+   "Germany",
+   "India",
+   "Indonesia",
+   "Ireland",
+   "Israel",
+   "Italy",
+   "Japan",
+   "Malaysia",
+   "Mexico",
+   "New Zealand",
+   "Poland",
+   "Portugal",
+   "Romania",
+   "Singapore",
+   "South Korea",
+   "Spain",
+   "Sweden",
+   "Switzerland",
+   "Taiwan",
+   "Thailand",
+   "The Netherlands",
+   "UAE",
+   "UK",
+   "US",
+   "Other"
+  ],
+  "meaning": "country_of_residence"
+ },
+ {
+  "page": 0,
+  "label": "Race",
+  "required": false,
+  "options": [
+   "Decline To Self Identify",
+   "Two or More Races",
+   "Native Hawaiian or Other Pacific Islander",
+   "White",
+   "Hispanic or Latino",
+   "Black or African American",
+   "Asian",
+   "American Indian or Alaskan Native"
+  ],
+  "meaning": "race_ethnicity"
+ },
+ {
+  "page": 0,
+  "label": "Resume/CV",
+  "required": false,
+  "options": [],
+  "meaning": "resume"
+ },
+ {
+  "page": 0,
+  "label": "VeteranStatus",
+  "required": false,
+  "options": [
+   "I don't wish to answer",
+   "I identify as one or more of the classifications of a protected veteran",
+   "I am not a protected veteran"
+  ],
+  "meaning": "unknown"
+ },
+ {
+  "page": 0,
+  "label": "What is your current or previous job title?*",
+  "required": true,
+  "options": [],
+  "meaning": "current_title"
+ },
+ {
+  "page": 0,
+  "label": "Who is your current or previous employer?*",
+  "required": true,
+  "options": [],
+  "meaning": "current_company"
+ },
+ {
+  "page": 0,
+  "label": "Will you require Stripe to sponsor you for a work permit now or in the future for the location(s) you selected in in your previous response?*",
+  "required": true,
+  "options": [
+   "Yes",
+   "No"
+  ],
+  "meaning": "needs_sponsorship"
+ }
+]
