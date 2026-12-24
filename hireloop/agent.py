@@ -19,7 +19,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
+from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, prepared
 from hireloop.browser import open_page
 from hireloop.places import same_place
@@ -687,7 +687,16 @@ class Run:
         if meaning.meaning == "why_company" and not isinstance(found, profiles.MissingFact) \
                 and self.names_a_company(found.text):
             return None, "skip"
-        return (None, "skip") if isinstance(found, profiles.MissingFact) else (found, "profile")
+        if isinstance(found, profiles.MissingFact):
+            return None, "skip"
+        if found.canonical in ("yes", "no"):  # a figure in the question must agree with the person's own
+            said = "\n".join([field.label, field.help, *(o.label for o in field.options)])
+            judged = limits.judge(meaning, decode(said), found.canonical, self.profile.facts)
+            if judged is None:
+                return None, "skip"
+            if judged != found.canonical:
+                found = Answer(judged, judged.title())
+        return found, "profile"
 
     def may_relocate(self, job: Job, label: str, meaning: Meaning) -> bool:
         """Only where the profile has a work status; a place we cannot put in a country is not one."""
