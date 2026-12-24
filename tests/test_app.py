@@ -298,3 +298,29 @@ def test_agreeing_once_ticks_the_same_text_and_not_a_changed_one(page, tmp_path,
                         runs_dir=tmp_path / "runs", profile_path=path, no_ai=True)
         assert page.locator("#c").is_checked() is ticked
         assert (end["outcome"] == "ready") is ticked
+
+
+def test_a_form_on_another_site_is_asked_about_and_then_allowed(app, monkeypatch):
+    from hireloop.app import view
+
+    end = {"event": "run_end", "outcome": "needs_person", "reason": "the form is on another site: forms.other.test"}
+    shown = view.summary([end])
+    assert shown["other_site"] == "forms.other.test" and shown["state"] == "open"
+    assert view.summary([end | {"reason": "the form is on another site: a b<c>"}])["other_site"] is None
+
+    started = []
+
+    class Done:
+        def __init__(self, *args):
+            started.append(args)
+
+        def poll(self):
+            return 0
+
+    app.jobs.start = Done
+    job = app.jobs.add("https://jobs.example.test/1")
+    time.sleep(0.5)
+    monkeypatch.setattr(app.jobs, "lines", lambda j: [end])
+    app.allow(job["id"])
+    time.sleep(1.5)
+    assert started[-1] == ("https://jobs.example.test/1", ("forms.other.test",))

@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from hireloop import store
-from hireloop.app import home, view
+from hireloop.app import child, home, view
 from hireloop.runlog import read_run
 
 
@@ -38,6 +38,7 @@ class Jobs:
     def __init__(self, folder: Path, start=None):
         self.folder, self.items = folder, []
         self.start = start or self._process
+        self.running = None
         self.lock = threading.RLock()  # also held by whoever writes the profile
         self.wake = threading.Event()
         threading.Thread(target=self._work, daemon=True).start()
@@ -75,12 +76,12 @@ class Jobs:
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
 
-    def _process(self, link: str) -> subprocess.Popen:
+    def _process(self, link: str, hosts: tuple = ()) -> subprocess.Popen:
         command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
+        for host in hosts:  # other sites the person said yes to
+            command += ["--allow-host", host]
         with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
-            return subprocess.Popen(command, stdout=out, stderr=subprocess.DEVNULL,
-                                    creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
-                                    start_new_session=os.name != "nt")
+            return child.start(command, out)
 
     def _run_id(self, before: set) -> str | None:
         output = self.folder / "last-run.txt"
@@ -90,6 +91,11 @@ class Jobs:
             return ident
         new = set((self.folder / "runs").glob("*.jsonl")) - before
         return min(new).stem if new else None
+
+    def close(self) -> None:
+        """The app is ending: the running job ends with it."""
+        if self.running and self.running.poll() is None:
+            self._end(self.running)
 
     def stop(self, job: dict) -> None:
         with self.lock:
@@ -132,7 +138,9 @@ class Jobs:
         (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
         self._lend(job.get("once"), True)
-        process = self.start(job["link"])
+        hosts = job.get("hosts") or ()
+        process = self.start(job["link"], hosts) if hosts else self.start(job["link"])
+        self.running = process
         while process.poll() is None:
             job["run_id"] = job["run_id"] or self._run_id(before)
             if job["stop"]:

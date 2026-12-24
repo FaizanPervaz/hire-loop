@@ -92,6 +92,10 @@ def summary(lines: list[dict]) -> dict:
     if out["state"] == "could_not" and out["open"] and out["filled"]:
         out["state"], out["now"] = "open", "Filled, except for a short list"
     end = next((x for x in lines if x.get("event") == "run_end"), {})
+    moved = re.fullmatch(r"the form is on another site: ([\w.-]{1,253})", end.get("reason") or "")
+    out["other_site"] = moved[1] if moved else None
+    if moved:
+        out["state"], out["now"] = "open", f"The form is on {moved[1]}."
     out["more_pages"] = (end.get("success") or {}).get("last_page") is False
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)

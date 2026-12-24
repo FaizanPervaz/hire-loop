@@ -127,6 +127,16 @@ class App:
             raise Problem(404, "There is no such job.")
         return job
 
+    def allow(self, ident: str) -> dict:
+        """The person says yes to the form being on the other site named; the same application goes on."""
+        job = self.job(ident)
+        host = view.summary(self.jobs.lines(job))["other_site"]
+        if not host or job["state"] in ("waiting", "working"):
+            raise Problem(409, "There is nothing to allow.")
+        job["hosts"] = (*job.get("hosts", ()), host)
+        self.jobs.carry_on(job, {})
+        return {}
+
     def answers(self, ident: str, given) -> dict:
         job = self.job(ident)
         lines = self.jobs.lines(job)
@@ -353,6 +363,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({})
             case ("POST", "jobs", ident, "answers"):
                 return self._json(app.answers(ident, self._data().get("answers")))
+            case ("POST", "jobs", ident, "allow"):
+                return self._json(app.allow(ident))
             case ("POST", "jobs", ident, "again"):
                 return self._json(app.add_jobs([app.job(ident)["link"]]))
             case ("GET", "results"):
@@ -398,5 +410,6 @@ def command(args) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        app.jobs.close()
         server.server_close()
     return 0

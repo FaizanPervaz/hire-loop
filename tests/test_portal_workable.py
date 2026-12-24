@@ -52,3 +52,15 @@ def test_a_star_drawn_by_the_stylesheet_marks_a_box_required(page, style, requir
     page.goto("https://apply.example.test/j/1")
     [field] = [f for f in read_fields(page, "Acme") if f.control == "checkbox"]
     assert field.required is required
+
+
+def test_icon_fallback_text_does_not_make_a_read_label_look_unread(page):
+    from hireloop import success
+    from hireloop.controls import Controls
+
+    body = PRIVACY.replace("HIDDEN", 'style="display:none"')
+    serve(page, body)
+    page.goto("https://apply.example.test/j/1")
+    read = [f.label for f in read_fields(page, "Acme")]
+    judged = success.evaluate(Controls(page), [{"by": "css", "value": "button"}], [], [], read=read)
+    assert judged["nothing_unread"], read
