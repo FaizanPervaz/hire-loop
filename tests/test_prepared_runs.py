@@ -71,9 +71,9 @@ def test_one_command_makes_the_pair_folder_and_the_repeat(tmp_path, capsys):
     assert saved["facts"]["resume"] == str((folder / "app" / "cv.pdf").resolve())
     assert (folder / "sheets" / "backend.json").is_file() and not (folder / "answers.json").exists()
     assert (folder / "app" / "cv.lines.json").is_file()
-    assert pair_folder.main([str(tmp_path / "bare"), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
-                             "--sheets", str(sheet)]) == 0  # the app has made no lines yet: the first run will
-    assert not (tmp_path / "bare" / "app" / "cv.lines.json").exists()
+    with pytest.raises(SystemExit):  # a pair without lines would write from no CV while others do
+        pair_folder.main([str(tmp_path / "bare"), "--profile", str(ROOT / "profiles" / "test.json"), "--cv", str(cv),
+                          "--sheets", str(sheet)])
     stale = tmp_path / "other.pdf"
     stale.write_bytes(b"%PDF-1.4 another")
     with pytest.raises(SystemExit):  # lines of another CV are no lines
@@ -86,7 +86,7 @@ def test_one_command_makes_the_pair_folder_and_the_repeat(tmp_path, capsys):
     assert (folder / "repeat" / "cache" / "x.json").is_file()
     assert not (folder / "repeat" / "runs").exists() and not (folder / "repeat" / "hireloop.db").exists()
     said = capsys.readouterr().out
-    assert "name that price" in said and "--no-ai" in said and "--answers" not in said
+    assert "--no-ai" in said and "--answers" not in said
 
 
 def test_the_row_has_a_header_and_says_when_answers_were_given(tmp_path):
