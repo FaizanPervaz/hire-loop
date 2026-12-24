@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from hireloop import fields, pages, store
 from hireloop.app import home, jobs, view, valid
+from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
 from hireloop.text import normalise
 
@@ -154,6 +155,20 @@ class App:
         self.jobs.carry_on(job, {})
         return {}
 
+    def show(self, job: dict, after: int = -1) -> dict:
+        """One application as its card tells it: its saving against the first application on that site."""
+        shown = self.jobs.show(job, after)
+        if shown["state"] in ("waiting", "working") or not shown["run_id"]:
+            return shown
+        if job.get("compared", (None,))[0] != shown["run_id"]:
+            row = next((r for r in self._applications() if r["run_id"] == shown["run_id"]), None)
+            job["compared"] = (shown["run_id"], row)
+        row = job["compared"][1]
+        if row and row["saving"] is not None:
+            shown["saving"] = {"first_tokens": row["first_tokens"], "percent": row["saving"]}
+        shown["first_unfinished"] = bool(row and row["first_state"] not in (None, "ready"))
+        return shown
+
     def job(self, ident: str) -> dict:
         job = self.jobs.get(ident)
         if job is None:
@@ -179,7 +194,7 @@ class App:
             raise Problem(400, "Nothing to save.")
         # The key of a company is the run's own, never a piece of the address; None means not sure.
         company, saved, once = start.get("answer_key"), [], {"answer_book": {}, "agreed": {}}
-        picks = {f"{key}|run": value for key, value in view.picked(lines).items()}
+        picks = {f"{key}|{LENT}": value for key, value in view.picked(lines).items()}
         once["answer_book"] |= picks  # what is typed below wins over a pick
         kept_from: dict = {}  # lent key -> the profile field the answer was also saved to
         shown = start["job"].get("company_name") or ""
@@ -188,7 +203,7 @@ class App:
             value = str(item.get("value", "")).strip()[:5000] if question else ""
             if not value:
                 continue
-            where, lent = question["keeps"], f"{question['key']}|run"
+            where, lent = question["keeps"], f"{question['key']}|{LENT}"
             if where == "agreement":
                 if value.lower() != "yes":
                     continue  # no is no: the box stays unticked
@@ -198,7 +213,7 @@ class App:
                         profile = self.profile()
                         profile.setdefault("agreed", {})[f"{wording}|{company}"] = jobs.now()[:10]
                         home.save_profile(self.folder, profile)
-                once["agreed"][f"{wording}|run"] = jobs.now()[:10]
+                once["agreed"][f"{wording}|{LENT}"] = jobs.now()[:10]
             else:
                 if where == "profile" and not self._keep_in_profile(question, value, start):
                     where = "nothing"
@@ -266,10 +281,14 @@ class App:
         for row in store.applications(self.folder / "hireloop.db"):
             path = self.folder / "runs" / f"{row['run_id']}.jsonl"
             shown = view.summary(read_run(path)[0]) if path.exists() else {"state": "could_not", "open": []}
-            row |= {"state": shown["state"], "waiting_for": len(shown["open"])}
+            row |= {"state": shown["state"], "waiting_for": len(shown["open"]),
+                    "asked": {question["label"] for question in shown["open"]}}
             last = next((r for r in reversed(found) if r["link"] == row["link"]), None)
             if last and last["state"] != "ready":
                 found.remove(last)
+                asked = row["asked"]
+                row["asked"] = asked | last["asked"]
+                row["answered"] = (last["asked"] | last.get("answered", set())) - asked
                 for name in ("tokens", "cost_usd", "ai_calls", "seconds"):
                     row[name] = None if None in (row[name], last[name]) else row[name] + last[name]
                 row |= {"visit": last["visit"], "rounds": last["rounds"] + 1}
@@ -281,6 +300,7 @@ class App:
             base = first.setdefault(row["portal_id"], row)
             both = base is not row and base["state"] == row["state"] == "ready" and base["tokens"]
             row["saving"] = round(100 * (1 - row["tokens"] / base["tokens"]), 1) if both else None
+            row["first_tokens"], row["first_state"] = base["tokens"], None if base is row else base["state"]
             row["compared_with"] = None if base is row else base["run_id"]
         return found
 
@@ -315,8 +335,31 @@ class App:
                 end = next((x for x in lines if x.get("event") == "run_end"), {})
                 baseline.append({"result": end.get("outcome"), "seconds": (end.get("duration_ms") or 0) / 1000}
                                 | totals(lines))
-        return {"runs": rows, "agent": _averages(rows, "tokens", "cost_usd"),
+        pairs = _pairs(rows)
+        for row in rows:  # question labels are for counting here, not for the screen
+            row.pop("asked", None)
+            row.pop("answered", None)
+        return {"runs": rows, "pairs": pairs, "agent": _averages(rows, "tokens", "cost_usd"),
                 "baseline": _averages(baseline, "total_tokens", "list_cost_usd")}
+
+
+def _pairs(rows: list[dict]) -> list[dict]:
+    """Per portal the first application and the second, and how much less AI the second one needed."""
+    by_portal: dict = {}
+    for row in rows:
+        by_portal.setdefault(row["portal_id"], []).append(row)
+    found = []
+    for applications in by_portal.values():
+        first = applications[0]
+        later = [row for row in applications[1:] if row["link"] != first["link"]] or applications[1:]
+        sides = [None if row is None else
+                 {name: row.get(name) for name in ("company", "state", "tokens", "cost_usd", "seconds")}
+                 | {"answers": len(row.get("answered", ()))} for row in (first, later[0] if later else None)]
+        one, two = sides
+        both = two and one["state"] == two["state"] == "ready" and one["tokens"]
+        found.append({"portal": first["portal"], "first": one, "second": two,
+                      "less_ai": round(100 * (1 - two["tokens"] / one["tokens"]), 1) if both else None})
+    return found
 
 
 def _averages(rows: list[dict], tokens: str, cost: str) -> dict | None:
@@ -430,10 +473,10 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", "jobs"):
                 return self._json(app.add_jobs(self._data().get("links")))
             case ("GET", "jobs"):
-                return self._json([app.jobs.show(job) for job in app.jobs.items])
+                return self._json([app.show(job) for job in app.jobs.items])
             case ("GET", "jobs", ident):
                 after = parse_qs(urlsplit(self.path).query).get("after", ["-1"])[0]
-                return self._json(app.jobs.show(app.job(ident), int(after) if after.lstrip("-").isdecimal() else -1))
+                return self._json(app.show(app.job(ident), int(after) if after.lstrip("-").isdecimal() else -1))
             case ("GET", "jobs", ident, "picture"):
                 picture = app.jobs.picture(app.job(ident))
                 if not picture:

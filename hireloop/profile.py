@@ -71,7 +71,7 @@ class Profile:
         if name in ("skill_experience", "skill_years"):
             return self._skill(meaning, label, options)
         if name == "how_heard":
-            return self._first_offered(self.facts.get(name), options, ("other",))
+            return self._first_offered(_named_in_brackets(self.facts.get(name), options), options, ("other",))
         if name == "pronouns":
             return self._first_offered(self.facts.get(name), options, ())
         if name == "willing_to_relocate" and meaning.country is not None and meaning.country not in self.work_status:
@@ -219,6 +219,18 @@ _COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "int
 _LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
 
 
+def _named_in_brackets(wanted, options: tuple) -> list:
+    """`wanted`, each value followed by the one option that lists it: "Social Media (LinkedIn, Facebook etc)"."""
+    values = [wanted] if isinstance(wanted, str) else list(wanted or [])
+    listed = {label: {normalise(item, "") for inside in re.findall(r"\(([^)]*)\)", label)
+                      for item in re.split(r"[,/;]", inside)} for label in options}
+    found = []
+    for value in values:
+        holding = [label for label, items in listed.items() if normalise(value, "") in items]
+        found += [value, *holding] if len(holding) == 1 else [value]
+    return found
+
+
 def _about_one_company(name: str) -> bool:
     return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" or "referr" in name
 
@@ -250,6 +262,10 @@ _USED_IN = {"USD": {"US"}, "GBP": {"GB"}, "INR": {"IN"}, "CAD": {"CA"}, "AUD": {
             "EUR": {"DE", "FR", "NL", "ES", "IT", "IE", "AT", "BE", "FI", "PT", "GR"}}
 _PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\.?)(?!\w)",
             "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b"}
+
+
+# Marks an answer lent to one application. A company name is normalised and can never hold "*".
+LENT = "*run"
 
 
 def salary_number(salary, choice, question: str, job_country: str | None) -> str | None:

@@ -10,7 +10,8 @@ from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
 from hireloop.places import is_address, queries, same_address, same_place
 
-_CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
+_CAPTCHA = ('iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"], '
+            'iframe[src*="captcha-delivery.com/captcha"]')
 
 _SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b|\bhand in\b", re.I)
 _NEXT = re.compile(r"^\s*(next|next step|continue|save and continue|save & continue|proceed)[\s>\u203a\u2192\u00bb]*$", re.I)
@@ -429,7 +430,20 @@ class Controls:
         box.evaluate(_REMEMBER)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
-        return self._pick(box, option, frame, place)
+        label = self._pick(box, option, frame, place)
+        if place:
+            self._wait_for_value(box, label)
+        return label
+
+    def _wait_for_value(self, box: Locator, label: str) -> None:
+        """Some place lists write the chosen value only after looking it up: read back too soon, it is the typed text."""
+        for _ in range(int(self.timeout_ms / 100)):
+            try:
+                if _same(box.input_value(timeout=self.timeout_ms)) == _same(label):
+                    return
+            except Exception:  # not an input, or redrawn: the read-back judges it
+                return
+            self.page.wait_for_timeout(100)
 
     def type_then_pick_place(self, locators: list[dict], place: str, frame: list[str] | None = None) -> str:
         """Pick this place from a search box, typing more of it if the first words offer only other places."""

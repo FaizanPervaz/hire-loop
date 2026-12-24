@@ -311,7 +311,7 @@ def test_a_required_unknown_question_the_answer_book_covers_is_bought_only_once(
     asked = counting(monkeypatch, "unknown", {})
     serve(page, with_extra('<label for="q7">Zorp preference</label><input id="q7" required>'))
     data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
-    data["answer_book"] = {"zorp preference|run": "Blue"}
+    data["answer_book"] = {"zorp preference|*run": "Blue"}
     profile = tmp_path / "profile.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     ends = [agent.run(page, url("acme"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
