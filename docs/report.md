@@ -17,7 +17,7 @@
 
 *Similar job* means a company the agent has never seen; the 95% target is judged on that column only. *Completed* means every required field filled and read back correctly, no visible error, and Submit reached but **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A run that stops early is cheap but has not done the work, so **we count no saving for it**. Where a person had to answer, the job ran again with those answers: [PENDING: A2, tokens summed over all runs of the job, answers used].
 
-**Not done in this version:** self-repair of broken fields, choosing the best method from past runs, record-and-replay, Lever, Ashby, Workday, and a test on links nobody had seen. We give no results for them.
+**Not done in this version:** self-repair of broken fields, record-and-replay, Lever, Ashby, Workday, and a test on links nobody had seen. We give no results for them.
 
 ## 1. Where do the tokens go?
 
@@ -102,7 +102,18 @@ What we did test is a **new wording** on a known form, on a local copy, because 
 
 Real runs never experiment. Methods are tried in a fixed order, and learned knowledge changes only between runs. Each run records a fingerprint of the path it took: which fields, in which order, understood and filled by which method. The two repeats of each job had the same fingerprint in [PENDING: B] of 5 jobs.
 
-We ran the AI-on-every-step agent once per job, so we cannot say whether its path changes from run to run. Choosing the cheapest reliable method from past results is designed (`docs/systemdesign.md` §11) but not part of this version.
+We ran the AI-on-every-step agent once per job, so we cannot say whether its path changes from run to run. 
+
+**We tested whether a learning rule finds the best way faster.** On a local form, a field's id changes after 30 of 60 attempts:
+
+| Rule for choosing a way | Failed attempts of 60 |
+|---|---|
+| Always the first | 15.0 |
+| Taking turns | 15.0 |
+| Switch to the next after a failure | **0.5** |
+| Multi-armed bandit, the simplest form of reinforcement learning | 3.5 |
+
+The bandit loses to the simplest sensible rule, so it is not in the product. The agent does what the winner does: a fixed order, the next way when one fails, and the way that worked is kept. In 55 trial runs, 661 of 668 fields were filled at the first way; the other 7 were misread, which no choice of method would have cured. *(`evidence/experiments/bandit_local-20261224T000704924212Z.json`)*
 
 ## 6. What exists, what we reuse, what we build
 
