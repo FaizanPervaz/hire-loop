@@ -22,6 +22,7 @@ import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
+from hireloop.channel import Channel
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -1585,7 +1586,7 @@ CLOSED = "you closed the window"
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
-        lent: bool = False) -> dict:
+        lent: dict | bool = False, ignored: list[str] = ()) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -1603,7 +1604,17 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         agent = Run(page, url, snap, profile, profile_path, log, no_ai, person)
         log.doing("opening the page")
         agent.allowed_hosts = {host.strip().lower() for host in allow_hosts if host.strip()}
-        agent.lent = lent
+        # Lent answers come from the app for this application alone. True is for tests that put them in the file.
+        if lent is not True:
+            for book in (profile.answer_book, profile.agreed):
+                for key in [k for k in book if k.endswith("|" + profiles.LENT)]:
+                    del book[key]
+        if isinstance(lent, dict):
+            profile.answer_book.update(lent.get("answer_book", {}))
+            profile.agreed.update(lent.get("agreed", {}))
+        agent.lent = bool(lent)
+        for why in ignored:
+            log.write("channel", ignored=why)
         agent.real_person = private and json.loads(profile_path.read_text(encoding="utf-8")).get("fictional") is False
         if agent.real_person:
             page.context.add_init_script("window.__hireloopMayPost = true")
@@ -1741,12 +1752,16 @@ def command(args) -> int:
     """`hireloop run <url>`: exit 0 ready, 1 failed, 2 needs a person."""
     assist = getattr(args, "assist", False)
     person = getattr(args, "person", None)  # cli hands it in when there is a terminal
+    lent, ignored = None, []
+    if getattr(args, "lent", False):  # one line from the app, before anything else
+        channel = Channel(sys.stdin)
+        lent, ignored = channel.expect("lent", 30), channel.ignored
     with open_page(headed=args.headed or assist) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
-                  lent=bool(getattr(args, "lent", False)))
+                  lent=lent or False, ignored=ignored)
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

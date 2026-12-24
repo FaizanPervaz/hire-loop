@@ -54,9 +54,9 @@ def _die_with_parent() -> None:  # Linux only: the kernel ends the child when th
 def start(command: list[str], out) -> subprocess.Popen:
     """Start a run in a process group of its own, tied to the life of this process."""
     if os.name == "nt":
-        process = subprocess.Popen(command, stdout=out, stderr=subprocess.DEVNULL,
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL,
                                    creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
         _tie(process)
         return process
-    return subprocess.Popen(command, stdout=out, stderr=subprocess.DEVNULL, start_new_session=True,
+    return subprocess.Popen(command, stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL, start_new_session=True,
                             preexec_fn=_die_with_parent)

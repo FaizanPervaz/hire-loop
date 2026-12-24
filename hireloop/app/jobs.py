@@ -1,6 +1,7 @@
 """The queue: one run at a time, each a process of its own, followed through its raw log."""
 
 import ipaddress
+import json
 import os
 import signal
 import socket
@@ -14,7 +15,6 @@ from urllib.parse import urlsplit
 
 from hireloop import store
 from hireloop.app import child, home, view
-from hireloop.profile import LENT
 from hireloop.runlog import read_run
 
 
@@ -70,32 +70,28 @@ class Jobs:
                 job["once"]["answer_book"].pop(key, None)
                 del job["belongs"][key]
 
-    def _lend(self, once: dict, give: bool) -> None:
-        """Answers that may not be kept are in the profile only while their own application runs."""
-        with self.lock:
-            saved = home.load_profile(self.folder)
-            if saved is None:
-                return
-            # "|*run" marks what was lent: it is taken back after every run, and by the next start.
-            for part in ("answer_book", "agreed"):
-                kept = {key: value for key, value in saved.get(part, {}).items() if not key.endswith("|" + LENT)}
-                if give and once:
-                    kept |= once.get(part, {})
-                if kept != saved.get(part, {}):
-                    saved[part] = kept
-                    home.save_profile(self.folder, saved)
+    def _send(self, process, message: dict) -> None:
+        """One line on the run's standard input. A run that is gone simply does not get it."""
+        try:
+            process.stdin.write((json.dumps(message) + "\n").encode("ascii"))
+            process.stdin.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
 
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
 
-    def _process(self, link: str, hosts: tuple = (), lent: bool = False) -> subprocess.Popen:
+    def _process(self, link: str, hosts: tuple = (), lent: dict | None = None) -> subprocess.Popen:
         command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
         if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
         with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
-            return child.start(command, out)
+            process = child.start(command, out)
+        if lent:
+            self._send(process, {"do": "lent"} | lent)
+        return process
 
     def _run_id(self, before: set) -> str | None:
         output = self.folder / "last-run.txt"
@@ -158,19 +154,16 @@ class Jobs:
         # What this run's picks are picked for is what the profile says now, not when the person answers.
         profile = home.load_profile(self.folder)
         job["picked_for"] = home.basis(profile, home.PICK) if profile else None
-        lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
-        self._lend(job.get("once"), True)
-        try:  # what was lent is taken back however the run ends, or fails to start
-            process = self.start(job["link"], *([hosts] if hosts else []), **lent)
-            self.running = process
-            while process.poll() is None:
-                job["run_id"] = job["run_id"] or self._run_id(before)
-                if job["stop"]:
-                    self._end(process)
-                    break
-                time.sleep(0.5)
-        finally:
-            self._lend(job.get("once"), False)
+        once = job.get("once") or {}
+        lent = {"lent": once} if any(once.values()) else {}
+        process = self.start(job["link"], *([hosts] if hosts else []), **lent)
+        self.running = process
+        while process.poll() is None:
+            job["run_id"] = job["run_id"] or self._run_id(before)
+            if job["stop"]:
+                self._end(process)
+                break
+            time.sleep(0.5)
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")

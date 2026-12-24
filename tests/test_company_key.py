@@ -251,3 +251,12 @@ def test_an_address_that_holds_more_than_the_posting_states_needs_the_title_too(
     assert posting.pick(listing, opened, "Careers") is None
     assert posting.pick(listing, opened, "Barista")["company"] == "Other Corp"
     assert posting.pick(listing, "https://a.test/careers?utm_source=x", "Careers")["company"] == "Other Corp"
+
+
+@pytest.mark.parametrize("lent, expected", [
+    (False, ""), ({"answer_book": {f"{QUESTION}|*run": "Over the channel"}, "agreed": {}}, "Over the channel"),
+    ({"answer_book": {}, "agreed": {}}, ""),
+])
+def test_a_lent_entry_left_in_the_file_is_never_read(page, tmp_path, lent, expected):
+    _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form(), book("*run", "Left in the file"), lent=lent)
+    assert held == expected
