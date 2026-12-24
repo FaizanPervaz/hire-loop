@@ -182,6 +182,8 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
+# A sentence about the job: five words and a full stop. A title and a place have none.
+_SAYS_SOMETHING = re.compile(r"(?:\b[^\W\d_]+\b[ ,;:'\u2019-]+){4}[^\W\d_]+[.!?]")
 _ONE_OF = ("select", "radio", "combobox")
 # What of the person goes into the work-out call: what they want and what they have done. No name, no contact,
 # nothing legal or voluntary.
@@ -607,6 +609,7 @@ class Run:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
+        before_apply = posting.words(self.page.main_frame)  # gone once the form has replaced the job page
         self.reach_form()
         if not banner:  # one that came after the first look would cover the form
             banner = cookies.dismiss(self.page, self.controls)
@@ -635,7 +638,9 @@ class Run:
         if posted and posted["places"]:  # the posting's own words name the place
             place = "; ".join(filter(None, (p["text"] or p["country"] for p in posted["places"])))
         texts = [description] + [f.locator("body").inner_text() for f in {self.page.main_frame, frame}]
-        self.job_text = " ".join(" ".join(texts).split())
+        # For a written answer: what is said about the job, never the form's own labels. No load of its own.
+        said = [description, before_apply, *(posting.words(f) for f in {self.page.main_frame, frame})]
+        self.job_text = " ".join(dict.fromkeys(" ".join(text.split()) for text in said if text.strip()))
         asked = ai_ban.request("\n".join(texts))
         if asked:
             raise Stop("needs_person", f"this company asks applicants not to use AI or automation: {asked}"[:300])
@@ -1332,6 +1337,10 @@ class Run:
             elif kept_answer:
                 found[entry["q"]] = kept_answer
         failed: list = []
+        # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
+        if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
+                and all(entry["about_company"] for entry in new if entry["required"]):
+            new = [entry for entry in new if not entry["about_company"]]
         if any(entry["required"] for entry in new):
             fresh = drafts.write(lines, about, new, self.log, details, failed)
             found |= fresh

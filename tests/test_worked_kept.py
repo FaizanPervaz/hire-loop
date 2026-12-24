@@ -89,3 +89,73 @@ def test_two_boxes_with_the_same_words_each_keep_their_own_entry(tmp_path, monke
     _, _, end = visit(tmp_path, monkeypatch)
     kept = json.loads((tmp_path / "runs" / end["run_id"] / "drafts.json").read_text(encoding="utf-8"))
     assert len(kept) == 2 and len({key.rsplit("|", 1)[1] for key in kept}) == 2
+
+
+ABOUT = ("We build real-time speech services for call centres. You will design streaming systems, care about "
+         "latency and work closely with the teams that answer our customers every day.")
+
+
+@pytest.mark.parametrize("where", ["above the form", "in the posting data", "before Apply"])
+def test_the_job_text_is_what_is_said_about_the_job_never_the_form(tmp_path, monkeypatch, where):
+    """qa1's E2E and arch: the title and the form's labels were all that reached the call."""
+    posting = {"@type": "JobPosting", "title": "Engineer", "hiringOrganization": {"name": "Acme"}}
+    if where == "in the posting data":
+        posting["description"] = f"<p>{ABOUT}</p>"
+    head = f'<script type="application/ld+json">{json.dumps(posting)}</script><title>Engineer at Acme</title>'
+    form = FORM
+    if where == "above the form":
+        body = head + f"<p>{ABOUT}</p>" + form
+    elif where == "before Apply":
+        body = head + (f'<div id="job"><p>{ABOUT}</p><button type="button" onclick="job.remove(); '
+                       f'slot.innerHTML = t.innerHTML">Apply</button></div><div id="slot"></div><template id="t">{form}</template>')
+    else:
+        body = head + form
+    seen = []
+
+    def ask(**call):
+        if call["purpose"].startswith("essay"):
+            if '"claim"' not in call["prompt"]:
+                seen.append(json.loads(call["prompt"])["job_page"]["text"])
+            return {"drafts": []}
+        return {"answers": [{"n": q["n"], "meaning": {"meaning": "custom"}, "options": {}}
+                            for q in json.loads(call["prompt"])["questions"]]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    monkeypatch.setattr(agent.cvlines, "lines", lambda folder, log: LINES)
+    person = home.new_profile(True)
+    person["facts"] = person.get("facts", {}) | {"first_name": "Robin"}
+    home.save_profile(tmp_path, person)
+    with open_page() as page:
+        page.route("**/*", lambda r: r.fulfill(body=body, content_type="text/html"))
+        agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                  profile_path=tmp_path / "profile.json", private=True)
+    assert seen and "real-time speech services" in seen[0], seen
+    assert "Describe one thing you built" not in seen[0] and "Submit application" not in seen[0]
+
+
+@pytest.mark.parametrize("said, called", [("", False), ("Apply now.", False), ("San Francisco, California, United States", False),
+                                          ("This role designs streaming services.", True), (ABOUT, True)],
+                         ids=["nothing said", "apply now", "a place", "one sentence", "a description"])
+def test_no_call_only_for_why_when_nothing_is_said_of_the_company(tmp_path, monkeypatch, said, called):
+    calls = []
+
+    def ask(**call):
+        if call["purpose"].startswith("essay"):
+            calls.append(1)
+            return {"drafts": []}
+        return {"answers": [{"n": q["n"], "meaning": {"meaning": "why_company"}, "options": {}}
+                            for q in json.loads(call["prompt"])["questions"]]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    monkeypatch.setattr(agent.cvlines, "lines", lambda folder, log: LINES)
+    person = home.new_profile(True)
+    person["facts"] = person.get("facts", {}) | {"first_name": "Robin"}
+    home.save_profile(tmp_path, person)
+    body = (JOB % ("Acme", "Acme") + f"<p>{said}</p>"
+            '<form><label for="w">What excites you about us?*</label><textarea id="w" required></textarea>'
+            "<button>Submit application</button></form>")
+    with open_page() as page:
+        page.route("**/*", lambda r: r.fulfill(body=body, content_type="text/html"))
+        agent.run(page, "http://127.0.0.1:9/j", cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                  profile_path=tmp_path / "profile.json", private=True)
+    assert bool(calls) is called

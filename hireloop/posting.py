@@ -153,6 +153,31 @@ def headings(frame) -> list[str]:
         return []
 
 
+# What a page says about the job, the form's own words left out; and the description its JobPosting data gives.
+_WORDS = r"""() => {
+  const body = document.body ? document.body.cloneNode(true) : null;
+  if (body) body.querySelectorAll('form, fieldset, label, input, select, textarea, button, [role=radiogroup], '
+      + 'script, style, noscript, nav, header, footer').forEach(e => e.remove());
+  let described = '';
+  const walk = node => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== 'object') return;
+    if (String(node['@type']).includes('JobPosting') && typeof node.description === 'string') described += ' ' + node.description;
+    Object.values(node).forEach(walk);
+  };
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]'))
+    try { walk(JSON.parse(s.textContent)); } catch (e) {}
+  return [described.replace(/<[^>]*>|&[a-z#0-9]+;/gi, ' '), body ? body.textContent : ''].join(' ');
+}"""
+
+
+def words(frame) -> str:
+    try:
+        return " ".join(frame.evaluate(_WORDS).split())
+    except Exception:  # a page that cannot be read says nothing
+        return ""
+
+
 def read(frame) -> dict | None:
     try:
         return pick(frame.evaluate(_EXTRACT), frame.url, frame.title() or "")

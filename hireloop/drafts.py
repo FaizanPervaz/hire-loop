@@ -31,7 +31,8 @@ invent a number, a name, a degree, an employer, a licence, a feeling, or a past 
 speaks of a question, leave it out. A question with options takes one option, copied exactly, as "choice";
 any other takes "sentences" in the first person (one short sentence or value where the box is small).
 The person's own texts (how_i_use_ai, proud_of, looking_for) are the first thing to write from. For why
-this company or role: begin from looking_for when it is given, and you may add one sentence of interest that
+this company or role: begin from looking_for when it is given; then what the CV shows that bears on the role,
+in sentences that name their CV lines; and you may add one sentence of interest that
 opens "What interests me is", names something the job page says in its own words, and says nothing about the
 applicant. A "do you have" or "have you" choice that no
 line shows may be "No" when the detail cv_is_complete is given, naming that detail. When nothing
