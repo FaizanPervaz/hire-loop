@@ -682,7 +682,8 @@ class Run:
 
     def is_number_box(self, field) -> bool:
         try:
-            return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
+            box = self.controls.find(self.spec(field), self.frame)
+            return box.get_attribute("type") == "number" or box.get_attribute("inputmode") in ("numeric", "decimal")
         except Exception:
             return False
 
