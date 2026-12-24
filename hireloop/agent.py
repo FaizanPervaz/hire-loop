@@ -29,7 +29,7 @@ from hireloop.places import is_address, job_places, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back, wording_may_be_saved
+from hireloop.text import LEGAL_OR_PERSONAL, SENSITIVE, composed, decode, normalise, refers_back, wording_may_be_saved
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -148,6 +148,7 @@ NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the firs
 _PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|ctc)\b|\bpay (?:expect\w*|desired|range|rate)\b"
                   r"|\b(?:expect\w*|desired) pay\b|\bpay\b.{0,30}\bexpect")
 _PAY_ALONE = re.compile(r"(?i)\bpay\b")  # in a long text "pay attention" or a product's name is no question of money
+NEAR = "Your CV comes near this, but does not say it. For you to answer."
 TRUTH_YOURS = "This confirms that your answers are true. Some were written or worked out for you: read them, then tick it yourself."
 TRUTH_LATER = "This confirms that your answers are true. Another page follows: read them all, then tick it yourself."
 # A box that certifies what was given; and one that says the person wrote it themselves, which is never ticked.
@@ -529,6 +530,7 @@ class Run:
         self.history: list[tuple[str, str]] = []  # (label, what was filled), in order; never written out
         self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
         self.job_text = ""  # what the job page says, for a draft
+        self.not_read: set = set()  # places of required questions that no call read
         self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
         self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
@@ -559,10 +561,18 @@ class Run:
         self.no_code: list[str] = []  # phone country boxes left empty beside a number we typed
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
+    def name_of(self, field) -> str:
+        """The question, or for a box nobody can name (its "label" is only an answer) its place on the form."""
+        place = (field.key, field.occurrence)
+        if meanings.is_question(field) or place not in self.listed:
+            return field.label
+        return f"A box with no question, number {list(self.listed).index(place) + 1} on the form"
+
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
              field=None):
         if field is not None:  # the closing list marks required blanks and tells equal wordings apart
-            detail = (detail or {}) | {"required": field.required, "occurrence": field.occurrence, "label": field.label}
+            detail = (detail or {}) | {"required": field.required, "occurrence": field.occurrence,
+                                       "label": self.name_of(field)}
         self.log.write("step", kind=kind, page=0, target=target, method=method, level=level,
                        detail=detail or {}, ok=ok, ms=ms)
 
@@ -1308,11 +1318,10 @@ class Run:
             for index, (field, (meaning, _, _, saved)) in enumerate(zip(fields, found)):
                 if not meanings.is_question(field):
                     continue  # unread: nothing is asked, saved or answered
-                if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
+                if self.site_known:  # one call for the page: every required question that was never read
                     # A new file box is asked about even when optional: an empty one must not pass for the CV.
                     if meaning is None and (field.required or field.control == "file") and not self.no_ai \
-                            and not self.bought and not self.booked(job, field) \
-                            and self.harmless(field):
+                            and not self.booked(job, field):
                         ask.append(index)
                     continue
                 if self.agreed_on(job, field):
@@ -1328,6 +1337,9 @@ class Run:
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
             self.read_asked(job, fields, ask, found)
+            # A required question nobody read is said to be that, never "not in your profile".
+            self.not_read |= {(field.key, field.occurrence) for field, (m, how, _, _) in zip(fields, found)
+                              if m is None and field.required and not self.booked(job, field)}
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             if self.person and not self.country_asked and job.country is None and any(
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
@@ -1378,11 +1390,13 @@ class Run:
         # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
         here = f"page:{job.url.split('?')[0]}"
         memory = worked.Memory(self.drafting, lines, details, job.answer_key or here, here, self.job_text)
-        found, new = {}, []
+        found, new, close = {}, [], {}
         for entry in asked:
             kept_answer = memory.recall(entry["question"], entry["options"], entry["limit"])
             if kept_answer is None:
                 new.append(entry)
+            elif "near" in kept_answer:
+                close[entry["q"]] = kept_answer["near"]
             elif kept_answer:
                 found[entry["q"]] = kept_answer
         failed: list = []
@@ -1391,11 +1405,12 @@ class Run:
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
         if any(entry["required"] for entry in new):
-            fresh = drafts.write(lines, about, new, self.log, details, failed)
+            fresh = drafts.write(lines, about, new, self.log, details, failed, close)
             found |= fresh
             if lines and not failed:  # without the CV's lines, silence says nothing about the person
                 for entry in new:
-                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]))
+                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]),
+                                close.get(entry["q"]))
                 memory.save()
         if found:  # "did you use AI" is then true, and code says so
             for question in self.waiting:
@@ -1423,11 +1438,27 @@ class Run:
             self.step("fill", field.key, "draft", field=field, detail={"draft": True})
             # By wording and place: two boxes can carry the same words (arch W3).
             kept[f"{field.key}|{field.occurrence}"] = draft | {"options": [o.label for o in field.options] if option else []}
+        self.come_near(open_now, close, found)
         self.written_count += len(kept)
         if kept:
             path = self.log.path.with_suffix("") / "drafts.json"
             before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             path.write_text(json.dumps(before | kept, ensure_ascii=False), encoding="utf-8")
+
+    def come_near(self, open_now: dict, close: dict, found: dict) -> None:
+        """Say why a box stays empty though the CV is called complete; the line is kept beside the log."""
+        beside = {}
+        for q, line in close.items():
+            if q in found:
+                continue
+            field = open_now[q]
+            beside[f"{field.key}|{field.occurrence}"] = line
+            self.step("answer", field.key, "skip", ok=False, field=field, detail={"why": NEAR, "yours": True})
+        if beside:
+            path = self.log.path.with_suffix("") / "near.json"
+            path.parent.mkdir(exist_ok=True)
+            before = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            path.write_text(json.dumps(before | beside, ensure_ascii=False), encoding="utf-8")
 
     def tick_truth(self, job: Job) -> None:
         """Tick what certifies the answers only where nothing was written or worked out and no page follows."""
@@ -1457,6 +1488,8 @@ class Run:
 
         A salary worked out would be a conversion by another name."""
         said = decode(f"{field.label} {field.help}")
+        if SENSITIVE.search(decode(" ; ".join(o.label for o in field.options))):
+            return False  # "Which group describes you?": only the choices say what is asked
         if meaning == "salary_expectation" or _PAY.search(said) or field.control != "textarea" and _PAY_ALONE.search(said):
             return False
         label, help_text = field.label, field.help
@@ -1730,7 +1763,7 @@ class Run:
     def stop_if_open(self) -> None:
         still = self.left + self.waiting
         if still:
-            raise Stop("needs_person", "; ".join(f"{q.why}: {q.field.label}" for q in still)[:600])
+            raise Stop("needs_person", "; ".join(f"{q.why}: {self.name_of(q.field)}" for q in still)[:600])
 
     def names_applicant(self, url: str) -> bool:
         """Whether an address carries the applicant's name, e-mail, phone number or street address."""
@@ -2338,7 +2371,11 @@ class Run:
             return
         self.bought = self.bought or self.site_known
         asked = [fields[i] for i in ask]
-        readings = self.ask_compact(job, asked) if self.site_known else self.ask_ai(asked)
+        # The short call names harmless questions only. When one of them is not, all go in one full reading,
+        # the same a first visit gets, with its rules: a work-status reading answers nothing.
+        short = self.site_known and all(self.harmless(field) and not tiny.refused(field) for field in asked)
+        readings = self.ask_compact(job, asked) if short else self.ask_ai(asked)
+        readings = list(readings) or [(None, {})] * len(asked)
         for index, (meaning, options) in zip(ask, readings):
             field = fields[index]
             known, method, level, _ = found[index]
@@ -2472,6 +2509,13 @@ class Run:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
                 why = f"{why} for required {kind} question"
+                if (field.key, field.occurrence) in self.not_read and not answer:
+                    why = "question not read"
+                elif kind in ("unknown", "open") and not answer and LEGAL_OR_PERSONAL.search(decode("\n".join(
+                        [field.label, field.help, *(o.label for o in field.options)]))):
+                    why = "sensitive question"  # read or not understood, it is never "not in your profile"
+                elif kind == "unknown" and not answer:
+                    why = "not understood"  # nor is one nobody understood: the profile was never looked at
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
                     # The true reason, in arch's words: it is the page that does not say, or the countries differ.
                     silent = [code for code in job.countries if self.profile.status_in(code) is None]

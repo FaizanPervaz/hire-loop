@@ -405,16 +405,6 @@ def test_a_box_cleared_once_by_another_field_is_filled_again(page, calls, tmp_pa
     assert page.locator("#location_x").input_value() == "San Francisco, California, United States"
 
 
-@pytest.mark.parametrize("label", ["Do you hold a blorp security clearance?", "Blorp ethnicity",
-                                   "I agree to the blorp terms", "Are you a blorp government official?"])
-def test_a_new_sensitive_question_on_a_known_site_is_never_in_the_call(page, monkeypatch, tmp_path, label):
-    asked = counting(monkeypatch, "unknown", {})
-    assert apply(page, "acme", tmp_path)["outcome"] == "ready"
-    serve(page, with_extra(f'<label for="q11">{label}*</label><input id="q11" required>'))
-    end = apply(page, "globex", tmp_path)
-    assert end["outcome"] == "needs_person" and len(asked) == 1
-
-
 def test_a_run_that_could_not_read_the_form_does_not_make_the_site_known(page, monkeypatch, tmp_path):
     def fail(**kwargs):
         raise agent.ai.AIError("other")
@@ -539,10 +529,22 @@ def second_run(page, tmp_path, monkeypatch, extra, company="acme", **facts):
     return end, asked[1:]
 
 
+def both_read_once_and_neither_answered(page, tmp_path, monkeypatch, sent, company):
+    """Every required question never read is read, legal ones too, in one call; reading is not answering."""
+    assert sent == [["Which blorp shift suits you?*", "Are you a blorp government official?*"]]
+    again = counting(monkeypatch, "unknown", {})
+    for _ in range(2):  # as the run left it, and again on the next visit, which asks nothing
+        assert page.locator("#q13").input_value() == "" and page.locator("#q14").input_value() == ""
+        assert page.locator("#first_name").input_value()  # what is known is filled as before
+        apply(page, company, tmp_path)
+        assert again == []
+
+
 def test_a_new_question_is_read_also_when_the_person_will_be_asked_something_else(page, monkeypatch, tmp_path):
     """Nobody is asked in the middle of a run, so there is no list a new question could join instead."""
     end, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL)
-    assert sent == [["Which blorp shift suits you?*"]] and "government official" in end["reason"]
+    assert "government official" in end["reason"]
+    both_read_once_and_neither_answered(page, tmp_path, monkeypatch, sent, "acme")
 
 
 def test_when_nobody_has_to_be_asked_the_one_short_call_is_made(page, monkeypatch, tmp_path):
@@ -552,8 +554,9 @@ def test_when_nobody_has_to_be_asked_the_one_short_call_is_made(page, monkeypatc
 
 def test_at_a_company_not_seen_before_the_one_call_is_still_made(page, monkeypatch, tmp_path):
     """arch Y4: what it reads serves every later form of that company."""
-    _, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL, company="globex")
-    assert sent == [["Which blorp shift suits you?*"]]
+    end, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL, company="globex")
+    assert "government official" in end["reason"]
+    both_read_once_and_neither_answered(page, tmp_path, monkeypatch, sent, "globex")
 
 
 def test_a_new_question_the_person_already_answered_is_not_bought(page, monkeypatch, tmp_path):

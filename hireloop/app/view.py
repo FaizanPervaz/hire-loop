@@ -81,6 +81,11 @@ _LISTS = {"facts.prior_employers": "companies you have worked for",
           "facts.relative_companies": "companies where a relative or close contact works"}
 
 
+def _not_ours(detail: dict) -> bool:
+    """A value stands there that we did not put in and leave standing: never listed as blank."""
+    return any(word in str(detail.get("why")) for word in ("could not empty", "neither you nor I", "cannot tell"))
+
+
 _ASKS = {"captcha": "This site wants to check that you are a person."}
 # A run that ended at a wall: the reason is a word of the program, the card says what happened and what to do.
 _WALLS = {
@@ -173,7 +178,7 @@ def summary(lines: list[dict]) -> dict:
                 changeable.append((out["filled"][-1], line["target"], detail.get("options") or []))
             event(line, "filling", f"Filled {label}")
         elif name == "step" and kind == "answer" and not line.get("ok") and not detail.get("required") \
-                and line.get("method") != "person" and not detail.get("check"):
+                and line.get("method") != "person" and not detail.get("check") and not _not_ours(detail):
             blank[(line["target"], detail.get("occurrence", 0))] = label  # optional, and nothing put in
         elif name == "step" and kind == "fill" and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "could not fill"})
@@ -190,7 +195,7 @@ def summary(lines: list[dict]) -> dict:
             at = (line["target"], detail.get("occurrence", 0))
             questions[at] = (questions[at][0], questions[at][1] | {"why": _SITE_FILLED})
         elif name == "step" and kind == "answer" and not line.get("ok") \
-                and any(word in str(detail.get("why")) for word in ("could not empty", "neither you nor I", "cannot tell")):
+                and _not_ours(detail):
             # A value we did not put there and leave standing is the person's to check, required or not.
             said = detail["why"] if "cannot tell" in str(detail.get("why")) else _SITE_FILLED
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": said})
@@ -213,11 +218,11 @@ def summary(lines: list[dict]) -> dict:
                                  "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
             if out["state"] == "could_not":
                 out["now"] = "Could not finish: " + plain_failure(reason)
-    for number, ((key, _), (label, detail)) in enumerate(questions.items()):
+    for number, ((key, occurrence), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
         hint = "Type one number, with no currency sign." if detail.get("number") else ""
         why = detail.get("why") or "no answer"
-        out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
+        out["open"].append({"question": f"q{number}", "key": key, "at": f"{key}|{occurrence}", "label": label, "help": "",
                             "options": detail.get("options", []), "why": plain_why(why), "keeps": where, "hint": hint,
                             "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
     # One box stands in one list: what is still open is not also said to be filled, or left blank.

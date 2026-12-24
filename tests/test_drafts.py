@@ -39,7 +39,7 @@ def standin(monkeypatch, sentences, verdicts=None):
         if len(prompts) == 1:
             return {"drafts": [{"q": 0, "sentences": sentences}]}
         count = call["prompt"].count('"claim"')
-        return {"ok": [True] * count if verdicts is None else verdicts}
+        return {"ok": [True] * count if verdicts is None else verdicts, "private": [False] * count, "near": [[] for _ in range(count)]}
 
     monkeypatch.setattr(drafts.ai, "ask", ask)
     return prompts
@@ -240,7 +240,7 @@ def works_out(monkeypatch, answers, verdicts=None, private=None):
         if len(prompts) == 1:
             return {"drafts": answers}
         count = call["prompt"].count('"claim"')
-        return {"ok": verdicts or [True] * count, "private": private if private is not None else [False] * count}
+        return {"ok": verdicts or [True] * count, "private": private if private is not None else [False] * count, "near": [[] for _ in json.loads(call["prompt"])["items"]]}
 
     monkeypatch.setattr(drafts.ai, "ask", ask)
     return prompts
@@ -291,7 +291,7 @@ def test_a_number_without_a_source_leaves_the_box_empty(monkeypatch):
     ("unknown", "textarea", "Do you have a criminal record?", False), ("unknown", "checkbox", "Tick", False),
 ])
 def test_what_may_go_into_the_call(meaning, control, label, may):
-    field = SimpleNamespace(control=control, label=label, help="", options=("a",), options_complete=True)
+    field = SimpleNamespace(control=control, label=label, help="", options=(SimpleNamespace(label="a"),), options_complete=True)
     assert agent.Run.may_work_out(None, field, meaning) is may
 
 
@@ -307,7 +307,7 @@ def test_a_choice_in_a_whole_run(tmp_path, monkeypatch):
                                 for q in json.loads(call["prompt"])["questions"]]}
         if '"claim"' in call["prompt"]:
             count = call["prompt"].count('"claim"')
-            return {"ok": [True] * count, "private": [False] * count}
+            return {"ok": [True] * count, "private": [False] * count, "near": [[] for _ in range(count)]}
         asked = json.loads(call["prompt"])["questions"]
         return {"drafts": [pick(q["q"], "Yes", lines=[1]) if q.get("options") else
                            {"q": q["q"], "sentences": [{"text": TEXT, "lines": [1], "details": [], "job": []}]}
@@ -449,7 +449,7 @@ def test_only_whole_sentences_within_the_box(monkeypatch):
 
 @pytest.mark.parametrize("meaning", ["at_least_18", "marketing_opt_in", "work_authorized"])
 def test_the_kind_of_a_question_alone_shuts_it_out(meaning):
-    field = SimpleNamespace(control="radio", label="Please choose one", help="", options=("a",), options_complete=True)
+    field = SimpleNamespace(control="radio", label="Please choose one", help="", options=(SimpleNamespace(label="a"),), options_complete=True)
     assert agent.Run.may_work_out(None, field, meaning) is False
 
 
@@ -479,7 +479,7 @@ def test_a_no_by_the_closing_statement_shows_the_checker_the_whole_cv(monkeypatc
     assert drafts.write(LINES, JOB, [{"q": 0} | OWNED], Log(), CLOSED)[0]["text"] == "No"
     item = json.loads(prompts[1])["items"][0]
     assert item["by_absence"] is True
-    assert {LINES[0]["text"], LINES[3]["text"]} <= {s["text"] for s in item["sources"] if s["owner"] == "cv"}
+    assert {LINES[0]["text"], LINES[3]["text"]} <= {line["text"] for line in json.loads(prompts[1])["cv"]}
 
 
 def test_without_cv_lines_the_statement_says_no_nothing(monkeypatch):

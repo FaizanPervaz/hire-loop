@@ -157,6 +157,12 @@ class App:
                 filled["source"] = "Your CV: " + " / ".join(f"“{text}”" for text in quoted)
         if shown["state"] in ("waiting", "working", "needs_you") or not shown["run_id"]:
             return shown
+        near = self.folder / "runs" / shown["run_id"] / "near.json"
+        if near.exists():  # the line of the CV that held a "No" back, named where the box is
+            close = json.loads(near.read_text(encoding="utf-8"))
+            for entry in shown["open"]:
+                if line := close.get(entry["at"]):
+                    entry["why"] = f"Your CV comes near this, but does not say it: “{line}”. For you to answer."
         path = self.folder / "runs" / shown["run_id"] / "drafts.json"
         if path.exists():  # the texts written for the person, with the lines of the CV they rest on
             written = json.loads(path.read_text(encoding="utf-8"))

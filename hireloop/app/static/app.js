@@ -18,12 +18,26 @@ function el(tag, props = {}, ...children) {
 }
 const say = text => { document.getElementById("message").textContent = text || ""; };
 
+// An app that is gone is said after three misses in a row, then asked less often. An answer with an error is an answer.
+const GONE = "The app is not answering. Is its start window still open? This page goes on by itself when it is back.";
+let misses = 0;
+function answered() {
+  misses = 0;
+  if (document.getElementById("message").textContent === GONE) say("");  // that message, no other
+}
+function missed(error) {
+  if (error.answered) return answered();
+  if (++misses >= 3) say(GONE);
+}
+const wait = () => misses >= 3 ? 5000 : 1000;
+
 async function api(method, path, body, raw) {
   const headers = { "X-Token": token, "X-Person": person };
   if (body && !raw) headers["Content-Type"] = "application/json";
-  const reply = await fetch("/api/" + path, { method, headers, body: body ? (raw ? body : JSON.stringify(body)) : undefined });
+  const reply = await fetch("/api/" + path, { method, headers, body: body ? (raw ? body : JSON.stringify(body)) : undefined,
+    signal: method === "GET" ? AbortSignal.timeout(10000) : undefined });
   const data = await reply.json();
-  if (!reply.ok) { say(data.error); throw new Error(data.error); }
+  if (!reply.ok) { say(data.error); throw Object.assign(new Error(data.error), { answered: true }); }
   return data;
 }
 
@@ -44,7 +58,9 @@ async function cvScreen() {
     await api("POST", "cv", file.files[0], true); watch();
   } });
   async function watch() {
-    const cv = await api("GET", "cv");
+    let cv;
+    try { cv = await api("GET", "cv"); answered(); }
+    catch (error) { if (screen === "cv") { missed(error); timer = setTimeout(watch, wait()); } return; }  // asked again
     if (screen !== "cv") return;
     result.replaceChildren(el("p", { textContent: cv.message }));
     if (cv.state === "reading") { timer = setTimeout(watch, 1000); return; }
@@ -372,7 +388,7 @@ async function profileScreen(countries) {
         return say(`Saved, except ${wrong.length === 1 ? "one field" : wrong.length + " fields"}, marked in red.`);
       }
       await show("apply");
-      say(`Saved. ${saved.missing.length} details are not answered; a form that needs one will ask you.`);
+      say(`Saved. ${saved.missing.length} details are not answered: such boxes stay empty on forms, and you are told which.`);
     } }),
     el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
       if (!confirm("Delete your details, CV, answers, learned sites and history? Other people's stay.")) return;
@@ -426,7 +442,6 @@ function draw(job, card) {
   const done = !["waiting", "working", "needs_you"].includes(job.state);
   const stamp = JSON.stringify([job.needs, job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
   if (card.stamp === stamp) return;
-  card.stamp = stamp;
   const inputs = [];
   const open = job.open.map(q => {
     let node, read;
@@ -510,6 +525,7 @@ function draw(job, card) {
             el("button", { class: "plain", textContent: "Done", onclick: () => api("POST", `jobs/${job.id}/go_on`) }))));
   }
   card.body.replaceChildren(...parts.filter(Boolean));
+  card.stamp = stamp;  // only what stands on the screen counts as drawn: a failed drawing is tried again
 }
 
 // The texts written for the person, on top of what was filled. Nothing waits for them; a change is one press.
@@ -531,6 +547,9 @@ function writtenPart(job) {
       await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
     } }));
 }
+
+let applying = 0, askAgain = () => {};
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && screen === "apply") askAgain(); });
 
 async function applyScreen() {
   cards.clear();
@@ -554,25 +573,44 @@ async function applyScreen() {
       if (window.Notification && Notification.permission === "default") Notification.requestPermission();
       await start(all);  // nothing is asked between the link and the end
     } })), list);
+  // Asked again every second whatever happens: a lost answer, an error, a card that could not be drawn. Only the
+  // newest screen asks, so an answer that arrives for an older one changes nothing.
+  const mine = ++applying;
+  const live = () => screen === "apply" && mine === applying;
   async function poll() {
-    if (screen !== "apply") return;
-    for (const job of await api("GET", "jobs")) {
-      let card = cards.get(job.id);
-      if (!card) {
-        card = { body: el("div"), img: el("img", { alt: "The page as it is now", hidden: true }), shown: "", form: el("div", { class: "filled-form" }) };
-        list.prepend(el("div", { class: "card job" }, card.body, card.img));
-        cards.set(job.id, card);
+    if (!live()) return;
+    clearTimeout(timer);
+    try {
+      const found = await api("GET", "jobs");
+      if (!live()) return;
+      answered();
+      for (const job of found) {
+        try {
+            let card = cards.get(job.id);
+            if (!card) {
+              card = { body: el("div"), img: el("img", { alt: "The page as it is now", hidden: true }), shown: "", form: el("div", { class: "filled-form" }) };
+              list.prepend(el("div", { class: "card job" }, card.body, card.img));
+              cards.set(job.id, card);
+            }
+            draw(job, card);
+            if (job.state === "needs_you" && card.state !== "needs_you" && window.Notification && Notification.permission === "granted") {
+              new Notification("A job application needs you for a moment", { body: job.host, tag: job.id });
+            }
+            card.state = job.state;
+            const fresh = job.state + job.events.length;
+            if (card.shown !== fresh) { card.shown = fresh; picture(job, card.img); }
+        } catch (error) {
+          console.warn("a card could not be drawn", error);
+        }
       }
-      draw(job, card);
-      if (job.state === "needs_you" && card.state !== "needs_you" && window.Notification && Notification.permission === "granted") {
-        new Notification("A job application needs you for a moment", { body: job.host, tag: job.id });
-      }
-      card.state = job.state;
-      const fresh = job.state + job.events.length;
-      if (card.shown !== fresh) { card.shown = fresh; picture(job, card.img); }
+    } catch (error) {
+      if (live()) missed(error);
+      console.warn("the jobs could not be asked for", error);
+    } finally {
+      if (live()) { clearTimeout(timer); timer = setTimeout(poll, wait()); }
     }
-    timer = setTimeout(poll, 1000);
   }
+  askAgain = poll;
   await poll();
 }
 
