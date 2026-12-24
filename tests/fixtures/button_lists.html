@@ -1,0 +1,21 @@
+<form>
+<p>* required</p>
+<div><label id="how-l">How did you hear about us? *</label>
+  <button type="button" id="how" aria-haspopup="listbox" aria-labelledby="how-l how">Select...</button>
+  <ul id="how-list" role="listbox" hidden><li role="option">A friend</li><li role="option">LinkedIn</li></ul></div>
+<div><label>Office *</label><button type="button" aria-expanded="false" class="opener">Choose one</button>
+  <div class="menu" style="display:none"><div>Berlin</div><div>Madrid</div></div></div>
+<div><label>Your signature *</label><canvas width="100" height="30"></canvas></div>
+<div><button type="button" aria-expanded="false">Menu</button></div>
+<div><label>Send it *</label><button aria-haspopup="listbox">Select</button></div>
+</form>
+<script>
+for (const button of document.querySelectorAll('button[type=button]')) {
+  const list = button.nextElementSibling;
+  if (!list) continue;
+  button.addEventListener('click', () => { list.hidden = false; list.style.display = 'block'; });
+  for (const item of list.children)
+    item.addEventListener('click', () => { button.textContent = item.textContent; list.hidden = true; list.style.display = 'none'; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { list.hidden = true; list.style.display = 'none'; } });
+}
+</script>

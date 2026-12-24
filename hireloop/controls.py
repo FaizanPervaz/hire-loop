@@ -31,6 +31,10 @@ _DESCRIBE = """el => {
 
 _READ_COMBOBOX = """e => {
   const box = e.closest('.select__control');
+  if (!box && 'hireloopBlank' in e.dataset) {  // a button that opens a list: what it says now, unless unchanged
+    const now = e.innerText.split('\\n').join(' ').trim();
+    return now === e.dataset.hireloopBlank ? '' : now;
+  }
   if (!box) return e.value;
   const many = [...box.querySelectorAll('.select__multi-value__label')].map(n => n.innerText.trim());
   if (many.length) return many;
@@ -51,7 +55,8 @@ OPENS_FORM = re.compile(r"\s*(?:application|apply|apply now|apply for this job)\
 _HAS_FORM = 'input[type=email], input[type=file], textarea'
 
 # What is on the page before a box is typed into, and which visible texts appeared since.
-_REMEMBER = "box => { window.__hireloopBefore = new WeakSet(box.ownerDocument.querySelectorAll('body *')); }"
+_REMEMBER = """box => { window.__hireloopBefore = new WeakSet(
+  [...box.ownerDocument.querySelectorAll('body *')].filter(e => e.checkVisibility())); }"""
 _MARK_NEW = """box => {
   const before = window.__hireloopBefore;
   const all = [...box.ownerDocument.querySelectorAll('body *')];
@@ -264,6 +269,8 @@ class Controls:
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
         box = self.find(locators, frame)
+        button = box.evaluate("e => e.tagName !== 'INPUT'")
+        box.evaluate(_REMEMBER)
         self.click(box)
         if box.get_attribute("aria-expanded") != "true":
             self.press(box, "ArrowDown")
@@ -273,6 +280,8 @@ class Controls:
             listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
             if listbox:
                 labels = self.scope(frame).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
+            elif button:  # no list is named: what opened is what there is
+                labels = self._offered(box, self.scope(frame)).all_inner_texts()
             if labels:
                 break
             if tick == 10 and box.get_attribute("aria-expanded") != "true":
@@ -283,6 +292,7 @@ class Controls:
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
         box = self.find(locators, frame)
+        box.evaluate(_REMEMBER)
         self.click(box)
         if box.get_attribute("aria-expanded") != "true":
             self.press(box, "ArrowDown")

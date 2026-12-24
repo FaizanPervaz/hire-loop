@@ -561,8 +561,15 @@ class Run:
             if control == "multiselect":
                 expected = [expected]
         elif control == "typeahead":
-            expected = controls.type_then_pick(spec, answer.text, frame, query=answer.text.split(",")[0],
-                                               place=True)
+            try:
+                expected = controls.type_then_pick(spec, answer.text, frame, query=answer.text.split(",")[0],
+                                                   place=True)
+            except Exception:
+                try:
+                    controls.set_value(spec, "", frame)  # typed words with nothing picked are not an answer
+                except Exception:
+                    pass
+                raise
             method = "type_then_pick"
         else:
             controls.set_value(spec, answer.text, frame)
