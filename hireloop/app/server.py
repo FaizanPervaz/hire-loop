@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import salary, countries, cvlines, fields, pages, store
+from hireloop import handover, salary, countries, cvlines, fields, pages, store
 from hireloop.app import home, jobs, view, valid
 from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
@@ -150,6 +150,7 @@ class App:
     def show(self, job: dict, after: int = -1) -> dict:
         """One application as its card tells it: its saving against the first application on that site."""
         shown = self.jobs.show(job, after)
+        shown["send"] = self.sending(job, shown)
         texts = {line["n"]: line["text"] for line in cvlines.stored(self.folder)} if shown.get("filled") else {}
         for filled in shown.get("filled", []):  # the log holds line numbers; the words stay in the person's folder
             if quoted := [texts[n] for n in filled.pop("cv_lines", []) if n in texts]:
@@ -193,6 +194,57 @@ class App:
         job["hosts"] = (*job.get("hosts", ()), host)
         self.jobs.carry_on(job, {})
         return {}
+
+    def send(self, ident: str, again: bool) -> dict:
+        """Open the filled form in a window of the person's own, one at a time (ini-51r.42)."""
+        job = self.job(ident)
+        if job["state"] in ("waiting", "working") or not job["run_id"]:
+            raise Problem(409, "This one is not filled yet.")
+        if any(j.get("send") and j["state"] in ("waiting", "working") for j in self.jobs.items):
+            raise Problem(409, "Close the window that is open first.")
+        if not handover.may_release(job["link"], self.folder / "profile.json", True):
+            raise Problem(409, "Only your own profile can send an application from here.")
+        before = store.sent_any(self.folder / "hireloop.db", self.keys_of(job))
+        if before and not again:
+            raise Problem(409, "You may have sent this one already. The card says when.")
+        self.jobs.carry_on(job, {}, send=True)
+        return {}
+
+    def keys_of(self, job: dict) -> list[str]:
+        """The keys of the application this card is: the same under every link to it."""
+        lines = self.jobs.lines(job)
+        for run_id in [*(e["run_id"] for e in reversed(job.get("earlier") or []))]:
+            if any(x.get("event") == "run_start" for x in lines):
+                break
+            path = self.folder / "runs" / f"{run_id}.jsonl"
+            lines = read_run(path)[0] if path.exists() else []
+        start = next((x for x in lines if x.get("event") == "run_start"), {})
+        return handover.job_keys(job["link"], start.get("job"))
+
+    def take_back(self, ident: str) -> dict:
+        for key in self.keys_of(self.job(ident)):
+            store.take_back_word(self.folder / "hireloop.db", key)
+        return {}
+
+    def sent_by_me(self, ident: str) -> dict:
+        """The person says they sent it: written down as their word, not as seen."""
+        job = self.job(ident)
+        for key in self.keys_of(job):
+            store.mark_sent(self.folder / "hireloop.db", key, handover.SENT, "you")
+        return {}
+
+    def sending(self, job: dict, shown: dict) -> dict:
+        """What the card says about sending this one."""
+        earlier = job.get("earlier") or []
+        differs = []
+        filled_again = any(x.get("event") == "run_end" for x in self.jobs.lines(job))  # then the window opens
+        if job.get("send") and earlier and filled_again:
+            was = {f["label"]: f["value"] for f in earlier[-1]["filled"]}
+            now = {f["label"]: f["value"] for f in shown["filled"]}
+            differs = [label for label in dict.fromkeys([*was, *now]) if was.get(label) != now.get(label)]
+        return {"window": bool(job.get("send")) and job["state"] == "working",
+                "said": self.jobs.sending(job) if job.get("send") else None, "differs": differs,
+                "before": store.sent_any(self.folder / "hireloop.db", self.keys_of(job))}
 
     def answers(self, ident: str, given) -> dict:
         job = self.job(ident)
@@ -509,6 +561,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.answers(ident, self._data().get("answers")))
             case ("POST", "jobs", ident, "allow"):
                 return self._json(app.allow(ident))
+            case ("POST", "jobs", ident, "send"):
+                return self._json(app.send(ident, self._data().get("again") is True))
+            case ("POST", "jobs", ident, "take_back"):
+                return self._json(app.take_back(ident))
+            case ("POST", "jobs", ident, "sent_by_me"):
+                return self._json(app.sent_by_me(ident))
             case ("POST", "jobs", ident, "again"):
                 return self._json(app.again(ident))
             case ("GET", "runs", run_id, "pages"):

@@ -4,7 +4,7 @@ What hire-loop does. Formats and modules are in `systemdesign.md`.
 
 ## 1. Core behaviour
 
-Given a link to a job application, the agent opens it in its own browser, fills the form from a fictional profile, checks every field, and stops at Submit. What it learns about the site and the questions is saved, so a similar form at another company needs little or no AI.
+Given a link to a job application, the agent opens it in its own browser, fills the form from a fictional profile, checks every field, and stops at Submit. The app never presses Submit. If you want, it opens the filled form and you press it yourself. What it learns about the site and the questions is saved, so a similar form at another company needs little or no AI.
 
 First run and repeat are the same code. A run is a "first run" when the cache does not know the site type at its start (`site_known: false`); nothing else labels it.
 
@@ -75,7 +75,7 @@ A question about work status (`systemdesign.md` §3) that only the AI could read
 | `submit_reached` | a final button is really there; a Next button is not one |
 | `submit_not_pressed` | no submit happened |
 
-A check that cannot be made is false. Success says the form is complete, not that it was accepted: some errors only show after Submit, which is never pressed.
+A check that cannot be made is false. Success says the form is complete, not that it was accepted: some errors only show after Submit, which the agent never presses.
 
 Wrong answers are counted separately, against expected answers a person wrote down for that job, never against the agent's own understanding. A job without them reports "not checked". A run that is complete but has a wrong legal answer is reported as both.
 

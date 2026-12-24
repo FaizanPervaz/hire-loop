@@ -20,9 +20,9 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import cv, cvlines, drafts, worked, pages, pause, prepared, proof, salary
+from hireloop import cv, cvlines, drafts, handover, store, worked, pages, pause, prepared, proof, salary
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
-from hireloop.browser import SUBMIT_BARRIER, open_page
+from hireloop.browser import SUBMIT_BARRIER, open_page, send_barrier
 from hireloop.countries import country_name
 from hireloop.channel import Channel, own_input
 from hireloop.places import is_address, job_places, same_address, same_place
@@ -1369,7 +1369,7 @@ class Run:
         if not any(field.required for field in open_now.values()):
             return
         try:
-            lines = cvlines.lines(self.drafting, self.log)
+            lines = cvlines.stored(self.drafting) if self.no_ai else cvlines.lines(self.drafting, self.log)
         except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             lines = []
@@ -1404,6 +1404,8 @@ class Run:
         if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
+        if self.no_ai:  # the window the person sends from among them (ini-51r.42): 0 calls
+            new = []
         if any(entry["required"] for entry in new):
             fresh = drafts.write(lines, about, new, self.log, details, failed, close)
             found |= fresh
@@ -1777,7 +1779,9 @@ class Run:
     def keep_refusing(self, route) -> None:
         """An address refused once stays refused, or a page that tries again would send now."""
         request = route.request
-        if (request.method, request.url.split("?")[0]) in self.refused:
+        # Once the page is the person's (Controls.shut), what was refused while we filled is theirs to send.
+        theirs_now = getattr(self.page.context, "hireloop_shut", False) is True
+        if not theirs_now and (request.method, request.url.split("?")[0]) in self.refused:
             route.abort("aborted")
         else:
             route.fallback()
@@ -2652,7 +2656,7 @@ CLOSED = "you closed the window"
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
         lent: dict | bool = False, ignored: list[str] = (), no_rules: bool = False,
-        channel=None, at_window=None, answers=None) -> dict:
+        channel=None, at_window=None, answers=None, send: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
@@ -2722,7 +2726,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 def record():  # one run_start a run, whatever the walls
                     if not any(line["event"] == "run_start" for line in log.lines):
                         # Another name keeps these runs out of every table of the product's own runs.
-                        log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+                        log.write("run_start", agent="learn-send" if send else "learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                                   form_host=urlsplit(frame.url).hostname,
                                   site_known=known, seen_before=seen_before(cache_dir, job.site_type), profile_id=profile.id,
                                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
@@ -2882,6 +2886,31 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
     return end | {"given": dict(agent.given) if agent else {}}
 
 
+def send_from(page, args, end: dict, token: str, private: bool, stand_in=None) -> None:
+    """The hand-over of one filled form, with what is known about it kept also if this process is killed."""
+    database = Path(args.home) / "hireloop.db" if getattr(args, "home", None) else None
+    lines = read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]
+    start = next((x for x in lines if x.get("event") == "run_start"), {})
+    keys = handover.job_keys(args.url, start.get("job"))
+    from hireloop.app import view  # the same list the card shows
+
+    left = [entry["label"].strip(" *✱")[:60] for entry in view.summary(lines)["open"]]
+    before = {key: store.sent(database, key) for key in keys} if database else {}
+    if database:  # written before the button can send: a killed app must not forget that it may have (H15)
+        for key in keys:
+            store.mark_sent(database, key, handover.CANNOT_TELL, "seen")
+    page.context.set_offline(False)  # the run went offline when it had filled; from here on the person may send
+    state = handover.hand_over(page, token, handover.Record(args.runs, end["run_id"]),
+                               lambda url: handover.may_release(url, args.profile, private),
+                               (start.get("job") or {}).get("site_type"), stand_in, left)
+    for key in keys if database else ():
+        if state in (handover.NOT_SENT, handover.PRESSED):  # nothing left: what was known before stands
+            store.restore_sent(database, key, before[key])
+        else:
+            store.mark_sent(database, key, state, "seen")
+    print(state)
+
+
 def command(args) -> int:
     """`hireloop run <url>`: exit 0 ready, 1 failed, 2 needs a person."""
     assist = getattr(args, "assist", False)
@@ -2892,15 +2921,28 @@ def command(args) -> int:
         ignored = channel.ignored
     if getattr(args, "lent", False):  # one line from the app, before anything else
         lent = channel.expect("lent", 30) or MISSING
-    with open_page(headed=args.headed or assist) as page:
+    send = getattr(args, "send", False)
+    private = bool(getattr(args, "home", None))
+    barrier = {}
+    if send:  # no AI and nobody typing; the window is the person's afterwards (ini-51r.42)
+        if not handover.may_release(args.url, args.profile, private):
+            print("Nothing was opened: only a real person's own profile can send from here.", file=sys.stderr)
+            return 2
+        token, person = handover.new_token(), handover.Nobody()
+        barrier = {"barrier": send_barrier(token)}
+    stand_in = getattr(args, "at_window", None)  # tests only: stands for the person, so no window is shown
+    with open_page(headed=args.headed or assist or send and not stand_in, **barrier) as page:
         end = run(page, args.url, cache_dir=args.cache, profile_path=args.profile, runs_dir=args.runs,
-                  no_ai=args.no_ai, counter=sys.stderr, person=person,
+                  no_ai=args.no_ai or send, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
                   lent=lent or False, ignored=ignored, no_rules=bool(getattr(args, "no_rules", False)),
-                  channel=channel if getattr(args, "ask", False) else None, answers=getattr(args, "answers", None))
+                  channel=channel if getattr(args, "ask", False) else None, answers=getattr(args, "answers", None), send=send)
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
+        # A restriction, a check or a form that could not be filled: no window (H5).
+        if send and handover.may_open_window(end["outcome"], end["reason"]):
+            send_from(page, args, end, token, private, stand_in)
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
             page.context.set_offline(True)  # for good: the test profile's application can never leave
             steps = [line for line in read_run(Path(args.runs) / f"{end['run_id']}.jsonl")[0]

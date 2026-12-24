@@ -59,13 +59,13 @@ class Jobs:
         self.wake.set()
         return job
 
-    def carry_on(self, job: dict, once: dict) -> None:
+    def carry_on(self, job: dict, once: dict, send: bool = False) -> None:
         """Run the same application again with what was just answered; its numbers add up."""
         with self.lock:
             job["earlier"].append(view.summary(self.lines(job)) | {"run_id": job["run_id"]})
             for part, lent in once.items():
                 job["once"][part] |= lent
-            job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None}
+            job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None, "send": send}
         self.wake.set()
 
     def _forget_stale(self, job: dict) -> None:
@@ -87,10 +87,15 @@ class Jobs:
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
 
-    def _process(self, link: str, hosts: tuple = (), lent: dict | None = None) -> subprocess.Popen:
-        command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder), "--ask"]
+    def _process(self, link: str, hosts: tuple = (), lent: dict | None = None,
+                 send: bool = False) -> subprocess.Popen:
+        command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
+        # A window of the person's own asks nothing: no help window, no sign-in (ini-51r.42).
+        command.append("--send" if send else "--ask")
         if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
+        if send:  # a window of the person's own; it closes with the app like every run
+            command.append("--send")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
         with self._output(getattr(self._local, "job", "run")).open("wb") as out:  # its first line is the run id
@@ -201,6 +206,8 @@ class Jobs:
         job["picked_for"] = home.basis(profile, home.PICK) if profile else None
         once = job.get("once") or {}
         lent = {"lent": once} if any(once.values()) else {}
+        if job.get("send"):
+            lent["send"] = True
         self._local.job = job["id"]
         process = self.start(job["link"], *([hosts] if hosts else []), **lent)
         self.processes[job["id"]] = process
@@ -233,6 +240,14 @@ class Jobs:
     def lines(self, job: dict) -> list[dict]:
         path = self.folder / "runs" / f"{job['run_id']}.jsonl"
         return read_run(path)[0] if job["run_id"] and path.exists() else []
+
+    def sending(self, job: dict) -> str | None:
+        """The last thing the window of this run said: a state, or None when no window was opened."""
+        path = self.folder / "runs" / str(job["run_id"]) / "sending.jsonl"
+        if not job["run_id"] or not path.exists():
+            return None
+        said = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.endswith("}")]
+        return said[-1]["state"] if said else None
 
     def show(self, job: dict, after: int = -1) -> dict:
         summary = view.summary(self.lines(job))

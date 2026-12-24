@@ -1,5 +1,6 @@
 """Our own Chromium with a fresh profile."""
 
+import json
 from contextlib import contextmanager
 from typing import Iterator
 
@@ -16,6 +17,52 @@ SUBMIT_BARRIER = """
         ? ' ' + el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + ' ' + words.trim().slice(0, 40) : ''));
   };
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(e.type, e.composedPath()[0]); };
+  // The person sends it themselves (ini-51r.42): only in the script made by send_barrier, and only after it
+  // was armed with its token. A page can always send by its own fetch: this guards against accidents.
+  const sendToken = null;
+  let armed = false, pending = 0, shut = false, lastKey = null, lastHand = 0;
+  const open = () => armed && !shut && Date.now() - pending > 30000;
+  const onButton = n => !!(n && n.matches && n.matches('button, input[type=submit], input[type=image], input[type=button], a, [role=button]'));
+  const tell = what => { if (window.__hireloopHand) window.__hireloopHand(what); };
+  if (sendToken) {
+    Object.defineProperty(window, '__hireloopArm', {value: t => {
+      if (t !== sendToken) return;
+      if (!armed && window === window.top) say('Yours now: check it, then press the button yourself.');
+      armed = true; pending = 0;
+    }});
+    document.addEventListener('DOMContentLoaded', () => { if (!armed && window === window.top) say('Still filling, please wait.'); });
+    Object.defineProperty(window, '__hireloopShut', {value: () => { shut = true; }});  // it can only tighten
+    Object.defineProperty(window, '__hireloopPending', {value: () => { pending = Date.now(); }});  // likewise
+    Object.defineProperty(window, '__hireloopSay', {value: words => say(words)});
+    // A socket opened while the form was filled is not heard from outside: its sending is told from here.
+    const post = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) { if (armed && lastHand) tell('socket'); return post.call(this, data); };
+    window.addEventListener('keydown', e => { if (e.isTrusted) { lastKey = {key: e.key, on: e.composedPath()[0], at: Date.now()}; tell('key'); } }, true);
+  }
+  const recentKey = () => lastKey && Date.now() - lastKey.at < 1000 ? lastKey : null;
+  // A hand: the mouse; Enter or Space ON that button; or a click with no key at all (a screen reader). Enter
+  // in a text box makes a trusted click on the button too, and that one is not.
+  const isHand = (e, el) => {
+    if (!e.isTrusted) return false;
+    if (e.detail > 0) return true;
+    const key = recentKey();
+    return !key || (key.key === 'Enter' || key.key === ' ') && el.contains(key.on);
+  };
+  const maySend = () => {
+    const key = recentKey();
+    return open() && Date.now() - lastHand < 5000 && !(key && key.key === 'Enter' && !onButton(key.on));
+  };
+  const sending = () => { pending = Date.now(); tell('sending'); };  // a double click sends once
+  const say = words => {
+    let line = document.getElementById('hireloop-line');
+    if (!line) {
+      line = document.createElement('div');
+      line.id = 'hireloop-line';
+      line.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#ffe8a3;color:#000;padding:10px;text-align:center;font:16px sans-serif;pointer-events:none';
+      document.documentElement.appendChild(line);
+    }
+    line.textContent = words;
+  };
   // A portal's own check for humans may post, in the help window only (systemdesign §15). A constant of the
   // script, not a global: no page can switch it on. Never on a page with a field an application could use.
   const helpWindow = false;
@@ -67,11 +114,12 @@ SUBMIT_BARRIER = """
   // A form of several pages posts itself to go on: only when the button that does it is plainly Next.
   const goesOn = e => !!window.__hireloopGo && !!e.submitter && onward.test(
       (e.submitter.getAttribute('aria-label') || e.submitter.innerText || e.submitter.value || '').trim());
-  const onSubmit = e => { if (!goesOn(e) && !answersCheck(e)) stop(e); };
+  const onSubmit = e => { if (!goesOn(e) && !answersCheck(e) && !maySend()) stop(e); };
   window.addEventListener('submit', onSubmit, true);
   // A plain Next may post only from this PC or for a real person. Otherwise the page's own script still runs,
   // and what it leaves to the browser to send is cancelled here.
   const onPage = e => {
+    if (maySend()) { if (!e.defaultPrevented) sending(); return; }
     if (e.defaultPrevented || location.hostname === '127.0.0.1' || window.__hireloopMayPost || answersCheck(e)) return;
     e.preventDefault();
     window.__hireloopStoppedPages = (window.__hireloopStoppedPages || 0) + 1;
@@ -106,20 +154,37 @@ SUBMIT_BARRIER = """
       && !n.form && !n.closest('form'))
       && ![...document.querySelectorAll('input[type=email], textarea')].some(f => f.checkVisibility());
   const ofCheck = e => harmless(pressed(e)) && checkPage();
-  window.addEventListener('click', e => { if (submitLike(e) && !opens(e) && !ofCheck(e)) stop(e); }, true);
+  window.addEventListener('click', e => {
+    const el = e.composedPath().find(onButton);
+    if (armed && el && e.isTrusted) {
+      if (!open()) {  // say why, or every link and button seems broken
+        stop(e);
+        say(shut ? 'Sent. This window is for reading now.' : 'Waiting for the site to answer.');
+        return;
+      }
+      if (e.detail > 1) { stop(e); return; }  // a double click sends once
+      if (isHand(e, el)) { lastHand = Date.now(); tell('hand'); return; }
+      if (submitLike(e)) { stop(e); say('Press the button to send.'); return; }
+    }
+    if (submitLike(e) && !opens(e) && !ofCheck(e)) stop(e);
+  }, true);
   for (const type of ['keydown', 'keyup', 'keypress'])
-    window.addEventListener(type, e => { if ((e.key === 'Enter' || e.key === ' ') && submitLike(e) && !ofCheck(e)) stop(e); }, true);
+    window.addEventListener(type, e => { if ((e.key === 'Enter' || e.key === ' ') && submitLike(e) && !(open() && e.isTrusted) && !ofCheck(e)) stop(e); }, true);
   // A form with nothing in it a person could fill is a widget talking to its own site; said so in the record.
   // form.elements also holds the fields that stand outside their form; a picture button is in neither list.
   const members = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get;
   const bare = form => [...members.call(form)].some(e => !(e.tagName === 'INPUT' && e.type === 'hidden'))
       || form.querySelector('input[type=image]') ? '' : ' of a form with no field';
-  const send = HTMLFormElement.prototype.submit;
+  const send = HTMLFormElement.prototype.submit, request = HTMLFormElement.prototype.requestSubmit;
   HTMLFormElement.prototype.submit = function () {
     if (checkPage()) return send.call(this);
+    if (maySend()) { sending(); return send.call(this); }
     blocked('script form.submit()' + bare(this), this);
   };
-  HTMLFormElement.prototype.requestSubmit = function () { blocked('script form.requestSubmit()' + bare(this), this); };
+  HTMLFormElement.prototype.requestSubmit = function (by) {
+    if (maySend()) return request.call(this, by);
+    blocked('script form.requestSubmit()' + bare(this), this);
+  };
 })();
 """
 
@@ -127,8 +192,13 @@ SUBMIT_BARRIER = """
 HELP_BARRIER = SUBMIT_BARRIER.replace("const helpWindow = false;", "const helpWindow = true;")
 
 
+def send_barrier(token: str) -> str:
+    """The barrier of the one window the person sends from (handover.py, nowhere else)."""
+    return SUBMIT_BARRIER.replace("const sendToken = null;", f"const sendToken = {json.dumps(token)};")
+
+
 @contextmanager
-def open_page(headed: bool = False) -> Iterator[Page]:
+def open_page(headed: bool = False, barrier: str = SUBMIT_BARRIER) -> Iterator[Page]:
     """Yield a page in a new browser context: no cookies, no history, nothing of the user's.
 
     Every document gets the script that cancels form submission.
@@ -137,7 +207,7 @@ def open_page(headed: bool = False) -> Iterator[Page]:
         browser = playwright.chromium.launch(headless=not headed)
         try:
             context = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
-            context.add_init_script(SUBMIT_BARRIER)
+            context.add_init_script(barrier)
             yield context.new_page()
         finally:
             browser.close()

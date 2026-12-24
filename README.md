@@ -25,7 +25,7 @@ Tests: `.venv/Scripts/python -m pytest -q`, or in eight groups (`scripts/test_gr
 
 ## What it never does
 
-- Press Submit. The application is never submitted by the agent.
+- Press Submit. The app never presses it; if you want, it opens the filled form and you press it yourself.
 - Save legal, consent, demographic or AI-policy answers from the AI's reading. Those come from you.
 - Get round a CAPTCHA, an account wall or a login. At a check for humans it waits and shows you the page in a window; you answer it, and the same application goes on. At a sign-in it stops and tells you.
 - Try again by itself when a site says it has restricted access. It stops and says so.

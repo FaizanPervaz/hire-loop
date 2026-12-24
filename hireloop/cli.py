@@ -46,6 +46,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="another site the form may be on, after the person agreed (repeatable)")
     run.add_argument("--no-rules", action="store_true",
                      help="experiments only: no hand-written wording rules; legal and consent rules stay")
+    run.add_argument("--send", action="store_true",
+                     help="fill again in a window you see, then you press the button yourself")
     run.add_argument("--assist", action="store_true",
                      help="show the browser, ask you what it cannot answer, leave the form open")
 
