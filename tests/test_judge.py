@@ -291,6 +291,11 @@ def test_a_cv_read_in_no_log_gives_no_break_even_until_the_log_is_named(tmp_path
     add(paid, ok=True, purpose="cv", input_tokens=700)
     assert pair_row.row(**given, cv_log=[paid])["break_even"]["tokens"]["cv"] == 700
     assert pair_row.row(**given, cv_log=[paid.parent])["break_even"]["tokens"]["cv"] == 700
+    upload = log(tmp_path / "list", "z", ONE, record=False)
+    add(upload, ok=True, purpose="cv", input_tokens=50)
+    # Both readings of the CV, each once however often it is named.
+    both = pair_row.row(**given, cv_log=[paid, upload.parent, paid.parent])
+    assert both["break_even"]["tokens"]["cv"] == 750 and both["sides"]["job1"]["tokens"]["cv"] == 750
 
 
 @pytest.mark.parametrize("broken", [{"outcome": "failed"}, {"tokens": -1}])
@@ -310,3 +315,55 @@ def test_the_printed_rows_are_read_back(tmp_path, capsys):
     saved.write_text(capsys.readouterr().out, encoding="utf-8")
     assert pair_row.main(["--all", str(saved)]) == 0
     assert json.loads(capsys.readouterr().out)["all"]["applications"] == 2
+
+
+@pytest.mark.parametrize("baseline", [False, True])
+def test_one_required_box_left_empty_is_never_completed(baseline):
+    """R1: with the empty boxes forgotten, this job would read "completed"."""
+    questions = [asks("River", "equals", ["Indus"]), asks("Town", "equals", ["Lahore"])]
+    lines = theirs("River", "Indus") if baseline else ours("River", "Indus") + left("Town")
+    if baseline:  # it saw both boxes and filled one
+        view = json.loads(lines[0]["prompt"])
+        view["page"]["fields"].append({"label": "Town", "control": "text", "required": True, "value": ""})
+        lines[0]["prompt"] = json.dumps(view)
+    boxes = judge.baseline_boxes(lines, "Acme") if baseline else judge.agent_boxes(lines, {})
+    found = judge.job(dict(SHEET, questions=questions), boxes, "Acme", True)
+    assert found["result"] == "filled to the end, 1 empty"
+    assert found["empty"] == [{"label": "Town", "why": "no reason given" if baseline else "not in your profile"}]
+
+
+def test_no_call_and_an_empty_box_is_not_a_success_of_learning(tmp_path):
+    steps = filled("Name", "Robin") + [{"kind": "answer", "target": "town", "method": "skip", "ok": False, "page": 0,
+                                        "detail": {"required": True, "occurrence": 0, "label": "Town",
+                                                   "why": "not in your profile"}}]
+    given = pair(tmp_path, steps=steps)
+    sheet = json.loads((given["sheet_dir"] / "2.json").read_text(encoding="utf-8"))
+    sheet["questions"].append(asks("Town", "equals", ["Lahore"]))
+    (given["sheet_dir"] / "2.json").write_text(json.dumps(sheet), encoding="utf-8")
+    found = pair_row.row(**given)
+    assert (found["zero_calls"], found["zero_calls_nothing_empty"]) == ("yes", "no")
+
+
+def test_the_comparison_says_how_is_not_known_and_what_each_step_carries(tmp_path):
+    given = pair(tmp_path)
+    path = given["baseline2"]
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        '"given": {"cv_lines": 3}', '"given": {"cv_lines": 3, "cv_chars": 812, "job_chars": 4000}'), encoding="utf-8")
+    found = pair_row.row(**given)
+    other = found["sides"]["baseline2"]
+    assert (other["result"], other["how"], other["steps"]) == ("completed, how: not known", None, 1)
+    said = pair_row.cell(other)
+    assert "worked out" not in said and "1 steps" in said and "812 characters" in said and "4000 characters" in said
+    assert "worked out 0" in pair_row.cell(found["sides"]["job2"])
+
+
+def test_a_pair_that_never_pays_is_counted_in_the_summary(tmp_path):
+    pays = pair_row.row(**pair(tmp_path / "one"))
+    given = pair(tmp_path / "two")
+    add(given["folder"] / "runs" / "b.jsonl", ok=True, input_tokens=9000)  # our second dearer than theirs
+    never = pair_row.row(**given)
+    assert never["break_even"]["tokens"]["from"] == "never" and "cheaper never" in pair_row.line(never)
+    all_ = pair_row.overall([pays, never])["all"]
+    assert (all_["never"], all_["pairs"]) == (1, 2)
+    assert all_["said"] == "cheaper from some application on in 1 of 2 pairs, never in 1"
+    assert all_["usd"]["applications"] == 4 and all_["comparison_on_first_jobs"] == {"measured": 2}

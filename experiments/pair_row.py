@@ -133,6 +133,12 @@ def side(paths: list, sheets: list, baseline: bool = False, extra: list = (), te
     reason = str(end.get("reason") or "")
     if not judged["wrong"] and (reason.startswith("Next not pressed") or "tested up to page" in reason):
         judged["result"] = "page 1 of several"  # a page is never sent for a fictional person
+    if baseline:  # its log does not say how it came by a value: neither "proven" nor "0 worked out"
+        judged["how"] = None
+        if judged["result"].startswith("completed"):
+            judged["result"] = "completed, how: not known"
+        judged["steps"] = sum(x.get("event") == "ai_call" for x in every)
+        judged["given"] = start.get("given")  # sent again at every step: it has no memory
     calls = [x for x in every if x.get("event") == "ai_call"] + list(extra)
     used = tokens(calls)
     costs = [c.get("list_cost_usd") for c in calls]
@@ -237,8 +243,34 @@ def break_even(one: dict, two: dict, theirs_first: dict | None, theirs: dict | N
     return out
 
 
+def _running(members: list, measure: str) -> dict:
+    """Both running sums, application by application, with our CV reading in them once."""
+    ours = theirs = 0
+    sums, read = [], None
+    for found in members:
+        even = found["break_even"][measure]
+        if read is None and even["cv"]:
+            read = even["cv"]  # once for the person, before application 1
+            ours += read
+        ours += even["ours"][0] - even["cv"]
+        theirs += even["theirs"][0]
+        sums.append([ours, theirs])
+        ours += even["ours"][1] - even["ours"][0]
+        theirs += even["theirs"][1] - even["theirs"][0]
+        sums.append([ours, theirs])
+    behind = [n for n, (mine, other) in enumerate(sums, 1) if mine > other]
+    starts = [r["break_even"][measure]["from"] for r in members]
+    never = starts.count("never")
+    return {
+        "applications": len(sums), "running_sums_ours_theirs": sums,
+        "cheaper_from": None if not sums else "never" if behind[-1:] == [len(sums)] else (behind or [0])[-1] + 1,
+        "never": never, "from": {str(n): starts.count(n) for n in sorted({s for s in starts if s != "never"})},
+        "said": f"cheaper from some application on in {len(starts) - never} of {len(starts)} pairs, never in {never}",
+    }
+
+
 def overall(rows: list) -> dict:
-    """Per portal and over all pairs, in the order run: both running sums, application by application."""
+    """Per portal and over all pairs, in the order run; tokens and list price."""
     groups: dict = {}
     for found in sorted(rows, key=lambda r: str(r["sides"]["job1"]["started"])):
         for name in (str(found["system"]), "all"):
@@ -246,27 +278,11 @@ def overall(rows: list) -> dict:
     out = {}
     for name, members in groups.items():
         counted = [r for r in members if not r["break_even"]["why_not"]]
-        starts = [r["break_even"]["tokens"]["from"] for r in counted]
-        ours = theirs = 0
-        sums, read = [], None
-        for found in counted:
-            even = found["break_even"]["tokens"]
-            if read is None and even["cv"]:
-                read = even["cv"]  # once for the person, before application 1
-                ours += read
-            ours += even["ours"][0] - even["cv"]
-            theirs += even["theirs"][0]
-            sums.append([ours, theirs])
-            ours += even["ours"][1] - even["ours"][0]
-            theirs += even["theirs"][1] - even["theirs"][0]
-            sums.append([ours, theirs])
-        behind = [n for n, (mine, other) in enumerate(sums, 1) if mine > other]
-        out[name] = {
-            "applications": len(sums), "running_sums_ours_theirs": sums,
-            "cheaper_from": None if not sums else "never" if behind[-1:] == [len(sums)] else (behind or [0])[-1] + 1,
-            "pairs": len(members), "never": starts.count("never"),
-            "from": {str(n): starts.count(n) for n in sorted({s for s in starts if s != "never"})},
+        out[name] = _running(counted, "tokens") | {
+            "usd": _running([r for r in counted if r["break_even"]["usd"]], "usd"), "pairs": len(members),
             "not_counted": [r["break_even"]["why_not"] for r in members if r["break_even"]["why_not"]],
+            "comparison_on_first_jobs": dict(Counter(r["break_even"]["first_comparison"] for r in counted)),
+            "basis": "applications 1 and 2 of each pair: ours measured, the comparison's as named above",
         }
     return out
 
@@ -294,7 +310,9 @@ def _sheets(sheet_dir: Path) -> tuple[list, list]:
 def _inputs(paths: list) -> dict:
     """Every file a number came from: the logs and the worked-out values beside them."""
     beside = [p.with_suffix("") / "drafts.json" for p in paths]
-    return {p.name if p.suffix == ".jsonl" else f"{p.parent.name}/{p.name}": _file_hash(p)
+    # Two CV logs can bear one name in different folders, so those are named with their folders.
+    return {p.name if p.suffix == ".jsonl" and p.parent.name != "cv-runs"
+            else f"{p.parent.parent.name}/{p.parent.name}/{p.name}": _file_hash(p)
             for p in paths + [b for b in beside if b.is_file()]}
 
 
@@ -327,7 +345,8 @@ def row(folder: Path, sheet_dir: Path, repeat: Path | None = None, baseline1: Pa
     missing = [str(p) for p in map(Path, cv_log) if not (p.is_file() or p.is_dir() and any(p.glob("*.jsonl")))]
     if missing:
         raise Refused("no CV log there: " + ", ".join(missing))
-    cv_logs = sorted((folder / "cv-runs").glob("*.jsonl")) + named
+    # Each file once, however often it is named: a reading is paid once.
+    cv_logs = list({q.resolve(): q for q in sorted((folder / "cv-runs").glob("*.jsonl")) + named}.values())
     cv_calls = [x for p in cv_logs for x in read_run(p)[0] if x.get("event") == "ai_call" and x.get("purpose") == "cv"]
     sides = {name: side(paths, sheets, name.startswith("baseline"), cv_calls if name == "job1" else (), testers)
              for name, paths in logs.items()}
@@ -399,7 +418,11 @@ def cell(run: dict | None) -> str:
     said = [run["result"], ("at least " if used["at_least"] else "") + f"{used['sum']} tok"
             + (f" ({parts})" if parts else ""), f"{run['ai_calls']} calls, {run['calls_failed']} failed",
             f"${_show(run['list_cost_usd'])}", f"{_show(run['seconds'])} s"]
-    if how["proven"] or how["worked out"] or how["saved"]:  # the baseline's log does not say
+    if how is None:
+        given = run["given"] or {}
+        said.append(f"how: not known, {run['steps']} steps, each with the CV ({_show(given.get('cv_chars'))} characters) "
+                    f"and the job text ({_show(given.get('job_chars'))} characters)")
+    else:
         said.append(f"proven {how['proven']}, worked out {how['worked out']} "
                     f"({how['worked out used again']} used again), saved {how['saved']}")
     if run["empty"]:
