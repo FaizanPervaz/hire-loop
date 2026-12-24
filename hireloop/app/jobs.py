@@ -1,7 +1,6 @@
 """The queue: one run at a time, each a process of its own, followed through its raw log."""
 
 import ipaddress
-import os
 import socket
 import subprocess
 import sys
@@ -54,10 +53,18 @@ class Jobs:
         return next((j for j in self.items if j["id"] == ident), None)
 
     def _process(self, link: str) -> subprocess.Popen:
-        command = [sys.executable, "-m", "hireloop", "run", link, "--profile", str(self.folder / "profile.json"),
-                   "--cache", str(self.folder / "cache"), "--runs", str(self.folder / "runs")]
-        return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                env=os.environ | {"HIRELOOP_APP": "1"})
+        command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
+        with (self.folder / "last-run.txt").open("wb") as out:  # its first line is the run id
+            return subprocess.Popen(command, stdout=out, stderr=subprocess.DEVNULL)
+
+    def _run_id(self, before: set) -> str | None:
+        output = self.folder / "last-run.txt"
+        first = output.read_text(encoding="utf-8", errors="replace").split("\n") if output.exists() else [""]
+        ident = first[0].strip()
+        if len(first) > 1 and (self.folder / "runs" / f"{ident}.jsonl").exists():
+            return ident
+        new = set((self.folder / "runs").glob("*.jsonl")) - before
+        return min(new).stem if new else None
 
     def _work(self) -> None:
         while True:
@@ -75,18 +82,15 @@ class Jobs:
         runs = self.folder / "runs"
         runs.mkdir(exist_ok=True)
         before = set(runs.glob("*.jsonl"))
+        (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
         process = self.start(job["link"])
         while process.poll() is None:
-            if job["run_id"] is None:
-                new = set(runs.glob("*.jsonl")) - before
-                if new:
-                    job["run_id"] = min(new).stem
+            job["run_id"] = job["run_id"] or self._run_id(before)
             if job["stop"]:
                 process.terminate()
             time.sleep(0.5)
-        new = set(runs.glob("*.jsonl")) - before
-        job["run_id"] = job["run_id"] or (min(new).stem if new else None)
+        job["run_id"] = job["run_id"] or self._run_id(before)
         if job["stop"]:
             job["state"] = "stopped"
         elif job["run_id"] is None:

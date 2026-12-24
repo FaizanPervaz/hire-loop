@@ -1,0 +1,264 @@
+"use strict";
+// Page text from job sites is only ever set as text, never as HTML.
+const token = location.hash.slice(1) || sessionStorage.getItem("token") || "";
+if (location.hash.length > 1) { sessionStorage.setItem("token", token); history.replaceState(null, "", "/"); }
+const main = document.getElementById("main");
+let screen = "cv", timer = null;
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (name === "class") node.className = value;
+    else node[name] = value;
+  }
+  node.append(...children.filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const say = text => { document.getElementById("message").textContent = text || ""; };
+
+async function api(method, path, body, raw) {
+  const headers = { "X-Token": token };
+  if (body && !raw) headers["Content-Type"] = "application/json";
+  const reply = await fetch("/api/" + path, { method, headers, body: body ? (raw ? body : JSON.stringify(body)) : undefined });
+  const data = await reply.json();
+  if (!reply.ok) { say(data.error); throw new Error(data.error); }
+  return data;
+}
+
+async function show(name) {
+  screen = name; clearTimeout(timer); say("");
+  for (const b of document.querySelectorAll("nav button")) b.classList.toggle("current", b.dataset.screen === name);
+  main.replaceChildren();
+  await screens[name]();
+}
+
+// ---- 1. CV
+async function cvScreen() {
+  const state = await api("GET", "state");
+  const file = el("input", { type: "file", accept: "application/pdf" });
+  const result = el("div");
+  const send = el("button", { class: "primary", textContent: "Read my CV", onclick: async () => {
+    if (!file.files[0]) return say("Choose your CV first (a PDF).");
+    await api("POST", "cv", file.files[0], true); watch();
+  } });
+  async function watch() {
+    const cv = await api("GET", "cv");
+    if (screen !== "cv") return;
+    result.replaceChildren(el("p", { textContent: cv.message }));
+    if (cv.state === "reading") { timer = setTimeout(watch, 1000); return; }
+    if (cv.state === "done") result.append(
+      el("p", { textContent: `${cv.found.length} details found. ${cv.tokens} tokens.` }),
+      el("button", { class: "primary", textContent: "Next: check your details", onclick: () => show("profile") }));
+  }
+  main.append(el("section", {}, el("h1", { textContent: "Upload your CV" }),
+    el("p", { textContent: "A PDF with real text, not a scan. Your CV is sent to Claude once, to read your details." }),
+    state.has_cv ? el("p", { textContent: "A CV is already saved. Upload again to replace it." }) : null,
+    el("p", {}, file), send, result,
+    el("p", {}, el("button", { class: "plain", textContent: "Skip and type my details", onclick: () => show("profile") }))));
+  if (state.has_cv) watch();
+}
+
+// ---- 2. details
+function control(entry, value) {
+  const c = entry.control;
+  if (entry.path === "skills") {
+    const box = el("textarea", { value: (value || []).map(s => `${s.name}: ${s.years}`).join("\n"), placeholder: "Python: 5" });
+    return [box, () => box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const at = l.lastIndexOf(":"); const years = parseInt(l.slice(at + 1), 10);
+      return { name: (at < 0 ? l : l.slice(0, at)).trim(), years: Number.isNaN(years) ? 0 : years };
+    })];
+  }
+  if (c === "yes_no" || (c === "one_of" && entry.choices.length < 3)) {
+    const choices = c === "yes_no" ? [["Yes", true], ["No", false]] : entry.choices.map(v => [v === "decline" ? "Decline to answer" : v, v]);
+    const select = el("select", {}, el("option", { value: "", textContent: "Not answered" }),
+      ...choices.map(([text], i) => el("option", { value: String(i), textContent: text })));
+    const at = choices.findIndex(([, v]) => v === value);
+    select.value = at < 0 ? "" : String(at);
+    return [select, () => select.value === "" ? null : choices[Number(select.value)][1]];
+  }
+  if (c === "one_of") {
+    const select = el("select", {}, el("option", { value: "", textContent: "Not answered" }),
+      ...entry.choices.map(v => el("option", { value: v, textContent: v })));
+    select.value = value || "";
+    return [select, () => select.value || null];
+  }
+  if (c === "many_of") {
+    const boxes = entry.choices.map(v => el("input", { type: "checkbox", value: v, checked: (value || []).includes(v) }));
+    return [el("div", {}, ...boxes.map(b => el("label", { class: "choice" }, b, " " + b.value))),
+      () => { const on = boxes.filter(b => b.checked).map(b => b.value); return on.length ? on : null; }];
+  }
+  if (c === "list" || c === "countries") {
+    const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "One per line, e.g. US" : "One per line" });
+    return [box, () => { const all = box.value.split("\n").map(v => v.trim()).filter(Boolean); return all.length ? all : null; }];
+  }
+  if (c === "slider_range") {
+    const range = v => el("input", { type: "range", min: 0, max: 500000, step: 5000, value: v });
+    const low = range(value ? value.min : 0), high = range(value ? value.max : 0);
+    const shown = el("span");
+    const currency = el("select", {}, ...["USD", "EUR", "GBP", "CAD", "PKR", "INR", "AUD"].map(v => el("option", { value: v, textContent: v })));
+    const period = el("select", {}, el("option", { value: "year", textContent: "per year" }), el("option", { value: "month", textContent: "per month" }));
+    if (value) { currency.value = value.currency; period.value = value.period; }
+    const draw = () => { shown.textContent = Number(high.value) ? ` ${Number(low.value).toLocaleString()} to ${Number(high.value).toLocaleString()}` : " Not answered"; };
+    low.addEventListener("input", draw); high.addEventListener("input", draw); draw();
+    return [el("div", {}, el("div", {}, "From ", low), el("div", {}, "To ", high, shown), currency, " ", period),
+      () => Number(high.value) ? { min: Math.min(+low.value, +high.value), max: Math.max(+low.value, +high.value), currency: currency.value, period: period.value } : null];
+  }
+  const box = c === "long_text" ? el("textarea", { value: value || "" })
+    : el("input", { type: c === "number" ? "number" : "text", value: value ?? "" });
+  return [box, () => box.value.trim() || null];
+}
+
+async function profileScreen(countries) {
+  const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
+  const values = profile.values;
+  countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1])])];
+  const inputs = [];
+  const declined = values["facts.decline_voluntary"] !== false;
+  const all = entries.flatMap(e => e.path.includes("{country}")
+    ? countries.map(c => ({ ...e, path: e.path.replace("{country}", c), label: `${e.label} (${c})` })) : [e])
+    .filter(e => e.path !== "facts.resume" && !(e.group === "voluntary" && e.path !== "facts.decline_voluntary" && declined));
+  const row = entry => {
+    const [node, read] = control(entry, values[entry.path]);
+    inputs.push([entry.path, read, values[entry.path] ?? null]);
+    const from = profile.origin[entry.path];
+    return el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
+      from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
+      entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
+  };
+  const cv = (await api("GET", "cv"));
+  for (const item of cv.found || []) if (!(item.path in values)) { values[item.path] = item.value; profile.origin[item.path] = { from: "cv", quote: item.quote }; }
+  const answered = e => e.path in values;
+  const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...list.map(row)) : null;
+  const sections = [...new Set(all.map(e => e.section))];
+  const add = el("input", { type: "text", placeholder: "Another country, two letters", maxLength: 2 });
+  main.append(el("h1", { textContent: "Your details" }),
+    el("p", { textContent: "Check what was found and answer what is missing. Anything left as “Not answered” is never sent as “no”." }),
+    ...sections.map(s => block(s + " — still needed", all.filter(e => e.section === s && !answered(e)))),
+    ...sections.map(s => block(s, all.filter(e => e.section === s && answered(e)))),
+    el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
+      const code = add.value.trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(code)) { main.replaceChildren(); await profileScreen([...countries, code]); }
+    } })),
+    el("button", { class: "primary", textContent: "Save", onclick: async () => {
+      const changes = {};
+      for (const [path, read] of inputs) {
+        const now = read();
+        const saved = state.has_profile && profile.origin[path] ? values[path] : undefined;
+        if (now !== null && !(Array.isArray(now) && !now.length)) changes[path] = now;
+        else if (saved !== undefined) changes[path] = null;
+      }
+      await api("PUT", "profile", { changes });
+      show("apply");
+    } }),
+    el("p", {}, el("button", { class: "plain", textContent: "Delete everything saved on this PC", onclick: async () => {
+      if (confirm("Delete your details, CV, learned sites and history?")) { await api("DELETE", "everything", { confirm: "delete" }); show("cv"); }
+    } })));
+}
+
+// ---- 3. apply
+const cards = new Map();
+function money(v) { return v === null || v === undefined ? "cost unknown" : "$" + v.toFixed(3); }
+
+async function picture(job, img) {
+  const reply = await fetch(`/api/jobs/${job.id}/picture`, { headers: { "X-Token": token } });
+  if (!reply.ok) return;
+  const old = img.src; img.src = URL.createObjectURL(await reply.blob()); img.hidden = false;
+  if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+}
+
+function draw(job, card) {
+  const done = !["waiting", "working"].includes(job.state);
+  const stamp = JSON.stringify([job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
+  if (card.stamp === stamp) return;
+  card.stamp = stamp;
+  const inputs = [];
+  const open = job.open.map(q => {
+    const [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
+    inputs.push([q.question, read]);
+    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company", nothing: "Not saved: asked again next time" }[q.keeps];
+    return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
+      el("div", { class: "note", textContent: `${q.why}. ${where}.` }));
+  });
+  card.body.replaceChildren(
+    el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
+    job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
+    el("p", {}, el("b", { textContent: job.now })),
+    el("p", { class: "numbers", textContent: `${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
+    job.saving ? el("p", { textContent: `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` }) : null,
+    job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
+      el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value }),
+        el("td", { textContent: f.check ? "please check" : "" }))))) : null,
+    done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
+      el("button", { class: "primary", textContent: "Save and fill again", onclick: async () => {
+        const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
+        if (!answers.length) return say("Answer at least one question first.");
+        await api("POST", `jobs/${job.id}/answers`, { answers });
+        await api("POST", `jobs/${job.id}/again`); say("");
+      } })) : null,
+    done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
+    done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
+      : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) }));
+}
+
+async function applyScreen() {
+  cards.clear();
+  const links = el("textarea", { placeholder: "Paste job links, one per line" });
+  const host = el("p", { class: "numbers" });
+  links.addEventListener("input", () => {
+    const hosts = links.value.split("\n").map(l => { try { return new URL(l.trim()).host; } catch { return ""; } }).filter(Boolean);
+    host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled.` : "";
+  });
+  const list = el("div");
+  main.append(el("section", {}, el("h1", { textContent: "Apply" }), links, host,
+    el("button", { class: "primary", textContent: "Fill these applications", onclick: async () => {
+      const all = links.value.split("\n").map(l => l.trim()).filter(Boolean);
+      if (!all.length) return say("Paste at least one job link.");
+      await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = ""; say("");
+    } })), list);
+  async function poll() {
+    if (screen !== "apply") return;
+    for (const job of await api("GET", "jobs")) {
+      let card = cards.get(job.id);
+      if (!card) {
+        card = { body: el("div"), img: el("img", { alt: "The page as it is now", hidden: true }), shown: "" };
+        list.prepend(el("div", { class: "card job" }, card.body, card.img));
+        cards.set(job.id, card);
+      }
+      draw(job, card);
+      const fresh = job.state + job.events.length;
+      if (card.shown !== fresh) { card.shown = fresh; picture(job, card.img); }
+    }
+    timer = setTimeout(poll, 1000);
+  }
+  await poll();
+}
+
+// ---- 4. results
+async function resultsScreen() {
+  const [results, portals] = await Promise.all([api("GET", "results"), api("GET", "portals")]);
+  const table = (head, rows) => el("table", {}, el("tr", {}, ...head.map(h => el("th", { textContent: h }))),
+    ...rows.map(r => el("tr", {}, ...r.map(v => el("td", { textContent: v ?? "" })))));
+  const word = { ready: "filled", needs_person: "needed you", failed: "could not finish" };
+  const four = (name, a) => a ? [name, a.runs, a.success_rate + "%", a.tokens.toLocaleString(), money(a.cost_usd), a.seconds + " s"] : null;
+  const steps = async (run, into) => {
+    const rows = await api("GET", "applications/" + run);
+    into.replaceChildren(table(["Question", "Understood", "Filled", "Worked"],
+      rows.map(s => [s.question, s.understood_by, s.filled_by || "left open", s.worked === 1 ? "yes" : s.worked === 0 ? "no" : ""])));
+  };
+  main.append(el("h1", { textContent: "Results" }),
+    el("section", {}, el("h2", { textContent: "Averages per run" }),
+      table(["", "Runs", "Success", "Tokens", "Cost", "Time"],
+        [four("This agent", results.agent), four("AI on every step", results.baseline)].filter(Boolean))),
+    el("section", {}, el("h2", { textContent: "Every run" }),
+      table(["Site", "Company", "Visit", "Result", "Tokens", "Cost", "Time", "Saved"],
+        results.runs.map(r => [r.portal, r.company, r.visit, word[r.result] || r.result, r.tokens, money(r.cost_usd), Math.round(r.seconds) + " s", r.saving === null ? "" : r.saving + "%"]))),
+    ...portals.map(p => el("section", {}, el("h2", { textContent: `How we applied here: ${p.name}` }),
+      el("p", { textContent: `Recognised by ${p.recognised_by}. To reach the form: ${p.form_reached}.` }),
+      ...p.applications.map(a => { const into = el("div"); return el("div", {},
+        el("button", { class: "plain", textContent: `${a.company || "?"} · ${a.started.slice(0, 16).replace("T", " ")} · ${a.tokens} tokens`, onclick: () => steps(a.run_id, into) }), into); }))));
+}
+
+const screens = { cv: cvScreen, profile: () => profileScreen(), apply: applyScreen, results: resultsScreen };
+for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => show(b.dataset.screen));
+api("GET", "state").then(state => show(state.next));
