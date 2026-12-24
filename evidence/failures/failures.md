@@ -71,15 +71,15 @@ Fix: the company key is now the company's name, not the first piece of the path.
 
 ## 012 A false "never worked here" answer
 
-Found by qa1 with whole runs on 0b14f9e: profile says the person worked at a named company, list complete. A page that does not name its company and asks "Have you ever worked for us before?" was answered NO. 6 of 6 cases (3 addresses, 2 wordings). No picture; the runs are described in the bead notes of 2026-12-24 01:39.
+Found by arch (01:42, "tried on 0b14f9e, 6 of 6") with whole runs on 0b14f9e: profile says the person worked at a named company, list complete. A page that does not name its company and asks "Have you ever worked for us before?" was answered NO. 6 of 6 cases (3 addresses, 2 wordings). No picture; the runs are described in the bead notes of 2026-12-24 01:39.
 Cause: the same company key as 011: the lookup used "jobs" or "apply", found nothing, and answered NO.
 Fix: the same key fix as 011 (08506b8, on main). The lookup takes the company name of the job, and a company list is only read for that company.
 
-## 013 CV lost without a word
+## 013 A CV link lost without a word
 
 Found by qa1 on app ed5adb4 with CV A (qa1, 00:07): the GitHub link is not filled. The CV line wraps in the text layer ("https://github.example.com/jordan-" then "sample"), so the value is not found word for word and the field stays empty; the app asks for it again. LinkedIn and the website arrived whole. Log: the qa1 run of CV A, not copied here.
 Cause (probable, per qa1): the word-for-word check of quotes does not join text across a line wrap.
-Fix: NOT FIXED yet. The bead records no fix commit. The app must say "not finished" for an empty file box or a lost link, and must not drop it silently.
+Fix: d864188 (a link that breaks over two lines is read whole) and 498481c (link targets are read from the PDF's own link annotations). Both are on main and passed by qa1. A lost link must still be reported as not finished, not dropped silently.
 
 ## 014 "Finished" on page 1 of 2
 
