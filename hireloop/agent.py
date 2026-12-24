@@ -1638,6 +1638,9 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         judged["cv_in"] = held or not (has_cv and boxes)
         if has_cv and not held and not boxes and keys:
             agent.step("read", "cv", "rule", detail={"note": "This form has no place for a CV"})
+        elif boxes and not has_cv and keys:  # ready as far as it can be: the person is told what is missing
+            agent.step("read", "cv", "rule", detail={"note": "No CV is attached: you have not uploaded one, "
+                                                             "and this form has a place for it"})
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
         if not judged["submit_not_pressed"]:

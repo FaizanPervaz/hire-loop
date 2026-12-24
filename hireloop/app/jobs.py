@@ -151,6 +151,8 @@ class Jobs:
         (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
         hosts = job.get("hosts") or ()
+        with self.lock:
+            home.use_cv(self.folder)
         self._forget_stale(job)
         # What this run's picks are picked for is what the profile says now, not when the person answers.
         profile = home.load_profile(self.folder)

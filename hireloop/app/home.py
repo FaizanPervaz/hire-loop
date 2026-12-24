@@ -195,6 +195,14 @@ def basis(profile: dict, path: str):
     return [have.get(p) for p in _PICKED_FROM] if path == PICK else have.get(path)
 
 
+def use_cv(folder: Path) -> None:
+    """A saved profile names the CV that is in the folder, however and whenever it got there."""
+    cv, profile = folder / "cv.pdf", load_profile(folder)
+    if profile and cv.is_file() and profile["facts"].get("resume") != str(cv):
+        profile["facts"]["resume"] = str(cv)
+        save_profile(folder, profile)
+
+
 def delete_everything(folder: Path) -> None:
     """Delete what the app made, by name. Other files and the folder itself stay."""
     for name in OURS:

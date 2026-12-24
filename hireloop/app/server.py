@@ -59,6 +59,8 @@ class App:
         if self.cv["state"] == "reading":
             raise Problem(409, "Your CV is still being read.")
         (self.folder / "cv.pdf").write_bytes(data)
+        with self.lock:
+            home.use_cv(self.folder)  # in use at once, also when the details were saved before it
         self.cv = self.cv | {"state": "reading", "message": "Reading your CV", "found": [], "dropped": 0}
         threading.Thread(target=self._read_cv, daemon=True).start()
 
