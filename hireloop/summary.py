@@ -86,7 +86,8 @@ def _place(record: dict) -> tuple[str, str]:
         return "PLEASE CHECK", f"{name}: not filled as intended"
     if record.get("stands"):  # never "blank", and never what stands there
         said = {"site": "the site filled this in", "unsure": "I cannot tell who filled this in",
-                "gone": "filled by the app, empty at the end"}[record["stands"]]
+                "gone": "filled by the app, empty at the end",
+                "unread": "I could not read this box, please check it"}[record["stands"]]
         return "PLEASE CHECK", f"{name}: {said}" + (", already sent with Next" if record.get("sent") else "")
     person = record.get("how") == "person"
     if "ok" not in record:  # nothing was filled by the agent

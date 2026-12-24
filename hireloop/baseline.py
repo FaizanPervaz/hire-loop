@@ -18,6 +18,7 @@ from hireloop import prepared
 from hireloop import ai, profile as profiles, success
 from hireloop.agent import ANY_SUBMIT, SUBMIT, Run, Stop, _git_sha, job_of
 from hireloop.browser import open_page
+from hireloop.restricted import UNREAD, Unread
 from hireloop.runlog import RunLog
 from hireloop.text import normalise
 from hireloop.types import Answer
@@ -98,6 +99,8 @@ class Baseline(Run):
         """The fields on the page and the compact view of them that is sent."""
         fields = []
         for field in self.read(job):
+            if self.marked_check(field) is not False:  # a check, or a box nobody could read: never the AI's
+                continue
             ident = (self.page_number, field.key, field.occurrence)
             if ident not in self._options:
                 self._options[ident] = self.list_options(job, field)
@@ -294,6 +297,8 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = Fa
         agent.work(job)
     except Stop as stop:
         outcome, reason = stop.outcome, stop.reason
+    except Unread:  # both agents end alike
+        outcome, reason = "needs_person", UNREAD
     except Exception as failure:  # the log must still get its end line
         reason = f"{type(failure).__name__}: {str(failure)[:300]}"
         log.write("error", message=reason)

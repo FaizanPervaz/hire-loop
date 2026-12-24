@@ -7,13 +7,14 @@ import shutil
 from pathlib import Path
 
 from hireloop import countries, fields
+from hireloop.profile import LENT
 from hireloop.app import valid
 
 
 MARK = ".hireloop"
 # Everything the app and its runs make. Nothing else is ever deleted.
 OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
-        "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt",
+        "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 
@@ -102,6 +103,8 @@ def wanted(path: str, value) -> str:
         what, example = "a lowest and a highest amount, a currency and year or month", "40000 to 60000 USD per year"
         chosen = str(value.get("currency", "")) if isinstance(value, dict) else ""
         signs = [_signed(value.get(end, ""))[1] for end in ("min", "max")] if chosen else []
+        if isinstance(value, dict) and (not chosen or value.get("period") not in ("year", "month")):
+            what = "a currency and year or month with the amounts. Choose the currency and per year or per month"
         if any(sign and chosen not in _SIGNS[sign] for sign in signs):
             what = f"amounts in the currency chosen: you chose {chosen}, and an amount names another"
     elif path == "skills":
@@ -138,6 +141,8 @@ def check(path: str, value):
     entry = entry_for(path)
     if entry is None:
         raise Refused(path, "There is no such field.")
+    if path == "facts.resume":  # set by uploading the file, never by a text
+        raise Refused(path, f"“{entry.label}” is not typed. Upload the PDF on the first screen.")
     control = entry.control
     if path == "skills" and isinstance(value, list):
         lines = [_skill_lines(item) if isinstance(item, str) else [item] for item in value]
@@ -329,6 +334,22 @@ def basis(profile: dict, path: str):
     """What a lent value came from: one field, or for a pick every value it may have been picked for."""
     have = values(profile)
     return [have.get(p) for p in _PICKED_FROM] if path == PICK else have.get(path)
+
+
+def forget_lent(folder: Path) -> None:
+    """Take out of the saved profile anything that was only ever lent to one run."""
+    profile = load_profile(folder)
+    if not profile:
+        return
+    changed = False
+    for part in ("answer_book", "agreed"):
+        # The old mark stood alone after the question; a company's key has its host before the name, "Run" too.
+        kept = {k: v for k, v in profile.get(part, {}).items()
+                if not (k.endswith("|" + LENT) or k.endswith("|run") and k.count("|") == 1)}
+        changed = changed or kept != profile.get(part, {})
+        profile[part] = kept
+    if profile.pop("once", None) is not None or changed:
+        save_profile(folder, profile)
 
 
 def use_cv(folder: Path) -> None:

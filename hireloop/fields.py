@@ -100,6 +100,9 @@ ENTRIES = (
     _status("needs_sponsorship_now", "Need sponsorship now", ("needs_sponsorship",)),
     _status("needs_sponsorship_future", "Will need sponsorship later", ("needs_sponsorship",)),
     _fact("Right to work", "citizenship", "Citizenship", "countries", group="legal"),
+    # Closing statements: said once by the person, never preset, and only then is a "no" theirs to give.
+    _legal("cv_is_complete", "My CV and my skills are complete: what is not there, I do not have", meanings=()),
+    _legal("sponsorship_elsewhere", "I need sponsorship in every country I have not listed as allowed", meanings=()),
     _legal("at_least_18", "18 or older"),
     _legal("legal_name", "Used another legal name"),
     _legal("noncompete", "Bound by a non-compete or another agreement"),
@@ -120,6 +123,7 @@ ENTRIES = (
     _legal("contact_current_employer", "May your current employer be contacted", meanings=()),
     _legal("contact_preference", "How you prefer to be contacted", "text"),
     _agree("privacy_ack", "Tick plain privacy notices that only say my data is used for this application"),
+    _agree("role_terms_ack", "Agree to the terms of an application page"),
     _agree("truth_certification", "Confirm that what you give is true"),
     _agree("marketing_opt_in", "Receive marketing messages"),
     _agree("talent_pool_opt_in", "Be kept in a talent pool"),
@@ -131,6 +135,9 @@ ENTRIES = (
     _fact("Texts", "how_heard", "How you usually hear about jobs", "list"),
     _fact("Texts", "why_company", "A starting text for: why this company", "long_text"),
     _fact("Texts", "about_you", "About you", "long_text", ()),
+    _fact("Texts", "how_i_use_ai", "How you use AI in your work", "long_text", ()),
+    _fact("Texts", "proud_of", "Something you built or did that you are proud of", "long_text", ()),
+    _fact("Texts", "looking_for", "What you look for in your next job", "long_text", ()),
     _fact("Texts", "new_questions", "When a site we know asks something new", "one_of", (),
           choices=("Ask me instead of using AI", "Use AI when it saves me a question"),
           help="Asking costs nothing. It is only used when you are being asked something anyway."),
@@ -146,7 +153,7 @@ NO_FIELD = {
     "sponsorship_type": "not asked yet", "permanent_residency": "not asked yet",
     "criminal_record": "asked each time", "export_control": "asked each time",
     "arbitration_agreement": "agreed to each time", "ai_policy_ack": "agreed to each time",
-    "role_terms_ack": "agreed to each time",
+    "human_check": "a check for humans is the person's alone",
 }
 
 
