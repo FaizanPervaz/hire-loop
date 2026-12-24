@@ -206,7 +206,7 @@ def test_a_required_follow_up_box_that_is_not_named_is_asked(page, calls, tmp_pa
 
 @pytest.mark.parametrize("picked, filled", [("US", "0"), ("other / not sure", "")])
 def test_an_unknown_job_country_is_asked_once(page, calls, tmp_path, monkeypatch, picked, filled):
-    monkeypatch.setattr(agent, "country_of", lambda location: None)
+    monkeypatch.setattr(agent, "job_countries", lambda postings, shown: ())  # the page names no country
     question = """<label for="s1">Will you now or in the future require visa sponsorship?*</label>
       <select id="s1" required><option value="">Choose</option><option value="1">Yes</option>
       <option value="0">No</option></select>"""
