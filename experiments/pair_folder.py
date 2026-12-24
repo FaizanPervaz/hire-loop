@@ -1,12 +1,13 @@
 """The folder one pair is run in (experiments/COUNTED_RUNS.md).
 
-    python -m experiments.pair_folder DIR --profile P.json --cv CV.pdf --cv-lines cv.lines.json --sheets S1.json S2.json
+    python -m experiments.pair_folder DIR --list LIST --sheets S1.json S2.json
     python -m experiments.pair_folder DIR --repeat        after job 2: the copy the --no-ai repeat runs in
-    python -m experiments.pair_folder DIR --check --links URL1 URL2 --cv-log DIR0/cv-runs --cv-log LIST/cv-runs
+    python -m experiments.pair_folder DIR --check --links URL1 URL2 --cv-log LIST/cv-runs
                                                           before every run that loads a page
 """
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -18,18 +19,40 @@ from hireloop.controls import ControlError
 from hireloop.runlog import read_run
 
 
-def make(folder: Path, profile: Path, cv: Path, cv_lines: Path, sheets: list) -> None:
-    """``profile`` as the app saved it: no answers for a job. ``cv_lines`` made once from ``cv`` by
-    ``experiments.cv_lines``: the same in every pair, else one pair would write from a CV and another not."""
-    prepared.invented_only(profile)
+# What the app made when the list was filled: a pair gets all of it, and nothing is made a second time.
+OF_THE_LIST = ("profile.json", "cv.pdf", cvlines.FILE, "cv.sentences.json")
+CHANGED = "cv.sentences.yours.json"  # a sentence changed or struck is a statement the comparison would not have
+
+
+def sentences_of(folder: Path, name: str) -> None:
+    """At least one sentence made from this CV, and none changed or struck by the person."""
+    mine = folder / CHANGED
+    if mine.is_file() and any(json.loads(mine.read_text(encoding="utf-8")).values()):
+        raise SystemExit(f"pair_folder: {name}: a sentence was changed or struck out; the counted runs take them as made")
+    try:
+        made = json.loads((folder / "cv.sentences.json").read_text(encoding="utf-8"))
+        current = made["sha256"] == hashlib.sha256((folder / "cv.pdf").read_bytes()).hexdigest()
+        usable = current and any(str(x.get("text") or "").strip() for x in made["sentences"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        usable = False
+    if not usable:
+        raise SystemExit(f"pair_folder: {name}: no usable sentence made from its cv.pdf")
+
+
+def make(folder: Path, listed: Path, sheets: list) -> None:
+    """``listed``: the folder in which the list was filled in the app. No answers for a job."""
+    if missing := [name for name in OF_THE_LIST if not (listed / name).is_file()]:
+        raise SystemExit(f"pair_folder: {listed} has no {', '.join(missing)}")
+    prepared.invented_only(listed / "profile.json")
+    if not cvlines.stored(listed):
+        raise SystemExit("pair_folder: the CV lines there were not made from the CV there")
+    sentences_of(listed, str(listed))
     app = folder / "app"
     app.mkdir(parents=True)  # never over an earlier pair
     (folder / "sheets").mkdir()
-    shutil.copy(cv, app / "cv.pdf")
-    shutil.copy(cv_lines, app / cvlines.FILE)
-    if not cvlines.stored(app):
-        raise SystemExit("pair_folder: these CV lines were not made from this CV")
-    person = json.loads(profile.read_text(encoding="utf-8"))
+    for name in OF_THE_LIST:
+        shutil.copy(listed / name, app / name)
+    person = json.loads((app / "profile.json").read_text(encoding="utf-8"))
     person["facts"]["resume"] = str((app / "cv.pdf").resolve())
     (app / "profile.json").write_text(json.dumps(person, ensure_ascii=False, indent=1), encoding="utf-8")
     for sheet in sheets:
@@ -59,6 +82,7 @@ def check(folder: Path) -> list[str]:
             raise SystemExit(f"pair_folder: {name}: no cv.pdf")
         if not usable_lines(home):
             raise SystemExit(f"pair_folder: {name}: no usable CV lines made from its cv.pdf")
+        sentences_of(home, name)
         path = home / "profile.json"
         try:  # the product's own guard, as both agents meet it at a file box
             prepared.invented_only(path)
@@ -68,6 +92,9 @@ def check(folder: Path) -> list[str]:
                 raise ControlError("our agent would not take this folder's cv.pdf")
         except (ControlError, OSError, ValueError) as why:
             raise SystemExit(f"pair_folder: {name}: the CV could not be uploaded from here: {why}") from why
+    for file in (cvlines.FILE, "cv.sentences.json"):
+        if len({(folder / name / file).read_bytes() for name in homes}) > 1:
+            raise SystemExit(f"pair_folder: app and repeat: {file} is not the same")
     people = [json.loads((folder / name / "profile.json").read_text(encoding="utf-8")) for name in homes]
     for person in people:
         person["facts"].pop("resume", None)  # each folder names its own
@@ -77,6 +104,7 @@ def check(folder: Path) -> list[str]:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+UPLOAD_CALLS = {"cv": "CV reading", "cv_lines": "reading of the CV lines", "cv_check": "check of the sentences"}
 
 
 def uncommitted() -> str:
@@ -92,8 +120,8 @@ def preflight(folder: Path, links: list, cv_logs: list) -> list[str]:
     """Everything that can be seen to be wrong before a load is spent."""
     if not links:
         raise SystemExit("pair_folder: --check needs --links, the links of the jobs")
-    if len(cv_logs) != 2:
-        raise SystemExit("pair_folder: --check needs --cv-log twice: the CV's lines and its upload")
+    if len(cv_logs) != 1:
+        raise SystemExit("pair_folder: --check needs --cv-log once: LIST/cv-runs, the upload")
     if any((above / ".git").exists() for above in (folder, *folder.parents)):
         raise SystemExit(f"pair_folder: {folder} lies in a git folder, which the app refuses")
     if found := uncommitted():
@@ -103,15 +131,12 @@ def preflight(folder: Path, links: list, cv_logs: list) -> list[str]:
     for link in links:
         if not any(sheet.get("url") == link for sheet in sheets):
             raise SystemExit(f"pair_folder: no sheet for {link}")
-    seen: set = set()
-    for given in cv_logs:
-        files = sorted(given.glob("*.jsonl")) if given.is_dir() else [given] if given.is_file() else []
-        if seen & {p.resolve() for p in files}:
-            raise SystemExit(f"pair_folder: --check needs two different CV logs, {given} is named twice")
-        seen |= {p.resolve() for p in files}
-        calls = [x for p in files for x in read_run(p)[0] if x.get("event") == "ai_call"]
-        if not any(x.get("purpose") == "cv" and x.get("ok") is True for x in calls):
-            raise SystemExit(f"pair_folder: no CV reading in {given}")
+    given = cv_logs[0]
+    files = sorted(given.glob("*.jsonl")) if given.is_dir() else [given] if given.is_file() else []
+    calls = [x for p in files for x in read_run(p)[0] if x.get("event") == "ai_call"]
+    for kind, what in UPLOAD_CALLS.items():  # each with a good reply, or the price of the CV is not whole
+        if not any(x.get("purpose") == kind and x.get("ok") is True for x in calls):
+            raise SystemExit(f"pair_folder: no {what} ({kind}) in {given}")
     return homes
 
 
@@ -122,8 +147,7 @@ def main(argv: list | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--links", nargs="+", default=[])
     parser.add_argument("--cv-log", type=Path, action="append", default=[])
-    for name in ("profile", "cv", "cv-lines"):
-        parser.add_argument("--" + name, type=Path)
+    parser.add_argument("--list", type=Path, dest="listed")
     parser.add_argument("--sheets", nargs="+", type=Path, default=[])
     args = parser.parse_args(argv)
     folder = args.folder.resolve()
@@ -135,9 +159,9 @@ def main(argv: list | None = None) -> int:
         check(folder)
         print(f"next: python -m hireloop run URL_OF_JOB_2 --home {folder / 'repeat'} --no-ai")
         return 0
-    if not (args.profile and args.cv and args.cv_lines and args.sheets):
-        parser.error("--profile, --cv, --cv-lines and --sheets are needed")
-    make(folder, args.profile, args.cv, args.cv_lines, args.sheets)
+    if not (args.listed and args.sheets):
+        parser.error("--list and --sheets are needed")
+    make(folder, args.listed.resolve(), args.sheets)
     check(folder)
     print(f"next: python -m hireloop app --test-person --home {folder / 'app'}")
     return 0
