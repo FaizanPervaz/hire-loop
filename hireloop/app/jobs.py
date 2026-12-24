@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from hireloop import store
 from hireloop.app import child, home, view
+from hireloop.profile import LENT
 from hireloop.runlog import read_run
 
 
@@ -75,9 +76,9 @@ class Jobs:
             saved = home.load_profile(self.folder)
             if saved is None:
                 return
-            # "|run" marks what was lent: it is taken back after every run, and by the next start.
+            # "|*run" marks what was lent: it is taken back after every run, and by the next start.
             for part in ("answer_book", "agreed"):
-                kept = {key: value for key, value in saved.get(part, {}).items() if not key.endswith("|run")}
+                kept = {key: value for key, value in saved.get(part, {}).items() if not key.endswith("|" + LENT)}
                 if give and once:
                     kept |= once.get(part, {})
                 if kept != saved.get(part, {}):
@@ -89,7 +90,7 @@ class Jobs:
 
     def _process(self, link: str, hosts: tuple = (), lent: bool = False) -> subprocess.Popen:
         command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
-        if lent:  # without it the agent ignores every answer marked "|run"
+        if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
         for host in hosts:  # other sites the person said yes to
             command += ["--allow-host", host]
@@ -199,10 +200,6 @@ class Jobs:
             summary["now"] = "Stopped"
         if summary["seconds"] is None:
             summary["seconds"] = round(time.monotonic() - job["started"]) if state == "working" else 0
-        if state in ("ready", "open") and job["run_id"]:
-            row = next((r for r in store.applications(self.folder / "hireloop.db") if r["run_id"] == job["run_id"]), None)
-            if row and row["saving"] is not None:
-                summary["saving"] = {"first_tokens": row["first_tokens"], "percent": row["saving"]}
         for earlier in job.get("earlier", []):  # one application, however many runs it took
             for name in ("tokens", "ai_calls", "seconds"):
                 summary[name] += earlier[name] or 0
@@ -212,7 +209,8 @@ class Jobs:
             summary["company"] = summary["company"] or earlier["company"]
             if earlier.get("contact") == "sent" or summary["contact"] == "none":
                 summary["contact"] = earlier.get("contact", summary["contact"])
-            summary["site"] = earlier["site"] or summary["site"]
+        if job.get("earlier"):  # one application: what was true at its start stays true
+            summary["site"] = job["earlier"][0]["site"] or summary["site"]
         return summary | {k: job[k] for k in ("id", "link", "host", "state", "problem", "run_id")} \
             | {"rounds": len(job.get("earlier", [])) + 1}
 

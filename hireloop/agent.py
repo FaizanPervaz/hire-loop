@@ -333,7 +333,7 @@ class Run:
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
         self.uploaded: set[str] = set()  # file boxes that already have the file
-        self.lent = False  # this application was lent answers ("|run" keys in the profile)
+        self.lent = False  # this application was lent answers ("|*run" keys in the profile)
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
@@ -548,8 +548,7 @@ class Run:
         if self.no_ai:
             raise Stop("failed", "ai needed: " + "; ".join(f.label for f in fields)[:300])
         guard = getattr(self.log, "private", None) or []
-        kept = [f for f in fields if not private.find(
-            "\n".join([f.label, f.help, *(o.label for o in f.options)]), guard)]
+        kept = [f for f in fields if not private.find(self.words_of(f), guard)]
         if len(kept) < len(fields):  # the others are still read; these are left to the person
             self.log.write("ai_refused", purpose="understand", questions=len(fields) - len(kept))
             read = iter(self.ask_ai(kept) if kept else [])
@@ -601,7 +600,7 @@ class Run:
         wording = normalise(field.label, job.company_name)
         kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
         # "run": lent for this application only, and read only when the app says it lent something.
-        return (self.lent and self.profile.agreed.get(f"{wording}|run")) or kept
+        return (self.lent and self.profile.agreed.get(f"{wording}|{profiles.LENT}")) or kept
 
     def names_a_company(self, text: str) -> bool:
         """Whether the text names an employer of the person or a company applied to before."""
@@ -622,7 +621,7 @@ class Run:
     def booked(self, job: Job, field):
         """The answer typed for this application, else the person's own for this company; else None."""
         kept = self.profile.book_answer(field.key, job.answer_key) if job.answer_key else None
-        return (self.lent and self.profile.book_answer(field.key, "run")) or kept
+        return (self.lent and self.profile.book_answer(field.key, profiles.LENT)) or kept
 
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
@@ -1080,9 +1079,11 @@ class Run:
         """The question as searched for the person's details.
 
         An option the form offers that the person once saved as an answer is the form's wording, not theirs.
+        So is a list too long to be sent: a list of countries holds "Jordan" and "Chad".
         """
         saved = {str(value).strip().casefold() for value in self.profile.answer_book.values()}
-        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved]
+        offered = [option.label for option in field.options if option.label.strip().casefold() not in saved] \
+            if field.options_complete else []
         return " ".join([field.label, field.help, *offered])
 
     def carries_applicant(self, field) -> bool:

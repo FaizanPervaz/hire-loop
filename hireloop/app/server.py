@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from hireloop import fields, pages, store
 from hireloop.app import home, jobs, view, valid
+from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
 from hireloop.text import normalise
 
@@ -154,6 +155,20 @@ class App:
         self.jobs.carry_on(job, {})
         return {}
 
+    def show(self, job: dict, after: int = -1) -> dict:
+        """One application as its card tells it: its saving against the first application on that site."""
+        shown = self.jobs.show(job, after)
+        if shown["state"] in ("waiting", "working") or not shown["run_id"]:
+            return shown
+        if job.get("compared", (None,))[0] != shown["run_id"]:
+            row = next((r for r in self._applications() if r["run_id"] == shown["run_id"]), None)
+            job["compared"] = (shown["run_id"], row)
+        row = job["compared"][1]
+        if row and row["saving"] is not None:
+            shown["saving"] = {"first_tokens": row["first_tokens"], "percent": row["saving"]}
+        shown["first_unfinished"] = bool(row and row["first_state"] not in (None, "ready"))
+        return shown
+
     def job(self, ident: str) -> dict:
         job = self.jobs.get(ident)
         if job is None:
@@ -179,7 +194,7 @@ class App:
             raise Problem(400, "Nothing to save.")
         # The key of a company is the run's own, never a piece of the address; None means not sure.
         company, saved, once = start.get("answer_key"), [], {"answer_book": {}, "agreed": {}}
-        picks = {f"{key}|run": value for key, value in view.picked(lines).items()}
+        picks = {f"{key}|{LENT}": value for key, value in view.picked(lines).items()}
         once["answer_book"] |= picks  # what is typed below wins over a pick
         kept_from: dict = {}  # lent key -> the profile field the answer was also saved to
         shown = start["job"].get("company_name") or ""
@@ -188,7 +203,7 @@ class App:
             value = str(item.get("value", "")).strip()[:5000] if question else ""
             if not value:
                 continue
-            where, lent = question["keeps"], f"{question['key']}|run"
+            where, lent = question["keeps"], f"{question['key']}|{LENT}"
             if where == "agreement":
                 if value.lower() != "yes":
                     continue  # no is no: the box stays unticked
@@ -198,7 +213,7 @@ class App:
                         profile = self.profile()
                         profile.setdefault("agreed", {})[f"{wording}|{company}"] = jobs.now()[:10]
                         home.save_profile(self.folder, profile)
-                once["agreed"][f"{wording}|run"] = jobs.now()[:10]
+                once["agreed"][f"{wording}|{LENT}"] = jobs.now()[:10]
             else:
                 if where == "profile" and not self._keep_in_profile(question, value, start):
                     where = "nothing"
@@ -281,6 +296,7 @@ class App:
             base = first.setdefault(row["portal_id"], row)
             both = base is not row and base["state"] == row["state"] == "ready" and base["tokens"]
             row["saving"] = round(100 * (1 - row["tokens"] / base["tokens"]), 1) if both else None
+            row["first_tokens"], row["first_state"] = base["tokens"], None if base is row else base["state"]
             row["compared_with"] = None if base is row else base["run_id"]
         return found
 
@@ -430,10 +446,10 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", "jobs"):
                 return self._json(app.add_jobs(self._data().get("links")))
             case ("GET", "jobs"):
-                return self._json([app.jobs.show(job) for job in app.jobs.items])
+                return self._json([app.show(job) for job in app.jobs.items])
             case ("GET", "jobs", ident):
                 after = parse_qs(urlsplit(self.path).query).get("after", ["-1"])[0]
-                return self._json(app.jobs.show(app.job(ident), int(after) if after.lstrip("-").isdecimal() else -1))
+                return self._json(app.show(app.job(ident), int(after) if after.lstrip("-").isdecimal() else -1))
             case ("GET", "jobs", ident, "picture"):
                 picture = app.jobs.picture(app.job(ident))
                 if not picture:

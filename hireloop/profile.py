@@ -252,6 +252,10 @@ _PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\
             "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b"}
 
 
+# Marks an answer lent to one application. A company name is normalised and can never hold "*".
+LENT = "*run"
+
+
 def salary_number(salary, choice, question: str, job_country: str | None) -> str | None:
     """The one figure for a number box, or None: then the person answers. Nothing is ever converted.
 
