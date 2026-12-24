@@ -64,6 +64,16 @@ Runs are counted per part. A part starts only when its code is on main, has pass
 
 **Fixed before the first run of a part**
 - **Jobs:** QA picks them from companies no builder has tuned on, by a rule that does not look at how easy a form is, and writes the answer sheets first. The sha256 of the job list, of the sheets and of the person's answers are published here before the first run, and the files themselves after the last. A change of the profile changes right answers, so the sheets are gone over again and get new hashes. If anything from a sealed job became known to a builder and led to a fix, the job is replaced and the report says why.
+- **Who knows what.** Nobody who writes an answer knows the questions, and nobody who builds knows either.
+
+| | Sealed jobs and their questions | CV and list at the start | Answer sheets |
+|---|---|---|---|
+| Tester A (qa1) writes the CV and fills in the list, once, from the list as the app asks it | has not seen them | writes | has not seen them |
+| Tester B (qa2) picked the jobs and marks the sheets against that CV and list, alone | knows | may not change | writes, seals again with hash and date |
+| Builders, architect, lead | have not seen them | know | have not seen them |
+
+  In this order: hash of the CV published; list filled in, hash of the profile published; sheets gone over, hashes published; tag; first run. After its hash none of the three is changed. What neither CV nor list decides is marked "empty or worked out" on the sheet before the runs, not afterwards.
+- **A leak we know of and do not hide:** the CV is that of person 1 of our end-to-end tests. The app was repaired on forms filled with it, so it may do better with this CV than with a stranger's. The jobs and their questions were never used for building. The report says this beside the results.
 - **Order:** systems in alphabetical order, the second job at least a day after the first, the baseline of a job after the agent's run.
 - **The mark that starts it all:** one git tag on a released version, all gates passed. Its name, the hashes and the expected results are committed first. Trials end there.
 - **Code:** if it has to change after the first run of a part, the earlier runs are reported and that part starts again.
