@@ -10,10 +10,11 @@ from hireloop import agent
 BOX = SimpleNamespace(key="town", occurrence=0)
 
 
-def run(window_places=(), emptied=(), handed_over=True):
+def run(window_places=(), emptied=(), handed_over=True, touched=False):
     it = agent.Run.__new__(agent.Run)
     it.handed_over, it.window_places, it.emptied = handed_over, set(window_places), set(emptied)
-    it.stands, it.hand_touched = lambda field: "", lambda field: False  # reads empty, no touch noted
+    it.stands, it.boxes_of, it.frame = lambda field: "", lambda field: ["box"], None  # reads empty
+    it.controls = SimpleNamespace(touched=lambda box, frame: (touched, ""))
     return it
 
 
@@ -26,3 +27,7 @@ def test_a_box_of_an_earlier_window_is_not_written(earlier):
 def test_another_empty_untouched_box_may_be_written_and_without_a_window_any():
     assert run(window_places=[("city", 0)]).may_write(BOX) is True
     assert run(window_places=[("town", 0)], handed_over=False).may_write(BOX) is True
+
+
+def test_a_box_a_hand_touched_is_not_written():
+    assert run(touched=True).may_write(BOX) is False
