@@ -107,3 +107,16 @@ def test_only_an_application_that_lent_something_tells_the_run_to_take_it(app, m
     app.jobs.carry_on(job, {"answer_book": {"q|run": "x"}, "agreed": {}})
     time.sleep(1.5)
     assert seen == [False, True]
+
+
+def test_what_was_lent_is_taken_back_when_the_run_cannot_start(app):
+    def broken(link, **told):
+        raise OSError("no")
+
+    app.jobs.start = broken
+    home.save_profile(app.folder, home.new_profile(True))
+    job = app.jobs.add("https://jobs.example.test/1")
+    time.sleep(1)
+    app.jobs.carry_on(job, {"answer_book": {"q|run": "x"}, "agreed": {}})
+    time.sleep(1.5)
+    assert job["state"] == "could_not" and app.profile()["answer_book"] == {}

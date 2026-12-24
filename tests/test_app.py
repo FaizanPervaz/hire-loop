@@ -84,12 +84,12 @@ FORM = """<title>Job Application for Engineer at Acme</title><form>
 class Threaded:
     """The agent in a thread of this process, so the AI can be stood in for."""
 
-    def __init__(self, app, link):
+    def __init__(self, app, link, lent=False):
         def work():
             with open_page() as page:
                 page.route("https://jobs.example.test/**", lambda r: r.fulfill(body=FORM, content_type="text/html"))
                 agent.run(page, link, cache_dir=app.folder / "cache", runs_dir=app.folder / "runs",
-                          profile_path=app.folder / "profile.json", private=True)
+                          profile_path=app.folder / "profile.json", private=True, lent=lent)
 
         self.thread = threading.Thread(target=work)
         self.thread.start()
@@ -115,7 +115,7 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
     monkeypatch.setattr(cv, "read", read)
     monkeypatch.setattr(agent.ai, "ask", ask)
     monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
-    app.jobs.start = lambda link, **told: Threaded(app, link)
+    app.jobs.start = lambda link, **told: Threaded(app, link, **told)
     pdf = tmp_path / "cv.pdf"
     pdf.write_bytes(b"%PDF-1.4 invented")
     with open_page() as page:

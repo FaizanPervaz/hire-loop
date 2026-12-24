@@ -142,18 +142,20 @@ class Jobs:
         before = set(runs.glob("*.jsonl"))
         (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
-        self._lend(job.get("once"), True)
         hosts = job.get("hosts") or ()
-        more = {"lent": True} if any((job.get("once") or {}).values()) else {}
-        process = self.start(job["link"], hosts, **more) if hosts or more else self.start(job["link"])
-        self.running = process
-        while process.poll() is None:
-            job["run_id"] = job["run_id"] or self._run_id(before)
-            if job["stop"]:
-                self._end(process)
-                break
-            time.sleep(0.5)
-        self._lend(job.get("once"), False)
+        lent = {"lent": True} if any((job.get("once") or {}).values()) else {}
+        self._lend(job.get("once"), True)
+        try:  # what was lent is taken back however the run ends, or fails to start
+            process = self.start(job["link"], *([hosts] if hosts else []), **lent)
+            self.running = process
+            while process.poll() is None:
+                job["run_id"] = job["run_id"] or self._run_id(before)
+                if job["stop"]:
+                    self._end(process)
+                    break
+                time.sleep(0.5)
+        finally:
+            self._lend(job.get("once"), False)
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
