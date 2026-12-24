@@ -74,8 +74,11 @@ _SCAN = r"""() => {
     }
     return block;
   };
+  // A star the stylesheet draws is as much a mark as one in the text.
+  const drawnStar = n => ['::before', '::after'].some(
+      part => /^["']\s*[*✱∗＊]\s*["']$/.test(getComputedStyle(n, part).content));
   // A sign in the block that is not the text of the label itself: a lone star or "required", a marked class.
-  const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n)
+  const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n) || drawnStar(n)
       || (!n.children.length && /^\s*([*✱∗＊]|\(?required\)?)\s*$/i.test(n.textContent))
       || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || ENDS.test(clean(n.textContent)))));
   // Some systems give every box its own name: boxes in one block under one heading are one question.
