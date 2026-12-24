@@ -357,3 +357,13 @@ def test_a_unit_in_brackets_is_not_another_question(label):
                                    "Are you authorized to work (per the job posting)?"])
 def test_any_other_bracket_still_counts(label):
     assert understand(Field(key="k", label=label, control="text"), "Acme").meaning == "unknown"
+
+
+@pytest.mark.parametrize("label", [
+    "Are you authorized to work in the US (in a year)?", "Are you authorized to work in the US (per year)?",
+    "Will you need visa sponsorship to work in the US (in a year)?", "Are you willing to relocate (in a month)?",
+])
+def test_a_bracket_that_says_when_is_never_put_aside(label):
+    options = (Option("Yes"), Option("No"))
+    field = Field(key=normalise(label, ""), label=label, control="radio", required=True, options=options)
+    assert understand(field, "").meaning == "unknown"
