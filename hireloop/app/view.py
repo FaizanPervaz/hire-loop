@@ -11,13 +11,13 @@ _STATE = {"ready": "ready", "needs_person": "open", "failed": "could_not"}
 
 
 # What a person says about one company or one job is never made their answer for all of them.
-_ONE_COMPANY = ("why_company", "why_role", "how_heard", "referral", "cover_letter", "preferred_office",
+ONE_COMPANY = ("why_company", "why_role", "how_heard", "referral", "cover_letter", "preferred_office",
                 "additional_info", "product_user")
 
 
 def _field_path(meaning: str) -> str | None:
     """The one profile field a meaning is answered from."""
-    if meaning in _ONE_COMPANY:
+    if meaning in ONE_COMPANY:
         return None
     found = [e.path for e in fields.ENTRIES if meaning in e.meanings and "{country}" not in e.path]
     return found[0] if found else None

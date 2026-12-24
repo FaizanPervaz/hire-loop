@@ -1,12 +1,12 @@
 # Start hire-loop
 
-**1. Start.** Double-click `start-app.cmd`. The first time it sets itself up; this takes a few minutes and needs the internet. Keep its window open while you use the app. Your web browser opens by itself.
+**1. Start.** Double-click `start-app.cmd`. The first time it sets itself up; this takes a few minutes and needs the internet. Keep its window open while you use the app. Your web browser opens by itself. If it does not, look in the start window for the line "Open this address", copy the whole address (the part after the # too) and paste it into your browser. It works only on this PC and only until you close the window.
 
 **2. Upload your CV.** Choose your CV as a PDF. The app reads it and shows what it found.
 
 **3. Answer.** Check the filled-in details. The app lists many questions: some are optional, some are about you in general. Answer what you can. Anything you leave out stays "not answered", and the app asks again only when it needs the answer.
 
-**4. Paste a job link.** Copy the link of a job application and paste it into the app. Watch it work. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. The app has no Submit button and no window to press it in: its browser goes offline and closes when it has finished. You get a picture of the filled form. To apply, go to the job site yourself and enter the answers there.
+**4. Paste a job link.** Copy the link of a job application and paste it into the app. On a site you have used before, the app may first ask for details that site wanted and you have not given; answer what you can, or choose "Fill without these". Watch it work. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled. The app has no Submit button and no window to press it in: its browser goes offline and closes when it has finished. You get a picture of the filled form. To apply, go to the job site yourself and enter the answers there.
 
 **5. A second link.** Paste another link. A job site the app has seen before is filled faster.
 
