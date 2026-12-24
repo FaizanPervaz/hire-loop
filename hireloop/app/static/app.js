@@ -684,7 +684,15 @@ async function resultsScreen() {
       : p.less_ai >= 0 ? `${p.less_ai}% less AI the second time` : `${-p.less_ai}% more AI the second time` })),
     table(["", "First", "Second"], [["Job", "who"], ["AI tokens", "tokens"], ["Cost", "cost"], ["Time", "time"], ["Questions you answered", "answers"]]
       .map(([label, what]) => [label, side(p.first, what), side(p.second, what)])));
+  const spent = results.spent;
+  const count = n => `${spent.all_known ? "" : "at least "}${n.toLocaleString("en-US")}`;  // a call that did not say
   main.append(el("h1", { textContent: "Results" }),
+    el("section", {}, el("h2", { textContent: "All tokens spent for you" }),
+      table(["Spent on", "AI tokens"], [["Applications", count(spent.applications)],
+        ["Your CV: details, lines, sentences and their check", count(spent.cv)],
+        ["Texts written again", count(spent.written_again)], ["Total", count(spent.total)]]),
+      el("p", { class: "note", textContent: `List price of the total: ${spent.cost_usd === null ? "unknown" : (spent.all_known ? "" : "at least ") + money(spent.cost_usd)}.`
+        + (spent.read_again ? ` The applications include ${spent.read_again} question${spent.read_again === 1 ? "" : "s"} read again after an update.` : "") })),
     ...results.pairs.map(pair),
     el("section", {}, el("h2", { textContent: "Averages per run" }),
       table(["", "Runs", "Success", "Tokens", "Cost", "Time"],

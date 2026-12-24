@@ -425,6 +425,20 @@ class App:
             raise Problem(404, "There is no such picture.")
         return pictures[int(number) - 1]
 
+    def _spent(self) -> dict:
+        """Every token spent for the person, by what it was spent on; the comparison agent's are shown apart."""
+        lines: dict = {"applications": [], "cv": [], "written_again": []}
+        for part, folder in (("applications", "runs"), ("cv", "cv-runs"), ("written_again", "better-runs")):
+            for path in sorted((self.folder / folder).glob("*.jsonl")):
+                found = read_run(path)[0]
+                if not any(x.get("agent") == "baseline" for x in found):
+                    lines[part] += found
+        everything = totals([x for found in lines.values() for x in found])
+        return {part: totals(found)["total_tokens"] for part, found in lines.items()} | {
+            "total": everything["total_tokens"], "all_known": everything["tokens_known"],
+            "cost_usd": everything["list_cost_usd"],
+            "read_again": sum(x.get("event") == "read_again" for x in lines["applications"])}
+
     def results(self) -> dict:
         rows = self._applications()
         baseline = []
@@ -438,7 +452,7 @@ class App:
         for row in rows:  # question labels are for counting here, not for the screen
             row.pop("asked", None)
             row.pop("answered", None)
-        return {"runs": rows, "pairs": pairs, "agent": _averages(rows, "tokens", "cost_usd"),
+        return {"runs": rows, "pairs": pairs, "agent": _averages(rows, "tokens", "cost_usd"), "spent": self._spent(),
                 "baseline": _averages(baseline, "total_tokens", "list_cost_usd")}
 
 
