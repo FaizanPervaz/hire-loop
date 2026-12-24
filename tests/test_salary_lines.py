@@ -27,7 +27,7 @@ def text(question, country, facts=FACTS):
 @pytest.mark.parametrize("question, country, expected", [
     ("Salary expectations (EUR), per year", "DE", None),
     ("Salary expectations (USD), per year", "DE", "60000"),
-    ("Expected yearly salary", "DE", "60000"),
+    ("Expected yearly salary", "DE", None),  # arch S2: a bare 60000 would be read there as euros
     ("Expected yearly salary", "PK", "3000000"),
     ("Expected yearly salary in PKR", "DE", "3000000"),
     ("Expected yearly salary, Rs", "PK", "3000000"),
@@ -109,3 +109,35 @@ def test_the_work_out_call_never_answers_a_salary():
     for meaning in ("salary_expectation", "unknown"):
         assert agent.Run.may_work_out(None, Field(), meaning) is False
     assert "salary_expectation" not in agent._TOLD
+
+
+# arch S1, S2 and super: a unit the form names divides inside the same currency; a bare number only in the currency of
+# the job's country.
+@pytest.mark.parametrize("question, country, expected", [
+    ("Expected annual salary (in lakhs)", "PK", "30"), ("Expected CTC in LPA", "PK", "30"),
+    ("Annual salary in thousands (USD)", "US", "60"), ("Expected annual salary (k)", "PK", "3000"),
+    ("Annual salary in USD, in millions", "US", None),  # 0.06 is not a number people write
+    ("Annual salary in crores", "PK", None), ("Annual salary in lakhs, in thousands", "PK", None),
+    ("Monthly salary in lakhs (PKR)", "PK", "2.5"),
+    ("Expected annual salary", "DE", None), ("Expected annual salary", "US", "60000"),
+])
+def test_a_unit_and_a_form_that_names_no_currency(question, country, expected):
+    assert number(question, country) == expected
+
+
+def test_a_box_with_no_currency_says_which_is_missing():
+    assert "names no currency" in salary.missing(FACTS, "Expected annual salary", "DE")
+
+
+@pytest.mark.parametrize("label, control, worked_out", [
+    ("Why do you want to work on Google Pay?", "textarea", True),
+    ("A project where you had to pay attention to detail", "textarea", True),
+    ("What pay do you expect?", "textarea", False), ("Desired compensation", "textarea", False),
+    ("Pay rate", "text", False),
+])
+def test_the_word_pay_alone_blocks_no_long_text(label, control, worked_out):
+    class Field:
+        help, options, options_complete = "", (), True
+
+    Field.label, Field.control = label, control
+    assert agent.Run.may_work_out(None, Field(), "unknown") is worked_out

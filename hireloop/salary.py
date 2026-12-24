@@ -20,6 +20,10 @@ _PERIODS = {"year": r"\b(?:annual(?:ly)?|yearly|per (?:year|annum)|a year|p\.?a\
             "month": r"\b(?:monthly|per month|a month)\b", "hour": r"\b(?:hourly|per hour|an hour)\b",
             "day": r"\b(?:daily|per day|a day|day rate)\b"}
 _NET = r"\bnet\b|\bafter tax(?:es)?\b|take[- ]home"
+# A unit the form counts in: its own box then takes the amount divided by it, never the full figure.
+_UNITS = {r"\blakhs?\b|\blacs?\b|\blpa\b": 100_000, r"\bcrores?\b": 10_000_000,
+          r"\bthousands?\b|\bin k\b|\(\s*k\s*\)|'000\b|\b(?:usd|eur|gbp|pkr|inr) ?k\b|[$\u20ac\u00a3]\s?k\b": 1_000,
+          r"\bmillions?\b|\bmio\b": 1_000_000}
 # The person's lines: at home, for jobs in other countries, and one more for a third currency.
 LINES = ("salary_range", "salary_abroad_range", "salary_other_range")
 
@@ -49,6 +53,12 @@ def line_for(facts: dict, question: str, job_country: str | None, *, figure: boo
     lives = facts.get("country_of_residence")
     at_home = bool(job_country and lives and job_country == lives)
     asked = named(question, job_country, lines)
+    if figure and not asked:
+        # A bare number is read in the money of the job's country: only a line in that currency.
+        used = CURRENCY_OF.get(job_country)
+        fits = [line for line in lines.values() if line["currency"] == used]
+        return home if home in fits and (at_home or abroad not in fits) else abroad if abroad in fits \
+            else fits[0] if fits else None
     if asked:
         fits = [line for line in lines.values() if line["currency"] in asked] if len(asked) == 1 else []
         if fits:
@@ -57,12 +67,7 @@ def line_for(facts: dict, question: str, job_country: str | None, *, figure: boo
             return None  # a bare number would be read in the form's currency
     if at_home:
         return home
-    if job_country and lives:
-        return abroad if abroad or figure else home
-    if not figure:
-        return abroad or home
-    # Where the person lives is not known: only the currency used where the job is.
-    return home if home and not lives and CURRENCY_OF.get(job_country) == home["currency"] else None
+    return abroad or home
 
 
 def figure(facts: dict, choice, question: str, job_country: str | None) -> tuple[str, str] | None:
@@ -73,6 +78,11 @@ def figure(facts: dict, choice, question: str, job_country: str | None) -> tuple
     if line is None:
         return None
     periods = {name for name, words in _PERIODS.items() if re.search(words, question, re.I)}
+    if re.search(r"(?i)\blpa\b", question):
+        periods.add("year")  # lakhs a year
+    units = {unit for words, unit in _UNITS.items() if re.search(words, question, re.I)}
+    if len(units) > 1:
+        return None
     own = str(line.get("period", "")).lower()
     if len(periods) > 1 or periods & {"hour", "day"} or own not in ("year", "month"):
         return None
@@ -95,7 +105,14 @@ def figure(facts: dict, choice, question: str, job_country: str | None) -> tuple
         # Times or through twelve, inside one currency: arithmetic, and said so.
         value = value * 12 if asked == "year" else value // 12
         note = f"worked out from your amount per {own}"
-    return str(int(value)), note
+    if not units:
+        return str(int(value)), note
+    [unit] = units
+    tenths = int(value) * 10 // unit
+    if tenths < 10 or int(value) * 10 % unit:  # only a number people write: 3, 3.5, 60
+        return None
+    shown = str(tenths // 10) if tenths % 10 == 0 else f"{tenths // 10}.{tenths % 10}"
+    return shown, "; ".join(filter(None, [note, f"in units of {unit:,}, as the form counts"]))
 
 
 def said(line: dict) -> str:
@@ -108,6 +125,9 @@ def said(line: dict) -> str:
 def missing(facts: dict, question: str, job_country: str | None) -> str:
     """Why a number box stays empty, said at the end."""
     asked = named(question, job_country, _lines(facts))
+    used = CURRENCY_OF.get(job_country)
+    if not asked and used and not line_for(facts, question, job_country, figure=True):
+        return f"this form names no currency; the job's country uses {used} and you gave no amount in {used}"
     if len(asked) == 1 and next(iter(asked)) != "?" and not line_for(facts, question, job_country, figure=True):
         return f"this form asks for {next(iter(asked))}; you gave no amount in {next(iter(asked))}"
     return "a single salary figure is for you to give"

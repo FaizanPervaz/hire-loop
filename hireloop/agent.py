@@ -145,7 +145,9 @@ _CHECK_MARKS = """e => {
 }"""
 UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in yourself on the site."
 NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the first screen."
-_PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|pay|ctc)\b")
+_PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|ctc)\b|\bpay (?:expect\w*|desired|range|rate)\b"
+                  r"|\b(?:expect\w*|desired) pay\b|\bpay\b.{0,30}\bexpect")
+_PAY_ALONE = re.compile(r"(?i)\bpay\b")  # in a long text "pay attention" or a product's name is no question of money
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -1390,15 +1392,19 @@ class Run:
         """Never permission to work, consent, legal, health, voluntary, salary or a file; a choice only of one.
 
         A salary worked out would be a conversion by another name."""
-        if meaning == "salary_expectation" or _PAY.search(decode(f"{field.label} {field.help}")):
+        said = decode(f"{field.label} {field.help}")
+        if meaning == "salary_expectation" or _PAY.search(said) or field.control != "textarea" and _PAY_ALONE.search(said):
             return False
+        label, help_text = field.label, field.help
+        if field.control == "textarea" and not _PAY.search(said):  # "pay attention", "Google Pay": no amount is asked
+            label, help_text = _PAY_ALONE.sub(" ", label), _PAY_ALONE.sub(" ", help_text)
         kind = meanings.KINDS.get(meaning, "unknown")
         return (kind in ("work", "logistics", "essay", "open", "unknown") and meaning != "salary_expectation"  # arch
                 and (field.control in ("text", "textarea")
                      or field.control in _ONE_OF and bool(field.options)
                      and (field.control != "combobox" or field.options_complete))
-                and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help)
-                and not SENSITIVE.search(decode(field.label)))
+                and wording_may_be_saved(label, help_text) and drafts.may_draft(field.label, field.help)
+                and not SENSITIVE.search(decode(label)))
 
     def room_in(self, field) -> int | None:
         """How many characters the box takes, when it says."""
