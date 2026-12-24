@@ -654,7 +654,7 @@ All under `/api`, JSON in and out, except the two marked. Errors are `{"error": 
 
 The agent writes its raw log as always. The app reads that file as it grows and turns lines into plain words; nothing is counted twice, and there is no second format. The agent adds three things: `--home DIR`; the run id as the first line on standard output; and `runs/<run_id>/live.png`, replaced after opening the page and after each filling pass. Event kinds: `opening`, `learning`, `reading`, `asking_ai`, `filling`, `open_question`, `done`, `problem`. The screen never shows internal words such as cache, hash or an outcome's code name.
 
-**The screen keeps asking.** The list of applications is asked for every second whatever happens: a request that fails, answers nothing for 10 s or cannot be read, and a card that cannot be drawn, are tried again at the next round, so a run that ended is shown as ended within seconds. Only the newest screen asks.
+**The screen keeps asking.** The list of applications is asked for every second whatever happens: a request that fails, answers nothing for 10 s or cannot be read, and a card that cannot be drawn, are tried again at the next round, so a run that ended is shown as ended within seconds. After three misses in a row the screen says that the app is not answering and asks every 5 s; the first answer removes that message and no other. An answer with an error is not a miss: its own text stays. Only the newest screen asks.
 
 ### Answers typed at the end
 
