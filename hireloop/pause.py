@@ -114,6 +114,7 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None, job_u
             until = time.monotonic() + WAIT_S
             while time.monotonic() < until and not page.is_closed():
                 if channel.expect("go_on", 1):
+                    ended = "done"
                     return _kept(context, [url, *job_urls])
                 page.wait_for_timeout(200)
                 said = restriction(page, last.get("response"))
@@ -123,11 +124,15 @@ def help_window(browser, url: str, channel, log, why: str, at_window=None, job_u
                 if said:
                     raise Restricted(said)
                 kind = look(page)
+                if kind is UNKNOWN:  # often the page on its way after the person's click
+                    clear_since = None
+                    continue
                 if kind == "check":
                     seen, clear_since = True, None
                 elif seen and kind and _loaded(page):
                     clear_since = clear_since or time.monotonic()
                     if time.monotonic() - clear_since >= CLEAR_S:
+                        ended = "done"
                         return _kept(context, [url, *job_urls])
                 else:
                     clear_since = None
