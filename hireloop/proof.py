@@ -10,7 +10,9 @@ from hireloop import groups, limits
 from hireloop.countries import country as country_of
 from hireloop.text import decode
 
-_SECOND = re.compile(r"(?i)\b(?:relocat\w*|commut\w*|willing|able|open to)\b")
+# A second thing asked, so that where the person lives does not answer it. It only ever refuses.
+_SECOND = re.compile(r"(?i)\b(?:relocat\w*|commut\w*|willing|able|open to|can|could|would|will|comfortable|happy|prepared"
+                    r"|plan(?:ning)?|prefer\w*|consider\w*|interested|attend\w*|come|travel\w*|days|weeks)\b")
 
 
 def _words(part: str, text: str, *, exact: bool = False) -> bool:
@@ -83,8 +85,15 @@ def located(detail: dict, label: str, facts: dict) -> str | None:
     if not all(isinstance(p, dict) and isinstance(p.get("name"), str) and _words(p["name"], label) for p in places):
         return None
     city, home = str(facts.get("city") or "").strip().casefold(), facts.get("country_of_residence")
+    # "Portland, Maine" is not the Portland of a person in Oregon: what stands behind the city after a comma or in a
+    # bracket must be their state, their country or another place the question names.
+    ours = {str(facts.get("state") or "").strip().casefold(), *(p["name"].casefold() for p in places)}
+    behind = re.findall(rf"(?<!\w)(?i:{re.escape(city)})(?!\w)\s*[,(]\s*([A-Z][\w.]*(?: [A-Z][\w.]*)*)", label) \
+        if city else []
+    elsewhere = any(word.rstrip(".").casefold() not in ours and country_of(word) != home for word in behind)
     for place in places:
-        if city and place["name"].casefold() == city and place.get("country") in (home, None) and home:
+        if city and place["name"].casefold() == city and place.get("country") in (home, None) and home \
+                and not elsewhere:
             return "yes"
         if home and country_of(place["name"]) == home:
             return "yes"

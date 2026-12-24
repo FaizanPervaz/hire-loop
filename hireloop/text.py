@@ -87,7 +87,7 @@ def _words_of(words: str) -> re.Pattern:
 
 
 SENSITIVE = _words_of(_LAW_AND_PERSON + _AI + _OTHER_OR_PAY + _JOB_WORDS)
-# What bars a question from being proven from the CV or the place the person lives (meanings.guard).
+# What bars a question about where the person lives from being proven (meanings.guard).
 NEVER_PROVEN = _words_of(_LAW_AND_PERSON + _AI + _OTHER_OR_PAY)
 # Only what may be about law, consent or the person: words about the job or AI ("role", "office", "LLM") are no reason to say so.
 LEGAL_OR_PERSONAL = re.compile(r"(?i:\b(?:" + _LAW_AND_PERSON + r")\b)|\b(?:OPT|CPT)\b")
