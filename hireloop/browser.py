@@ -10,9 +10,13 @@ SUBMIT_BARRIER = """
 (() => {
   const blocked = () => { window.__hireloopBlockedSubmits = (window.__hireloopBlockedSubmits || 0) + 1; };
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); blocked(); };
-  window.addEventListener('submit', stop, true);
+  // A form of several pages posts itself to go on: only when the button that does it is plainly Next.
+  window.addEventListener('submit', e => {
+    const by = e.submitter;
+    if (!by || !onward.test((by.getAttribute('aria-label') || by.innerText || by.value || '').trim())) stop(e);
+  }, true);
   // A button can also send by script, with no submit event: its clicks and keys are cancelled too.
-  const sends = /submit|finish|complete|confirm|\\bsend\\b|\\bapply\\b/i, onward = /^\\s*(next|continue)\\s*$/i;
+  const sends = /submit|finish|complete|confirm|\\bsend\\b|\\bapply\\b|\\bhand in\\b/i, onward = /^\\s*(next|next step|continue|save and continue|save & continue|proceed)\\s*$/i;
   const submitLike = e => {
     const el = e.composedPath().find(n => n.matches && n.matches('button, input[type=submit], input[type=image], input[type=button], a, [role=button]'));
     if (!el) return false;

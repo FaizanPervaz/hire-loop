@@ -34,6 +34,7 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
+MAX_PAGES = 12
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -249,6 +250,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.page_number, self.pages_complete, self.next_name = 0, True, None
         self.opener: str | None = None  # the control that led to the form, worth remembering
         self.person = _OnTheirTurn(person, self.persons_turn) if person else None
         self.helped = False
@@ -610,6 +612,9 @@ class Run:
                 if self.person and self.waiting:
                     self.ask_person(job)
                     continue
+                if self.go_on(job):
+                    handled, passes = set(), 0
+                    continue
                 self.stop_if_open()
                 return keys
             passes += 1
@@ -668,6 +673,36 @@ class Run:
             self.picture()
 
     # the person
+
+    def go_on(self, job: Job) -> bool:
+        """Press Next when this page is done. True only when another page really came."""
+        if self.page_number + 1 >= MAX_PAGES:
+            return False
+        known = self.snap.method(job, "next") if self.snap else None
+        button = self.controls.next_button(self.frame, known[0] if known else None)
+        if button is None:
+            return False
+        # What this page holds is judged now: it cannot be read once it is left.
+        here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame)
+        self.readbacks.extend(self.check_kept().values())
+        self.filled.clear()
+        before = [f.key for f in self.read(job)]
+        name = " ".join((button.inner_text() or button.get_attribute("value") or "next").split())
+        try:
+            self.controls.click(button)
+            self.page.wait_for_load_state("domcontentloaded")
+            self.page.wait_for_timeout(1500)
+            moved = [f.key for f in self.read(job)] not in (before, [])
+        except Exception as failure:  # a refused or broken button is where the form ends for us
+            self.log.write("error", message=f"next: {type(failure).__name__}")
+            return False
+        self.step("next_page", "next", "cache" if known else "rule", ok=moved)
+        if not moved:
+            return False
+        self.pages_complete = self.pages_complete and here["required_filled"] and here["no_visible_errors"]
+        self.next_name = name
+        self.page_number += 1
+        return True
 
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
         may_save = bool(self.person and meanings.is_question(field) and self.person.may_save(field, meaning))
@@ -1093,6 +1128,8 @@ class Run:
             recipe["form_url"] = GREENHOUSE_FORM
         if self.read_through:  # a site is known only once its questions were read
             self.snap.learn_site(job.site_type, recipe)
+        if self.next_name:
+            self.snap.learn_method(job, "next", self.next_name, "another page came", level="site_type")
         if self.opener:
             self.snap.learn_method(job, "open", self.opener, "the form appeared", level="site_type")
         if keys:  # a stopped run does not know the whole form
@@ -1179,6 +1216,10 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
         judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
         if unknown and reason:
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]
+        if not agent.pages_complete:  # a gap on a page already left
+            judged["required_filled"] = judged["ok"] = False
+            if reason is None or outcome == "ready":
+                outcome, reason = "failed", "checks failed: a required field on an earlier page was empty"
         agent.step("stop", "submit", "rule", ok=judged["submit_reached"])
         try:
             if private:  # filling is over: nothing may leave from here on

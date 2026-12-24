@@ -10,8 +10,8 @@ from playwright.sync_api import ElementHandle, Frame, Locator, Page
 
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
-_SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b", re.I)
-_NEXT = re.compile(r"^\s*(next|continue)\s*$", re.I)
+_SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b|\bhand in\b", re.I)
+_NEXT = re.compile(r"^\s*(next|next step|continue|save and continue|save & continue|proceed)\s*$", re.I)
 _SAFE_KEYS = {"Tab", "Escape", "ArrowDown", "ArrowUp"}
 
 _DESCRIBE = """el => {
@@ -122,7 +122,8 @@ class Controls:
 
     def _guard(self, element: ElementHandle) -> None:
         info = element.evaluate(_DESCRIBE)
-        if self._is_listed_submit(element):
+        # The generic "any submit button" list also matches a Next button: a plain Next is not the end.
+        if self._is_listed_submit(element) and not any(_NEXT.match(name) for name in info["names"]):
             raise SubmitRefused("element is the site's submit button")
         if info["buttonLike"] and any(_SUBMITS.search(name) for name in info["names"]):
             raise SubmitRefused(f"name reads as submitting: {info['names']}")
@@ -149,6 +150,16 @@ class Controls:
     def captcha_shown(self) -> bool:
         """True when a CAPTCHA challenge is visible. The invisible reCAPTCHA badge is not one."""
         return any(f.locator(_CAPTCHA).filter(visible=True).count() for f in self.page.frames)
+
+    def next_button(self, frame: list[str] | None = None, known: str | None = None) -> Locator | None:
+        """The control that goes to the next page: a plain Next or Continue, or the name that worked before."""
+        buttons = self.scope(frame).locator("button, input[type=submit], input[type=button], [role=button]")
+        for button in buttons.filter(visible=True).all()[:100]:
+            name = " ".join((button.get_attribute("aria-label") or button.inner_text()
+                             or button.get_attribute("value") or "").split())
+            if _NEXT.match(name) or (known and name == known):
+                return button
+        return None
 
     def has_form(self) -> bool:
         """Whether application fields show, in the page or a visible frame."""
