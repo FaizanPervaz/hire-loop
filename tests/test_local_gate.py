@@ -14,7 +14,7 @@ import pytest
 
 from hireloop import agent, ai
 from hireloop.browser import open_page
-from tests.local_gate_pages import PAY, PORTALS
+from tests.local_gate_pages import PAY, PAY_ELSEWHERE, PORTALS
 
 ROOT = Path(__file__).parent.parent
 READ = (("legally authorized", "work_authorized"), ("legally eligible", "work_authorized"), ("sponsorship", "needs_sponsorship"),
@@ -36,6 +36,9 @@ WANT = {
     "teamtailor": {"first": ("Jordan", True), "cv": ("resume.pdf", True), "hear": ("Social Media (LinkedIn, Facebook etc)", True),
                    "gender": ("Prefer not to say", True), "address": ("100 Example Street, San Francisco CA 94105, United States", True)},
 }
+
+# The same form with no job place: the salary is then the line for another country, never the one at home.
+WANT["lever_no_place"] = WANT["lever"] | {"pay": (PAY_ELSEWHERE, True)}
 
 HELD = """([ids]) => Object.fromEntries(ids.map(id => {
   const radios = document.querySelectorAll(`input[type=radio][name="${id}"]`);
