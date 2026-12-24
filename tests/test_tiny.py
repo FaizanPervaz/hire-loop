@@ -49,7 +49,10 @@ def test_one_call_names_all_required_questions_and_code_sets_the_rest(monkeypatc
     assert found[1] == (Meaning("willing_to_relocate", polarity="positive"), "meaning")
     assert found[2] == (meanings.UNKNOWN, "optional")
     assert len(seen) == 1 and [q for q, _ in seen[0]] == [f.label for f in fields[:2]]
-    assert all(len(choices) <= tiny.SIZE and not any("skill" in c for c in choices) for _, choices in seen[0])
+    # A yes/no question may also be named one of the kinds that a full reading then splits up; never a skill meaning
+    # that would need a name the short call cannot give.
+    assert all(len(choices) <= tiny.SIZE + len(tiny.SPLIT) and not {"skill experience", "skill years"} & set(choices)
+               for _, choices in seen[0])
 
 
 def test_the_prompt_has_no_profile_fact(monkeypatch, log):

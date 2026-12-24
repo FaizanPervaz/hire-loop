@@ -14,7 +14,7 @@ from hireloop.app import valid
 MARK = ".hireloop"
 # Everything the app and its runs make. Nothing else is ever deleted.
 OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
-        "profile.answers.json.tmp", "cv.pdf", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
+        "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
         "cache", "runs", "cv-runs", "pages", "structures")
 
 
@@ -315,7 +315,7 @@ def missing(profile: dict) -> list[str]:
             continue
         if "{country}" in entry.path:
             wanted += [entry.path.replace("{country}", country) for country in countries]
-        elif entry.path not in ("facts.resume", "facts.new_questions"):  # the last is a setting with a default
+        elif entry.path != "facts.resume":
             wanted.append(entry.path)
     # A company list the person confirmed complete is answered, also when it is empty.
     if have.get("facts.current_role") is True:  # a job still held has no end

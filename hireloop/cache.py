@@ -21,7 +21,7 @@ STALE_S = 60.0  # far longer than any save takes: a lock this old was left behin
 NOT_SAVED = "I could not save what I learned: the next application on this site costs the same again."
 _LEVELS = ("site_types", "companies", "jobs", "questions")
 _LEARNERS = ("ai", "person")
-_MEANING = ("meaning", "country", "when", "polarity", "employer")
+_MEANING = ("meaning", "country", "when", "polarity", "employer", "detail")
 # Work status, visa, citizenship and export control: a meaning only the AI gave is neither answered nor kept.
 # The agent must stop for a person on these too, in the run that asked the AI.
 AI_UNTRUSTED = frozenset({
@@ -213,7 +213,8 @@ def _validate(data) -> None:
     _check(data, top, "cache")
     for entries in data["questions"].values():
         for entry in entries:
-            _expect(entry.keys() == _QUESTION.keys() and entry["meaning"].keys() == _A_MEANING.keys(), "question")
+            _expect(entry.keys() == _QUESTION.keys()
+                    and entry["meaning"].keys() | {"detail"} == _A_MEANING.keys(), "question")
             _expect(all(_canonical_ok(k, v) for k, v in entry["options"].items()), "options")
 
 
@@ -243,6 +244,14 @@ def _load_data(directory: Path) -> tuple[int, dict, str | None]:
         return (version, _read(directory, version), None) if version else (0, _empty(), None)
     except Exception as error:  # any failure to read or validate means the file is not used
         return 0, _empty(), type(error).__name__
+
+
+def meaning_dict(meaning: Meaning) -> dict:
+    """As saved: a part that says nothing is left out, so that files written before it was known still read."""
+    found = asdict(meaning)
+    if found["detail"] is None:
+        del found["detail"]
+    return found
 
 
 def _options_fingerprint(field: Field) -> str:
@@ -377,7 +386,7 @@ class Snapshot:
         _expect(set(options) == offered or (not options and (unknown or not field.options_complete)), "options")
         entry = {"context": field.context,
                  "options_fingerprint": _options_fingerprint(field) if options_settle else None,
-                 "meaning": asdict(meaning), "options": dict(options), "learned_by": learned_by,
+                 "meaning": meaning_dict(meaning), "options": dict(options), "learned_by": learned_by,
                  "meanings_id": self._meanings_version if unknown else None}
         _check(entry, _QUESTION, "questions")
         _expect(all(_canonical_ok(k, v) for k, v in options.items()), "options")

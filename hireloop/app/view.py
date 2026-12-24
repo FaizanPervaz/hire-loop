@@ -157,7 +157,9 @@ def summary(lines: list[dict]) -> dict:
             value = f"agreed by you on {detail['agreed']}" if detail.get("agreed") else str(detail.get("actual", ""))
             places.append((line["target"], detail.get("occurrence", 0)))
             out["filled"].append({"label": label, "value": value, "check": detail.get("control") != "file"
-                                  and understood.get(line["target"], ("", ""))[1] == "ai"})
+                                  and understood.get(line["target"], ("", ""))[1] == "ai"}
+                                 | ({"cv_lines": detail["cv_lines"]} if detail.get("cv_lines") else {})
+                                 | ({"source": detail["because"]} if detail.get("because") else {}))
             event(line, "filling", f"Filled {label}")
         elif name == "step" and kind == "fill" and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "could not fill"})

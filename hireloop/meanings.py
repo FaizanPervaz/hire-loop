@@ -17,10 +17,10 @@ _LIST = {
                "postal_code current_location country_of_residence linkedin github website other_links contact_preference",
     "document": "resume cover_letter",
     "work": "current_company current_title years_experience languages skills education school degree field_of_study "
-            "graduation_year skill_experience skill_years current_start_month current_start_year current_role "
+            "graduation_year skill_experience skill_years has_skill current_start_month current_start_year current_role "
             "education_start_month education_start_year "
             "education_end_month education_end_year",
-    "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location "
+    "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location located_in "
                  "preferred_office how_heard referral prior_employment prior_interview product_user additional_info",
     "legal": "work_authorized needs_sponsorship authorized_without_sponsorship authorized_countries visa_type "
              "visa_expiry sponsorship_type legal_name at_least_18 noncompete government_official "
@@ -287,7 +287,14 @@ _TRUTH_CLAUSES = [
 # Options that add nothing to what the question says.
 _PLAIN_OPTIONS = {"yes", "no", "i agree", "agree", "i acknowledge", "acknowledge", "i accept", "accept", "confirm",
                   "i confirm", "i consent", "acknowledge confirm", "select", ""}
-_CONSENT_CLAUSES = {"privacy_ack": _PRIVACY_CLAUSES, "truth_certification": _TRUTH_CLAUSES}
+# The terms of the application page or its site, and nothing else: a job's or an offer's terms are not these.
+_SITE = r"(?:application|application page|job board|careers? (?:page|site)|website|site)"
+_TERMS = (rf"(?:(?:the|our|this|{_CO}(?: s)?) )*(?:{_SITE} )?"
+          rf"(?:terms (?:of (?:use|service)|and conditions)(?: (?:of|for) (?:this|the) {_SITE})?"
+          rf"|terms (?:of|for) (?:this|the) {_SITE})")
+_TERMS_CLAUSES = [rf"{_LEAD}(?:read and )?{_VERB}(?: (?:and )?{_VERB})*(?: (?:to|with))? {_TERMS}"]
+_CONSENT_CLAUSES = {"privacy_ack": _PRIVACY_CLAUSES, "truth_certification": _TRUTH_CLAUSES,
+                    "role_terms_ack": _TERMS_CLAUSES}
 
 
 def _company_in(field: Field) -> str:
@@ -309,7 +316,9 @@ def consent_understood(field: Field, name: str) -> bool:
     if wanted is None or _CONSENT_REFUSED.search(
             decode("\n".join([field.label, field.help, *(o.label for o in field.options)]))):
         return False
-    every = "|".join(f"(?:{clause})" for clauses in _CONSENT_CLAUSES.values() for clause in clauses)
+    # A box about the terms says nothing else, and no other yes reaches a box that speaks of terms.
+    kinds = ("role_terms_ack",) if name == "role_terms_ack" else ("privacy_ack", "truth_certification")
+    every = "|".join(f"(?:{clause})" for kind in kinds for clause in _CONSENT_CLAUSES[kind])
     company = _company_in(field)
     options = [o.label for o in field.options if normalise(o.label, "") not in _PLAIN_OPTIONS]
     texts = [_rule_text(text, company) for text in (field.label, field.help, *options) if text.strip()]

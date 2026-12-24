@@ -1,0 +1,84 @@
+"""A Yes the CV proves, and a Yes or No that where the person lives proves. Everything else is asked."""
+
+import pytest
+
+from hireloop import proof
+
+
+def line(n, kind, text, not_done=False):
+    return {"n": n, "text": text, "kind": kind, "not_done": not_done}
+
+
+LINES = [line(0, "skills", "Python, TypeScript, PostgreSQL, Go"), line(1, "job", "Built a WebSocket feed in Python"),
+         line(2, "project", "A dashboard over web APIs"), line(3, "other", "Kubernetes enthusiast"),
+         line(4, "job", "Want to learn Rust", True), line(5, "education", "Course on real-time data")]
+SKILLS = [{"name": "Python"}, {"name": "Go"}, {"name": "Figma"}]
+
+
+def has(label, parts, need="any", degree="none", more=()):
+    return proof.has_skill({"parts": parts, "need": need, "degree": degree, "more": list(more)}, label, SKILLS, LINES)
+
+
+FIRST = "Do you have strong programming skills in Python and/or TypeScript/JavaScript?"
+SECOND = "Do you have experience with web APIs, WebSockets, or real-time data?"
+
+
+def test_the_operators_two_questions_are_proven_and_say_from_where():
+    assert has(FIRST, ["Python", "TypeScript", "JavaScript"], degree="strong") == [1]
+    assert has(SECOND, ["web APIs", "WebSockets", "real-time data"]) == [2, 1]
+
+
+@pytest.mark.parametrize("label, parts, extra", [
+    ("Do you have experience with Rust?", ["Rust"], {}),  # a wish
+    ("Do you have experience with Kubernetes?", ["Kubernetes"], {}),  # no job, project or skills line
+    ("Do you have experience with Elixir?", ["Elixir"], {}),
+    ("Do you have experience with Python and Elixir?", ["Python", "Elixir"], {"need": "all"}),
+    ("Do you have strong skills in PostgreSQL?", ["PostgreSQL"], {"degree": "strong"}),  # only in the list
+    ("Are you an expert in Python?", ["Python"], {"degree": "expert"}),
+    ("Do you have experience with Python in production?", ["Python"], {"more": ["in production"]}),
+    ("Do you have 5 years of experience with Python?", ["Python"], {}),
+    ("Do you have experience with Python since 2020?", ["Python"], {}),
+    ("Do you have experience with Java?", ["Python"], {}),  # a part the question never said
+    ("Do you have experience with R?", ["R"], {}),  # a short name that the list does not hold
+    ("Do you have experience with go-to-market?", [], {}),
+])
+def test_anything_not_proven_is_asked(label, parts, extra):
+    assert has(label, parts, **extra) is None
+
+
+def test_a_short_name_counts_only_as_the_list_writes_it():
+    assert has("Do you have experience with Go?", ["Go"]) == [0]
+    assert has("Do you have experience with go?", ["go"]) is None
+
+
+SF = {"places": [{"name": "San Francisco", "country": "US"}, {"name": "New York", "country": "US"},
+                 {"name": "London", "country": "GB"}], "more": []}
+ASKED = "Are you located in San Francisco, New York or London?"
+
+
+@pytest.mark.parametrize("facts, expected", [
+    ({"city": "London", "country_of_residence": "GB"}, "yes"),
+    ({"city": "Lahore", "country_of_residence": "PK"}, "no"),
+    ({"city": "Oakland", "country_of_residence": "US"}, None),
+    ({"city": "London", "country_of_residence": "CA"}, "no"),  # London in Ontario
+    ({"city": "Lahore"}, None),
+    ({}, None),
+])
+def test_where_the_person_lives_proves_it(facts, expected):
+    assert proof.located(SF, ASKED, facts) == expected
+
+
+@pytest.mark.parametrize("places, label, more", [
+    ([{"name": "Europe", "country": None}], "Are you located in Europe?", []),
+    (SF["places"], ASKED[:-1] + " or willing to relocate?", []),
+    (SF["places"], ASKED, ["or able to commute"]),
+    ([{"name": "Berlin", "country": "DE"}], ASKED, []),  # a place the question never named
+    ([], ASKED, []),
+])
+def test_a_region_or_a_second_condition_is_never_a_no(places, label, more):
+    assert proof.located({"places": places, "more": more}, label, {"city": "Lahore", "country_of_residence": "PK"}) is None
+
+
+def test_a_country_that_is_named_is_the_persons():
+    detail = {"places": [{"name": "Pakistan", "country": "PK"}], "more": []}
+    assert proof.located(detail, "Are you located in Pakistan?", {"country_of_residence": "PK"}) == "yes"

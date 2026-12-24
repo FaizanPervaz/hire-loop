@@ -14,6 +14,8 @@ from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
 
 _WORK_STATUS = ("work_authorized", "needs_sponsorship", "authorized_without_sponsorship")
+# The European Union and the countries it shares free movement with.
+_FREE_MOVEMENT = frozenset("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH".split())
 _CONSENTS = ("privacy_ack", "truth_certification", "arbitration_agreement", "ai_policy_ack", "role_terms_ack",
              "marketing_opt_in", "talent_pool_opt_in", "message_opt_in")
 # Facts about one employer, and which employer the profile's fact is about.
@@ -130,9 +132,31 @@ class Profile:
             return _text(value)
         return MissingFact(name)
 
+    def status_in(self, country: str | None) -> dict | None:
+        """The right to work in one country, from what the person said; None when nothing they said settles it.
+
+        Their own answers for that country win. Else being a citizen proves it, for that country and no other.
+        Else their statement about every country they did not list says only that they need sponsorship. Between
+        countries with free movement neither decides: it has exceptions.
+        """
+        if not country or country in ("JOB", "SELECTED"):
+            return None
+        if country in self.work_status:
+            return self.work_status[country]
+        held = self.facts.get("citizenship")
+        held = [held] if isinstance(held, str) else list(held or [])
+        if country in held:
+            return {"authorized": True, "needs_sponsorship_now": False, "needs_sponsorship_future": False,
+                    "for_good": True}  # a citizen's right does not run out
+        if country in _FREE_MOVEMENT and _FREE_MOVEMENT & set(held):
+            return None
+        if self.facts.get("sponsorship_elsewhere") is True:
+            return {"needs_sponsorship_now": True, "needs_sponsorship_future": True}
+        return None
+
     def _work(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         country = job.country if meaning.country == "JOB" else meaning.country
-        status = self.work_status.get(country)
+        status = self.status_in(country)
         if status is None or meaning.polarity not in ("positive", "negative"):
             return MissingFact(f"work status for {country}")
         times = {"now": ("now",), "future": ("future",), "now_or_future": ("now", "future")}.get(meaning.when)
@@ -144,9 +168,10 @@ class Profile:
             value = None if None in needs else any(needs)
         elif meaning.meaning == "work_authorized":
             # Authorization today says nothing about the future.
-            value = authorized if meaning.when == "now" else None
+            value = authorized if meaning.when == "now" or status.get("for_good") else None
         else:
-            value = None if None in needs else authorized and not any(needs)
+            # Needing sponsorship settles it by itself, also when nothing says whether they may work.
+            value = False if True in needs else None if None in needs else authorized
         if value is None:
             return MissingFact(f"{meaning.meaning} for {country}")
         return _yes_no(value, meaning.polarity)

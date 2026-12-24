@@ -194,11 +194,31 @@ function control(entry, value) {
   return [box, () => box.value.trim() || null];
 }
 
+// The order of the list at the start (qa2's count of 340 required questions: right to work first, then earlier
+// employment and relatives, voluntary ones, agreements, how heard, place, moving, pay and dates, links, texts).
+const ASKED = ["work_status", "facts.citizenship", "facts.sponsorship_elsewhere",
+  "facts.prior_employers", "facts.prior_employers_complete", "facts.interviewed_companies", "facts.interviewed_companies_complete",
+  "facts.relative_companies", "facts.relative_companies_complete", "facts.noncompete", "facts.government_official",
+  "facts.government_official_relative", "facts.security_clearance", "facts.at_least_18", "facts.legal_name",
+  "facts.decline_voluntary", "consents.privacy_ack", "consents.role_terms_ack", "consents.truth_certification",
+  "consents.marketing_opt_in", "consents.talent_pool_opt_in", "consents.message_opt_in", "facts.how_heard",
+  "facts.country_of_residence", "facts.city", "facts.state", "facts.willing_to_relocate", "facts.relocation_places",
+  "facts.willing_onsite", "facts.onsite_days_per_week_max", "facts.work_modes", "facts.salary_expectation",
+  "facts.start_date", "facts.notice_period", "facts.first_name", "facts.last_name", "facts.email", "facts.phone",
+  "facts.linkedin", "facts.github", "facts.website", "facts.how_i_use_ai", "facts.proud_of", "facts.looking_for",
+  "facts.cv_is_complete"];
+const NONE_APPLY = { "facts.noncompete": false, "facts.government_official": false, "facts.government_official_relative": false,
+  "facts.security_clearance": false, "facts.prior_employers_complete": true, "facts.relative_companies_complete": true };
+const USUAL = { "consents.privacy_ack": true, "consents.role_terms_ack": true, "consents.marketing_opt_in": false,
+  "consents.talent_pool_opt_in": false, "consents.message_opt_in": false };
+
 async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
   followCountry = () => {};
-  countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1])])];
+  const proven = profile.proven || {};
+  countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1]),
+    ...Object.keys(proven)])];
   const inputs = [];
   const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
   const all = entries.flatMap(e => e.path.includes("{country}")
@@ -213,11 +233,20 @@ async function profileScreen(countries) {
   const row = entry => {
     const [node, read] = control(entry, values[entry.path]);
     if (entry.path === "facts.country_of_residence") watchCountry(node);
-    inputs.push([entry.path, read, values[entry.path] ?? null]);
+    const country = entry.path.startsWith("work_status.") ? entry.path.split(".")[1] : null;
+    const because = country in proven && !(entry.path in values);
+    let shown = read;
+    if (because) {
+      node.value = entry.path.endsWith(".authorized") ? "0" : "1";
+      const as = node.value;
+      shown = () => node.value === as ? null : read();  // saved only when the person changes it
+    }
+    inputs.push([entry.path, shown, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
     return rows[entry.path] = el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
       strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
+      because ? el("div", { class: "note", textContent: `Filled in because you are a citizen of ${proven[country]}. Change it if that is not so.` }) : null,
       entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
   };
   const cv = (await api("GET", "cv"));
@@ -228,17 +257,59 @@ async function profileScreen(countries) {
   const salaryFirst = list => [...list].sort((a, b) => (b.path === "facts.salary_expectation") - (a.path === "facts.salary_expectation"));
   const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...salaryFirst(list).map(row)) : null;
   const sections = [...new Set(all.map(e => e.section))];
-  const needed = ["You", "What you want", "Right to work", "Standing answers", "Agreements", "Voluntary questions"];
+
   const add = el("input", { type: "text", placeholder: "Another country, e.g. Pakistan or PK" });
   const found = all.filter(answered);
-  const open = sections.filter(s => needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
-  const optional = sections.filter(s => !needed.includes(s)).map(s => block(s, all.filter(e => e.section === s && !answered(e))));
+  // The one list asked at the start: what forms commonly ask, in the order of how often, nothing folded away.
+  const place = e => ASKED.indexOf(e.path.startsWith("work_status.") ? "work_status" : e.path);
+  const asked = all.filter(e => place(e) >= 0).sort((a, b) => place(a) - place(b));
+  const toAsk = asked.filter(e => !answered(e));
+  const bar = el("progress", { max: asked.length, value: asked.length - toAsk.length });
+  const count = el("span", { class: "note" });
+  const moved = () => {
+    const done = inputs.filter(([path, read]) => asked.some(e => e.path === path) && read() !== null).length;
+    bar.value = done;
+    count.textContent = ` ${done} of ${asked.length} answered. What you leave is left empty on forms; you are not asked in the middle.`;
+  };
+  // A button fills only what is empty: never an answer given, now or saved earlier. It can be taken back.
+  const once = (label, choices, said) => {
+    const told = el("span", { class: "note" });
+    let set = [];
+    const undo = el("button", { class: "plain", textContent: "Undo", type: "button", hidden: true, onclick: () => {
+      for (const [select, value] of set) if (select.value === value) select.value = "";
+      set = []; undo.hidden = true; told.textContent = ""; moved();
+    } });
+    const press = el("button", { class: "plain", textContent: label, type: "button", onclick: () => {
+      let kept = 0;
+      for (const [path, value] of Object.entries(choices)) {
+        const select = rows[path]?.querySelector("select");
+        if (!select) continue;
+        if (select.value !== "") { if (!set.some(([other]) => other === select)) kept++; continue; }
+        select.value = value ? "0" : "1";
+        set.push([select, select.value]);
+      }
+      undo.hidden = !set.length;
+      told.textContent = ` ${set.length} answers set, ${kept} of yours kept.`;
+      moved();
+    } });
+    return el("p", {}, press, said, told, " ", undo);
+  };
+  const ask = el("section", { class: "ask" }, el("h2", { textContent: "What application forms often ask" }), el("p", {}, bar, count),
+    once("None of these are true for me", NONE_APPLY,
+      " no non-compete, not a government official or related to one, no clearance, and no earlier work or relatives at a company beyond those listed."),
+    once("Take the usual agreements", USUAL,
+      " yes to privacy notices for this application and to the page's terms; no to other jobs, marketing and text messages."),
+    ...toAsk.map(row),
+    el("p", { class: "note", textContent: "A form of several pages sends what is written to the site when Next is pressed, before you have read it. It is not an application until you submit it yourself." }));
+  ask.addEventListener("input", moved); ask.addEventListener("change", moved);
+  const optional = sections.map(s => block(s, all.filter(e => e.section === s && !answered(e) && place(e) < 0)));
   const parts = [el("h1", { textContent: "Your details" }),
     el("p", { textContent: "Check what we have, then answer what is missing. Anything left as “Not answered” is never sent as “no”." }),
     found.length ? el("h2", { textContent: `What we have (${found.length})` }) : null,
     ...sections.map(s => block(s, found.filter(e => e.section === s))),
-    el("h2", { textContent: "What application forms often ask" }), ...open,
+    ask,
     el("details", {}, el("summary", { textContent: "More you can add (optional)" }), ...optional.filter(Boolean))];
+  setTimeout(moved);
   main.append(...parts.filter(Boolean),
     el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
       const { code } = await api("GET", "country?name=" + encodeURIComponent(add.value));
@@ -304,6 +375,7 @@ async function filledForm(run, into) {
     el("p", {}, el("b", { textContent: `This is a picture. ${reached(data.contact)} To apply, go to the job site and enter your answers there.` })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
   const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
+        el("td", { class: "note", textContent: f.source || "" }),
     el("td", {}, f.value === "True" ? null : el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
   const pages = [];
   for (let n = 1; n <= data.pages.length; n++) {

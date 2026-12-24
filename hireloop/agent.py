@@ -20,9 +20,10 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages, pause, prepared
+from hireloop import cv, cvlines, pages, pause, prepared, proof
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
+from hireloop.countries import country_name
 from hireloop.channel import Channel, own_input
 from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -60,7 +61,6 @@ _ANSWERED_BY = {name: re.compile(words, re.I) for name, words in (
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
-USE_AI = "Use AI when it saves me a question"  # the setting; the other one is to be asked
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -90,6 +90,11 @@ when: now, future, now_or_future, past or null. employer: this, other, any or nu
 polarity: for every yes/no question or single checkbox of any kind (ticking it is "yes"): positive when \
 "yes" affirms the meaning, negative when "yes" denies it. null otherwise.
 options: every offered label, each mapped to yes, no, decline, an ISO country code, or the label itself.
+has_skill: a yes/no question whether the person has a skill or experience with something, and no years asked. Also give
+"detail": {"parts": [the things asked for, copied from the question], "need": "any" for "or" and "and/or", "all" for
+"and", "degree": "none", "strong" or "expert", "more": [every other condition, copied, such as "in production"]}.
+located_in: a yes/no question whether the person is in one of named places. Also give "detail": {"places": [{"name":
+copied from the question, "country": its ISO code, null for a region}], "more": [every other condition, copied]}.
 MEANINGS: """ + " ".join(sorted(meanings.KINDS))
 
 SCHEMA = {
@@ -428,6 +433,8 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.company_known = False  # a form of this very company was learned before
+        self.cv_source, self._cv_lines = {}, None  # which CV lines proved an answer
+        self.because = {}  # where an answer comes from, said beside it
         self.opening: list = []  # loads made while opening, written once run_start is in the log
         self.pages_dir: Path | None = None
         self.place = ""  # where the job is, as the page or the board says
@@ -737,8 +744,12 @@ class Run:
             found = tiny.read(fields, job.wording_name, self.log)
         except ai.AIError as error:
             raise Stop("failed", f"ai not available: {error.kind}") from error
-        return [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
-                for field, (meaning, why) in zip(fields, found)]
+        readings = [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
+                    for field, (meaning, why) in zip(fields, found)]
+        split = [n for n, (meaning, _) in enumerate(readings) if meaning and meaning.meaning in tiny.SPLIT]
+        for n, reading in zip(split, self.ask_ai([fields[n] for n in split]) if split else []):
+            readings[n] = reading
+        return readings
 
     def ask_ai(self, fields: list) -> list[tuple[Meaning, dict]]:
         """One batched call for all of them; one retry."""
@@ -773,8 +784,10 @@ class Run:
                 result.append((meanings.UNKNOWN, {}))
                 continue
             parts = answer["meaning"]
+            split = parts.get("detail") if parts["meaning"] in ("has_skill", "located_in") else None
             proposed = Meaning(parts["meaning"], parts.get("country"), parts.get("when"),
-                               parts.get("polarity"), parts.get("employer"))
+                               parts.get("polarity"), parts.get("employer"),
+                               json.dumps(split, ensure_ascii=False, sort_keys=True) if isinstance(split, dict) else None)
             # A lone consent box has one meaning of "yes": ticking it. The guard still refuses negated text.
             if field.control == "checkbox" and proposed.polarity is None \
                     and meanings.KINDS.get(proposed.meaning) == "consent":
@@ -849,13 +862,24 @@ class Run:
         # The board's name may be a group: a question naming another company is about another employer.
         if job.company_name and self.names_another_company(meaning, field.label, job.company_name):
             return None, "skip"
+        if meaning.meaning in tiny.SPLIT:
+            return self.proven(field, meaning)
         if meaning.meaning == "willing_to_relocate" and not self.may_relocate(job, field.label, meaning):
             return None, "skip"  # no right to work there is on file: the person says
         found = self.profile.answer(meaning, job, field.label, tuple(o.label for o in field.options))
         if meaning.meaning == "why_company" and not isinstance(found, profiles.MissingFact) \
                 and self.names_a_company(found.text):
             return None, "skip"
+        if meaning.meaning in WORK_STATUS and not isinstance(found, profiles.MissingFact):
+            country = job.country if meaning.country == "JOB" else meaning.country
+            if country and country not in self.profile.work_status \
+                    and country in (self.profile.facts.get("citizenship") or ()):
+                self.because[field.key] = f"because you are a citizen of {country_name(country)}"
         if isinstance(found, profiles.MissingFact):
+            # One skill the list does not hold may still stand in a line of the CV.
+            if meaning.meaning == "skill_experience" and (asked := skills.question(field.label)):
+                split = {"parts": [asked[1]], "need": "any", "degree": "none", "more": []}
+                return self.proven(field, replace(meaning, meaning="has_skill", detail=json.dumps(split)))
             return None, "skip"
         if found.canonical in ("yes", "no"):  # a figure in the question must agree with the person's own
             said = "\n".join([field.label, field.help, *(o.label for o in field.options)])
@@ -865,6 +889,34 @@ class Run:
             if judged != found.canonical:
                 found = Answer(judged, judged.title())
         return found, "profile"
+
+    def proven(self, field, meaning: Meaning):
+        """(answer or None, how) for a question the AI split up: only what the person's details prove."""
+        try:
+            split = json.loads(meaning.detail or "")
+        except ValueError:
+            return None, "skip"
+        if meaning.polarity != "positive" or not isinstance(split, dict):
+            return None, "skip"
+        if meaning.meaning == "located_in":
+            said = proof.located(split, field.label, self.profile.facts)
+            return (Answer(said, said.title()), "profile") if said else (None, "skip")
+        shown = proof.has_skill(split, field.label, self.profile.skills, self.cv_lines())
+        if not shown:
+            return None, "skip"
+        self.cv_source[field.key] = [n for n in shown if n != "skills"]
+        return Answer("yes", "Yes"), "profile"
+
+    def cv_lines(self) -> list[dict]:
+        """The lines of the person's CV; made once, when a question first needs them."""
+        if self._cv_lines is None:
+            folder = self.profile_path.parent
+            try:
+                self._cv_lines = cvlines.stored(folder) if self.no_ai else cvlines.lines(folder, self.log)
+            except (ai.AIError, cv.CvError) as failure:  # then nothing is proven by the CV, and it is asked
+                self.log.write("error", message=f"the CV lines could not be read: {type(failure).__name__}")
+                self._cv_lines = []
+        return self._cv_lines
 
     def may_relocate(self, job: Job, label: str, meaning: Meaning) -> bool:
         """Only where the profile has a work status; a place we cannot put in a country is not one."""
@@ -880,7 +932,7 @@ class Run:
         """
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
-            return meanings.work_status_option(field, answer, self.profile.work_status.get(country, {}))
+            return meanings.work_status_option(field, answer, self.profile.status_in(country) or {})
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -1145,12 +1197,6 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
-            # On a known site a new question waits: if the person is asked something anyway, it joins that list
-            # and costs nothing. A file box is read at once: an empty one must not pass for the CV.
-            later = []
-            if self.site_known and self.company_known and ask and not any(fields[i].control == "file" for i in ask) \
-                    and self.profile.facts.get("new_questions") != USE_AI:
-                later, ask = ask, []
             self.read_asked(job, fields, ask, found)
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             if self.person and not self.country_asked and job.country is None and any(
@@ -1159,14 +1205,7 @@ class Run:
             self.read_through = True  # the questions were read: the site may count as known
             self.keep_questions(job, fields, [meaning for meaning, *_ in found])
             for index, field in enumerate(fields):
-                if index not in later:
-                    self.one_field(job, field, *found[index])
-            if later:
-                if not (self.waiting or self.left):  # nobody would be asked: the one short call is worth it
-                    self.read_asked(job, fields, later, found)
-                for index in later:
-                    meaning, how, level, saved = found[index]
-                    self.one_field(job, fields[index], meaning or meanings.UNKNOWN, how or "skip", level, saved)
+                self.one_field(job, field, *found[index])
             self.page.wait_for_timeout(500)
             self.picture()
 
@@ -2195,7 +2234,9 @@ class Run:
             if self.may_learn(field):
                 self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
-                  detail={"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
+                  detail=({"cv_lines": self.cv_source[field.key]} if self.cv_source.get(field.key) else {})
+                         | ({"because": self.because[field.key]} if field.key in self.because else {})
+                  | {"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error}, field=field)
         if cv_not_taken:  # a note on the card: no question and no field
             self.step("answer", field.key, "skip", ok=False, field=field,
@@ -2217,7 +2258,7 @@ class Run:
             ident = next((at.value for at in field.locators if at.by == "id"), "")
             if ident and not ident.startswith(("question_", "hireloop-")) and not ident.isdigit() \
                     and meanings.KINDS.get(meaning.meaning) in ("contact", "document"):
-                standard[ident] = asdict(meaning)
+                standard[ident] = cache.meaning_dict(meaning)
         recipe = {"recognise": {"hosts": [urlsplit(self.controls.scope(self.frame).url).hostname], "markers": []},
                   "submit": SUBMIT.get(job.site_type, ANY_SUBMIT)}
         if self.marks:
