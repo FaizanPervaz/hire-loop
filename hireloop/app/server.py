@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from hireloop import agent, drafts, private as personal, profile as profiles
 from hireloop import salary, countries, cvlines, fields, pages, store, sentences
 from hireloop.app import home, jobs, view, valid
 from hireloop.profile import LENT
@@ -44,6 +45,7 @@ class App:
     def __init__(self, folder: Path, test_person: bool, start=None):
         self.folder, self.test_person = folder, test_person
         self.jobs = jobs.Jobs(folder, start)
+        self.writing = False  # one text written again at a time
         self.making, self.lines_thread = False, None  # the CV lines being made
         self.jobs.hold = lambda: self.making  # a run waits for them rather than make them a second time
         self.token = secrets.token_urlsafe(32)
@@ -122,6 +124,38 @@ class App:
         else:
             self.lines_thread = threading.Thread(target=work, daemon=True)
             self.lines_thread.start()
+
+    def better(self, ident: str, question) -> dict:
+        """One picked text written the long way, on the person's press: one press, one box.
+
+        The form is not touched: the card shows the text, and "Use my changes" takes it there.
+        """
+        shown = self.show(self.job(ident))
+        job = self.job(ident)
+        entry = next((w for w in shown.get("written", []) if w["question"] == question), None)
+        path = self.folder / "runs" / str(job["run_id"]) / "drafts.json"
+        written = json.loads(path.read_text(encoding="utf-8")) if entry and path.is_file() else {}
+        kept = written.get((entry or {}).get("at"), {}).get("better")
+        if not kept:
+            raise Problem(400, "That text cannot be written again.")
+        with self.lock:
+            if self.writing:
+                raise Problem(409, "One text is being written. Wait for it.")
+            self.writing = True
+        try:
+            saved = profiles.load(self.folder / "profile.json")
+            log = RunLog(self.folder / "better-runs", site="better", company="better")  # not the CV's price, nor a run's
+            log.private = personal.values(saved)
+            told = saved.facts | ({"skills": list(saved.skills)} if saved.skills else {})
+            details = {name: told[name] for name in agent._TOLD if told.get(name) not in (None, "", [])}
+            failed: list = []
+            asked = kept["asked"]
+            found = drafts.write(cvlines.stored(self.folder), kept["job"], [asked], log, details, failed)
+        finally:
+            self.writing = False
+        better = found.get(asked["q"])
+        return {"text": better["text"] if better else None, "lines": better["lines"] if better else [],
+                "tokens": totals(log.lines).get("total_tokens", 0)}
 
     def sentence(self, said: dict) -> dict:
         """The person's words for one sentence, or one struck out or put back."""
@@ -562,6 +596,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9 -]{1,32}", value.strip()):
                     raise Problem(400, "That does not look like a code.")
                 return self._json(app.tell(ident, {"do": "code", "value": value.strip()}))
+            case ("POST", "jobs", ident, "better"):
+                return self._json(app.better(ident, self._data().get("question")))
             case ("POST", "jobs", ident, "answers"):
                 return self._json(app.answers(ident, self._data().get("answers")))
             case ("POST", "jobs", ident, "allow"):

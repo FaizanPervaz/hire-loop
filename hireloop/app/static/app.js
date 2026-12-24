@@ -561,6 +561,7 @@ function writtenPart(job) {
   });
   return el("div", {}, el("h2", { textContent: "Worked out for you" }),
     ...boxes.map(([w, box]) => el("div", {}, el("p", {}, el("b", { textContent: w.label })), box,
+      w.picked ? writeBetter(job, w, box) : null,
       el("details", {}, el("summary", { textContent: "From these lines of your CV" }),
         ...(w.lines || []).map(line => el("p", { class: "note", textContent: line }))))),
     el("button", { class: "plain", textContent: "Use my changes", onclick: async () => {
@@ -573,6 +574,21 @@ function writtenPart(job) {
 
 let applying = 0, askAgain = () => {};
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && screen === "apply") askAgain(); });
+
+// A picked text can be written the long way, once, when the person presses: the price is said before.
+function writeBetter(job, w, box) {
+  const told = el("span", { class: "note" });
+  const button = el("button", { class: "plain", type: "button", textContent: "Write this one better (about 4,000 tokens)", onclick: async () => {
+    button.disabled = true; told.textContent = " Writing…";
+    try {
+      const got = await api("POST", `jobs/${job.id}/better`, { question: w.question });
+      const price = `${got.tokens.toLocaleString("en-US")} tokens`;
+      if (got.text) box.value = got.text;
+      told.textContent = got.text ? ` Written again for ${price}. Read it, then press “Use my changes”.` : ` Nothing better could be written (${price}); the text stays.`;
+    } catch (error) { button.disabled = false; told.textContent = ""; }  // the reason is said above
+  } });
+  return el("p", {}, button, told);
+}
 
 async function applyScreen() {
   cards.clear();

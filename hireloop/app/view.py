@@ -161,7 +161,8 @@ def summary(lines: list[dict]) -> dict:
         elif name == "step" and kind == "fill" and detail.get("draft"):  # the text itself is in no log
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
             out["written"].append({"question": f"w{len(out['written'])}", "key": line["target"],
-                                   "at": f"{line['target']}|{detail.get('occurrence', 0)}", "label": label})
+                                   "at": f"{line['target']}|{detail.get('occurrence', 0)}", "label": label}
+                                  | ({"picked": True} if detail.get("picked") else {}))
             event(line, "filling", f"Wrote for you: {label}")
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
