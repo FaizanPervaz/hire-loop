@@ -1111,7 +1111,8 @@ class Run:
             meaning = self.read_as.get((field.key, field.occurrence))
             asked.append({"q": q, "question": field.label, "required": field.required, "limit": self.room_in(field),
                           "options": [o.label for o in field.options] if field.control in _ONE_OF else [],
-                          "short": field.control == "text" and meaning not in _ESSAYS})
+                          "short": field.control == "text" and meaning not in _ESSAYS,
+                          "about_company": meaning in ("why_company", "why_role")})
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
         details = {name: self.profile.facts[name] for name in _TOLD if self.profile.facts.get(name) not in (None, "", [])}

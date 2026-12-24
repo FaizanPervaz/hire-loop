@@ -323,3 +323,59 @@ def test_every_question_is_sent_with_its_number_also_number_0(monkeypatch):
     prompts = works_out(monkeypatch, [pick(0, "Yes", lines=[1])])
     drafts.write(LINES, JOB, CHOICES, Log(), DETAILS)
     assert [q["q"] for q in json.loads(prompts[0])["questions"]] == [0, 1, 2]
+
+
+# arch D1 to D3: whose words a source is. The job page says nothing about the person.
+PAGE = {"title": "Engineer", "company": "Acme", "text": "You have led a team of 12 engineers. You know Kubernetes."}
+THEIRS = "led a team of 12 engineers"
+
+
+def one(entry, answer, details=None, monkeypatch=None, job=PAGE):
+    works_out(monkeypatch, [{"q": 0} | answer])
+    return drafts.write(LINES, job, [{"q": 0, "required": False} | entry], Log(), details or {})
+
+
+@pytest.mark.parametrize("entry, answer", [
+    ({"question": "Your leadership?"}, {"sentences": [{"text": "I have led a team of 12 engineers.", "job": [THEIRS]}]}),
+    ({"question": "Why us?", "about_company": True},
+     {"sentences": [{"text": "I have led a team of 12 engineers.", "job": [THEIRS]}]}),
+    ({"question": "Do you know Kubernetes?", "options": ["Yes", "No"]}, {"choice": "Yes", "job": ["You know Kubernetes"]}),
+    ({"question": "How many engineers have you led?", "short": True},
+     {"sentences": [{"text": "12", "job": [THEIRS]}]}),
+], ids=["a sentence", "a sentence on why us", "a choice", "a short answer"])
+def test_the_job_page_proves_nothing_about_the_person(monkeypatch, entry, answer):
+    assert one(entry, answer, monkeypatch=monkeypatch) == {}
+
+
+def test_why_us_may_rest_on_the_job_page(monkeypatch):
+    said = "Acme asks its engineers to know Kubernetes."
+    found = one({"question": "Why us?", "about_company": True},
+                {"sentences": [{"text": said, "job": ["You know Kubernetes"]}]}, monkeypatch=monkeypatch)
+    assert found[0]["text"] == said
+
+
+def test_the_checker_is_told_whose_each_source_is(monkeypatch):
+    prompts = works_out(monkeypatch, [{"q": 0, "sentences": [
+        {"text": "I built a WebSocket feed in Python for 40 traders.", "lines": [1], "job": [THEIRS],
+         "details": ["years_experience"]}]}])
+    drafts.write(LINES, PAGE, ASKED, Log(), DETAILS)
+    owners = [s["owner"] for s in json.loads(prompts[1])["items"][0]["sources"]]
+    assert owners == ["cv", "applicant", "job page (says nothing about the applicant)"]
+
+
+@pytest.mark.parametrize("details, named, allowed", [
+    ({"skills": ["HTML"]}, ["skills"], False), ({"willing_to_relocate": "no"}, ["willing_to_relocate"], True),
+    ({"cv_is_complete": True}, ["cv_is_complete"], True), ({"cv_is_complete": False}, ["cv_is_complete"], False),
+    ({"willing_to_relocate": False}, ["willing_to_relocate"], True),
+], ids=["an open list", "a detail that says no", "the list is closed", "not closed", "no as false"])
+def test_a_no_needs_a_closed_list_or_a_detail_that_says_no(monkeypatch, details, named, allowed):
+    found = one({"question": "Do you know Rust?", "options": ["Yes", "No"]}, {"choice": "No", "details": named},
+                details, monkeypatch)
+    assert bool(found) is allowed
+
+
+def test_a_short_true_sentence_is_kept(monkeypatch):
+    said = "I built a WebSocket feed in Python."
+    found = one({"question": "Describe one thing you built."}, {"sentences": [{"text": said, "lines": [1]}]},
+                monkeypatch=monkeypatch)
+    assert found[0]["text"] == said
