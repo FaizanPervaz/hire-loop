@@ -3,8 +3,10 @@
 import json
 import time
 
+import pytest
+
 from hireloop.app import home, view
-from tests.test_app import app  # noqa: F401  (fixtures)
+from tests.test_app import app, call  # noqa: F401  (fixtures)
 
 
 class Run:
@@ -102,3 +104,30 @@ def test_the_host_of_the_form_counts_not_only_the_link(app):
         jobs.items.append({"id": "j0", "host": "b.test", "form_host": "forms.test", "state": "done"})
         assert jobs._next() is None  # b.test is known to lead there too
         jobs.items.clear()
+
+
+def test_a_link_on_a_waiting_site_waits_whatever_that_site_led_to_last(app):
+    """The link's own host is busy, even when the last form reached from it stood elsewhere."""
+    jobs = app.jobs
+    jobs.items[:] = [{"id": "j1", "host": "a.test", "form_host": "x.test", "state": "needs_you"},
+                     {"id": "j2", "host": "a.test", "form_host": "y.test", "state": "done"},
+                     {"id": "j3", "host": "a.test", "state": "waiting"}]
+    with jobs.lock:
+        assert jobs._next() is None
+        jobs.items.clear()
+
+
+def test_nothing_is_said_to_a_run_that_does_not_wait(app, monkeypatch):
+    a, = queue(app, monkeypatch, ["https://one.test/a"], waits=lambda link: False)
+    assert settle(lambda: a["state"] == "working" and app.started)
+    assert call(app, f"/api/jobs/{a['id']}/go_on", "POST", {})[0] == 409
+    assert app.started["https://one.test/a"].sent == []
+
+
+@pytest.mark.parametrize("code, status", [("123 456", 200), ("12-34", 200), ("", 400), ("1" * 33, 400),
+                                          ("12\n34", 400), ('1"}', 400), (123456, 400)])
+def test_only_a_code_reaches_the_run(app, monkeypatch, code, status):
+    a, = queue(app, monkeypatch, ["https://one.test/a"], waits=lambda link: True)
+    assert settle(lambda: a["state"] == "needs_you")
+    assert call(app, f"/api/jobs/{a['id']}/code", "POST", {"value": code})[0] == status
+    assert len(app.started["https://one.test/a"].sent) == (status == 200)

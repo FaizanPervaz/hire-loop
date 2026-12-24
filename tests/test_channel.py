@@ -87,3 +87,11 @@ def test_old_lent_entries_go_and_a_company_called_run_stays(tmp_path):
     home.forget_lent(tmp_path)
     saved = home.load_profile(tmp_path)
     assert sorted(saved["answer_book"]) == ["q|acme.test|acme", "q|acme.test|run"] and "once" not in saved
+
+
+def test_the_app_removes_old_lent_entries_when_it_starts(tmp_path):
+    from hireloop.app import server
+
+    home.save_profile(tmp_path, home.new_profile(True) | {"answer_book": {"q|run": "old lent"}})
+    server.App(tmp_path, True)
+    assert home.load_profile(tmp_path)["answer_book"] == {}
