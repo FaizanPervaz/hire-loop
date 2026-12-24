@@ -3,7 +3,7 @@
 from hireloop import pages
 from hireloop.app import jobs
 from hireloop.browser import open_page
-from tests.test_app import app  # noqa: F401  (fixtures)
+from tests.test_app import app, screen  # noqa: F401  (fixtures)
 
 LINK = "https://jobs.example.test/acme/2"
 
@@ -16,7 +16,7 @@ class Done:
         return 0
 
 
-def test_a_link_on_a_site_seen_before_starts_at_once(app, monkeypatch):
+def test_a_link_on_a_site_seen_before_starts_at_once(app, screen, monkeypatch):
     """It used to stop on "Asked here before, and not in your details yet", at every link."""
     monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
     app.jobs.start = Done
@@ -24,7 +24,7 @@ def test_a_link_on_a_site_seen_before_starts_at_once(app, monkeypatch):
     pages.remember_questions(app.folder / "structures" / pages.portal_folder("jobs.example.test"),
                              [{"page": 0, "label": "Notice", "required": True, "options": [], "meaning": "notice_period"}])
     with open_page() as page:
-        page.goto(f"{app.url}/#{app.token}")
+        page.goto(screen)
         page.get_by_placeholder("Paste job links, one per line").fill(LINK)
         page.get_by_role("button", name="Fill these applications").click()
         page.locator(".card").wait_for(timeout=5000)
