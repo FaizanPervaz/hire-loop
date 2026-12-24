@@ -59,8 +59,11 @@ class App:
             raise Problem(400, "That file is not a PDF.")
         if self.cv["state"] == "reading":
             raise Problem(409, "Your CV is still being read.")
+        before = (self.folder / "cv.pdf").read_bytes() if (self.folder / "cv.pdf").exists() else None
         (self.folder / "cv.pdf").write_bytes(data)
         with self.lock:
+            if data != before:
+                home.cv_changed(self.folder)
             home.use_cv(self.folder)  # in use at once, also when the details were saved before it
         self.cv = self.cv | {"state": "reading", "message": "Reading your CV", "found": [], "dropped": 0}
         threading.Thread(target=self._read_cv, daemon=True).start()
@@ -101,9 +104,12 @@ class App:
                 updated, wrong = home.apply_valid(profile, changes)  # one bad field loses nothing else
             except home.Refused as refused:
                 raise Problem(400, str(refused), refused.path) from None
+            before = home.values(profile)
             for path, value in changes.items():
                 if path not in wrong and path in read and read[path]["value"] == value:
                     updated["origin"][path] = {"from": "cv", "quote": read[path]["quote"]}
+                    if before.get(path) != value:  # taken from the CV; what they type keeps their yes
+                        home.take_back(updated, home._ABOUT_THE_CV.get(path, ()))
             if (self.folder / "cv.pdf").exists():
                 updated["facts"]["resume"] = str(self.folder / "cv.pdf")
             home.save_profile(self.folder, updated)

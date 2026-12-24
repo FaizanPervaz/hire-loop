@@ -30,7 +30,7 @@ def test_the_screen_shows_each_fields_own_sentence_and_the_buttons_say_the_same(
         screen = page.locator("main").inner_text()
         lists = page.evaluate("() => [...document.querySelectorAll('ul.sets li')].map(li => li.textContent)")
     for entry in STATEMENTS:
-        said = entry.label.replace("{country}", "United States").replace("{list}",
+        said = entry.label.replace(" except: {list}", "").replace("{country}", "the United States").replace("{list}",
                                                                        "Northwind" if "prior" in entry.path else "none")
         if entry.path != "facts.decline_voluntary" or said in rows:
             assert said in rows, (entry.path, said)

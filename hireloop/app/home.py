@@ -63,6 +63,23 @@ def load_profile(folder: Path) -> dict | None:
     return profile
 
 
+# A list the CV can change, and the statements that were made about it.
+_ABOUT_THE_CV = {"facts.prior_employers": ("cv_is_complete", "prior_employers_complete"), "skills": ("cv_is_complete",)}
+
+
+def take_back(profile: dict, names) -> None:
+    """A statement made about another CV does not count: asked once more."""
+    for name in names:
+        if profile.get("facts", {}).pop(name, None) is not None:
+            profile.setdefault("origin", {})[f"facts.{name}"] = {"from": "cv changed"}
+
+
+def cv_changed(folder: Path) -> None:
+    if profile := load_profile(folder):
+        take_back(profile, ("cv_is_complete", "prior_employers_complete"))
+        save_profile(folder, profile)
+
+
 def new_profile(test_person: bool) -> dict:
     return {"schema": 1, "id": "me", "fictional": test_person, "facts": {}, "work_status": {}, "consents": {},
             "answer_book": {}, "skills": [], "origin": {}}
@@ -309,6 +326,8 @@ def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
         elif node.get(last) != value:
             node[last] = value
             updated["origin"][path] = {"from": origin} | ({"said": SAID} if path in ASKED_AGAIN else {})
+            if origin == "cv":
+                take_back(updated, _ABOUT_THE_CV.get(path, ()))
     return updated
 
 

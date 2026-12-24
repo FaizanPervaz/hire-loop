@@ -24,6 +24,11 @@ _CONSENTS = ("privacy_ack", "truth_certification", "arbitration_agreement", "ai_
 _NOT_LISTED = ("other", "other not listed", "not listed", "other school not listed")
 _EMPLOYER_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
                    "conflict_of_interest": "relative_companies"}
+_SANCTIONED = frozenset(("CU", "IR", "KP", "SY"))
+# The words a question may hold besides country names and still ask only where the person is from or lives.
+_ASKS_WHERE_FROM = frozenset(
+    "are you a an the currently citizen citizens national nationals resident residents residency of or and in "
+    "located based ordinarily any following countries country one do hold please confirm is your have permanent".split())
 _EMPLOYER = {"prior_employment": "this", "prior_interview": "this", "product_user": "this", "noncompete": "other"}
 
 
@@ -124,6 +129,8 @@ class Profile:
             return MissingFact(f"{name} for one country")
         if name in _EMPLOYER and meaning.employer != _EMPLOYER[name]:
             return MissingFact(f"{name} about another employer")
+        if name == "sanctioned_country":
+            return self._sanctioned(meaning, label)
         source = self.consents if name in _CONSENTS else self.facts
         value = source.get(name)
         if isinstance(value, bool):
@@ -134,6 +141,39 @@ class Profile:
         if isinstance(value, str) and value:
             return _text(value)
         return MissingFact(name)
+
+    def _sanctioned(self, meaning: Meaning, label: str) -> Answer | MissingFact:
+        """The statement names four countries and says no more than that (arch).
+
+        A question naming anything else goes by citizenship and residence; one with a word not read here (a
+        region, "under sanctions") stays open.
+        """
+        words, named, at = re.findall(r"[a-z]+", label.lower()), set(), 0
+        while at < len(words):
+            for size in (3, 2, 1):
+                phrase = " ".join(words[at:at + size])
+                code = country_of(phrase) if len(phrase) > 2 else None
+                if code and len(words[at:at + size]) == size:
+                    named.add(code)
+                    at += size
+                    break
+            else:
+                if words[at] not in _ASKS_WHERE_FROM:
+                    return MissingFact("sanctions: the question says more than which countries")
+                at += 1
+        if not named or meaning.polarity not in ("positive", "negative"):
+            return MissingFact("sanctions: no country named")
+        said = self.facts.get("sanctioned_country")
+        if said is False and named <= _SANCTIONED or said is True and named >= _SANCTIONED:
+            return _yes_no(said, meaning.polarity)
+        citizen = self.facts.get("citizenship")
+        citizen = [citizen] if isinstance(citizen, str) else list(citizen or [])
+        lives = self.facts.get("country_of_residence")
+        if named & {*citizen, lives}:
+            return _yes_no(True, meaning.polarity)
+        if citizen and lives:
+            return _yes_no(False, meaning.polarity)
+        return MissingFact("sanctions: citizenship or country of residence")
 
     def status_in(self, country: str | None) -> dict | None:
         """The right to work in one country, from what the person said; None when nothing they said settles it.

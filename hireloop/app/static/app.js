@@ -258,6 +258,7 @@ async function profileScreen(countries) {
       said.textContent = sentence(entry);
     });
     const line = el("div", { class: "row" }, said, el("div", {}, node),
+      from && from.from === "cv changed" ? el("div", { class: "note", textContent: "Your CV has changed: we ask this once more." }) : null,
       from && from.from === "asked again" ? el("div", { class: "note", textContent: "We ask this more clearly now: your earlier answer was to another wording." }) : null,
       strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
@@ -271,11 +272,13 @@ async function profileScreen(countries) {
   lives = values["facts.country_of_residence"] || "";
   const answered = e => e.path in values;
   // The sentence belongs to the field: its country and its list are written into it, never a name by position.
-  const countryName = code => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code); } catch { return code; } };
+  const countryName = code => { try { const name = new Intl.DisplayNames(["en"], { type: "region" }).of(code);
+    return ["US", "GB", "AE", "NL", "PH"].includes(code) ? `the ${name}` : name; } catch { return code; } };
   const sentence = entry => {
     const code = entry.path.startsWith("work_status.") ? entry.path.split(".")[1] : "";
     const list = entry.label.includes("{list}") ? values[entry.path.replace(/_complete$/, "")] || [] : [];
-    return entry.label.replace("{country}", countryName(code)).replace("{list}", list.length ? list.join(", ") : "none");
+    const said = list.length ? entry.label : entry.label.replace(" except: {list}", "");  // "except: none" reads backwards
+    return said.replace("{country}", countryName(code)).replace("{list}", list.length ? list.join(", ") : "none");
   };
   const help = entry => (entry.help || "").replace("{country}", sentence({ path: entry.path, label: "{country}" }));
   const salaryFirst = list => [...list].sort((a, b) => b.path.startsWith("facts.salary_") - a.path.startsWith("facts.salary_"));
