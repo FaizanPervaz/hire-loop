@@ -85,7 +85,7 @@ class Jobs:
         return next((j for j in self.items if j["id"] == ident), None)
 
     def _process(self, link: str, hosts: tuple = (), lent: dict | None = None) -> subprocess.Popen:
-        command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder)]
+        command = [sys.executable, "-m", "hireloop", "run", link, "--home", str(self.folder), "--ask"]
         if lent:  # without it the agent ignores every lent answer
             command.append("--lent")
         for host in hosts:  # other sites the person said yes to

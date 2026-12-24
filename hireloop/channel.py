@@ -65,8 +65,9 @@ class Channel:
                 return
             self.ignored.append("unasked")
 
-    def expect(self, kind: str, timeout: float) -> dict | None:
-        """The next message of this kind, or None when the time is up or the app is gone."""
+    def expect(self, kind, timeout: float) -> dict | None:
+        """The next message of this kind (or one of these), or None when the time is up or the app is gone."""
+        kinds = (kind,) if isinstance(kind, str) else kind
         until = time.monotonic() + timeout
         while (left := until - time.monotonic()) > 0:
             try:
@@ -77,7 +78,7 @@ class Channel:
                 self._lines.put(None)
                 break
             message = self._parse(line)
-            if message and message["do"] == kind:
+            if message and message["do"] in kinds:
                 return message
             if message:
                 self.ignored.append("unasked")
