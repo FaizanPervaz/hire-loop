@@ -1,140 +1,145 @@
-# Learn a job form once, repeat it for almost nothing
+# Learn a job form once, repeat it for much less
 
-**DRAFT.** `[PENDING: E2]` marks a number not yet measured and the experiment in `docs/experiments.md` that supplies it. Statements about the design say what it is built to do; they are not results.
+**DRAFT.** `[P1]`, `[P2]`, `[A]`, `[B]`, `[C]`, `[D]`, `[G]` mark numbers still to come from that part of the run plan (`docs/experiments.md` §3). Everything else is measured and names its evidence.
 
-**The idea.** Most of a job form is the same question in different words. We save what each question *means* and how each kind of site works. We never save the applicant's answers. AI is asked only about what is new.
+**The idea.** Most of a job form is the same question in different words. We save what each question *means* and how each site works, never the applicant's answers. AI is asked only about what is new. It is an app on your own PC: upload a CV once, answer what it does not say, paste job links, watch the forms being filled. **It never presses Submit.**
 
-| Greenhouse, 5 companies | AI every time (15 runs) | Our agent, first run (3) | Our agent, similar job (12) | Exact repeat (10) |
+**The result in one line.** [P1, one sentence: in how many of 8 pairs the second application was completed with 0 AI calls, and how many answers the person gave.]
+
+| Live pairs, jobs chosen before the first run | First job | Second job, same company (8) | Second company, same system (6) | AI on every step |
 |---|---|---|---|---|
-| Tokens per run | [PENDING: E2] | [PENDING: E2] | [PENDING: E2] | [PENDING: E3] |
-| Cost per run, list price USD | [PENDING: E2] | [PENDING: E2] | [PENDING: E2] | [PENDING: E3] |
-| Success rate | [PENDING: E2] | [PENDING: E2] | [PENDING: E2] | [PENDING: E3] |
-| Seconds per run | [PENDING: E2] | [PENDING: E2] | [PENDING: E2] | [PENDING: E3] |
-| Wrong answers | [PENDING: E2] | [PENDING: E2] | [PENDING: E2] | [PENDING: E3] |
+| Completed alone / with a person's answers | [P1] | [P1] | [P2] | [C] |
+| Completed with 0 AI calls | – | [P1] of 8 | [P2] of 6 | – |
+| Tokens, completed jobs (lowest to highest) | [P1] | [P1] | [P2] | [C] |
+| New answers by the person, per job | [P1] | [P1] | [P2] | given beforehand |
+| Cost at list price, USD | [P1] | [P1] | [P2] | [C] |
+| Seconds, waiting for the person left out | [P1] | [P1] | [P2] | [C] |
+| Wrong answers, all jobs | [P1] | [P1] | [P2] | [C] |
 
-*Similar job* means a company the agent has never seen; the 95% target is judged on that column only. *Success* means every required field filled and read back correctly, no visible error, and Submit reached but **not pressed**. Some errors only appear after Submit, so success does not mean the application would be accepted.
+*Completed* means: every required field filled and read back, the CV in, no visible error, the last page reached, Submit found and **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A saving is given only where both jobs were completed.
+
+**Trials, not results.** While building, we ran 17 such pairs through the app at four companies on Workable, Lever, Ashby and Greenhouse. First jobs used 1,588 to 3,614 tokens. In all 17 the second job made no AI call. Both jobs were completed in 8 of the 17, with 0 to 10 answers by the test person for each job. We had tuned on these companies and repeated some until they worked, so this shows what is possible, not how often. At a second company we made 4 trials and completed none.
 
 ## 1. Where do the tokens go?
 
-**In sending things again.** A browser agent sends the page, its instructions and its history to the model at every step. In our AI-on-every-step agent the split is: page [PENDING: E1], history [PENDING: E1], instructions [PENDING: E1], output [PENDING: E1].
+**In sending things again.** A browser agent sends the page, its instructions and its history at every step. In our AI-on-every-step agent: page [C], history [C], instructions and profile [C], output [C].
 
-**In the tool around the model.** We asked one yes/no question three times in each of two setups. The command-line tool's default setup used 33,522 tokens on average; the same tool with its extras switched off used 702. That is 48 times fewer tokens and 26 times lower list price ($0.147 against $0.0058), before any learning. Both our agents use the lean setup, so this saving is not counted as ours. *(Log: `runs/20261223T191221Z-experiment-cli-overhead-ba22.jsonl`)*
+**In the tool around the model.** The same yes/no question, three times in each of two setups: the command-line tool as delivered used 33,522 tokens on average, with its extras switched off 702. That is 48 times fewer before any learning. Both our agents use the lean setup, so we do not count this as ours. *(`runs/20261223T191221Z-experiment-cli-overhead-ba22.jsonl`)*
 
-## 2. Learn once, replay free
-
-The agent keeps four levels of knowledge, and none has a place for an answer:
+## 2. Learn once, replay cheaply
 
 | Level | What is saved | Who benefits |
 |---|---|---|
-| Kind of site | how to recognise it, move through it, fill each control, where Submit is | every company on it |
-| Company | where its form is, small differences | every job there |
-| Job | which questions it had | the same job |
+| Kind of site | how to recognise it, its standard fields, where Apply, Next and Submit are | every company on it |
+| Company, job | small differences; which questions it had | jobs there |
 | Question | what this wording means, what each option means | everyone, on any site |
 
-On a new job it reads the form, looks up each question, works out the answer from the applicant's profile, fills it, and reads it back from the page. Saved wording and written rules cost nothing. Whatever is left goes to the AI in **one** call, and what it says is saved. Because answers are never saved, another applicant can use the same knowledge.
+None of these has a place for an answer. The person's answers are kept apart, on their PC, and are used again only for the same company, and only if the page names it for certain.
 
-*Result:* similar jobs used [PENDING: E2] fewer tokens than the first run and [PENDING: E2] fewer than AI every time; [PENDING: E2] of 12 used no AI at all. On Lever: [PENDING: E11]. On Ashby: [PENDING: E11].
+On a new job the agent reads the form, looks up each question, works out the answer from the applicant's details, fills it and reads it back. What it does not know goes to the AI in one call: only the wording, never anything about the person. What is still open goes to the person, all at once.
 
-**A limit of the target itself.** Our smallest logged AI call was 701 tokens. If a first run costs less than about 14,000 tokens, even one such call on a similar job misses 95%. We report what happens and do not make first runs bigger to look better.
+**Why 95% means no call at all.** Our smallest call used 701 tokens. A first job costs only a few thousand, because our written rules already read much. One short call in the second job, about 860 tokens, would need a first job of 17,000 tokens to stay within 5%. So the number that decides is how many second jobs need no call. Before the runs we wrote down: 8 to 12 of 20 at the same company. Measured: [P1].
+
+**What the AI does not do, somebody else does.** A second job without AI is not a job without work: questions special to one employer go to the person. That is why the answers stand beside every zero.
+
+**Rules or learning?** With our written wording rules switched off, on saved copies of 3 pairs: [P1, rules off].
 
 ## 3. How similar is similar enough?
 
-**Exact wording is not enough.** We collected 267 custom questions from 25 companies' Greenhouse forms. Only 57 (21%) had the same wording at another company, and 43 of those 57 were profile links or "how did you hear about us". Of the other 207 questions, 14 (7%) repeated. *(`evidence/experiments/reuse_count-20261223T191911781000Z.json`)*
+**Exact wording is not enough.** Of 267 custom questions from 25 companies, 57 (21%) had the same wording at another company, 43 of them profile links or "how did you hear about us". *(`evidence/experiments/reuse_count-20261223T191911781000Z.json`)* At the *same* company it is different: at 20 companies, 146 of 187 required questions (78%) of a second job had stood word for word on the first. This is a count on public question lists, not a run.
 
-**So we match meaning, in five parts:** what is asked, which country, now or future, whether "yes" is the positive answer, and which employer. "Are you authorized to work in the US?" and "Do you have the legal right to work in the United States?" are equal in all five. "Will you need sponsorship?" is not, although it looks alike. The AI may only choose from a fixed list of meanings, or say "unknown".
+**So we match meaning, in five parts:** what is asked, which country, now or future, whether "yes" is the positive answer, and which employer. "Are you authorized to work in the US?" and "Do you have the legal right to work in the United States?" agree in all five. "Will you need sponsorship?" does not, although it looks alike.
 
-On the 25 companies used to write the rules, they gave 113 correct, 154 unknown and 0 wrong. These numbers are flattering, because the rules were written while looking at those questions. *(`evidence/experiments/meaning_eval-20261223T191912076085Z.json`)* The fair test is 370 questions from 36 other companies, labelled by a tester and not by the author of the rules: [PENDING: E4] correct, [PENDING: E4] unknown, [PENDING: E4] wrong, of which legal [PENDING: E4]. A second tester relabelled 30 of them blind and agreed fully on 27.
+**The fair test: 370 questions from 36 companies the rule writer never saw,** labelled by a tester; a second tester agreed fully on 27 of 30.
 
-**Our own idea: a do-not-reuse guard.** A similarity cache asks "is this close enough to reuse?". Ours also asks "is there a reason not to?". Before any saved, rule-made or AI-made meaning is used, the guard looks for a different country, a different time, a reversed question, or sponsorship mixed with authorization. If it finds one, the meaning is refused. Wrong answers without the guard: [PENDING: E5]; with it: [PENDING: E5]; good matches it refused: [PENDING: E5]. On the tuning questions it removed no wrong answers, because the rules had made none, and refused 1 good match.
+| Rules, version 2, run once | Correct | Unknown | Wrong |
+|---|---|---|---|
+| All 370 questions | 101 (27%) | 269 | 0 |
+| Only the 296 with new wording | 33 (11%) | 263 | 0 |
+| Legal questions (72) | 21 (29%) | 51 | 0 |
 
-If the profile has no answer to a required legal question, the agent stops and asks a person. It never guesses.
+The rules are careful and know little; that is what the AI and the person are for.
+
+**Harder rules for what must not be wrong.** A reading of a work-permit question that comes only from the AI is never used. Consents are the person's. A fact about one employer ("have you worked here?") is stated only if the page names the employer for certain. We learned the last one from our own mistake (section 9).
 
 ## 4. Self-healing
 
-Every fill is read back, so a broken step shows itself. The agent then repairs **that step only**: try the other saved ways to find the field, read the form again and match by meaning, and only then ask the AI about the broken part. A repair is saved as a new version only if the readback is right. The old version is kept and can be restored.
+There is no separate repair step. The agent compares the form with what it knows; what is only moved, renamed or built differently is found again without AI, and only what is really new costs a call. Shown with real AI on a practice site of our own, because we cannot change a company's site:
 
-One change must *not* be healed: when a legal question is reworded into a different question, the agent has to understand it afresh.
+| Change on the practice site (first visit: 4,072 tokens) | Changed run | Next run |
+|---|---|---|
+| Order reversed, ids and names renamed, buttons turned into a list, an extra page | 0 | 0 |
+| One question in new words | 791 | 0 |
+| The button that opens the form renamed | 839 | 0 |
+| A legal question turned into another | 0, handed to the person | 0, handed to the person |
 
-We cannot change a company's live site, so this is tested on a local copy of a real form:
+Not shown: a change in the middle of a run, a renamed Next button, or any live site. *(raw logs of the tester's check; [D], the same as a fixed series)*
 
-| Change | Tokens before | Tokens when broken | Tokens on the next run |
-|---|---|---|---|
-| Field renamed | [PENDING: E9] | [PENDING: E9] | [PENDING: E9] |
-| Field moved | [PENDING: E9] | [PENDING: E9] | [PENDING: E9] |
-| New control type | [PENDING: E9] | [PENDING: E9] | [PENDING: E9] |
-| Extra page | [PENDING: E9] | [PENDING: E9] | [PENDING: E9] |
-| Hidden change chosen by a tester | [PENDING: E9] | [PENDING: E9] | [PENDING: E9] |
+## 5. The same path every time
 
-New question on a known form: the AI was sent [PENDING: E8] of its questions and used [PENDING: E8] tokens, then [PENDING: E8] on the next run.
+Real runs never experiment: methods are tried in a fixed order, and knowledge changes only between runs. Each run records a fingerprint of its path. Same job again, AI switched off: [B] of 8 ended as before, [B] with the same fingerprint.
 
-## 5. The best path every time
-
-Real runs never experiment. For each step the agent takes the cheapest method whose success record is good enough, with ties settled in a fixed order. "Good enough" uses a cautious estimate (the Wilson lower bound), because small samples mislead: 5 successes out of 5 only supports "at least 57%", and 20 out of 20 about 84%. Other methods are tried only in training, on a local copy of a form, by a multi-armed bandit (the simplest form of reinforcement learning); a change of method takes effect only between runs. Against taking turns and always using the first method, the bandit needed [PENDING: E10] attempts to find the best one.
-
-Each run records a fingerprint of the path it took. Ten exact repeats over five jobs gave [PENDING: E3] different paths per job; AI every time gave [PENDING: E3]. The record changed the chosen method in [PENDING: E10] cases.
+**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. *(`evidence/experiments/bandit_local-20261224T000704924212Z.json`)*
 
 ## 6. What exists, what we reuse, what we build
 
-*This section comes from reading, not from our runs. For papers we read abstracts only.*
+*From reading, not from our runs; of papers we read the abstracts.*
 
 | Work | What it does | What we took from it |
 |---|---|---|
-| [Stagehand](https://docs.stagehand.dev/v3/best-practices/caching) | Caches actions; the page address and content are part of the key | A hit at company A does not carry to B, so our key is the question's meaning |
-| [Skyvern](https://www.skyvern.com/docs/developers/features/code-caching.md) | Records actions as code, asks AI again when the code fails | Same fallback idea, but for one step, not the script |
-| [workflow-use](https://github.com/browser-use/workflow-use) | Record once, replay with variables; its authors call it early | We measure this approach in section 9 |
-| [JobApplyAgent](https://github.com/shankswhite/JobApplyAgent) | Job forms with a fuzzy-match answer cache | Closest to ours. Its README gives no token figures; it stores answers, we store meanings |
-| [Verified semantic caching](https://arxiv.org/abs/2611.40702) | Reports 11-34% wrong answers with a loose fixed similarity threshold | A score alone may not accept a match |
-| [Are skill and memory modules worth their tokens?](https://arxiv.org/abs/2606.15017) | Memory put back into the prompt often does not beat a plain agent on equal tokens | We replay outside the model, not inside the prompt |
+| [Stagehand](https://docs.stagehand.dev/v3/best-practices/caching) | Caches actions; page address and content are in the key | A hit at company A does not carry to B, so our key is the meaning |
+| [Skyvern](https://www.skyvern.com/docs/developers/features/code-caching.md), [workflow-use](https://github.com/browser-use/workflow-use) | Record once, replay; ask AI when it breaks | We tested this idea ourselves (section 9) |
+| [JobApplyAgent](https://github.com/shankswhite/JobApplyAgent) | Job forms with a fuzzy-match answer cache | Closest to ours; it stores answers, we store meanings |
+| [Verified semantic caching](https://arxiv.org/abs/2611.40702) | 11 to 34% wrong answers with a loose threshold | A score alone may not accept a match |
+| [Are skill and memory modules worth their tokens?](https://arxiv.org/abs/2606.15017) | Memory put into the prompt often does not pay | We replay outside the model |
 
-**Reused:** Playwright to drive the browser, and Claude (Opus 5.6) for the AI calls. **Built:** the form reader, question meanings, the guard, the four-level cache, step repair, raw logs.
+**Reused:** Playwright, pypdf, and Claude (Opus 5.6). **Built:** the form reader, the meanings, the memory, the app, the raw logs, the scoring.
+
+**Our own idea: ask once.** The agent fills all it can, collects what only the person can answer, asks it together and finishes. [P1: jobs completed alone and with help; answers per job.]
 
 ## 7. Cost per application
 
 | List price, USD | 1 application | 5 | 100 (projected) |
 |---|---|---|---|
-| AI every time | [PENDING: E13] | [PENDING: E13] | [PENDING: E13] |
-| Our agent | [PENDING: E13] | [PENDING: E13] | [PENDING: E13] |
+| AI on every step | [C] | [C] | [C] |
+| Our agent, pairs at one company | [P1] | [P1] | [P1] |
 
-Learning pays for itself after [PENDING: E13] applications on one kind of site. Calls went through a Claude subscription, so these are list-price equivalents; the amount billed for API use was [PENDING: E13]. Essay questions such as "Why us?" must be written for each company. They cost [PENDING: E2] tokens per run, are included above, and will not reach zero.
+Completed jobs only. The person's time is shown in seconds, not priced. Calls went through a Claude subscription: these are list-price equivalents, not a bill. Reading the CV, once, is a cost of its own: [P1]. The coding agents that wrote the software are not counted.
 
 ## 8. Roadmap
 
 | When | What | The weakness it answers |
 |---|---|---|
-| Week 1 | Reach forms hidden behind a tab or button on the company's own page | One such page left the form hidden and nothing was filled (failure 006) |
-| Week 1 | Widen the meaning rules from new companies, tested on unseen ones | 154 of 267 tuning questions were still unknown to the rules |
-| Month 1 | Many users: profiles and learned knowledge in a relational database, kept strictly apart | The cache is files on one machine, for one profile at a time (design limit) |
-| Month 1 | Workday beyond the sign-in page, with the person signing in | [PENDING: E11] |
-| Month 3 | Fetch new jobs automatically; match people to jobs by keyword and vector search; recognise one company under several names. Apply only when the person approves | Jobs are found by hand today: a logged-out LinkedIn page did not show us the company's link |
-| Month 3 | A vision model as the last resort for unreadable pages | [PENDING: E12] |
+| Week 1 | A pause for sign-ins, e-mail codes and human checks, done by the person, then the form is filled | These end a run today |
+| Week 1 | Finish jobs at a second company on a known system | 0 of 4 trials completed |
+| Month 1 | Portals that send each page as you go, tested with real applicants | Our invented applicant may not send a page to a company |
+| Month 1 | Learned knowledge shared between users, answers never | One PC, one person |
+| Month 3 | A direct API connection | 701 tokens for the smallest call |
+| Month 3 | Find jobs and suggest them; the person decides | Links are pasted by hand |
 
 ## 9. What failed
 
-Whether each of these two approaches is dropped is decided by its pending number, on a rule fixed beforehand in `docs/experiments.md`.
+**Dropped 1: accept a match by similarity score.** On the 370 unseen questions shared words gave 122 right and 4 wrong, one of them legal; our rules 101 right and 0 wrong. More matches, but our limit was no wrong legal one. *(`evidence/experiments/similarity-20261223T192021268378Z.json`)*
 
-**Tried 1: accept a match by similarity score.** Each of the 267 tuning questions was matched to its nearest neighbour at another company, by word overlap:
+**Dropped 2: record and replay.** Recorded once and played back without AI, it was perfect on the *same* job. At four other companies it completed none and got 26 of 64 required fields right; our agent, also without AI, completed none and got 45. *(`evidence/experiments/record_replay_local-*.json`)*
 
-| Threshold | Correct | Wrong | Wrong on legal questions |
-|---|---|---|---|
-| 0.30 | 125 | 48 | 18 |
-| 0.48 | 103 | 6 | 4 |
-| 0.60, the best with no wrong legal match | 88 | 2 | 0 |
+**Dropped 3: a small trained model.** The AI labelled 760 wordings from 100 other companies; a free model on our PC learned from them. Of 156 questions the rules did not know it answered 13, 2 of them wrongly. *(`evidence/experiments/apprentice-20261223T195233661499Z.json`)*
 
-A loose threshold gives false legal answers; a safe one finds fewer matches than the rules (88 against 113). Both were tuned on these questions, so the deciding test is the unseen set: [PENDING: E7]. We tested word and character overlap, not meaning vectors. *(`evidence/experiments/similarity-20261223T192021268378Z.json`)*
+**An idea of ours without effect: a do-not-reuse guard.** On 111 recorded AI readings it prevented none of 3 wrong answers and refused 5 right ones. It stays only as a second net. *(`evidence/experiments/guard_replay-20261223T230824330437Z.json`)*
 
-**Tried 2: record and replay.** The first job's steps, replayed on the four other companies, filled [PENDING: E6] of the required fields and completed [PENDING: E6] of 4 forms, against [PENDING: E2] for our agent.
-
-**Three real failures** (screenshots, causes and fixes in `evidence/failures/failures.md`). Before adding AI we filled three live forms with hand-written answers. None was right the first time.
-
-1. **A wrong legal answer on a run that reported "ready"** (005). A follow-up export-control question was ticked when it did not apply. Every readback matched. That is why answers are now also checked against a sheet a tester writes beforehand.
-2. **Correct answers reported as failures** (003). We compared "Yes" with the page's full sentence. We now compare with the option actually offered.
-3. **A form that never appeared** (006). It sat behind a tab on the company's careers page. Not fixed yet.
+**Three real failures** (screenshots or traces, causes and fixes: `evidence/failures/failures.md`)
+1. **A false "No, I never worked here"** (012). The page did not name its company, so we took "jobs" from the web address, did not find it among the former employers and ticked No, 6 of 6 times. Now such a question goes to the person.
+2. **An answer for one bank in another company's form** (011). Same cause. Found by a tester in the first release candidate, which we stopped.
+3. **"Finished" on page 1 of 2** (014). A form counts as finished only on its last page.
 
 ## Limits and disclosure
 
-- **Unseen links:** of [PENDING: E12] links hidden from the builders, [PENDING: E12] were completed, [PENDING: E12] stopped for a person and [PENDING: E12] failed.
-- **This will not always succeed.** CAPTCHAs, account sign-ups and email codes are passed to a person, never bypassed. Workday asks for an account before its form: [PENDING: E11].
-- **Small samples:** 12 similar runs over 5 jobs. Even 12 out of 12 would only support "about 76% or better".
-- **Where the jobs came from:** the measured Greenhouse jobs were chosen from company career pages by a rule fixed beforehand, not at random from LinkedIn. On LinkedIn, a person clicks Apply.
-- **Written by us, not learned by the agent:** the form reader, the list of meanings, the rules and the guard. **Learned:** site recipes, question wordings, option meanings, repairs.
-- **AI help:** AI coding agents (Claude Code) wrote most of the code, tests and this text, directed by the author. The applicant is fictional, and no application was submitted.
+- **Small samples.** 8 of 8 pairs would only support "about 68% or more". One run for each job.
+- **Forms of several pages** are not completed live: with an invented applicant we never send a page to a company. They count as not completed: [P1] of 16 jobs.
+- **It will not always succeed.** CAPTCHAs, sign-ups and e-mail codes are never bypassed.
+- **What leaves the PC:** the CV text once, to the AI; the wording of unknown questions, to the AI; the details and the CV, to the job site while its form is filled, on some sites before Submit.
+- **Links nobody prepared for:** [G].
+- **Where the jobs came from:** by a rule fixed beforehand, from companies nobody had tuned on, not at random from LinkedIn. None was swapped for an easier one.
+- **How it was tested:** by AI agents acting as testers, on one Windows PC. The person who answered was a script with answers written beforehand.
+- **Written by us, not learned:** the form reader, the list of meanings, the rules, all safety checks. **Learned:** sites, wordings, option meanings.
+- **AI help:** AI coding agents (Claude Code) wrote most of the code, tests and this text, directed by the author. The applicant is invented, and no application was submitted.
