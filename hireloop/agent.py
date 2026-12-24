@@ -43,6 +43,10 @@ _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 # The words that make a question one about who a person is, and those that make it no voluntary matter.
 _CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military"
                              r"|disabilit\w*|disabled|pronouns?|transgender|orientation|lgbt\w*)\b", re.I)
+# The words of a question that each voluntary fact answers.
+_ANSWERED_BY = {name: re.compile(words, re.I) for name, words in (
+    ("pronouns", r"\bpronouns?\b"), ("gender", r"\bgender\b"), ("veteran_status", r"\bveteran"),
+    ("race_ethnicity", r"\b(?:race|racial|ethnic|hispanic|latin[oax]\b)"), ("disability_status", r"\bdisab"))}
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
@@ -716,6 +720,11 @@ class Run:
             return None
         text = decode(" ".join([field.label, field.help, *(o.label for o in field.options)]))
         if not _CHARACTERISTIC.search(text) or _NOT_VOLUNTARY.search(text):
+            return None
+        # What the person answered about themselves is theirs: a question on it is never declined.
+        asked = decode(f"{field.label} {field.help}")
+        if any(words.search(asked) and facts.get(name) not in (None, "", "decline", [])
+               for name, words in _ANSWERED_BY.items()):
             return None
         plain = [o for o in field.options if canonical_of(o.label) == "decline"]
         return plain[0] if len(plain) == 1 else None
