@@ -27,14 +27,14 @@ WANT = {
     "lever": {"name": ("Jordan Sample", True), "email": ("jordan.sample@example.com", True), "location": ("San Francisco, CA, USA", True),
               "legal": ("Yes", True), "office": ("No", False), "pay": (PAY, True), "cv": ("resume.pdf", True), "company": ("Example Analytics Ltd", False)},
     "workable": {"first": ("Jordan", True), "last": ("Sample", True), "dial": ("United States +1", True), "cv": ("resume.pdf", True),
-                 "address": ("100 Example Street, San Francisco, California 94105", False), "pay": (PAY, True), "athens": ("", False), "privacy": (True, False)},
+                 "address": ("100 Example Street, San Francisco, California 94105, United States", False), "pay": (PAY, True), "athens": ("", False), "privacy": (True, False)},
     "ashby": {"name": ("Jordan Sample", True), "cv": ("resume.pdf", True), "autofill": ("", False), "europe": ("No", False), "owned": ("", False),
               "pay": ("", False), "uk": ("Visa Required", False)},
     "greenhouse": {"first": ("Jordan", True), "preferred": ("Jordan", True), "cv": ("resume.pdf", True), "state": ("California", True),
                    "twitter": ("", False), "pronouns": ("They/them", True), "employed": ("I have not previously been employed at Affirm", True),
                    "sponsor": ("No", True), "why": ("", False)},
     "teamtailor": {"first": ("Jordan", True), "cv": ("resume.pdf", True), "hear": ("Social Media (LinkedIn, Facebook etc)", True),
-                   "gender": ("Prefer not to say", True), "address": ("100 Example St, San Francisco CA 94105-1234, United States", True)},
+                   "gender": ("Prefer not to say", True), "address": ("100 Example Street, San Francisco CA 94105, United States", True)},
 }
 
 HELD = """([ids]) => Object.fromEntries(ids.map(id => {
@@ -50,13 +50,15 @@ HELD = """([ids]) => Object.fromEntries(ids.map(id => {
 }))"""
 
 
-def person(tmp_path):
+def person(tmp_path, without=()):
     """The invented applicant with every detail, as the app saves one; only the CV path is ours."""
     source = ROOT / "tests" / "data" / "profiles" / "full.json"
     data = json.loads(source.read_text(encoding="utf-8"))
     folder = tmp_path / "profiles"
     folder.mkdir()
     shutil.copy(ROOT / "profiles" / "resume.pdf", folder / "resume.pdf")
+    for fact in without:
+        data["facts"].pop(fact, None)
     data["facts"]["resume"] = str(folder / "resume.pdf")
     (folder / "person.json").write_text(json.dumps(data), encoding="utf-8")
     return folder / "person.json"
@@ -76,7 +78,8 @@ def calls(monkeypatch):
         for q in asked.get("questions", []):
             meaning = meant(q["label"])
             answers.append({"n": q["n"], "meaning": {"meaning": meaning, "polarity": "positive", "country": "US" if meaning in ("work_authorized", "needs_sponsorship") else None,
-                                                     "when": "now" if meaning in ("work_authorized", "needs_sponsorship") else None},
+                                                     "when": "past" if meaning == "prior_employment" else "now" if meaning in ("work_authorized", "needs_sponsorship") else None,
+                                                     "employer": "this" if meaning == "prior_employment" else None},
                             "options": {o: o.lower() for o in q.get("options", [])}})
         return {"answers": answers}
 
@@ -132,3 +135,22 @@ def test_two_jobs_on_the_local_copy(name, tmp_path, calls):
     assert not wrong, f"wrong values: {wrong}"
     assert not failed, f"the run says it failed: {failed}"
     assert not missing, f"left empty although the profile holds it: {missing}"
+
+
+def test_a_person_without_an_address_does_not_send_the_guessed_one(tmp_path, calls):
+    """The box the site pre-filled ends empty, or the run does not call the form ready and names the address."""
+    handler = type("P", (Portal,), {"name": "workable"})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    who = person(tmp_path, without=("street", "postal_code", "address", "city", "state", "current_location"))
+    try:
+        with open_page() as page:
+            end = agent.run(page, f"http://127.0.0.1:{server.server_port}/workable/jobs/1", cache_dir=tmp_path / "cache",
+                            profile_path=who, runs_dir=tmp_path / "runs")
+            held = page.evaluate("() => document.getElementById('address').value")
+    finally:
+        server.shutdown()
+        server.server_close()
+    print(f"no address: box={held!r} outcome={end['outcome']} reason={(end['reason'] or '')[:200]}")
+    assert held == "" or (end["outcome"] != "ready" and "address" in (end["reason"] or "").lower()), \
+        f"the guessed address stays and the run says {end['outcome']}: {held!r}"
