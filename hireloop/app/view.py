@@ -19,9 +19,15 @@ def _field_path(meaning: str) -> str | None:
 _AGREEMENT = re.compile(r"\b(?:i )?(?:consent|agree|acknowledge|accept|certify|confirm|understand)\b|\bprivacy\b", re.I)
 
 
+_PRIVACY = re.compile(r"\bprivacy\b|\bprocessing of my (?:personal )?data\b", re.I)
+
+
 def keeps(label: str, key: str, understood: tuple | None, options: list | None = None) -> tuple[str, str | None]:
     """Where an answer typed at the end goes: ``("profile", path)``, ``("company", None)`` or ``("nothing", None)``."""
-    if not options and _AGREEMENT.search(label):
+    # A privacy notice offered as Yes and No is a consent too. Only one that says it is about privacy or
+    # the processing of data: a bare "I confirm" over two buttons could be a question about the person.
+    yes_no = bool(options) and {option.strip().lower() for option in options} == {"yes", "no"}
+    if _AGREEMENT.search(label) and (not options or yes_no and _PRIVACY.search(label)):
         return "agreement", None  # the person's own decision, saved by its exact text
     meaning, method, country = (*(understood or ("unknown", "")), None)[:3]
     path = _field_path(meaning)
