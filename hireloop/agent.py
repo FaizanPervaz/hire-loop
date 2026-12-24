@@ -538,6 +538,8 @@ class Run:
         self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
         self.job_text = ""  # what the job page says, for a draft
         self.not_read: set = set()  # places of required questions that no call read
+        self.ai_down = False  # a reading failed: this run makes no further AI call
+        self.unanswered: set = set()  # places of questions left unread because the AI did not answer
         self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
         self.about = ""  # the job in one line, for the person
         self.frame: list[str] = []
@@ -595,7 +597,7 @@ class Run:
 
     def choose_opener(self, names: list[str]) -> int | None:
         """One call: which of these controls opens the application."""
-        if self.no_ai:
+        if self.no_ai or self.ai_down:
             return None
         try:
             reply = ai.ask(purpose="layout", system=OPENER, log=self.log,
@@ -1048,7 +1050,7 @@ class Run:
         if self._cv_lines is None:
             folder = self.profile_path.parent
             try:
-                self._cv_lines = cvlines.stored(folder) if self.no_ai else cvlines.lines(folder, self.log)
+                self._cv_lines = cvlines.stored(folder) if self.no_ai or self.ai_down else cvlines.lines(folder, self.log)
             except (ai.AIError, cv.CvError) as failure:  # then nothing is proven by the CV, and it is asked
                 self.log.write("error", message=f"the CV lines could not be read: {type(failure).__name__}")
                 self._cv_lines = []
@@ -1371,12 +1373,12 @@ class Run:
         for question in self.waiting:
             field = question.field
             meaning = self.read_as.get((field.key, field.occurrence))
-            if self.may_work_out(field, meaning):
+            if (field.key, field.occurrence) not in self.not_read and self.may_work_out(field, meaning):
                 open_now[len(open_now)] = field
         if not any(field.required for field in open_now.values()):
             return
         try:
-            lines = cvlines.lines(self.drafting, self.log)
+            lines = cvlines.stored(self.drafting) if self.ai_down else cvlines.lines(self.drafting, self.log)
         except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             lines = []
@@ -1411,6 +1413,8 @@ class Run:
         if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
+        if self.ai_down:  # what was worked out before still stands; nothing new is bought
+            new = []
         if any(entry["required"] for entry in new):
             fresh = drafts.write(lines, about, new, self.log, details, failed, close)
             found |= fresh
@@ -2378,6 +2382,10 @@ class Run:
             return
         self.bought = self.bought or self.site_known
         asked = [fields[i] for i in ask]
+        places = {(field.key, field.occurrence) for field in asked}
+        if self.ai_down:  # it did not answer a moment ago: nobody waits for it a second time
+            self.unanswered |= places
+            return
         # The short call names harmless questions only. When one of them is not, all go in one full reading,
         # the same a first visit gets, with its rules: a work-status reading answers nothing.
         short = self.site_known and all(self.harmless(field) and not tiny.refused(field) for field in asked)
@@ -2388,6 +2396,8 @@ class Run:
                 raise  # nothing is known of the site: there is no form to fill without the reading
             # The rest is filled from what is known; these are left to the person, as "not read".
             self.log.write("error", message=down.reason)
+            self.ai_down = True
+            self.unanswered |= places
             return
         readings = list(readings) or [(None, {})] * len(asked)
         for index, (meaning, options) in zip(ask, readings):
@@ -2524,7 +2534,7 @@ class Run:
                 why = "no matching option" if answer else "no answer"
                 why = f"{why} for required {kind} question"
                 if (field.key, field.occurrence) in self.not_read and not answer:
-                    why = "question not read"
+                    why = "ai did not answer" if (field.key, field.occurrence) in self.unanswered else "question not read"
                 elif kind in ("unknown", "open") and not answer and LEGAL_OR_PERSONAL.search(decode("\n".join(
                         [field.label, field.help, *(o.label for o in field.options)]))):
                     why = "sensitive question"  # read or not understood, it is never "not in your profile"
