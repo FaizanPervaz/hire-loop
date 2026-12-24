@@ -21,11 +21,12 @@ def page():
 
 def judge(page, html, readbacks=(True,), frame=None):
     page.set_content(html)
-    return evaluate(Controls(page, SUBMIT, timeout_ms=1000), SUBMIT, readbacks, frame)
+    return evaluate(Controls(page, SUBMIT, timeout_ms=1000), SUBMIT, readbacks, frame, read=())
 
 
 def test_a_complete_form_succeeds(page):
-    assert judge(page, DONE) == {"ok": True, "required_filled": True, "readback_equal": True,
+    assert judge(page, DONE) == {"ok": True, "required_filled": True, "nothing_unread": True,
+                                 "last_page": True, "readback_equal": True,
                                  "no_visible_errors": True, "submit_reached": True, "submit_not_pressed": True}
 
 
