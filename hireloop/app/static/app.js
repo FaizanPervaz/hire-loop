@@ -321,6 +321,8 @@ async function applyScreen() {
       const all = links.value.split("\n").map(l => l.trim()).filter(Boolean);
       if (!all.length) return say("Paste at least one job link.");
       say("");
+      // Asked on a click of the person's own; without a yes the card alone says it.
+      if (window.Notification && Notification.permission === "default") Notification.requestPermission();
       const { fields } = await api("POST", "ahead", { links: all });
       if (fields.length) askFirst(all, fields); else await start(all);
     } }), before), list);
@@ -334,6 +336,10 @@ async function applyScreen() {
         cards.set(job.id, card);
       }
       draw(job, card);
+      if (job.state === "needs_you" && card.state !== "needs_you" && window.Notification && Notification.permission === "granted") {
+        new Notification("A job application needs you for a moment", { body: job.host, tag: job.id });
+      }
+      card.state = job.state;
       const fresh = job.state + job.events.length;
       if (card.shown !== fresh) { card.shown = fresh; picture(job, card.img); }
     }

@@ -175,7 +175,7 @@ def missing(profile: dict) -> list[str]:
             continue
         if "{country}" in entry.path:
             wanted += [entry.path.replace("{country}", country) for country in countries]
-        elif entry.path != "facts.resume":
+        elif entry.path not in ("facts.resume", "facts.new_questions"):  # the last is a setting with a default
             wanted.append(entry.path)
     # A company list the person confirmed complete is answered, also when it is empty.
     if have.get("facts.current_role") is True:  # a job still held has no end

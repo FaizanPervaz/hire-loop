@@ -1,0 +1,213 @@
+{
+ "source": "https://databricks.com/company/careers/open-positions/job?gh_jid=4513122002",
+ "company": "Databricks",
+ "title": "Senior Software Engineer - Distributed Data Systems",
+ "location": "San Francisco, California",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "preferred_name",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_7377212002",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_7377213002",
+   "label": "Website",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_7377214002",
+   "label": "How did you hear about this job?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_30148407002",
+   "label": "Are you legally authorized to work in the country in which you are applying?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30148412002",
+   "label": "Do you now or will you in the future need sponsorship for employment visa status in the country in which you are applying?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_30148414002",
+   "label": "Do you currently or have you previously worked for Databricks in the past?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "No",
+    "Yes - I currently work at Databricks",
+    "Yes - Previous Full-Time Employee",
+    "Yes - Previous Contractor",
+    "Yes - Previous Intern"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35110148002",
+   "label": "Please confirm whether any of the below applies to you.  Select all that apply.\n\nNote: This information will only be used to ensure compliance with U.S. sanctions and export controls.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Citizen or permanent resident of Cuba, Iran, North Korea, or Syria",
+    "Ordinarily a resident of Cuba, Iran, North Korea, Syria or the Crimea, Donetsk, Luhansk, Zaporizhzhia, or Kherson regions of Ukraine",
+    "Ordinarily a resident of Russia or Belarus and not willing to relocate for a Databricks role",
+    "None of the above"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_35113837002",
+   "label": "If you selected a response to the prior question other than “none of the above,” please confirm whether any of the following also applies to you.  Select all that apply.",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "U.S. citizen",
+    "U.S. non-citizen national",
+    "U.S. permanent resident (Green Card holder)",
+    "Individual granted asylum in the U.S.",
+    "Individual granted refugee status in the U.S.",
+    "Individual granted citizenship in a country other than Cuba, Iran, North Korea, or Syria",
+    "Individual granted permanent residency in a country other than Cuba, Iran, North Korea, or Syria",
+    "None of these apply to me",
+    "Not applicable (i.e., I selected “none of the above” for the prior question)"
+   ],
+   "help": ""
+  },
+  {
+   "id": "veteran_status",
+   "label": "VeteranStatus",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I don't wish to answer",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I am not a protected veteran"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "race",
+   "label": "Race",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Two or More Races",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Hispanic or Latino",
+    "Black or African American",
+    "Asian",
+    "American Indian or Alaskan Native"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "gender",
+   "label": "Gender",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Female",
+    "Male"
+   ],
+   "help": "",
+   "group": "compliance"
+  }
+ ]
+}

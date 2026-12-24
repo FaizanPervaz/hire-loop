@@ -1,0 +1,188 @@
+{
+ "experiment": "second_job",
+ "at": "20261224T052526437448Z",
+ "git_sha": "e4b323001ccc0a683b859f7930dfc6dbf4b77448b905e738d3c34cb18a8b4cf1",
+ "uncommitted_changes": false,
+ "inputs": {
+  "second_jobs.json": "70899785c135c38dc3484416ab7c03b9ee2fabed9f8fd9f0bd44c80ce1258e03"
+ },
+ "companies": 20,
+ "required": 187,
+ "same": 146,
+ "nothing_new": 8,
+ "per_company": [
+  {
+   "company": "affirm",
+   "required": 7,
+   "same": 7,
+   "new": []
+  },
+  {
+   "company": "airbnb",
+   "required": 7,
+   "same": 5,
+   "new": [
+    "Airbnb Candidate Privacy Policy",
+    "Candidate AI Usage Attestation:"
+   ]
+  },
+  {
+   "company": "anthropic",
+   "required": 11,
+   "same": 10,
+   "new": [
+    "Coding Language Preference"
+   ]
+  },
+  {
+   "company": "asana",
+   "required": 12,
+   "same": 12,
+   "new": []
+  },
+  {
+   "company": "brex",
+   "required": 9,
+   "same": 9,
+   "new": []
+  },
+  {
+   "company": "coinbase",
+   "required": 12,
+   "same": 12,
+   "new": []
+  },
+  {
+   "company": "datadog",
+   "required": 5,
+   "same": 5,
+   "new": []
+  },
+  {
+   "company": "discord",
+   "required": 9,
+   "same": 7,
+   "new": [
+    "Tell us about your experience leading, building, and shipping large-scale ML-powered Ranking & Recommendation initiatives!",
+    "Are you currently based in the SF Bay Area? If not, would you be open to relocate?"
+   ]
+  },
+  {
+   "company": "dropbox",
+   "required": 8,
+   "same": 6,
+   "new": [
+    "Please provide the zip code of your primary residence.",
+    "Will you now or in the future require sponsorship or a visa transfer for employment visa status (ie: H-1B visa)?"
+   ]
+  },
+  {
+   "company": "duolingo",
+   "required": 12,
+   "same": 10,
+   "new": [
+    "Based on the job description, which team are you most interested in? (Please note this does not guarantee team placement.)",
+    "As part of the interview process, you will go through a series of technical assessments.  What is your preferred coding language?"
+   ]
+  },
+  {
+   "company": "elastic",
+   "required": 8,
+   "same": 4,
+   "new": [
+    "What is your experience with data intensive systems (like a database, search engine, or data storage system)? Please focus on your experience building a data intensive systems (internals), rather than making use of off-the-shelf services. Please also highlight any experience with analytical query engines in planning and query optimization?",
+    "Are you located in one of the following countries or regions: Belarus, Cuba, Iran, North Korea (DPRK), Syria, or Russia, including the Ukrainian territories annexed by Russia (The Crimea region of Ukraine, The Donetsk People's Republic (DNR), The Luhansk People's Republic (LNR), Kherson or Zaporizhzhia)",
+    "Is your most recent country of citizenship one of the following countries: Cuba, Iran, North Korea (DPRK), or Syria?",
+    "Is your most recent legal permanent residency in one of the following countries: Cuba, Iran, North Korea (DPRK), or Syria?"
+   ]
+  },
+  {
+   "company": "figma",
+   "required": 4,
+   "same": 4,
+   "new": []
+  },
+  {
+   "company": "gitlab",
+   "required": 7,
+   "same": 4,
+   "new": [
+    "Are you currently located in the United States of America?",
+    "Do you have strong proficiency in at least one modern scripting language (Python, JavaScript/TypeScript, or similar) and a solid understanding of REST APIs, GraphQL, and integration patterns? ",
+    "Do you have practical fluency across the LLM ecosystem? hands-on experience with models from Anthropic, OpenAI, open-source alternatives, and the judgment to know which to reach for and when? "
+   ]
+  },
+  {
+   "company": "instacart",
+   "required": 11,
+   "same": 9,
+   "new": [
+    "Do you, now or in the future, require sponsorship to work in the United States?",
+    "Are you currently, or have you previously, worked at Instacart?"
+   ]
+  },
+  {
+   "company": "mongodb",
+   "required": 9,
+   "same": 3,
+   "new": [
+    "Gender",
+    "Gender Identity",
+    "Race",
+    "Are you Hispanic/Latino?",
+    "Veteran Status",
+    "Disability Status"
+   ]
+  },
+  {
+   "company": "pinterest",
+   "required": 8,
+   "same": 4,
+   "new": [
+    "What U.S State do you currently reside in? ",
+    "Are you legally authorized to work in the country in which you are applying for a position?",
+    "Race/Ethnicity",
+    "Veteran Status"
+   ]
+  },
+  {
+   "company": "robinhood",
+   "required": 10,
+   "same": 4,
+   "new": [
+    "Are you legally work authorized to work in the US?",
+    "Will you now (or in the future) require visa sponsorship in order to work in the US?",
+    "Are you willing to work from the office(s) listed on the job description?",
+    "What is your race or ethnicity?",
+    "What is your military status?",
+    "What is your disability status?"
+   ]
+  },
+  {
+   "company": "samsara",
+   "required": 17,
+   "same": 17,
+   "new": []
+  },
+  {
+   "company": "stripe",
+   "required": 10,
+   "same": 10,
+   "new": []
+  },
+  {
+   "company": "twilio",
+   "required": 11,
+   "same": 4,
+   "new": [
+    "Are you legally authorized to work in the United States?",
+    "Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?",
+    "Please indicate whether you are either a citizen or resident of any of the following countries: Cuba, Iran, North Korea, Syria or Crimea Region of Ukraine.\n",
+    "Disability Status",
+    "Voluntary Self-Identification of Race/Ethnicity ",
+    "Protected Veteran Status",
+    "Voluntary Self-Identification of Sexual Orientation"
+   ]
+  }
+ ]
+}

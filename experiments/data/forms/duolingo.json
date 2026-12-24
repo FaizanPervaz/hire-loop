@@ -1,0 +1,330 @@
+{
+ "source": "https://careers.duolingo.com/jobs/8584012002?gh_jid=8584012002",
+ "company": "Duolingo",
+ "title": "Senior Software Engineer, Backend",
+ "location": "New York, NY; Pittsburgh, PA",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_36862815002",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_36862816002",
+   "label": "How do you pronounce your name?  (e.g., 'An-na' or 'Ah-na')",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_36862817002",
+   "label": "LinkedIn Profile",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38732835002",
+   "label": "Based on the job description, which team are you most interested in? (Please note this does not guarantee team placement.)",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_38646276002",
+   "label": "This role requires working from a Duolingo office four days per week. Please select all office locations where you would be willing to work. (Note: some roles may be limited to specific offices)",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Detroit, MI",
+    "New York, NY",
+    "Pittsburgh, PA",
+    "Seattle, WA",
+    "None of the above"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862819002",
+   "label": "Are you authorized to work lawfully in the United States for Duolingo?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862820002",
+   "label": "Will you now, or in the future, require sponsorship (i.e. H-1B visa, etc.) to legally work in the U.S.?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862821002",
+   "label": "If so, are you eligible or currently in a period of Optional Practical Training (OPT)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No",
+    "NA"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862822002",
+   "label": "After the OPT, are you eligible for a 24-month OPT extension or are currently in a 24-month OPT extension based upon a degree from a qualifying U.S. institution in Science, Technology, Engineering, or Mathematics after the Optional Practical Training (OPT)?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No",
+    "NA"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862823002",
+   "label": "If you're less than 3 years out of school, what is your undergraduate GPA?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_36862824002",
+   "label": "Where did you hear about this job?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "LinkedIn",
+    "Glassdoor",
+    "Blind",
+    "TikTok",
+    "Twitter / X",
+    "Instagram",
+    "Youtube",
+    "Reddit",
+    "Mastodon",
+    "Discord",
+    "Podcasts",
+    "Duolingo Employee",
+    "Recruiter",
+    "Duolingo Blog",
+    "In the Duolingo app",
+    "Article or press",
+    "Duolingo Careers Page",
+    "Conference",
+    "Other"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862825002",
+   "label": "How has AI changed the way you approach your work?",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_36862826002",
+   "label": "How would you describe your current level of experience using AI tools or technologies in your work? Select the option that best fits.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I haven't used AI tools in my work yet.",
+    "I'm starting to explore AI and how it might fit into my workflow.",
+    "I use AI occasionally to support or enhance parts of my work.",
+    "I regularly use AI tools as part of my core responsibilities.",
+    "I design, build, or lead AI-driven solutions as a key part of my role."
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_36862827002",
+   "label": "As part of the interview process, you will go through a series of technical assessments.  What is your preferred coding language?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Python",
+    "Java",
+    "JavaScript",
+    "Swift",
+    "Kotlin"
+   ],
+   "help": ""
+  },
+  {
+   "id": "4028533002",
+   "label": "How would you describe your gender identity? (mark all that apply)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Man ",
+    "Non-binary ",
+    "Woman",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028534002",
+   "label": "How would you describe your racial/ethnic background? (mark all that apply)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Black or of African descent",
+    "East Asian",
+    "Hispanic, Latinx or of Spanish Origin",
+    "Indigenous, American Indian or Alaska Native",
+    "Middle Eastern or North African Native",
+    "Hawaiian or Pacific Islander",
+    "South Asian",
+    "Southeast Asian",
+    "White or European",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028535002",
+   "label": "How would you describe your sexual orientation? (mark all that apply)",
+   "control": "multiselect",
+   "required": false,
+   "options": [
+    "Asexual",
+    "Bisexual and/or pansexual",
+    "Gay",
+    "Heterosexual",
+    "Lesbian",
+    "Queer",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028536002",
+   "label": "Do you identify as transgender?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028537002",
+   "label": "Do you have a disability or chronic condition (physical, visual, auditory, cognitive, mental, emotional, other) that substantially limits one or more of your major life activities, including mobility, communication (seeing, hearing, speaking), & learning",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Yes",
+    "No",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  },
+  {
+   "id": "4028538002",
+   "label": "Are you a veteran or active member of the United States Armed Forces?",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I am a veteran or active member",
+    "No, I am not a veteran or active member",
+    "I don't wish to answer",
+    "I prefer to self-describe"
+   ],
+   "help": "",
+   "group": "demographic"
+  }
+ ]
+}

@@ -17,6 +17,7 @@ fields = pytest.importorskip("hireloop.fields", reason="needs hireloop/fields.py
 EMPTY_LISTS_CONFIRMED = {"facts.interviewed_companies", "facts.relative_companies"}
 VOLUNTARY_LEFT_TO_DECLINE = {"facts.gender", "facts.race_ethnicity", "facts.veteran_status", "facts.disability_status"}
 RESUME_SET_BY_UPLOAD = {"facts.resume"}
+SETTINGS_WITH_A_DEFAULT = {"facts.new_questions"}
 
 
 def _saved_and_loaded():
@@ -56,7 +57,7 @@ def test_every_field_is_answered_or_named_as_left_out():
         else:
             paths = {entry.path}
         for path in paths:
-            if path in RESUME_SET_BY_UPLOAD or path in VOLUNTARY_LEFT_TO_DECLINE or path in EMPTY_LISTS_CONFIRMED:
+            if path in RESUME_SET_BY_UPLOAD | SETTINGS_WITH_A_DEFAULT | VOLUNTARY_LEFT_TO_DECLINE | EMPTY_LISTS_CONFIRMED:
                 continue
             assert path in values, path
 

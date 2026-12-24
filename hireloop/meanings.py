@@ -362,7 +362,11 @@ _RESIDES = re.compile(r"(?:are you currently (?:located|based) in|do you (?:curr
 # A bracket that only names the unit of the answer. It is put aside for matching; the label keeps it.
 _UNIT = (r"(?:usd|eur|gbp|inr|pkr|cad|aud|chf|sgd|[$€£₹]|gross|net|annual(?:ly)?|yearly|monthly|hourly|per|a|in|/"
          r"|year|annum|month|hour)")
-_UNIT_BRACKET = re.compile(rf"\(\s*{_UNIT}(?:[\s,/]*{_UNIT})*\s*\)", re.I)
+# Only a currency, "gross", "net" or "per" makes it a unit: "(in a year)" says when, and changes the answer.
+_UNIT_MARK = r"(?=[^)]*(?:\b(?:usd|eur|gbp|inr|pkr|cad|aud|chf|sgd|gross|net|per)\b|[$€£₹]))"
+_UNIT_BRACKET = re.compile(rf"\({_UNIT_MARK}\s*{_UNIT}(?:[\s,/]*{_UNIT})*\s*\)", re.I)
+# In a sentence about the right to work nothing is put aside at all.
+_STATUS_SENTENCE = re.compile(r"authori[sz]|sponsor|\bvisas?\b|immigration|right to work|work permit|citizen|eligib", re.I)
 
 
 def _rule_text(label: str, company: str) -> str:
@@ -371,7 +375,8 @@ def _rule_text(label: str, company: str) -> str:
     text = re.sub(r"\((?:e\.?g\.?|i\.e\.|for example|such as)[^)]*\)", " ", text, flags=re.I)
     text = re.sub(r"\((?:https?://)?[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|net|ai)(?:/[\w./-]*)?\)", " ", text)  # a bare link
     text = re.sub(r"\((?:(?:she|he|they)/[\w/]+[;,]? ?)+(?:etc\.?)?\)", " ", text, flags=re.I)
-    text = _UNIT_BRACKET.sub(" ", text)
+    if not _STATUS_SENTENCE.search(text):
+        text = _UNIT_BRACKET.sub(" ", text)
     text = text.replace("(s)", "").replace("n't", " not")
     for code, pattern in _COUNTRIES.items():
         text = re.sub(pattern, f" xx{code.lower()} ", text)
@@ -558,6 +563,12 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
     # "If located in the US, where do you live?" asks for where the applicant lives, whichever country that is.
     if proposed.meaning == "current_location" and proposed.country is None \
             and re.match(r"\s*if (?:you are )?(?:currently )?(?:located|based|residing) in\b", text, re.I):
+        countries = set()
+    # "Which U.S. state or Canadian province do you reside in?": the countries say what the list holds.
+    # The profile answers only when the person lives in one of them.
+    if proposed.meaning == "state" and proposed.country is None \
+            and re.search(r"\byou(?:r)?\b", text, re.I) \
+            and re.search(r"\b(?:reside|residing|live|living|located|based)\b", text, re.I):
         countries = set()
     if len(countries) > 1 or (countries and proposed.country not in countries):
         return UNKNOWN

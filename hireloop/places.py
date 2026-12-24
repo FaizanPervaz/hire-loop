@@ -5,6 +5,7 @@ for word; only the country's usual names and a US state's postal code are taken 
 else is another place: never the nearest one.
 """
 
+from hireloop.countries import country
 from hireloop.text import normalise
 
 _US = {"us", "usa", "u s", "u s a", "united states", "united states of america"}
@@ -56,27 +57,48 @@ def _words(text: str) -> list[str]:
     return [_STREET_WORDS.get(word, word) for word in normalise(text, "").split()]
 
 
-def _postcode(text: str) -> str | None:
-    found = [word for word in _words(text)[1:] if word.isdigit() and len(word) == 5]  # not the house number
-    return found[0] if found else None
-
-
 def is_address(text: str) -> bool:
-    """A street address: it starts with a house number."""
-    return text[:1].isdigit() and "," in text
+    """A street address: its first part holds a house number, before or after the street."""
+    return "," in text and any(c.isdigit() for c in text.split(",")[0])
+
+
+def _postcode(parts: list[str]) -> str:
+    """The words with digits after the street; a US "+4" after five digits is not part of the code compared."""
+    words = [word for part in parts for word in _words(part) if any(c.isdigit() for c in word)]
+    return words[0] if words and len(words[0]) == 5 and words[0].isdigit() else "".join(words)
+
+
+def _town(part: str) -> tuple[str, str | None]:
+    """(the whole town named by one part, the US state named with it)."""
+    words = [word for word in _words(part) if not any(c.isdigit() for c in word)]
+    for size in (3, 2, 1):
+        tail = " ".join(words[-size:])
+        code = _STATES.get(tail) or (tail if tail in _STATES.values() else None)
+        if code and len(words) >= size:
+            return " ".join(words[:-size]), code
+    return " ".join(words), None
 
 
 def same_address(offered: str, wanted: str) -> bool:
-    """`wanted` is "house and street, city, region postcode, country". The suggestion must begin with the same
-    house and street and then name the same city; where both give a postcode it must be the same."""
-    parts = wanted.split(",")
-    if len(parts) < 2:
+    """`wanted` is "house and street, city, [region] [postcode], country". The same street and number, the same
+    town as a whole (or the same postcode), in the US the same state, and the same country. A street alone is
+    nothing."""
+    mine, theirs = ([part.strip() for part in text.split(",") if part.strip()] for text in (wanted, offered))
+    if len(mine) < 2 or len(theirs) < 2 or _words(mine[0]) != _words(theirs[0]):
         return False
-    start = _words(parts[0]) + _words(parts[1])
-    if _words(offered)[: len(start)] != start:
+    home = country(mine[-1]) if len(mine) > 2 else None
+    if home and country(theirs[-1]) != home:
         return False
-    here, there = (normalise(text.split(",")[-1], "") for text in (wanted, offered))
-    if len(parts) > 3 and here != there and not (here in _US and there in _US):
-        return False  # the same street in another country
-    mine, theirs = _postcode(wanted), _postcode(offered)
-    return not (mine and theirs) or mine == theirs
+    my_rest, their_rest = (mine[1:-1] if home else mine[1:]), (theirs[1:-1] if home else theirs[1:])
+    code, their_code = _postcode(my_rest), _postcode(their_rest)
+    if code and their_code and code != their_code:
+        return False
+    town = " ".join(_words(my_rest[0])) if my_rest else ""
+    if home == "US":  # a town named like a state (Delaware, Ohio) is not the state
+        states = [{found for part in rest if " ".join(_words(part)) != town and (found := _town(part)[1])}
+                  for rest in (my_rest[1:], their_rest)]
+        if all(states) and not states[0] & states[1]:
+            return False
+    if code and code == their_code:
+        return True
+    return bool(town) and any(town in (" ".join(_words(part)), _town(part)[0]) for part in their_rest)

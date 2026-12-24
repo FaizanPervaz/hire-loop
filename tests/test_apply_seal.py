@@ -37,3 +37,8 @@ def test_the_page_cannot_open_the_barrier_again(page):
     page.evaluate("() => { try { Object.defineProperty(window, '__hireloopSeal', {value: () => 0}) } catch (e) {} }")
     page.evaluate("window.__hireloopSeal()")
     assert presses(page) == 0
+
+
+def test_taking_out_what_the_site_filled_seals_too(page):
+    Controls(page).empty("text", [{"by": "id", "value": "n"}])
+    assert presses(page) == 0

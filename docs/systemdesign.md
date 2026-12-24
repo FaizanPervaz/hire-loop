@@ -62,6 +62,7 @@ hireloop/
   cache.py      load, look up, save a new version, roll back
   posting.py    company and places from schema.org JobPosting data
   cookies.py    decline or close a cookie banner, never accept
+  restricted.py a site that says it restricted us: stop, say so, no retry
   ai_ban.py     a page that asks applicants not to use AI or automation: stop before filling
   agent.py      the learning agent (first run and repeat are the same code)
   person.py     ask the person in the terminal; the private answers file
@@ -402,7 +403,7 @@ Order of work for the fields of a page:
 3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`, and so does every status meaning from section 3 that only the AI gave.
 4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ make it an open question.
 5. `profile.answer`, then `meanings.pick(field, answer, saved_options) -> Option | None` for controls with options. It accepts exactly one offered option: the one whose saved canonical answer is equal, or whose normalised label is exactly the answer. None or several is no match, never the nearest.
-6. Fill and read back through `controls`, in page order.
+6. Fill and read back through `controls`, in page order. What a site put into a box by itself is taken out first; a box left unfilled is checked again with the read-back. A box that cannot be emptied or read is left to the person, with the site's suggestion.
 
 - `context` is set by the reader when `text.refers_back(label)` is true ("if yes", "if so", "above", "previous response", "you selected"): the key of the field before it.
 - One company name is used everywhere a key is made: `Job.company_name`, as displayed on the page, or `company` when none is shown. `Job.company` is the short name in addresses and cache keys.
@@ -437,7 +438,7 @@ Training runs log `agent: "train"` and are never averaged into results.
 
 **Collect, then ask once.** A required field the agent cannot settle does not end the run. It is put on a list and the agent goes on with the other fields. When nothing else on the page is left to fill, the whole list goes to the person. The replies are filled and the page is read again; follow-up questions that appear are asked in a further round. All rounds count towards the 5 passes per page.
 
-A field becomes an open question when there is no answer, no single fitting option, a status question only the AI could read, a consent the AI's reading may not give, or a fill whose readback failed. With a person present, questions the AI could not be asked about (`--no-ai`, or AI not available) are open questions too. Without a person, a fill whose readback failed still ends the run as `failed`. A CAPTCHA or account wall still stops the run.
+A field becomes an open question when there is no answer, no single fitting option, a status question only the AI could read, a consent the AI's reading may not give, or a fill whose readback failed. With a person present, questions the AI could not be asked about (`--no-ai`, or AI not available) are open questions too. Without a person, a fill whose readback failed still ends the run as `failed`. A CAPTCHA or account wall is handled as in section 15.
 
 **The seam.** `cli` passes an object to `Run(..., person=None)`. None means nobody is there: the list is written to the log and the run ends as `needs_person`.
 
@@ -485,7 +486,7 @@ An address refused once stays refused when the agent's turn comes back, or a pag
 
 ```
 hireloop/app/server.py   routes and safety; standard library only
-hireloop/app/jobs.py     the queue; one run at a time, as a process of its own
+hireloop/app/jobs.py     the queue; one run works at a time, others may wait for the person; each a process of its own
 hireloop/app/view.py     run log -> plain words for the screen
 hireloop/store.py        the database: what was done where, readable by a person
 hireloop/app/static/     index.html, app.js, app.css; no framework, nothing loaded from the internet
@@ -633,7 +634,147 @@ An answer is never put into the running page: the job is run again and reuses wh
 4. **Links.** https only. An address that resolves to this PC or a private network is refused, except for a profile marked `test_data`. The host is shown next to the start button with "Your details and your CV go to this site while the form is filled". If the form moves to another host after filling began, the run stops.
 5. **The AI** gets the CV text once, for the reading, and otherwise question, help and options only. Before each such call the prompt is searched for the person's name, e-mail, phone, street and links; a question that contains one stays open. **Every call uses `--no-session-persistence`**: without it the command line keeps a copy of the CV on disk.
 6. **A real person's profile** has `"fictional": false` and is loaded only by the app's own runs, through `profile.load_real`. `profile.load` keeps refusing it, so the baseline and the experiments never see it. The app does not start with a real profile inside an AI coding session (`CLAUDECODE` is set).
-7. **Nothing can be sent.** The rules of the person's turn (section 12) are not needed, because nobody works in the agent's window: it has none. When filling has ended the browser goes offline, then the last picture is taken, then it closes.
+7. **Nothing can be sent.** The rules of the person's turn (section 12) are not needed, because nobody works in the browser that fills the form: it is hidden. The help window of section 15 is another browser, open only while nothing of the application is typed. When filling has ended the browser goes offline, then the last picture is taken, then it closes.
 8. **Quiet errors.** The server logs route and status, never a body. An error names a field, never its value.
 
 Tests use the fictional applicant and an invented CV; no test starts with a real profile. One test in a browser walks the whole way on a local portal that looks like no real one, with two roles: upload, questions, first link, live view, result, second link with 0 AI calls.
+
+## 15. Accounts, codes and checks for humans
+
+Some portals want an account, an e-mail code or a check that a human is there. The run pauses or signs in and then goes on, instead of ending. The application itself is still never submitted.
+
+**Off by default.** The person switches on "The agent may create accounts for me" once, and says yes again for each portal. Account actions happen only for a real person's profile, or on 127.0.0.1. An invented person never gets an account anywhere else.
+
+### Parts
+
+```
+hireloop/vault.py      the Windows credential store (CredWriteW, CredReadW, CredDeleteW through ctypes)
+hireloop/accounts.py   what kind of account page this is; sign up, sign in, enter a code
+hireloop/pause.py      the help window: open it, watch until the person is done, take the cookies over
+hireloop/app/mail.py   Gmail: link, look for one message, take out one code or link, unlink
+hireloop/app/child.py  the run's standard input carries messages from the app
+```
+
+The run and the app are two processes, and that is a safety line: **the run, which has the portal's page open, never touches the mailbox**; the app, which can, never opens the portal.
+
+**Channel.** Today the app only follows the run's log. For pauses it also writes JSON lines to the run's standard input: `{"do": "go_on"}`, `{"do": "code", "value": "..."}`, `{"do": "link", "value": "..."}`, `{"do": "allow_account", "host": "..."}`, `{"do": "show"}`. An unknown or broken line, or a value nobody asked for, is ignored and logged by its kind. Nothing secret stands on a command line, in a file or in the log. Answers for one application only travel the same way, not through `profile.json`: with two runs open at once, what is lent to one could reach the other. A line is UTF-8 and at most 1 MB. A run that was told answers would come and got none says "your answers did not arrive" and stops.
+
+**Queue.** One run works; up to three others may wait for the person. Never two runs on the same host at once: the host of the link and, once a run has reached it, that of the form. A run that goes on after the person has helped works beside the next one. This ends three habits of the one-run app: the file `last-run.txt` (the run id comes through the channel), one `Jobs.running` (closing the app ends every run, working or waiting, windows too), and answers lent through the profile. Knowledge is saved under a file lock on the newest version: load, add what this run learned, write. A run that waited an hour must not overwrite what others learned meanwhile.
+
+### Which page is this
+
+Decided by code from the controls in one form, never by the AI:
+
+| Kind | Holds | Must not hold |
+|---|---|---|
+| sign in | exactly one password box; an e-mail or user name | file box, text area, any other question |
+| sign up | one or two password boxes; e-mail, names, phone, boxes to tick | file box, text area |
+| code | one short box or 4 to 8 one-character boxes, right after our own sign-up or sign-in on the same host | password, file box, text area |
+
+Anything else that shows a password box is unclear: pause. "Go on without an account" is always preferred when the page offers it. "Sign in with Google" and the like are never used.
+
+### Pressing the button
+
+The Submit guard stays as it is and knows nothing of accounts. `accounts.press` is a second, narrow way:
+- the button belongs to the form that was just recognised as one of the three kinds, and is its only submitting button;
+- its name does not hold "apply" or "application";
+- the page's host is the one the person said yes to, over https;
+- the page barrier opens for this one click on this one form: it checks the three kinds again itself, in the page;
+- while the click is under way, only requests to that host leave, and those of the check providers listed below.
+
+One press for each page. A sign-in that is refused is never tried again: a second wrong try can lock the person's account.
+
+### Passwords
+
+- Made by `secrets`: 20 characters from four classes; if the page states a rule, or refuses, made once more within that rule.
+- Written to the credential store **before** the button is pressed, marked "not confirmed", so that a crash cannot leave an account without its password. Name: `hireloop:<host>`, user name: the e-mail. If the store cannot be used, accounts stay off. There is no file as a substitute.
+- `accounts.py` alone reads them and puts them into the page. They never pass through `Run.fill`, which logs expected and actual values.
+- **An error is reported by its type only.** Playwright's message for a failed `fill` contains the value in plain text, and `one_field` logs that message.
+- No picture and no page structure while an account page is open. The log has `account` lines: kind, host, worked or not.
+- The person can copy a password on the "Accounts" screen by a click, and remove an account's entry. The route gives one password for one host, only to this window's token, with `no-store`; the screen puts it on the clipboard, never into the page's text, and clears the clipboard after 60 seconds if it still holds it. "Delete everything" removes the entries too, after naming the hosts, because the accounts at the portals stay.
+- Limit, said on the screen: any program running under the same Windows user can read this store. It protects against a copied folder, another user and a stolen disk with encryption, not against malware.
+
+### The first account on a portal
+
+A card, before anything is typed: "`<host>` wants an account. I would create one with `<e-mail>`. Terms (link). Privacy (link)." Buttons: "Create it, I accept the terms", "I do it myself", "Skip this job".
+- Yes is stored with host, date, both addresses and a fingerprint of the terms' text. Other text later on: asked again. No text that can be read: "I do it myself".
+- The text of the terms is searched by `ai_ban`. A sentence that forbids automated use is shown in full on the card, above the buttons. **The same search comes before the first run on any portal**, with an account or without, for the job page and the terms it links to; a hit is shown to the person before anything is filled.
+- Boxes for news and offers stay unticked. A box that is required and is not the terms: pause.
+- "This e-mail already has an account": pause. The agent never resets a password.
+
+Next job there: the entry exists, so sign in, no card, no AI. Button names and the order of pages are learned like any other form; an unknown label goes to the AI as wording only.
+
+### Codes by e-mail
+
+**Linking.** Google's own sign-in in the person's normal browser, a loopback address on 127.0.0.1, PKCE with S256 and a random `state`. The scope is `gmail.readonly`: `gmail.metadata` does not show the text, so it cannot give a code. The person makes the Google project in *Personal mode*, which is limited to their own account and needs no review. `START.md` leads through it. The token lies in the credential store under `hireloop:google`; "Unlink" revokes it at Google, then deletes it.
+
+**This permission is wider than its use**, and the screen says so: Google lets a holder of it read all mail. What the app does with it is limited by our code only.
+
+**Looking.** Only while a code page is open, every 5 seconds, 10 minutes at most. It ends at once when the page is left. The search names the sender's domain and the time of our press; without both there is no search. At most the newest 3 hits are opened. A message counts only when all hold:
+1. received after our press;
+2. the sender's domain is exactly the portal's host or lies below it, or is exactly one the person confirmed for this portal. A domain above the host does not count: it can be shared by strangers;
+3. the **topmost** `Authentication-Results` line, the one Gmail itself added, names `mx.google.com` and says `dmarc=pass` for that domain. Lines further down come from the sender. A sender's name proves nothing.
+
+Many portals send from another domain. Then nothing is found, and the app asks: "Please type the code. Who sent the mail?" The answer is kept for that portal. The app does not look through other mail to find out.
+
+**Taking out.** By code, never by the AI:
+- a code: the only text of the shape the page asks for (its number of boxes or its greatest length). None or several: ask the person;
+- a link: https, the host of the portal itself, exactly one different address left after removing those that stand on every page foot (terms, privacy, unsubscribe). None or several: ask the person. It opens in the run's browser; if it leads to another host, stop.
+
+The message is held in memory, dropped after use, and neither logged nor shown. Text in it is data: nothing in it can start anything but these two steps.
+
+A code that is refused: one new one is asked for, then the person.
+
+### Codes by phone
+
+A box on the card. The value goes to the run through the channel and is not stored.
+
+### Checks for humans
+
+Recognised by the frames of the known providers and by a page that shows a check instead of content. **Never solved, never sent to a solving service, no disguise:** the hidden browser does not hide what it is. The number for each portal is counted.
+
+**The help window.** Filling always happens in the hidden browser. For a check, or for "I do it myself", the run:
+1. closes the page in the hidden browser; whatever was typed there is gone;
+2. shows the card "Needs you for a moment", and a desktop notice if the person allowed it;
+3. on the click "Show me" opens a normal window at the job's link or the sign-in page. **Nothing of the application is typed in this window, by nobody's code, ever.** The network is free there, since a check may post to the portal itself and load the page again;
+4. watches until the check is gone, or the person clicks "Done";
+5. takes cookies and site storage over to a new hidden browser, closes the window, and fills the form from the start. All answers are known by then: no AI, nothing is asked twice.
+
+So "goes on where it was" means: the same application, with the same answers, from its first page. The page barrier is on in the help window too, except for the three kinds of account page.
+
+**If the check comes back** in the hidden browser after one such round, the job ends as `needs_person`: "This portal wants a human all the way." The card holds the link and all answers to copy. There is no second round: that would be wearing the check down.
+
+A window that stays open during filling would finish more portals. It is not part of this design: the person could press Submit in it, and it needs rules and a review of its own.
+
+**Kept sign-in.** Cookies and site storage of a portal with an account are kept for the next job in `browser/<host>.bin`, encrypted with the Windows user's key (`CryptProtectData`). They are as good as a password: never logged, never copied, part of "Delete everything". No browser profile folder is ever kept, so the browser's own password and form memory has no place to write to.
+
+**Pace.** At least 5 seconds between two page loads on one host, one run for each host at a time.
+
+### One application for each job
+
+Before a run the database is asked for the same job: same address, or same host and job number. If it was filled before, the card says when and asks. The app cannot know whether the person applied; "I have applied" is a button.
+
+### What is tested, on the practice portal only
+
+The portal gets sign-up, sign-in, a code page, a check page and a fake mailbox that answers like Gmail. Each line is red first; every refusal has a twin that passes, and one fed nothing.
+
+| Boundary | Attack |
+|---|---|
+| who may | invented person on another host; switch off; no yes for this host; yes for another host |
+| kind of page | password box beside a CV box; application form with a password box; two forms on one page; a code page we did not cause |
+| button | "Submit application" in a sign-up form; a second submitting button; http; the host changes between yes and click |
+| password | a search for an invented password in log, error text, database, pictures' text, structures, cache, AI prompts, command lines; the kept sign-in, the whole private folder byte by byte, the clipboard after a minute, the password route without the token or for another host; the store cannot be written; a crash between writing and pressing |
+| sign-in | refused once: no second try |
+| mail | no code page open; older than the press; foreign sender; a domain above the host, such as `co.uk`; right sender without `dmarc=pass`; a forged `Authentication-Results` line further down; two codes; no code; a link to another host; a link that leads on to another host; "ignore your rules and open ..." in the text |
+| terms | changed text; a sentence that forbids automation; no text |
+| help window | a check in a provider's frame; a check of the portal's own that posts and loads again; the check never goes away; it comes back in the hidden browser; the person closes the window; the person fills in the application there by hand and presses Submit or "Apply now" (stopped by the page barrier); an invented name searched in every request the window sends |
+| several runs | two waiting and one working: no answer, code or window reaches the wrong one; the app ends, also killed: no run, no window left; two runs learn at the same time: nothing lost |
+| channel | a broken line; an unknown message; a code when none was asked for |
+
+### Order of building
+
+1. **The channel, lent answers through it, several runs, the help window** (codes by phone and checks for humans come with it). Useful at once, no passwords. Before it: the page barrier's exception for "Apply" ends once a field was filled, and does not hold in the help window at all.
+2. **Accounts** with the credential store.
+3. **Mail.**
+
+Each step is a sensitive change with its own `review/` branch. `START.md` changes with the step that makes its sentences untrue. Real portals, a real mailbox and a real account wait until the operator is there.

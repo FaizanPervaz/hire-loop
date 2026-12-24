@@ -150,12 +150,19 @@ class Jobs:
             process.terminate()
 
     def _next(self) -> dict | None:
-        """One run works; up to MAX_WAITING more wait for the person; never two on one site at once."""
+        """One run works; up to MAX_WAITING more wait for the person; never two on one site at once.
+
+        A run that goes on after the person has helped works beside the next one: two at once then.
+        A site is the host of the link and, once a run has reached it, the host of the form. The form
+        host of a company page not opened before is not known until it is.
+        """
         states = [j["state"] for j in self.items]
         if "working" in states or states.count("needs_you") >= MAX_WAITING:
             return None
-        busy = {j["host"] for j in self.items if j["state"] == "needs_you"}
-        return next((j for j in self.items if j["state"] == "waiting" and j["host"] not in busy), None)
+        forms = {j["host"]: j["form_host"] for j in self.items if j.get("form_host")}  # link host -> form host
+        busy = {host for j in self.items if j["state"] == "needs_you" for host in (j["host"], j.get("form_host"))}
+        return next((j for j in self.items if j["state"] == "waiting"
+                     and j["host"] not in busy and forms.get(j["host"], j["host"]) not in busy), None)
 
     def _work(self) -> None:
         while True:
@@ -199,7 +206,10 @@ class Jobs:
             if job["stop"]:
                 self._end(process)
                 break
-            state = "needs_you" if view.waits(self.lines(job)) else "working"
+            lines = self.lines(job)
+            job["form_host"] = next((x.get("form_host") for x in lines if x.get("event") == "run_start"), None) \
+                or job.get("form_host")
+            state = "needs_you" if view.waits(lines) else "working"
             if state != job["state"]:
                 job["state"] = state
                 self.wake.set()

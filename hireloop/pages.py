@@ -21,7 +21,8 @@ _TAKE = r"""() => {
   const where = u => { try { const x = new URL(u, location.href); return x.host + x.pathname.replace(/[^/]{24,}/g, '~'); } catch { return ''; } };
   const host = u => { try { return new URL(u, location.href).host; } catch { return ''; } };
   const KEEP = ['id', 'name', 'type', 'role', 'for', 'required', 'aria-required', 'aria-label', 'aria-labelledby',
-    'aria-describedby', 'placeholder', 'multiple', 'accept', 'maxlength', 'autocomplete', 'data-qa', 'data-testid', 'data-ui'];
+    'aria-describedby', 'placeholder', 'multiple', 'accept', 'maxlength', 'autocomplete', 'data-qa', 'data-testid', 'data-ui',
+    'inputmode', 'pattern', 'min', 'max', 'step'];
   const SPEAKS = 'label, legend, option, button, h1, h2, h3, [role=option], [role=button], [role=tab], a[role=button]';
   const said = new Set([...document.querySelectorAll('[aria-labelledby],[aria-describedby]')].flatMap(e =>
     ((e.getAttribute('aria-labelledby') || '') + ' ' + (e.getAttribute('aria-describedby') || '')).split(' ')).filter(Boolean));

@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
+from hireloop import prepared
 from hireloop import ai, profile as profiles, success
 from hireloop.agent import ANY_SUBMIT, SUBMIT, Run, Stop, _git_sha, job_of
 from hireloop.browser import open_page
@@ -67,6 +68,7 @@ class Baseline(Run):
         self.page_number = 0
         self._options: dict = {}
         self.lent = False
+        self.given: dict = {}  # the answers file, when there is one
 
     def prepared(self, job) -> tuple[dict, list]:
         """The person's saved answers and agreements that the learning agent would use for this job, and no others."""
@@ -75,7 +77,12 @@ class Baseline(Run):
         def mine(book: dict) -> dict:
             return {name[: -len(key) - 1]: value for key in keys for name, value in book.items()
                     if name.endswith(f"|{key}")}
-        return mine(self.profile.answer_book), sorted(mine(self.profile.agreed))
+        answers, agreed = mine(self.profile.answer_book), set(mine(self.profile.agreed))
+        for question, value in prepared.for_company(self.given, job.company_name).items():
+            answers[question] = value  # by its own words: the model reads them as they stand
+            if value.strip().casefold() == "yes":
+                agreed.add(question)
+        return answers, sorted(agreed)
 
     def step(self, kind, target, method, *, ok=True, level=None, detail=None, ms=0):
         self.log.write("step", kind=kind, page=self.page_number, target=target, method=method, level=level,
@@ -256,7 +263,7 @@ class Baseline(Run):
         raise Stop("failed", "step cap reached")
 
 
-def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = False) -> dict:
+def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = False, answers=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     profile = profiles.load(profile_path)
@@ -267,6 +274,9 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = Fa
     try:
         agent = Baseline(page, url, profile, profile_path, log)
         agent.lent = lent
+        if answers:
+            prepared.invented_only(profile_path)
+            agent.given = prepared.load(answers)
         log.doing("opening the page")
         job, _ = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
@@ -274,6 +284,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = Fa
                   profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
+                  answers_given=len(prepared.for_company(agent.given, job.company_name)),
                   host="container" if Path("/.dockerenv").exists() else "local")
         agent.work(job)
     except Stop as stop:
@@ -312,6 +323,6 @@ def command(args) -> int:
     """`hireloop baseline <url>`: exit 0 ready, 1 failed, 2 needs a person."""
     with open_page(headed=args.headed) as page:
         end = run(page, args.url, profile_path=args.profile, runs_dir=args.runs, counter=sys.stderr,
-                  lent=bool(getattr(args, "lent", False)))
+                  lent=bool(getattr(args, "lent", False)), answers=getattr(args, "answers", None))
     print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
     return {"ready": 0, "needs_person": 2}.get(end["outcome"], 1)

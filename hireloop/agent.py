@@ -20,14 +20,15 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages, pause
+from hireloop import pages, pause, prepared
+from hireloop.restricted import restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.channel import Channel
 from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import SENSITIVE, decode, normalise, refers_back
+from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -40,13 +41,25 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
+# Resolves once nothing on the page has changed for `still` ms, or after `most` ms.
+_QUIET = """([still, most]) => new Promise(done => {
+  let timer; const end = () => { watch.disconnect(); done(); };
+  const watch = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(end, still); });
+  watch.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  timer = setTimeout(end, still); setTimeout(end, most);
+})"""
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 # The words that make a question one about who a person is, and those that make it no voluntary matter.
 _CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military"
                              r"|disabilit\w*|disabled|pronouns?|transgender|orientation|lgbt\w*)\b", re.I)
+# The words of a question that each voluntary fact answers.
+_ANSWERED_BY = {name: re.compile(words, re.I) for name, words in (
+    ("pronouns", r"\bpronouns?\b"), ("gender", r"\bgender\b"), ("veteran_status", r"\bveteran"),
+    ("race_ethnicity", r"\b(?:race|racial|ethnic|hispanic|latin[oax]\b)"), ("disability_status", r"\bdisab"))}
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
+USE_AI = "Use AI when it saves me a question"  # the setting; the other one is to be asked
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
 WORK_STATUS = cache.AI_UNTRUSTED
@@ -378,6 +391,7 @@ class Run:
         self.left_held = False
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
+        self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
@@ -409,12 +423,43 @@ class Run:
             return None
         return reply.get("n")
 
+    def known_opener(self):
+        """The saved way to the form on this kind of site, if it was ever needed."""
+        return self.snap.method(job_of(self.url), "open") if self.snap else None
+
+    def arrive(self) -> None:
+        """Wait for what is needed from a new page, never longer than before.
+
+        Where the form was behind a button last time, that button (or a form) is the thing waited for: a form
+        cannot come before the press. Then the page is left to finish: loaded, and unchanged for a moment.
+        """
+        known = self.known_opener()
+        if not known:
+            try:
+                self.page.wait_for_selector("input, iframe", state="attached", timeout=15000)
+            except PlaywrightTimeout:  # a job page with no form on it yet
+                pass
+            self.page.wait_for_timeout(2000)
+            return
+        for _ in range(60):
+            if self.controls.has_form() or self.controls.offers(known[0]):
+                break
+            self.page.wait_for_timeout(250)
+        started = time.monotonic()
+        try:
+            self.page.wait_for_load_state("load", timeout=2000)
+            left = 2000 - round((time.monotonic() - started) * 1000)
+            self.page.evaluate(_QUIET, [750, max(left, 0)])
+        except Exception:  # still loading, or gone elsewhere: the old full wait
+            self.page.wait_for_timeout(max(0, 2000 - round((time.monotonic() - started) * 1000)))
+
     def reach_form(self) -> None:
         """A job page without a form: open it, the way that worked here before if there was one."""
-        if self.wait_for_form(6):
+        known = self.known_opener()
+        pressable = known and not self.controls.has_form() and self.controls.offers(known[0])
+        if not pressable and self.wait_for_form(6):
             return
         here = job_of(self.url)
-        known = self.snap.method(here, "open") if self.snap else None
         name = self.controls.open_form(known[0] if known else None, self.choose_opener)
         if name is None:
             return
@@ -425,18 +470,21 @@ class Run:
             self.opener = name
 
     def open(self) -> tuple[Job, object]:
-        self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
-        try:
-            self.page.wait_for_selector("input, iframe", state="attached", timeout=15000)
-        except PlaywrightTimeout:  # a job page with no form on it yet
-            pass
-        self.page.wait_for_timeout(2000)
+        response = self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
+        self.stop_if_restricted(response)
+        self.arrive()
+        self.stop_if_restricted()
         banner = cookies.dismiss(self.page, self.controls)
         if banner:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
                            detail={"result": banner}, ok=banner != "left", ms=0)
         posted = posting.read(self.page.main_frame)  # the job page may state what the form page does not
         self.reach_form()
+        if not banner:  # one that came after the first look would cover the form
+            banner = cookies.dismiss(self.page, self.controls)
+            if banner:
+                self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
+                               detail={"result": banner}, ok=banner != "left", ms=0)
         frame = self.page.main_frame
         hosted = [f for f in self.page.frames if f.parent_frame and site_type_of(f.url) in SITE_HOSTS.values()
                   and "job_app" in f.url]
@@ -464,7 +512,15 @@ class Run:
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
                        answer_key=answer_key(self.url, *said)), frame
 
+    def stop_if_restricted(self, response=None) -> None:
+        said = restriction(self.page, response)
+        if said:
+            self.log.write("human_help", reason="the site shows a restriction")
+            raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
+                                       "I will not try again by myself.")
+
     def check_wall(self) -> None:
+        self.stop_if_restricted()
         if self.controls.captcha_shown():
             self.log.write("human_help", reason="captcha shown")
             raise Wall("captcha")
@@ -729,6 +785,11 @@ class Run:
         text = decode(" ".join([field.label, field.help, *(o.label for o in field.options)]))
         if not _CHARACTERISTIC.search(text) or _NOT_VOLUNTARY.search(text):
             return None
+        # What the person answered about themselves is theirs: a question on it is never declined.
+        asked = decode(f"{field.label} {field.help}")
+        if any(words.search(asked) and facts.get(name) not in (None, "", "decline", [])
+               for name, words in _ANSWERED_BY.items()):
+            return None
         plain = [o for o in field.options if canonical_of(o.label) == "decline"]
         return plain[0] if len(plain) == 1 else None
 
@@ -827,9 +888,10 @@ class Run:
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
             short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
             return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
-        if isinstance(actual, list) and not isinstance(expected, list):
-            return expected in actual, actual
-        return actual == expected, actual
+        held, wanted_text = composed(actual), composed(expected)  # a site may store the other Unicode form
+        if isinstance(held, list) and not isinstance(wanted_text, list):
+            return wanted_text in held, actual
+        return held == wanted_text, actual
 
     # one page
 
@@ -873,7 +935,7 @@ class Run:
                 if self.site_known:  # one call for the whole run, and only for what is new, required and harmless
                     # A new file box is asked about even when optional: an empty one must not pass for the CV.
                     if meaning is None and (field.required or field.control == "file") and not self.no_ai \
-                            and not self.bought \
+                            and not self.bought and not self.booked(job, field) \
                             and self.harmless(field):
                         ask.append(index)
                     continue
@@ -889,30 +951,28 @@ class Run:
                         and not self.choose(job, field, meaning, answer, saved, found[index][1]):
                     ask.append(index)
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
-            if ask:
-                self.bought = self.bought or self.site_known
-                asked = [fields[i] for i in ask]
-                for index, (meaning, options) in zip(ask, self.ask_compact(job, asked) if self.site_known
-                                                     else self.ask_ai(asked)):
-                    field = fields[index]
-                    known, method, level, _ = found[index]
-                    if meaning is None:
-                        continue
-                    if known is None:
-                        found[index] = (meaning, "ai", None, options)
-                        self.remember(job, field, meaning, options)
-                    elif known.meaning not in WORK_STATUS:
-                        # The AI was asked for the options only: the meaning keeps its source.
-                        found[index] = (known, method, level, options)
-                        self.remember(job, field, known, options)
+            # On a known site a new question waits: if the person is asked something anyway, it joins that list
+            # and costs nothing. A file box is read at once: an empty one must not pass for the CV.
+            later = []
+            if self.site_known and ask and not any(fields[i].control == "file" for i in ask) \
+                    and self.profile.facts.get("new_questions") != USE_AI:
+                later, ask = ask, []
+            self.read_asked(job, fields, ask, found)
             found = [(m or meanings.UNKNOWN, how or "skip", level, saved) for m, how, level, saved in found]
             if self.person and not self.country_asked and job.country is None and any(
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
             self.read_through = True  # the questions were read: the site may count as known
             self.keep_questions(job, fields, [meaning for meaning, *_ in found])
-            for field, (meaning, method, level, saved) in zip(fields, found):
-                self.one_field(job, field, meaning, method, level, saved)
+            for index, field in enumerate(fields):
+                if index not in later:
+                    self.one_field(job, field, *found[index])
+            if later:
+                if not (self.waiting or self.left):  # nobody would be asked: the one short call is worth it
+                    self.read_asked(job, fields, later, found)
+                for index in later:
+                    meaning, how, level, saved = found[index]
+                    self.one_field(job, fields[index], meaning or meanings.UNKNOWN, how or "skip", level, saved)
             self.page.wait_for_timeout(500)
             self.picture()
 
@@ -956,6 +1016,7 @@ class Run:
         self.readbacks.extend(kept.values())
         boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
+        self.untouched.clear()
         before = [f.key for f in self.read(job)]
         shown = self.controls.scope(self.frame)
         host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
@@ -1287,6 +1348,47 @@ class Run:
         self.step("answer", question.field.key, "skip", ok=False, field=question.field)
         self.left.append(question)
 
+    def site_filled(self, field) -> tuple[str, bool]:
+        """What the site itself put into a box, taken out: (what it was, whether nothing of it is left).
+
+        What stands in a box and does not come from the person is not an answer (a guess from where
+        this PC is, a ticked box, a default choice). A box that cannot be read is not known to be
+        empty. A chosen radio button cannot be taken back by a click, so it is never called gone.
+        """
+        if field.control in ("file", "unsupported"):
+            return "", True
+        try:
+            if field.control in ("radio", "checkbox_group"):
+                chosen = [(o.label, [{"by": "id", "value": o.dom_id}]) for o in field.options
+                          if o.dom_id and self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame)]
+                if field.control == "radio":
+                    return ", ".join(label for label, _ in chosen), not chosen
+                gone = [self.controls.empty("checkbox", at, self.frame) for _, at in chosen]
+                return ", ".join(label for label, _ in chosen), all(gone)
+            if field.control == "checkbox":
+                if not self.controls.read("checkbox", self.spec(field), self.frame):
+                    return "", True
+                return "ticked", self.controls.empty("checkbox", self.spec(field), self.frame)
+            held = self.controls.held(field.control, self.spec(field), self.frame)
+            return held, not held or self.controls.empty(field.control, self.spec(field), self.frame)
+        except Exception as failure:
+            self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
+            return "", False
+
+    def empty_again(self) -> None:
+        """A box left unfilled must still be empty: a site can fill it after we passed it."""
+        for place, (field, meaning) in self.untouched.items():
+            if place in self.filled:  # the person's reply filled it
+                continue
+            late, gone = self.site_filled(field)
+            if late:
+                self.step("read", field.key, "rule", field=field,
+                          detail={"note": f"The site filled in {field.label.strip(' *✱')[:60]} later; "
+                                          + ("I took it out." if gone else "I could not take it out.")})
+            if not gone and all(q.field is not field for q in self.waiting + self.left):
+                offered = f"; the site suggests: {late[:80]}" if late else ""
+                self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
+
     def holds_something(self, field) -> bool:
         """Whether the page has a value in this field; a placeholder choice is not one."""
         try:
@@ -1374,6 +1476,9 @@ class Run:
         another field is filled). An emptied field is filled once more, then all are read again.
         One that holds something else is not overwritten: the person may have changed it.
         """
+        if self.untouched:
+            self._read_all()  # leaving the last box lets a page fill others: look after that, not before
+            self.empty_again()
         if not self.filled:
             return {}
         first = self._read_all()
@@ -1449,6 +1554,26 @@ class Run:
         words = " ".join([field.label, field.help, *(o.label for o in field.options)])
         return field.control != "checkbox" and not SENSITIVE.search(decode(words))
 
+    def read_asked(self, job: Job, fields: list, ask: list, found: list) -> None:
+        """One call for the questions at these places in ``fields``; their readings go into ``found``."""
+        if not ask:
+            return
+        self.bought = self.bought or self.site_known
+        asked = [fields[i] for i in ask]
+        readings = self.ask_compact(job, asked) if self.site_known else self.ask_ai(asked)
+        for index, (meaning, options) in zip(ask, readings):
+            field = fields[index]
+            known, method, level, _ = found[index]
+            if meaning is None:
+                continue
+            if known is None or known == meanings.UNKNOWN and method == "skip":
+                found[index] = (meaning, "ai", None, options)
+                self.remember(job, field, meaning, options)
+            elif known.meaning not in WORK_STATUS:
+                # The AI was asked for the options only: the meaning keeps its source.
+                found[index] = (known, method, level, options)
+                self.remember(job, field, known, options)
+
     def remember(self, job: Job, field, meaning: Meaning, options: dict) -> None:
         """Queue a paid reading for saving at once: the run may stop before it reaches the field.
 
@@ -1460,6 +1585,11 @@ class Run:
             self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
+        suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
+        if suggested:
+            self.step("read", field.key, "rule", field=field,
+                      detail={"note": f"The site had filled in {field.label.strip(' *✱')[:60]} by itself; "
+                                      + ("I took it out." if gone else "I could not take it out.")})
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         self.read_as[(field.key, field.occurrence)] = meaning.meaning
         if method == "ai" and meaning.meaning in WORK_STATUS:
@@ -1498,6 +1628,9 @@ class Run:
             answer = None  # a typed search could pick a longer, untrue option
         self.step("answer", field.key, how, ok=answer is not None, field=field)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            if not gone:
+                self.leave_open(field, meaning, "the site filled this in and I could not empty it")
             return
         school = self.profile.facts.get("school")
         if meaning.meaning == "school" and school and option is None and not field.options_complete \
@@ -1509,12 +1642,16 @@ class Run:
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
             return
         if answer is None or (self.needs_options(field) and option is None):
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
-                self.leave_open(field, meaning, "question text not read")
+                self.leave_open(field, meaning, "question text not read" + offered)
             elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                self.leave_open(field, meaning, f"{why} for required {kind} question")
+                self.leave_open(field, meaning, f"{why} for required {kind} question{offered}")
+            elif not gone:  # never left in silently
+                self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
             return
         if how == "answer_book" and self.is_number_box(field):  # their own figure, as they gave it
             figure = one_number(answer.text)
@@ -1606,11 +1743,15 @@ CLOSED = "you closed the window"
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
         lent: dict | bool = False, ignored: list[str] = (), no_rules: bool = False,
-        channel=None, at_window=None) -> dict:
+        channel=None, at_window=None, answers=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
     profile = getattr(profiles, "load_real", profiles.load)(profile_path) if private else profiles.load(profile_path)
+    given = None
+    if answers:
+        prepared.invented_only(profile_path)
+        given = prepared.load(answers)
     guess = job_of(url)
     log = RunLog(runs_dir, site=guess.site_type, company=guess.company, counter=counter)
     if private:
@@ -1663,12 +1804,17 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                     # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
                     agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
                 agent.site_known = known
+                if given:
+                    agent.profile = prepared.lend(profile, given, job.company_name, job.wording_name)
+                    agent.lent = True
                 # Another name keeps these runs out of every table of the product's own runs.
                 if not any(line["event"] == "run_start" for line in log.lines):  # one run, whatever the walls
                     log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+                              form_host=urlsplit(frame.url).hostname,
                               site_known=known, profile_id=profile.id,
                               profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                               git_sha=_git_sha(), model=ai.MODEL,
+                              answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
                               host="container" if Path("/.dockerenv").exists() else "local")
                 agent.step("recognise", job.site_type, "cache" if known else "rule",
                            detail={"by": "page marks"} if system else None,
@@ -1786,6 +1932,7 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             agent.snap.save(log.run_id, log)
         except Exception as failure:
             log.write("error", message=f"not saved: {type(failure).__name__}: {str(failure)[:300]}")
+            cache.say_not_saved(log)
     end = log.end(outcome=outcome, reason=reason, success=judged)
     # What was filled, for the closing list on the person's own screen: held in memory, written nowhere.
     return end | {"given": dict(agent.given) if agent else {}}
@@ -1807,7 +1954,7 @@ def command(args) -> int:
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
                   lent=lent or False, ignored=ignored, no_rules=bool(getattr(args, "no_rules", False)),
-                  channel=channel if getattr(args, "ask", False) else None)
+                  channel=channel if getattr(args, "ask", False) else None, answers=getattr(args, "answers", None))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at

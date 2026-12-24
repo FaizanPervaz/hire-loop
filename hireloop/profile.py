@@ -3,10 +3,13 @@
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
+from hireloop import meanings
 from hireloop import skills as skill_list
+from hireloop.countries import country_name
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
 
@@ -57,6 +60,10 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
+        if name == "phone_country" and options and not self.facts.get(name) and (found := self._dial_code(options)):
+            return found
+        if name in _LINKS and (services := _services(label)):
+            return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
         if _about_one_company(name) and meaning.employer in (None, "this") and not _company_words(job.company_name):
             return MissingFact(f"{name}: the page does not surely name the company")
@@ -99,6 +106,11 @@ class Profile:
                     or meaning.polarity not in ("positive", "negative"):
                 return MissingFact(f"citizenship of {meaning.country}")
             return _yes_no(meaning.country in held, meaning.polarity)
+        if name == "state":
+            named = meanings.named_countries(label) | ({meaning.country} - {None, "JOB", "SELECTED"})
+            if named and self.facts.get("country_of_residence") not in named:
+                return MissingFact("state: the question is about a country the person does not live in")
+            meaning = replace(meaning, country=None)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
         if name in _EMPLOYER_LISTS and _EMPLOYER_LISTS[name] in self.facts:
@@ -153,6 +165,29 @@ class Profile:
             return MissingFact(f"{meaning.meaning}: the list may not be complete")
         return _yes_no(listed, meaning.polarity)
 
+    def _link_of(self, services: set[str]) -> Answer | MissingFact:
+        """A link of the person whose address is one of these services; no other link stands in."""
+        for name in _LINKS:
+            held = self.facts.get(name)
+            for url in held if isinstance(held, list) else str(held or "").split(", "):
+                host = (urlsplit(url if "//" in url else f"https://{url}").hostname or "").lower()
+                if url and not host.endswith((".github.io", ".gitlab.io")) and _site_name(host) in services:
+                    return _text(url)
+        return MissingFact(f"no link to {' or '.join(sorted(services))}")
+
+    def _dial_code(self, options: tuple) -> Answer | None:
+        """The one offered country code that the person's own number starts with."""
+        number = str(self.facts.get("phone", "")).strip()
+        digits = re.sub(r"\D", "", number)
+        if not number.startswith("+"):
+            return None
+        fits = [label for label in options if (code := re.search(r"\+(\d{1,4})", label)) and digits.startswith(code[1])]
+        if len(fits) > 1:  # +1 is many countries: the one the person lives in
+            home = str(self.facts.get("country_of_residence", ""))
+            names = {"US": "united states", "CA": "canada", "PK": "pakistan", "GB": "united kingdom"}
+            fits = [label for label in fits if names.get(home, "\0") in label.lower()]
+        return _text(fits[0]) if len(fits) == 1 else None
+
     def _first_offered(self, wanted, options: tuple, otherwise: tuple) -> Answer | MissingFact:
         """The first true answer offered word for word, else an exact "other" option, else nothing."""
         wanted = [wanted] if isinstance(wanted, str) else list(wanted or [])
@@ -202,10 +237,12 @@ class Profile:
         street, city = self.facts.get("street"), self.facts.get("city")
         if not street or not city:
             return MissingFact("address")
-        region = " ".join(str(self.facts[n]) for n in ("state", "postal_code") if self.facts.get(n))
-        country = self.facts.get("country_of_residence")
-        country = {"US": "United States"}.get(country, country)
-        return _text(", ".join(str(part) for part in (street, city, region, country) if part))
+        code = self.facts.get("country_of_residence")
+        state = str(self.facts.get("state") or "")
+        if code != "US" and len(state) <= 3:
+            state = ""  # a state's short form is how an address is written in the US only
+        region = " ".join(str(part) for part in (state, self.facts.get("postal_code")) if part)
+        return _text(", ".join(str(part) for part in (street, city, region, country_name(code)) if part))
 
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
@@ -232,7 +269,8 @@ def _named_in_brackets(wanted, options: tuple) -> list:
 
 
 def _about_one_company(name: str) -> bool:
-    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" or "referr" in name
+    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" \
+        or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
 
 def _company_words(name: str) -> str:
@@ -250,6 +288,39 @@ def _name_part(label: str) -> str:
 
 
 # Facts the agent takes as a list; any other list is joined into one line.
+_LINKS = ("linkedin", "github", "website", "other_links")
+# Services a box may name, each with the part of a host that is that service. Not wordings of questions.
+_SERVICES = {"linkedin": "linkedin", "github": "github", "gitlab": "gitlab", "twitter": "twitter x", "behance": "behance",
+             "dribbble": "dribbble", "instagram": "instagram", "facebook": "facebook", "youtube": "youtube",
+             "medium": "medium", "stackoverflow": "stackoverflow", "kaggle": "kaggle", "devpost": "devpost",
+             "codepen": "codepen", "tiktok": "tiktok", "leetcode": "leetcode", "hackerrank": "hackerrank",
+             "mastodon": "mastodon", "bluesky": "bsky", "scholar": "scholar"}
+# A box that also asks for one of these takes any page of the person's.
+_GENERAL = {"website", "portfolio", "other", "links", "site", "blog", "personal"}
+
+
+def _site_name(host: str) -> str:
+    """The part of a host that names the site: before the ending, never a subdomain."""
+    for reserved in (".example.com", ".example.org", ".example.net", ".example", ".test"):
+        if host.endswith(reserved):  # made-up addresses: what stands before the reserved ending
+            host = host[: -len(reserved)] + ".invalid"
+            break
+    parts = host.split(".")[:-1]
+    if len(parts) > 1 and parts[-1] in ("co", "com"):  # linkedin.co.uk
+        parts.pop()
+    return parts[-1] if parts else ""
+
+
+def _services(label: str) -> set[str]:
+    """The host parts a box asks for when it names a service and nothing more general."""
+    words = re.findall(r"[a-z]+", label.lower().replace("stack overflow", "stackoverflow"))
+    if _GENERAL & set(words):
+        return set()
+    if words and words[0] == "x" and set(words) <= {"x", "profile", "url", "handle", "link", "formerly", "twitter", "com"}:
+        words = ["twitter"]
+    return {part for word in words if word in _SERVICES for part in _SERVICES[word].split()}
+
+
 _LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
                "relative_companies", "citizenship")
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
@@ -309,7 +380,8 @@ def load_real(path: Path | str) -> Profile:
         facts["salary_range"] = salary
         facts["salary_expectation"] = f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"
     if facts.get("decline_voluntary"):
-        facts |= dict.fromkeys(_VOLUNTARY, "decline")
+        # Declining is for what the person has not answered: a value they gave always wins.
+        facts |= {name: "decline" for name in _VOLUNTARY if not facts.get(name)}
     if not facts.get("full_name") and facts.get("first_name") and facts.get("last_name"):
         facts["full_name"] = f"{facts['first_name']} {facts['last_name']}"
     return Profile(data["id"], facts, data.get("work_status", {}), data.get("consents", {}),

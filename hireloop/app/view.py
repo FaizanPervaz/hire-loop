@@ -54,6 +54,8 @@ def keeps(label: str, key: str, understood: tuple | None, options: list | None =
 
 # What a failure of the browser or the site means, said without its own words.
 _FAILURES = (
+    (r"^this site shows a restriction", "this site shows a restriction, so I stopped. I will not try it again by "
+                                        "myself. Wait before you try, or apply on the site yourself."),
     (r"ERR_NAME_NOT_RESOLVED|ERR_ADDRESS|ERR_CONNECTION|ERR_INTERNET|invalid URL",
      "this address could not be opened. Check the link."),
     (r"ERR_CERT|ERR_SSL", "the site's secure connection failed, so nothing was filled."),
@@ -156,6 +158,10 @@ def summary(lines: list[dict]) -> dict:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
     if out["state"] == "could_not" and out["open"] and out["filled"]:
         out["state"], out["now"] = "open", "Filled, except for a short list"
+    ended = next((x.get("reason") or "" for x in lines if x.get("event") == "run_end"), "")
+    if ended.startswith("this site shows a restriction"):  # said over anything else the card would say
+        said = plain_failure(ended)
+        out["now"] = said[0].upper() + said[1:]
     # Whose answer it is: without a sure company key nothing may be kept for "this company".
     out["answer_key"] = next((x.get("answer_key") for x in lines if x.get("event") == "run_start"), None)
     for question in out["open"]:

@@ -1,0 +1,221 @@
+{
+ "source": "https://jobs.elastic.co/jobs?gh_jid=7723819&gh_jid=7723819",
+ "company": "Elastic",
+ "title": "Senior Software Engineer - Query Engine, Database Internals - Elasticsearch",
+ "location": "United States",
+ "note": "Public question list, with its demographic and equal opportunity questions. The phone country is added as on the live page.",
+ "fields": [
+  {
+   "id": "first_name",
+   "label": "First Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "last_name",
+   "label": "Last Name",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "preferred_name",
+   "label": "Preferred First Name",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "country",
+   "label": "Country",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "United States +1",
+    "Canada +1",
+    "United Kingdom +44",
+    "India +91"
+   ],
+   "help": ""
+  },
+  {
+   "id": "phone",
+   "label": "Phone",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "resume",
+   "label": "Resume/CV",
+   "control": "file",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "cover_letter",
+   "label": "Cover Letter",
+   "control": "file",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64562293",
+   "label": "What is your experience with data intensive systems (like a database, search engine, or data storage system)? Please focus on your experience building a data intensive systems (internals), rather than making use of off-the-shelf services. Please also highlight any experience with analytical query engines in planning and query optimization?",
+   "control": "textarea",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64562294",
+   "label": "Gender Pronouns (She/Her/Hers, He/Him/His, They/Them/Theirs, etc.)",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64562295",
+   "label": "Professional Profile (LinkedIn, Github, Website, etc)",
+   "control": "text",
+   "required": false,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64562296",
+   "label": "Will you require Elastic's sponsorship to continue or extend your work authorization status?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64562297",
+   "label": "In what countries do you have the unrestricted right to work?",
+   "control": "text",
+   "required": true,
+   "options": [],
+   "help": ""
+  },
+  {
+   "id": "question_64562298",
+   "label": "Are you located in one of the following countries or regions: Belarus, Cuba, Iran, North Korea (DPRK), Syria, or Russia, including the Ukrainian territories annexed by Russia (The Crimea region of Ukraine, The Donetsk People's Republic (DNR), The Luhansk People's Republic (LNR), Kherson or Zaporizhzhia)",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64562299",
+   "label": "Is your most recent country of citizenship one of the following countries: Cuba, Iran, North Korea (DPRK), or Syria?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64562300",
+   "label": "Is your most recent legal permanent residency in one of the following countries: Cuba, Iran, North Korea (DPRK), or Syria?",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "Yes",
+    "No"
+   ],
+   "help": ""
+  },
+  {
+   "id": "question_64562301",
+   "label": "By selecting 'I acknowledge' and submitting this application, you confirm that you have read Elastic's Candidate Privacy Statement and understand how your data will be processed to evaluate your candidacy. In jurisdictions where consent is legally required, your submission constitutes express consent to the processing of your personal data for recruitment purposes.",
+   "control": "combobox",
+   "required": true,
+   "options": [
+    "I acknowledge"
+   ],
+   "help": "Candidate Privacy Statement"
+  },
+  {
+   "id": "question_68527246",
+   "label": "How should we communicate with you?",
+   "control": "multiselect",
+   "required": true,
+   "options": [
+    "Email",
+    "Phone Call",
+    "Text Message",
+    "WhatsApp"
+   ],
+   "help": "Select all that apply."
+  },
+  {
+   "id": "veteran_status",
+   "label": "VeteranStatus",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "I don't wish to answer",
+    "I identify as one or more of the classifications of a protected veteran",
+    "I am not a protected veteran"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "race",
+   "label": "Race",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Two or More Races",
+    "Native Hawaiian or Other Pacific Islander",
+    "White",
+    "Hispanic or Latino",
+    "Black or African American",
+    "Asian",
+    "American Indian or Alaskan Native"
+   ],
+   "help": "",
+   "group": "compliance"
+  },
+  {
+   "id": "gender",
+   "label": "Gender",
+   "control": "combobox",
+   "required": false,
+   "options": [
+    "Decline To Self Identify",
+    "Female",
+    "Male"
+   ],
+   "help": "",
+   "group": "compliance"
+  }
+ ]
+}

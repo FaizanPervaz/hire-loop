@@ -131,6 +131,9 @@ ENTRIES = (
     _fact("Texts", "how_heard", "How you usually hear about jobs", "list"),
     _fact("Texts", "why_company", "A starting text for: why this company", "long_text"),
     _fact("Texts", "about_you", "About you", "long_text", ()),
+    _fact("Texts", "new_questions", "When a site we know asks something new", "one_of", (),
+          choices=("Ask me instead of using AI", "Use AI when it saves me a question"),
+          help="Asking costs nothing. It is only used when you are being asked something anyway."),
     Entry("facts.resume", "You", "Your CV file", "text", meanings=("resume",), help="Set by uploading your CV"),
 )
 

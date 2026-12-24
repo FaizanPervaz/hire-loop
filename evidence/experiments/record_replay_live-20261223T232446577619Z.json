@@ -1,0 +1,196 @@
+{
+ "experiment": "record_replay_live",
+ "at": "20261223T232446577619Z",
+ "git_sha": "3ecca7d28f771e49f271a683fb4079df523e54e4dba4c9c1cf66341e697747c2",
+ "uncommitted_changes": false,
+ "inputs": {
+  "record_replay_steps-instacart.json": "eefdbf8711c8526b1b85080d89667afe5304811cdb7a801f13fce1a5979c90e8",
+  "test.json": "295624285735b3cfdc4b7332e80086633eaf616aab393826cae8eeff640af2bf"
+ },
+ "url": "https://boards.greenhouse.io/embed/job_app?for=lyft&token=8445493002",
+ "run_id": "20261223T232434Z-experiment-record-replay-044a",
+ "completed": false,
+ "steps": [
+  {
+   "step": 0,
+   "label": "First Name*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 1,
+   "label": "Last Name*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 2,
+   "label": "Email*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 3,
+   "label": "Country*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 4,
+   "label": "Phone*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 5,
+   "label": "Location (City)*",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 6,
+   "label": "Resume/CV",
+   "ok": true,
+   "error": null
+  },
+  {
+   "step": 7,
+   "label": "Are you authorized to work in the United States?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 8,
+   "label": "Do you, now or in the future, require sponsorship to work in the United States?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 9,
+   "label": "Are you currently, or have you previously, worked at Instacart?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 10,
+   "label": "How did you hear about this job?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 11,
+   "label": "LinkedIn Profile:*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 12,
+   "label": "Website(s)",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 13,
+   "label": "Which state or province do you currently live in?*",
+   "ok": false,
+   "error": "ControlError"
+  },
+  {
+   "step": 14,
+   "label": "Disability Status*",
+   "ok": false,
+   "error": "ControlError"
+  }
+ ],
+ "required": 22,
+ "holds": [
+  [
+   "First Name*",
+   "Jordan"
+  ],
+  [
+   "Last Name*",
+   "Sample"
+  ],
+  [
+   "Email*",
+   "jordan.sample@example.com"
+  ],
+  [
+   "Phone*",
+   "+1 415 555 0132"
+  ],
+  [
+   "Company name*",
+   ""
+  ],
+  [
+   "Title*",
+   ""
+  ],
+  [
+   "Start date month*",
+   ""
+  ],
+  [
+   "Start date year*",
+   ""
+  ],
+  [
+   "End date month*",
+   ""
+  ],
+  [
+   "End date year*",
+   ""
+  ],
+  [
+   "Please enter your relevant employment and military service above using the + Add Another Employment link.*",
+   ""
+  ],
+  [
+   "May we contact your current employer?*",
+   ""
+  ],
+  [
+   "Can you perform these essential functions of the job with reasonable accommodation?*",
+   ""
+  ],
+  [
+   "Work Authorization*",
+   ""
+  ],
+  [
+   "Please review the linked document:*",
+   ""
+  ],
+  [
+   "Have you been employed by Lyft, or any subsidiary, affiliate, or business unit of Lyft, in the past (whether on a full-time or part-time basis)?*",
+   ""
+  ],
+  [
+   "Zip / postal code*",
+   ""
+  ],
+  [
+   "This position is based in the United States. Do you currently reside in commutable proximity to a Lyft Office located in San Francisco or are you open to relocating?*",
+   ""
+  ],
+  [
+   "I certify that the facts set forth in this Application for Employment are true and complete to the best of my knowledge. I understand that if I am employed, false statements, omissions or misrepresentations may result in my dismissal. I authorize the Employer to make an investigation of any of the facts set forth in this application and release the Employer from any liability. The employer may contact any provided references. *",
+   ""
+  ],
+  [
+   "Gender*",
+   ""
+  ],
+  [
+   "Are you Hispanic/Latino?*",
+   ""
+  ],
+  [
+   "Veteran Status*",
+   ""
+  ]
+ ]
+}

@@ -32,11 +32,14 @@ Tests: `.venv/Scripts/python -m pytest -q`. CI splits them into eight groups (`s
 
 ## What works, and with what numbers
 
-Numbers are from the runs on the bead, not re-measured for this README.
+Every number below comes from trial runs, not from counted runs. Trials were run by the team to test the app; none of them is a counted result for the operator's brief. Numbers are as the trials logged them, not re-measured for this README.
 
-- Counted pairs (first run, then a repeat with 0 AI calls): Workable (qa2 round 2: 3080 tokens first, 0 on the repeat). Lever: 3434 to 0, not counted, both runs stopped for a person. Greenhouse: a repeat of the same job at Pinterest made 0 AI calls (qa1, on the bead). Ashby: no counted pair on main.
-- Practice portal, second role on the same portal: 72 to 74 percent less AI than the first (qa1, on the bead), not 95 percent.
-- Teamtailor and SmartRecruiters: not finished. Personio: a repeat failed after five fills in one run (frame detached), not a saving.
+- Trial: Workable, qa2 round 2: 3080 tokens on the first run, 0 on a repeat run (one trial pair).
+- Trial: Lever, qa2 round 2: 3434 tokens to 0, not counted by the trial, because both runs stopped for a person.
+- Trial: Greenhouse, a repeat of the same job at Pinterest made 0 AI calls (qa1 trial).
+- Trial: practice portal, a second role on the same portal used 72 to 74 percent less AI than the first (qa1 trial), not 95 percent.
+- Trial: the recording take1 (kept, failed): two jobs on the practice portal, both ended not finished. It is not a result.
+- Ashby: no trial pair on main.
 
 ## What does not work yet
 

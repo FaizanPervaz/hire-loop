@@ -1,0 +1,1 @@
+{"ts": "2026-12-23T23:52:26.204Z", "run_id": "20261223T235226Z-greenhouse-local-fill-thompson-227e", "seq": 0, "event": "run_start", "agent": "train", "experiment": "bandit_compare", "policy": "thompson", "seed": 4, "ways": ["open_then_pick", "type_then_pick"], "local_copy": true, "change": null, "change_at": null}

@@ -260,3 +260,21 @@ def test_an_address_that_holds_more_than_the_posting_states_needs_the_title_too(
 def test_a_lent_entry_left_in_the_file_is_never_read(page, tmp_path, lent, expected):
     _, held, _ = apply(page, tmp_path, "https://a.test/apply/1", form(), book("*run", "Left in the file"), lent=lent)
     assert held == expected
+
+
+@pytest.mark.parametrize("meaning", ["preferred_name", "preferred_office", "preferred_coding_language"])
+def test_a_preferred_something_is_not_a_referral(meaning):
+    """"Preferred" holds the letters "referr": Preferred Name was left open on every page naming no company."""
+    profile = agent.profiles.load(ROOT / "profiles" / "test.json")
+    profile.facts[meaning] = "Python"
+    found = profile.answer(agent.Meaning(meaning), agent.job_of("https://boards.greenhouse.io/acme/jobs/1"),
+                           "Preferred", ())
+    assert getattr(found, "text", None) == "Python"
+
+
+@pytest.mark.parametrize("meaning", ["referred", "referred_name", "referred_office", "referral"])
+def test_a_referral_question_still_needs_a_sure_company(meaning):
+    profile = agent.profiles.load(ROOT / "profiles" / "test.json")
+    profile.facts[meaning] = "Sam"
+    found = profile.answer(agent.Meaning(meaning), agent.job_of("https://boards.greenhouse.io/acme/jobs/1"), "x", ())
+    assert type(found).__name__ == "MissingFact"

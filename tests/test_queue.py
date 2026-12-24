@@ -89,3 +89,16 @@ def test_a_run_that_no_longer_waits_is_working_again():
     waiting = {"event": "human_help", "reason": "r", "waiting": True}
     assert view.waits([waiting]) and view.waits([waiting, waiting | {"waiting": False}]) is None
     assert view.waits([waiting, {"event": "run_end"}]) is None
+
+
+def test_the_host_of_the_form_counts_not_only_the_link(app):
+    """arch W2: two company pages that lead to one system meet on the form's host."""
+    jobs = app.jobs
+    jobs.items[:] = [{"id": "j1", "host": "a.test", "form_host": "forms.test", "state": "needs_you"},
+                     {"id": "j2", "host": "forms.test", "state": "waiting"},
+                     {"id": "j3", "host": "b.test", "state": "waiting"}]
+    with jobs.lock:
+        assert jobs._next()["id"] == "j3"
+        jobs.items.append({"id": "j0", "host": "b.test", "form_host": "forms.test", "state": "done"})
+        assert jobs._next() is None  # b.test is known to lead there too
+        jobs.items.clear()
