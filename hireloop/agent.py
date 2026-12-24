@@ -103,20 +103,20 @@ SCHEMA = {
 MISSING = "missing"  # lent answers were announced and never came
 
 
-class Wall(Exception):
-    """A portal wants a human: the run may wait for the person, once."""
-
-    def __init__(self, reason: str):
-        super().__init__(reason)
-        self.reason = reason
-
-
 class Stop(Exception):
     """End the run: outcome is needs_person or failed."""
 
     def __init__(self, outcome: str, reason: str):
         super().__init__(reason)
         self.outcome, self.reason = outcome, reason
+
+
+class Wall(Stop):
+    """A portal wants a human. A check may be shown to the person once; else the run ends needs_person."""
+
+    def __init__(self, reason: str, url: str):
+        super().__init__("needs_person", reason)
+        self.url = url
 
 
 def site_type_of(url: str) -> str:
@@ -523,11 +523,11 @@ class Run:
         self.stop_if_restricted()
         if self.controls.captcha_shown():
             self.log.write("human_help", reason="captcha shown")
-            raise Wall("captcha")
+            raise Wall("captcha", self.page.url)
         kind = pause.wall(self.page)
         if kind:
             self.log.write("human_help", reason="account wall" if kind == "account" else "a check for humans")
-            raise Wall("account wall" if kind == "account" else "captcha")
+            raise Wall("account wall" if kind == "account" else "captcha", self.page.url)
 
     # read
 
@@ -1807,15 +1807,21 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                 if given:
                     agent.profile = prepared.lend(profile, given, job.company_name, job.wording_name)
                     agent.lent = True
-                # Another name keeps these runs out of every table of the product's own runs.
-                if not any(line["event"] == "run_start" for line in log.lines):  # one run, whatever the walls
-                    log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
-                              form_host=urlsplit(frame.url).hostname,
-                              site_known=known, profile_id=profile.id,
-                              profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
-                              git_sha=_git_sha(), model=ai.MODEL,
-                              answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
-                              host="container" if Path("/.dockerenv").exists() else "local")
+                def record():  # one run_start a run, whatever the walls
+                    if not any(line["event"] == "run_start" for line in log.lines):
+                        # Another name keeps these runs out of every table of the product's own runs.
+                        log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
+                                  form_host=urlsplit(frame.url).hostname,
+                                  site_known=known, profile_id=profile.id,
+                                  profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
+                                  git_sha=_git_sha(), model=ai.MODEL,
+                                  answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
+                                  host="container" if Path("/.dockerenv").exists() else "local")
+
+                # What the record states is read from the page behind a check, not from the check.
+                if channel is None or attempt == 2 or restriction(agent.page) \
+                        or not (agent.controls.captcha_shown() or pause.wall(agent.page) == "check"):
+                    record()
                 agent.step("recognise", job.site_type, "cache" if known else "rule",
                            detail={"by": "page marks"} if system else None,
                            level="site_type" if known else None)
@@ -1833,15 +1839,22 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
                                else "no application form, and no plain Apply or Application control found")
                 break
             except Wall as wall:
-                if channel is None:
-                    raise Stop("needs_person", wall.reason) from wall
+                if channel is None or wall.reason != "captcha":  # no sign-in before accounts exist
+                    record()
+                    raise
                 if attempt == 2:  # one round: asking again would be wearing the check down
                     raise Stop("needs_person", "this portal wants a human all the way") from wall
                 browser = page.context.browser
                 page.context.close()  # nothing of the application stands anywhere while the person looks
-                state = pause.help_window(browser, url, channel, log, wall.reason, at_window)
+                try:
+                    state = pause.help_window(browser, wall.url, channel, log, wall.reason, at_window)
+                except pause.Restricted as said:
+                    record()
+                    raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
+                                               "I will not try again by myself.") from said
                 if state is None:
-                    raise Stop("needs_person", wall.reason) from wall
+                    record()
+                    raise
                 hidden = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block",
                                              storage_state=state or None)
                 hidden.add_init_script(SUBMIT_BARRIER)

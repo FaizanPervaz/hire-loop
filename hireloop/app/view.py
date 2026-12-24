@@ -76,12 +76,16 @@ _LISTS = {"facts.prior_employers": "companies you have worked for",
           "facts.relative_companies": "companies where a relative or close contact works"}
 
 
+_ASKS = {"captcha": "This site wants to check that you are a person."}
+
+
 def waits(lines: list[dict]) -> dict | None:
     """What a run that is still going asks of the person right now, if anything."""
     asked = None
     for line in lines:
         if line.get("event") == "human_help" and "waiting" in line:
-            asked = {"need": line.get("need", "check"), "why": line.get("reason", "")} if line["waiting"] else None
+            why = _ASKS.get(line.get("reason", ""), line.get("reason", ""))
+            asked = {"need": line.get("need", "check"), "why": why} if line["waiting"] else None
         elif line.get("event") == "run_end":
             asked = None
     return asked
