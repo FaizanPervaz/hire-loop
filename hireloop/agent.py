@@ -841,6 +841,12 @@ class Run:
         if self.agreed_on(job, field):  # the person's own yes to exactly this text
             return Answer("yes", "Yes"), "agreed"
         booked = self.booked(job, field)
+        if meaning.meaning == "current_location" and field.control in ("text", "typeahead", "combobox"):
+            # The newest word of the person first (the card of this application), then the details; an old saved
+            # text only when the details say nothing: it may name no country, or a place left long ago.
+            card = self.lent and self.profile.book_answer(field.key, profiles.LENT)
+            if where := self.profile.place(card.text if card else ""):
+                return Answer(where, where), "answer_book" if card else "profile"
         if booked:
             return booked, "answer_book"
         if meaning.meaning == "unknown":

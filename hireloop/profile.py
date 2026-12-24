@@ -279,6 +279,16 @@ class Profile:
         region = " ".join(str(part) for part in (state, self.facts.get("postal_code")) if part)
         return _text(", ".join(str(part) for part in (street, city, region, country_name(code)) if part))
 
+    def place(self, typed: str = "") -> str:
+        """Where the person lives, for a place box: what they just typed, with their country added when it names
+        none, else the details."""
+        if not typed:
+            return self._where()
+        code = self.facts.get("country_of_residence")
+        if "," in typed or not code:
+            return typed
+        return f"{typed}, {country_name(country_of(str(code)) or code)}"
+
     def _where(self) -> str:
         """"City, region, country" from the details: a city alone names many places. What the person wrote
         as their location stays as it is when it already names a country."""
