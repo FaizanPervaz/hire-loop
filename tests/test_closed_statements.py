@@ -73,3 +73,20 @@ def test_a_list_changed_from_the_cv_is_asked_again_a_typed_one_is_not(app):
     app.cv = app.cv | {"found": [{"path": "facts.prior_employers", "value": ["Acme", "Beta"], "quote": "Beta"}]}
     app.put_profile({"facts.prior_employers": ["Acme", "Beta"]})
     assert "facts.prior_employers_complete" not in saved(app)
+
+
+IN_IRAN = {"sanctioned_country": True, "citizenship": ["PK"], "country_of_residence": "IR"}
+FROM_IRAN = {"sanctioned_country": True, "citizenship": ["IR"], "country_of_residence": "DE"}
+ALL = "Cuba, Iran, North Korea or Syria"
+
+
+@pytest.mark.parametrize("facts,question,said", [
+    (IN_IRAN, f"Are you a citizen of {ALL}?", "no"), (IN_IRAN, f"Are you a resident of {ALL}?", "yes"),
+    (IN_IRAN, f"Are you a citizen or resident of {ALL}?", "yes"), (IN_IRAN, "Are you a citizen of Iran?", "no"),
+    (IN_IRAN, "Are you located in Iran?", "yes"),
+    (FROM_IRAN, f"Are you a citizen of {ALL}?", "yes"), (FROM_IRAN, f"Are you a resident of {ALL}?", "no"),
+    (FROM_IRAN, "Are you located in Iran?", "no"), (FROM_IRAN, "Are you a citizen of Iran?", "yes"),
+    (FROM_IRAN, f"Are you from {ALL}?", None),  # neither citizen nor resident
+])
+def test_a_citizen_is_not_taken_for_a_resident(tmp_path, facts, question, said):
+    assert answered(tmp_path, question, **facts) == said

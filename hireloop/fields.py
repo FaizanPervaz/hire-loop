@@ -111,9 +111,9 @@ ENTRIES = (
     # Each statement is a whole sentence with what the app does under it; the sentence belongs to the field.
     _legal("cv_is_complete", "My CV and my skills list show everything I can do and have done.", meanings=(),
            help="Yes: if a form asks for something that is not there, the app answers No."),
-    _legal("sponsorship_elsewhere", "I need an employer's help to get a work visa in every country, except where I "
-           "am a citizen and the countries I have answered one by one.", meanings=(),
-           help="Yes: the app says you need sponsorship there."),
+    _legal("sponsorship_elsewhere", "In all other countries I need an employer's help to get a work visa.",
+           meanings=(), help="Other countries: not those I am a citizen of, and not those answered above. "
+           "Yes: the app says you need sponsorship there."),
     _legal("at_least_18", "I am 18 or older.", help="The app answers age questions with this."),
     _legal("legal_name", "I have had a different legal name before.", help="The app answers this as you say."),
     _legal("noncompete", "I have signed an agreement that stops me from working for another company (a non-compete).",

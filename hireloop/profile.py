@@ -25,6 +25,8 @@ _NOT_LISTED = ("other", "other not listed", "not listed", "other school not list
 _EMPLOYER_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
                    "conflict_of_interest": "relative_companies"}
 _SANCTIONED = frozenset(("CU", "IR", "KP", "SY"))
+_CITIZEN = frozenset(("citizen", "citizens", "national", "nationals"))
+_RESIDENT = frozenset(("resident", "residents", "residency", "located", "based"))
 # The words a question may hold besides country names and still ask only where the person is from or lives.
 _ASKS_WHERE_FROM = frozenset(
     "are you a an the currently citizen citizens national nationals resident residents residency of or and in "
@@ -163,15 +165,19 @@ class Profile:
                 at += 1
         if not named or meaning.polarity not in ("positive", "negative"):
             return MissingFact("sanctions: no country named")
+        # A citizen is not a resident: each word of the question goes by its own detail.
+        of, where = bool(_CITIZEN & set(words)), bool(_RESIDENT & set(words))
+        if not (of or where):
+            return MissingFact("sanctions: citizen or resident not said")
         said = self.facts.get("sanctioned_country")
-        if said is False and named <= _SANCTIONED or said is True and named >= _SANCTIONED:
+        if said is False and named <= _SANCTIONED or said is True and of and where and named >= _SANCTIONED:
             return _yes_no(said, meaning.polarity)
         citizen = self.facts.get("citizenship")
         citizen = [citizen] if isinstance(citizen, str) else list(citizen or [])
         lives = self.facts.get("country_of_residence")
-        if named & {*citizen, lives}:
+        if of and named & set(citizen) or where and lives in named:
             return _yes_no(True, meaning.polarity)
-        if citizen and lives:
+        if (citizen or not of) and (lives or not where):
             return _yes_no(False, meaning.polarity)
         return MissingFact("sanctions: citizenship or country of residence")
 

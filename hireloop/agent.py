@@ -145,7 +145,9 @@ _CHECK_MARKS = """e => {
 }"""
 UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in yourself on the site."
 NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the first screen."
-_PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|pay|ctc)\b")
+_PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|ctc)\b|\bpay (?:expect\w*|desired|range|rate)\b"
+                  r"|\b(?:expect\w*|desired) pay\b|\bpay\b.{0,30}\bexpect")
+_PAY_ALONE = re.compile(r"(?i)\bpay\b")  # in a long text "pay attention" or a product's name is no question of money
 TRUTH_YOURS = "This confirms that your answers are true. Some were written or worked out for you: read them, then tick it yourself."
 TRUTH_LATER = "This confirms that your answers are true. Another page follows: read them all, then tick it yourself."
 # A box that certifies what was given; and one that says the person wrote it themselves, which is never ticked.
@@ -1439,15 +1441,19 @@ class Run:
         """Never permission to work, consent, legal, health, voluntary, salary or a file; a choice only of one.
 
         A salary worked out would be a conversion by another name."""
-        if meaning == "salary_expectation" or _PAY.search(decode(f"{field.label} {field.help}")):
+        said = decode(f"{field.label} {field.help}")
+        if meaning == "salary_expectation" or _PAY.search(said) or field.control != "textarea" and _PAY_ALONE.search(said):
             return False
+        label, help_text = field.label, field.help
+        if field.control == "textarea" and not _PAY.search(said):  # "pay attention", "Google Pay": no amount is asked
+            label, help_text = _PAY_ALONE.sub(" ", label), _PAY_ALONE.sub(" ", help_text)
         kind = meanings.KINDS.get(meaning, "unknown")
         return (kind in ("work", "logistics", "essay", "open", "unknown") and meaning != "salary_expectation"  # arch
                 and (field.control in ("text", "textarea")
                      or field.control in _ONE_OF and bool(field.options)
                      and (field.control != "combobox" or field.options_complete))
-                and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help)
-                and not SENSITIVE.search(decode(field.label)))
+                and wording_may_be_saved(label, help_text) and drafts.may_draft(field.label, field.help)
+                and not SENSITIVE.search(decode(label)))
 
     def room_in(self, field) -> int | None:
         """How many characters the box takes, when it says."""
@@ -2463,7 +2469,8 @@ class Run:
             answer = Answer(figure, figure)
         elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
             asked = " ".join([field.label, field.help, *(o.label for o in field.options)])
-            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country)
+            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country,
+                                  page=self.job_text)
             if found is None:  # currency, period or the person's choice is not certain
                 if field.required:
                     self.leave_open(field, meaning, salary.missing(self.profile.facts, asked, job.country))
@@ -2472,9 +2479,16 @@ class Run:
             if found[1]:
                 self.because[field.key] = found[1]
         elif meaning.meaning == "salary_expectation" and how == "profile" and not field.options:
-            line = salary.line_for(self.profile.facts, f"{field.label} {field.help}", job.country, figure=False)
-            if line:  # a text box says the currency and the period itself
-                answer = Answer(salary.said(line), salary.said(line))
+            asked = f"{field.label} {field.help}"
+            text = salary.text_for(self.profile.facts, asked, job.country, page=self.job_text)
+            room = self.room_in(field) if text else None
+            if text and not (room and len(text) > room):  # never cut: a cut amount says something else
+                answer = Answer(text, text)
+            elif any(isinstance(self.profile.facts.get(name), dict) for name in salary.LINES):
+                if field.required:
+                    self.leave_open(field, meaning, "your salary does not fit into this box without being cut" if text
+                                    else salary.missing(self.profile.facts, asked, job.country))
+                return
         started = time.monotonic()
         if self.kept_after_window(field, meaning):
             return
