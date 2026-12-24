@@ -28,7 +28,9 @@ CONFIRMATIONS = ("thank you for applying", "thank you for your application", "ap
 SYSTEM_HOSTS = {"greenhouse": ("greenhouse.io",), "lever": ("lever.co",), "ashby": ("ashbyhq.com",),
                 "workable": ("workable.com",), "teamtailor": ("teamtailor.com",)}
 _LOCAL = ("127.0.0.1", "localhost")
-_STILL_A_FORM = "input[type=email], input[type=file], textarea, input[type=submit], button[type=submit]"
+# A button in a form with no type submits it too: the commonest kind of all.
+_STILL_A_FORM = "input[type=email], input[type=file], textarea, input[type=submit], button[type=submit], form button:not([type])"
+_A_FORM = f"form, {_STILL_A_FORM}, input:not([type=hidden]), select"  # where the person may have to press
 
 
 _TRACKING = re.compile(r"utm_.*|src|source|ref|referrer|gh_src|lever-source|trk", re.I)
@@ -182,12 +184,12 @@ def _in_every_frame(page, script: str) -> None:
             pass
 
 
-def form_frames(page) -> list:
+def form_frames(page, what: str = _A_FORM) -> list:
     """The frames that hold the form now."""
     found = []
     for frame in page.frames:
         try:
-            if frame.locator(_STILL_A_FORM).count():
+            if frame.locator(what).count():
                 found.append(frame)
         except PlaywrightError:
             pass
@@ -268,7 +270,7 @@ def hand_over(page, token: str, log, allowed, site_type: str | None = None, at_w
         while True:
             page.wait_for_timeout(300)
             look()
-            stands = done is False and bool(form_frames(page))
+            stands = done is False and bool(form_frames(page, _STILL_A_FORM))
             said = ear.state(done, stands)
             idle = time.monotonic() - active
             if at_window or idle >= WAIT_S or page.is_closed():
