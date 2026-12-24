@@ -1291,14 +1291,17 @@ class Run:
         return ()
 
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
-        may_save = bool(self.person and meanings.is_question(field) and self.person.may_save(field, meaning))
+        may_save = bool(self.person and field.control != "file" and meanings.is_question(field)
+                        and self.person.may_save(field, meaning))
         facts = tuple(f"{country}: {name.replace('_', ' ')}: {'yes' if value else 'no'}"
                       for country, status in self.profile.work_status.items()
                       for name, value in status.items()) if meaning.meaning in WORK_STATUS else ()
         facts += self.said_limits(meaning)
         if refers_back(field.label):
             facts += self.said_above(field)
-        if field.control == "file":  # said, never asked: there is nothing to type and nothing to keep
+        # In the app: said, never asked, there is nothing to type and nothing to keep. A person at the terminal is
+        # still asked, as they can put the file in the window; a text they type is refused by own_file().
+        if field.control == "file" and not self.person:
             said = f"{field.label.strip(' *✱')[:90]}: this box takes a file, and I did not put one in ({why})."
             self.left.append(Question(field, why, False, ()))
             self.step("answer", field.key, "skip", ok=False, field=field,
