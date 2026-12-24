@@ -25,9 +25,9 @@ _FIGURE = re.compile(
 # Any count at all, in digits or words.
 _ANY_NUMBER = re.compile(r"(?<![\w-])(?:" + "|".join(_WORDS) + r"|fifteen|twenty|thirteen|fourteen|sixteen|seventeen|"
                          r"eighteen|nineteen|thirty|forty|fifty|hundred|decades?|dozen|half|quarter|once|twice|thrice)"
-                         r"(?![a-z])"
-                         # Digits, but not those inside a name: "H-1B", "I-9", "W2", "401(k)".
-                         r"|(?<![a-z]-)(?<![a-z\d])(?!401\s?\(?k\b)\d", re.I)
+                         r"(?![a-z])|\d", re.I)
+# The names of visas and forms. Skipped only where the question is whether sponsorship is needed.
+_NAMES = re.compile(r"(?<![\w-])[A-Z]{1,2}-\d{1,3}[A-Z]?\d?(?![\w-])|\b401\s?\(?[kK]\b\)?")
 _SPAN = re.compile(rf"\b(?:within|in|over|during)?\s*(?:the )?(?:next )?{_NUM}\s+(?:years?|months?|weeks?)\b", re.I)
 # A day or a month named: a time today's fact may say nothing about. "may" is a month only where it dates something.
 _WHEN = re.compile(r"\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|june|july|august|"
@@ -145,7 +145,7 @@ def judge(meaning, text: str, answer: str, facts: dict, place: str = "") -> str 
             return None
         return answer if _proven(name, text, place, facts) else None
     if name == "needs_sponsorship":  # "now or within two years": a time the person's need covers
-        rest = _SPAN.sub(" ", text)
+        rest = _SPAN.sub(" ", _NAMES.sub(" ", text))
         return answer if not (_FIGURE.search(rest) or _ANY_NUMBER.search(rest) or _WHEN.search(rest)) else None
     return None if specific else answer
 

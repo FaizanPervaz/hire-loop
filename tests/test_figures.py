@@ -102,6 +102,15 @@ def test_the_names_of_visas_and_forms_are_no_figures(text):
     assert judge("needs_sponsorship", text) == "yes"
 
 
+@pytest.mark.parametrize("question", [
+    "Are you authorized to work in the US until mid-2027?", "Are you authorized to work through FY-2027?",
+    "Are you authorized to work in the US on an E-3?", "Do you hold an H-1B?"])
+@pytest.mark.parametrize("name", ["work_authorized", "authorized_without_sponsorship"])
+def test_a_permission_beside_any_digit_is_asked(name, question):
+    """arch B3: the names of visas are skipped for the need of sponsorship only."""
+    assert judge(name, question) is None
+
+
 def test_plain_travel_and_permission_are_still_answered():
     assert judge("willing_to_travel", "Are you willing to travel occasionally?") == "yes"
     assert judge("work_authorized", "May we ask: are you authorized to work in the US?") == "yes"
