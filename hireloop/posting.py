@@ -137,6 +137,7 @@ def from_html(body: str, url: str, form_titles: list[str]) -> dict | None:
 
     ``form_titles`` are the headings the form page shows: when it shows any, the posting's title is one of them.
     """
+    body = body[:2_000_000]  # enough for any job page; the patterns below never see more
     title = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
     data = {"ld": re.findall(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", body, re.I | re.S),
             "headings": [_plain_html(h) for h in re.findall(r"<h[12][^>]*>(.*?)</h[12]>", body, re.I | re.S)]}

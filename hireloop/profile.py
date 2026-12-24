@@ -231,7 +231,7 @@ class Profile:
 
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
-        value = self.answer_book.get(f"{field_key}|{company}")
+        value = kept_under(self.answer_book, field_key, company)
         return None if value is None else _text(value)
 
 
@@ -251,6 +251,20 @@ def _named_in_brackets(wanted, options: tuple) -> list:
         holding = [label for label, items in listed.items() if normalise(value, "") in items]
         found += [value, *holding] if len(holding) == 1 else [value]
     return found
+
+
+def kept_under(table: dict, what: str, key: str):
+    """``table["what|key"]``; else what was saved when the key still held the company's legal form.
+
+    ``key`` is "<host>|<name without legal form>". Older profiles have "<host>|acme inc". New saves use ``key``.
+    """
+    found = table.get(f"{what}|{key}")
+    host, bar, name = key.rpartition("|")
+    if found is not None or not bar:
+        return found
+    start = f"{what}|{host}|"
+    return next((value for saved, value in table.items()
+                 if saved.startswith(start) and company_words(saved[len(start):]) == name), None)
 
 
 def about_one_company(name: str) -> bool:

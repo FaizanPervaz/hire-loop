@@ -318,7 +318,13 @@ def sure_country(job_page: dict | None, form_page: dict | None, shown: str) -> s
 
 
 # Words by which a question speaks of the company whose form it is, without naming it.
-_THIS_COMPANY = re.compile(r"\{company\}|\b(?:for|at|by|with) us\b|\b(?:this|our|the) (?:company|organi[sz]ation|firm)\b|\bhere\b")
+# "here" and "us" mean this company only right after the work verb: "describe your role here" proves nothing.
+_THIS_COMPANY = re.compile(
+    r"\{company\}|\b(?:this|our|the) (?:company|organi[sz]ation|firm)\b"
+    r"|\b(?:work|works|worked|working|employed|employment|applied|interviewed|interned)"
+    r"(?: before| previously)? (?:here\b|(?:for|at|by|with) us\b)")
+# A referrer who is described and not named: "by a current employee".
+_SOMEONE = re.compile(r"\bby (?:(?:a|an) )?(?:(?:current|former) )?(?:employee|someone|anyone|somebody)\b", re.I)
 
 
 def _bare_name(name: str) -> str:
@@ -509,6 +515,9 @@ class Run:
         job = job_of(frame.url)
         location = frame.locator(".job__location")
         listed, description, record = listed_job(self.page, job)
+        if job.site_type == "greenhouse":  # a load like any other: counted runs count it
+            self.log.write("step", kind="job_record", page=0, target="job record", method="rule", level=None,
+                           detail={"found": bool(record)}, ok=bool(record), ms=0)
         place = location.first.inner_text() if location.count() else listed
         job_page, form_page = posted, posting.read(frame)
         if not (job_page or form_page or record):  # one more load, only while the company has no name
@@ -679,7 +688,7 @@ class Run:
         if field.control != "checkbox" and {o.label.strip().lower() for o in field.options} != {"yes", "no"}:
             return None
         wording = normalise(field.label, job.company_name)
-        kept = self.profile.agreed.get(f"{wording}|{job.answer_key}") if job.answer_key else None
+        kept = profiles.kept_under(self.profile.agreed, wording, job.answer_key) if job.answer_key else None
         # "run": lent for this application only, and read only when the app says it lent something.
         return (self.lent and self.profile.agreed.get(f"{wording}|{profiles.LENT}")) or kept
 
@@ -704,7 +713,7 @@ class Run:
         """Whether a question about one company may mean another than the one whose form this is."""
         if not profiles.about_one_company(meaning.meaning):
             return False
-        if meaning.meaning.split("_")[0] in ("referred", "referral") and not re.search(r"\b(?:at|for|with|of)\b", label, re.I):
+        if meaning.meaning.split("_")[0] in ("referred", "referral") and not re.search(r"\b(?:at|for|with|of|by)\b", _SOMEONE.sub(" ", label), re.I):
             return False  # "Who referred you?" names no company at all
         return not _THIS_COMPANY.search(normalise(label, _bare_name(company)))
 

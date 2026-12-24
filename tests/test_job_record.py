@@ -165,3 +165,26 @@ def test_the_key_is_the_same_whichever_voice_spelled_the_name():
 
 def test_a_dropped_query_and_no_heading_fetch_nothing():
     assert agent.job_page_posting(None, "https://a.test/careers/apply?id=5", []) is None
+
+
+@pytest.mark.parametrize("question,open_", [
+    ("Have you previously worked at Beta Health?", True),
+    ("Have you ever worked for Beta Health? If yes, describe your role here.", True),
+    ("Please share with us whether you have ever been employed by Beta Health", True),
+    ("Have you worked here before?", False), ("Have you previously worked for us?", False),
+])
+def test_here_and_us_count_only_after_the_work_verb(question, open_):
+    meaning = agent.Meaning("prior_employment", polarity="positive")
+    assert agent.Run.names_another_company(meaning, question, "Acme") is open_
+
+
+def test_a_referrer_named_after_by_is_left_to_the_person():
+    meaning = agent.Meaning("referred", polarity="positive")
+    assert agent.Run.names_another_company(meaning, "Were you referred by a Beta employee?", "Acme") is True
+
+
+def test_answers_saved_under_the_name_with_its_legal_form_are_still_found():
+    from hireloop.profile import kept_under
+    old = {"q|a.test|acme inc": "kept"}
+    assert kept_under(old, "q", "a.test|acme") == "kept"
+    assert kept_under(old, "q", "b.test|acme") is None and kept_under(old, "q", "a.test|acme health") is None
