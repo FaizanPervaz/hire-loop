@@ -12,6 +12,7 @@ import sys
 import tarfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -54,17 +55,21 @@ def with_app(checkout: Path, home: Path, log: Path, work):
         if not address:
             raise RuntimeError("the app did not start: " + log.read_text(encoding="utf-8")[-300:])
         base, token = address.split("/#")
+        chosen = [""]  # several people: every request names the chosen one
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
         def api(method, path, body=None, raw=None):
             data = raw if raw is not None else None if body is None else json.dumps(body).encode()
             request = urllib.request.Request(f"{base}/api/{path}", data=data, method=method,
-                                             headers={"X-Token": token, "Content-Type": "application/json"})
+                                             headers={"X-Token": token, "X-Person": chosen[0],
+                                                      "Content-Type": "application/json"})
             with opener.open(request, timeout=30) as reply:
                 return json.load(reply)
 
+        folder = [home]  # several people: the person's own folder, once there is one
+
         def run(link):
-            before = set((home / "runs").glob("*.jsonl"))
+            before = set((folder[0] / "runs").glob("*.jsonl"))
             job = api("POST", "jobs", {"links": [link]})["jobs"][0]["id"]
             for _ in range(150):
                 seen = api("GET", f"jobs/{job}")
@@ -72,9 +77,23 @@ def with_app(checkout: Path, home: Path, log: Path, work):
                     break
                 time.sleep(2)
             time.sleep(1)
-            return seen, app_gate.ai_calls(set((home / "runs").glob("*.jsonl")) - before)
+            written = set((folder[0] / "runs").glob("*.jsonl")) - before
+            check("a run log was written where the calls are counted", written, str(folder[0]))  # else 0 says nothing
+            return seen, app_gate.ai_calls(written)
 
-        work(api, run)
+        def whoever():
+            """With several people the old folder is moved first, as its owner would; else nothing to do."""
+            try:
+                found = api("GET", "people")
+            except urllib.error.HTTPError as error:
+                if error.code == 404:
+                    return  # one person only: no such door
+                raise
+            check("the old folder asks to be moved", found["move_needed"], found)
+            chosen[0] = api("POST", "people/move", {"name": "Robin", "confirm": "move"})["person"]
+            folder[0] = home / "people" / chosen[0]
+
+        work(api, run, folder, whoever)
     finally:
         if app.poll() is None:
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(app.pid)], capture_output=True)
@@ -101,7 +120,7 @@ def test_a_folder_learned_by_an_older_version_costs_nothing_from_the_second_visi
     link = lambda n: f"http://127.0.0.1:{server.server_address[1]}/acme/jobs/{n}"
     app_gate.make_cv(OUT / "cv.pdf")
 
-    def old(api, run):
+    def old(api, run, folder, whoever):
         api("POST", "cv", raw=(OUT / "cv.pdf").read_bytes())
         while api("GET", "cv")["state"] == "reading":
             time.sleep(0.5)
@@ -110,18 +129,29 @@ def test_a_folder_learned_by_an_older_version_costs_nothing_from_the_second_visi
         seen, (calls, tokens, purposes) = run(link(1))
         check("old version: its run asked the AI (control)", calls > 0, (calls, seen["state"]))
 
-    def new(api, run):
+    def new(api, run, folder, whoever):
+        whoever()
         for visit in (1, 2, 3):
             seen, (calls, tokens, purposes) = run(link(visit + 1))
             check(f"new visit {visit}: the run ended", seen["state"] in ("ready", "open", "needs_person"),
                   (seen["state"], seen["now"]))
             if visit > 1:
                 check(f"new visit {visit}: 0 AI calls, 0 tokens", calls == 0 and tokens == 0, f"{calls} {purposes}")
+            print("VISIT", visit, calls, tokens, purposes, seen["state"])
 
     try:
         with_app(OLD, home, OUT / "old.txt", old)
         check("the old version left learned files", any((home / "cache").rglob("*.json")))
+        learned = {p.relative_to(home / "cache").as_posix(): p.read_bytes() for p in (home / "cache").rglob("*.json")}
         with_app(NEW, home, OUT / "new.txt", new)
+        moved = next((home / "people").iterdir()) if (home / "people").is_dir() else home
+        kept = [n for n in learned if (moved / "cache" / n).exists()]
+        check("what was learned moved with the person", kept == list(learned), (len(kept), len(learned)))
+        print("CACHE", len(kept), "of", len(learned), "SHARED", sorted(p.relative_to(home / "shared").as_posix()
+                                                                      for p in (home / "shared").rglob("*.json")))
+        for q in (home / "shared").rglob("*.json"):
+            held = json.loads(q.read_text(encoding="utf-8"))
+            print("SHARED-HOLDS", q.name, "questions", len(held.get("questions", {})), "systems", sorted(held.get("systems", {})))
     finally:
         server.shutdown()
     red = [line for good, line in RESULTS if not good]
