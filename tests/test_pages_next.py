@@ -16,12 +16,12 @@ TWO = """<label for="email">Email*</label><input id="email" name="email" type="e
 def posted(buttons_one='<button type="submit" name="next" value="1">Next</button>', two=TWO,
            end='<button type="submit">Hand in</button>'):
     """A server-rendered form: page two arrives only when page one is posted."""
-    return (f'<form method="post" action="{URL}/1">{ONE}{buttons_one}</form>',
+    return (f'<p>Step 1 of 2</p><form method="post" action="{URL}/1">{ONE}{buttons_one}</form>',
             f'<form method="post" action="{URL}/2">{two}{end}</form>')
 
 
 def single(body):
-    return f'<form>{ONE}{body}</form>'
+    return f'<p>Step 1 of 2</p><form>{ONE}{body}</form>'
 
 
 @pytest.fixture(scope="module")
@@ -160,7 +160,7 @@ def test_a_real_persons_plain_next_may_post(page, tmp_path):
     data = json.loads(open("profiles/test.json", encoding="utf-8").read())
     profile.write_text(json.dumps(data | {"fictional": False}), encoding="utf-8")
     (tmp_path / "resume.pdf").write_bytes(b"%PDF-1.4")
-    body = f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>'
+    body = f'<p>Step 1 of 2</p><form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>'
     _, sent = run_real(page, tmp_path, body, profile=profile, private=True)
     assert sent == [f"{REAL}/1"]
 
