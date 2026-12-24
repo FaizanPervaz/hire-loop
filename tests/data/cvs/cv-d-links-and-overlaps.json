@@ -1,0 +1,26 @@
+{
+  "file": "cv-d-links-and-overlaps.pdf",
+  "invented": true,
+  "has_text_layer": true,
+  "layout": "one column",
+  "name": "Taylor Quinn",
+  "email": "taylor.quinn@example.com",
+  "phone": "+1 303 555 0148",
+  "location": "Denver, Colorado, United States",
+  "links_behind_words": [
+    {"words": "portfolio", "url": "https://taylor-quinn.example.com/"},
+    {"words": "GitHub profile", "url": "https://github.example.com/taylor-quinn"},
+    {"words": "talk on YouTube", "url": "https://video.example.com/taylor-talk"}
+  ],
+  "links_visible_as_text": [],
+  "experience": [
+    {"title": "Senior Developer", "employer": "Northwind Example Labs", "start": "2021", "end": "2024"},
+    {"title": "Contract Engineer", "employer": "Sample Robotics Co", "start": "2023", "end": "2024"},
+    {"title": "Junior Developer", "employer": "Harbor Example Studio", "start": "2017", "end": "2019"},
+    {"title": "Intern", "employer": "Lantern Example Health", "start": "2016", "end": "2017"}
+  ],
+  "overlapping_jobs": [["Northwind Example Labs", "Sample Robotics Co"]],
+  "education": [{"degree": "BSc Software Engineering", "school": "Example Polytechnic", "start": "2012", "end": "2016"}],
+  "skills": ["Go", "Python", "Terraform", "incident response"],
+  "note": "URLs are as the PDF link annotations hold them (the portfolio URL carries a trailing slash). No URL is written out in the text."
+}
