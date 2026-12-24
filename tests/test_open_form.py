@@ -110,3 +110,4 @@ def test_a_form_that_comes_late_is_waited_for(browser_page, tmp_path):
 def test_no_form_at_all_is_a_success_block_of_false(browser_page, tmp_path):
     end = run_on(browser_page, "<h1>Engineer</h1>", tmp_path)
     assert end["outcome"] == "failed" and not any(end["success"].values())
+    assert "a place for a file" not in end["reason"]
