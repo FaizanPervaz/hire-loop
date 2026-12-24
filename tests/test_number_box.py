@@ -1,5 +1,7 @@
 """A box that takes only a number is recorded as one, so the card can say what to type."""
 
+from types import SimpleNamespace
+
 from hireloop import agent
 from hireloop.controls import Controls
 from hireloop.types import Field, Locator, Meaning
@@ -15,6 +17,7 @@ def test_an_open_number_box_is_logged_as_one(page):
     written = []
     run = agent.Run.__new__(agent.Run)
     run.person, run.waiting, run.frame = None, [], []
+    run.profile = SimpleNamespace(facts={}, work_status={})  # a real run has one; its limits are shown with a question
     run.controls = Controls(page)
     run.step = lambda *a, **k: written.append(k.get("detail"))
     run.leave_open(Field(key="z", label="Zorp count*", control="text", locators=(Locator("id", "z"),)),
