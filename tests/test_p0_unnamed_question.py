@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from hireloop import agent, ai
+from hireloop.app import view
+from hireloop.runlog import read_run
 from hireloop.browser import open_page
 
 HERE = Path(__file__).parent
@@ -42,7 +44,14 @@ def asked(monkeypatch):
     seen = []
 
     def ask(**kwargs):
-        questions = json.loads(kwargs["prompt"])["questions"]
+        sent = json.loads(kwargs["prompt"])
+        if isinstance(sent, list):  # the short call of a known site: [wording, choices]
+            seen.extend(label for label, _ in sent)
+            return {"a": [0] * len(sent)}
+        if kwargs.get("purpose") != "understand":  # the work-out call: what it is asked counts as sent too
+            seen.extend(q.get("question", "") for q in sent.get("questions", []))
+            return {"drafts": []}
+        questions = sent["questions"]
         seen.extend(q["label"] for q in questions)
         return {"answers": [{"n": q["n"], "options": {"Yes": "yes", "No": "no"},
                              "meaning": {"meaning": "willing_onsite", "polarity": "positive"}} for q in questions]}
@@ -136,7 +145,9 @@ def test_a_question_that_cannot_be_named_is_left_to_the_person(page, asked, tmp_
     end, ticked = apply(page, tmp_path, body)
     assert ticked == [] and end["outcome"] == "needs_person" and end["reason"]
     assert not asked
-    learned = [json.loads(f.read_text(encoding="utf-8"))["questions"] for f in (tmp_path / "cache").rglob("*.json")
-               if f.name not in before]
+    learned = [json.loads(f.read_text(encoding="utf-8"))["questions"] for f in (tmp_path / "cache" / "versions").glob("*.json")
+               if f.name not in before]  # the cache's own versions; other files beside them hold no readings
+    assert [q for q in view.summary(read_run(next((tmp_path / "runs").glob("*.jsonl")))[0])["open"]
+            if q["label"].startswith("A box with no question, number 1 on the form")]
     bad = json.loads((BAD_CACHE / "versions" / "5.json").read_text(encoding="utf-8"))["questions"]
     assert all(set(questions) <= set(bad if cached else {}) for questions in learned)
