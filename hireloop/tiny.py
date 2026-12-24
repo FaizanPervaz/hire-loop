@@ -38,6 +38,8 @@ _REFUSED = re.compile(
 _REFUSED_KINDS = ("legal", "consent", "demographic")
 # A skill meaning needs the skill's name, which only the rule can prove.
 _NOT_OFFERED = ("skill_experience", "skill_years")
+# Meanings the short call may only name: the full reading has to split the question before anything is answered.
+SPLIT = ("has_skill", "located_in")
 _PRIOR = ("prior_employment", "prior_interview", "product_user")
 _THIS_COMPANY = re.compile(r"\{company\}|\b(?:us|this company|our company)\b")
 _TOTAL_YEARS = re.compile(
@@ -64,6 +66,8 @@ def refused(field: Field) -> bool:
 
 def _reading(field: Field, key: str, name: str) -> Meaning:
     """The guarded meaning for the name the AI chose, with every other part set by code."""
+    if name in SPLIT:
+        return Meaning(name)
     if meanings.KINDS.get(name) in _REFUSED_KINDS:
         return meanings.UNKNOWN
     if name in _PRIOR and not _THIS_COMPANY.search(key):
@@ -99,6 +103,8 @@ def read(fields: list[Field], company: str, log) -> list[tuple[Meaning, str]]:
             continue
         key = normalise(fields[n].label, company)
         choices = [m for m in shortlist(key, examples(), SIZE + len(_NOT_OFFERED)) if m not in _NOT_OFFERED][:SIZE]
+        if choices and _YES_NO_WORDING.match(key):
+            choices += [m for m in SPLIT if m not in choices]
         result[n] = (meanings.UNKNOWN, "none")
         if choices:
             asked.append((n, key, choices))

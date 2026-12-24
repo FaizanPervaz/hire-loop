@@ -278,6 +278,7 @@ async function filledForm(run, into) {
     el("p", {}, el("b", { textContent: `This is a picture. ${reached(data.contact)} To apply, go to the job site and enter your answers there.` })),
     /^https?:/.test(data.link) ? el("p", {}, el("a", { href: data.link, target: "_blank", rel: "noreferrer noopener", textContent: "Job site (opens an empty form)" })) : null);
   const values = el("table", {}, ...data.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
+        el("td", { class: "note", textContent: f.source || "" }),
     el("td", {}, f.value === "True" ? null : el("button", { class: "plain", textContent: "Copy", onclick: () => navigator.clipboard.writeText(f.value) })))));
   const pages = [];
   for (let n = 1; n <= data.pages.length; n++) {

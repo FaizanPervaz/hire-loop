@@ -51,6 +51,8 @@ class Meaning:
     when: str | None = None
     polarity: str | None = None
     employer: str | None = None
+    # has_skill and located_in only: how the AI split the question, as JSON text.
+    detail: str | None = None
 
 
 @dataclass(frozen=True)

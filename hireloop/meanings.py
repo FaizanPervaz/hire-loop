@@ -17,10 +17,10 @@ _LIST = {
                "postal_code current_location country_of_residence linkedin github website other_links contact_preference",
     "document": "resume cover_letter",
     "work": "current_company current_title years_experience languages skills education school degree field_of_study "
-            "graduation_year skill_experience skill_years current_start_month current_start_year current_role "
+            "graduation_year skill_experience skill_years has_skill current_start_month current_start_year current_role "
             "education_start_month education_start_year "
             "education_end_month education_end_year",
-    "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location "
+    "logistics": "start_date notice_period salary_expectation willing_to_relocate willing_onsite work_location located_in "
                  "preferred_office how_heard referral prior_employment prior_interview product_user additional_info",
     "legal": "work_authorized needs_sponsorship authorized_without_sponsorship authorized_countries visa_type "
              "visa_expiry sponsorship_type legal_name at_least_18 noncompete government_official "
