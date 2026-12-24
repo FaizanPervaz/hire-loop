@@ -111,6 +111,19 @@ def check(path: str, value):
     raise Refused(path, f"That does not fit “{entry.label}”.")
 
 
+def apply_valid(profile: dict, changes: dict) -> tuple[dict, dict]:
+    """``apply`` for every change that can be stored; the others come back as path -> what is wrong."""
+    kept, refused = dict(changes), {}
+    while True:
+        try:
+            return apply(profile, kept), refused
+        except Refused as error:
+            if entry_for(error.path) is None:  # no such field: not something the person typed
+                raise
+            refused[error.path] = str(error)
+            del kept[error.path]
+
+
 def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
     """A changed copy of the profile; all changes or none. None means not answered."""
     updated = json.loads(json.dumps(profile))
