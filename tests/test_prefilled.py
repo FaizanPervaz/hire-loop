@@ -49,7 +49,9 @@ def test_a_box_that_cannot_be_emptied_is_never_left_in_silently(page, tmp_path, 
 
 @pytest.mark.parametrize("phone, home, expected", [
     ("+92 300 1234567", "PK", "Pakistan (+92)"), ("+1 415 555 0132", "US", "United States (+1)"),
-    ("+1 415 555 0132", "", None), ("0300 1234567", "PK", None),
+    ("+1 415 555 0132", "", None),
+    # A number without a code goes by the country the person lives in; without one nothing is chosen.
+    ("0300 1234567", "PK", "Pakistan (+92)"), ("0300 1234567", "", None), ("+1 415 555 0132", "PK", None),
 ])
 def test_the_phone_country_fits_the_persons_number(tmp_path, phone, home, expected):
     path = tmp_path / "p.json"

@@ -27,7 +27,7 @@ Tests: `.venv/Scripts/python -m pytest -q`, or in eight groups (`scripts/test_gr
 
 - Press Submit. The application is never submitted by the agent.
 - Save legal, consent, demographic or AI-policy answers from the AI's reading. Those come from you.
-- Get round a CAPTCHA, an account wall or a login. It stops and tells you.
+- Get round a CAPTCHA, an account wall or a login. At a check for humans it waits and shows you the page in a window; you answer it, and the same application goes on. At a sign-in it stops and tells you.
 - Try again by itself when a site says it has restricted access. It stops and says so.
 - Guess an answer to a question with a number, a place or a condition. If your details do not prove a Yes, it asks you.
 - Send anything to the AI except: your CV's text, once, for reading; and the form's questions that your details do not answer. Your legal and consent answers are never taken from the AI. The app listens on 127.0.0.1 only.
@@ -45,7 +45,12 @@ All numbers, with their evidence, are in `docs/report.md`. Until the counted run
 
 - **A second company on a system it knows:** no trial was completed.
 - **Portals that send each page as you go:** with an invented applicant they stop at the first page, on purpose.
-- **Sign-ins, e-mail codes, checks for humans:** these end the run. You can apply on the site yourself.
+- **Sign-ins and e-mail codes:** these end the run. You can apply on the site yourself.
+- **Checks for humans** are shown to you once per application. A site that asks again after that ends the run. A check inside the form ("What is 3 + 4?") is left for you. The window for it was tried on practice pages only, never on a real portal.
+- **The city** stays empty on some forms whose box searches while you type; the card says so.
+- **The country beside the phone number** is asked again on forms that write the code first ("+92 Pakistan") and then show only the code.
+- **It still asks you during an application** when a form wants something your details and your CV do not say.
+- **Your CV goes to a site once.** If a site loses it afterwards or does not show that it took it, the app does not send it again; it says so and the application is not "ready".
 - **SmartRecruiters:** it restricted our network after too much testing, so it is not tested to the end.
 - **Completed does not mean correct.** In trials one question was answered wrongly on every Lever form. The cause is fixed; look at the picture of the filled form before you apply.
 
