@@ -456,8 +456,10 @@ class Run:
             self.opener = name
 
     def open(self) -> tuple[Job, object]:
-        self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
+        response = self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
+        self.stop_if_restricted(response)
         self.arrive()
+        self.stop_if_restricted()
         banner = cookies.dismiss(self.page, self.controls)
         if banner:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
@@ -495,6 +497,13 @@ class Run:
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
                        answer_key=answer_key(self.url, *said)), frame
+
+    def stop_if_restricted(self, response=None) -> None:
+        said = restriction(self.page, response)
+        if said:
+            self.log.write("human_help", reason="the site shows a restriction")
+            raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
+                                       "I will not try again by myself.")
 
     def check_wall(self) -> None:
         if self.controls.captcha_shown():
