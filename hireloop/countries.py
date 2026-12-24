@@ -127,3 +127,20 @@ def of_nationality(value: str) -> list[str]:
     if said != plain and said in NAMES:
         return [NAMES[said]]
     return list(NATIONALITIES.get(said) or NATIONALITIES.get(re.sub(r" national$", "", said), []))
+
+
+_DIAL = re.compile(r"\(?\+\d{1,4}(?:[ -]\d{2,4})?(?![\w%])\)?")
+
+
+def dial_list(labels: list[str]) -> bool:
+    """Whether the choices of a box are dial codes: most of them one code, alone or with a country before or behind it.
+
+    Most, not all: a list of the whole world holds names no table knows. "+5 years", "UTC +5" are none.
+    """
+    labels = [label for label in labels if label.strip() and "+" in label or re.search(r"\d", label)]
+    fits = 0
+    for label in labels:
+        rest, codes = _DIAL.subn(" ", label)
+        rest = re.sub(r"[^\w\s'\u2019().,&-]", " ", rest).strip(" -,.()")  # flags and signs
+        fits += codes == 1 and (not rest or country(rest) is not None)
+    return len(labels) > 1 and 2 * fits > len(labels)
