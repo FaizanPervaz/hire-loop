@@ -48,7 +48,11 @@ SUBMIT_BARRIER = """
     return submits && !names.some(n => onward.test(n));
   };
   // One exception, for opening a form: a plain Apply in no form, while no application field is on the page.
-  const opens = e => e.composedPath().some(n => n.matches && n.matches('button, a, [role=button]')
+  // It ends for good at the agent's first fill. The seal is set before any script of the page runs and can only
+  // close: a page that calls it tightens the barrier.
+  let sealed = false;
+  Object.defineProperty(window, '__hireloopSeal', {value: () => { sealed = true; }});
+  const opens = e => !sealed && e.composedPath().some(n => n.matches && n.matches('button, a, [role=button]')
       && /^\\s*(apply|apply now|apply for this job)\\s*$/i.test(n.getAttribute('aria-label') || n.innerText || '')
       && !n.form && !n.closest('form'))
       && ![...document.querySelectorAll('input[type=email], textarea')].some(f => f.checkVisibility());

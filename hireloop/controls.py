@@ -129,6 +129,7 @@ class Controls:
         self.page = page
         self.submit_locators = submit_locators or []
         self.timeout_ms = timeout_ms
+        self._sealed = False
 
     # finding
 
@@ -337,12 +338,27 @@ class Controls:
 
     # filling
 
+    def _seal(self) -> None:
+        """From the first thing put into a form on, no button called Apply is let through, on any page."""
+        if self._sealed:
+            return
+        self._sealed = True
+        script = "window.__hireloopSeal && window.__hireloopSeal()"
+        self.page.context.add_init_script(script)  # later documents, after the barrier's own script
+        for frame in self.page.frames:
+            try:
+                frame.evaluate(script)
+            except Exception:  # a frame that is gone holds no button
+                pass
+
     def set_value(self, locators: list[dict], value: str, frame: list[str] | None = None) -> None:
         """Type into a text, textarea or date field."""
+        self._seal()
         self.find(locators, frame).fill(value, timeout=self.timeout_ms)
 
     def select_option(self, locators: list[dict], label: str, frame: list[str] | None = None) -> None:
         """Pick from a native select."""
+        self._seal()
         self.find(locators, frame).select_option(label=label, timeout=self.timeout_ms)
 
     def _pick(self, box: Locator, option: str, frame: list[str] | None, place: bool = False) -> str:
@@ -415,6 +431,7 @@ class Controls:
 
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
+        self._seal()
         box = self.find(locators, frame)
         box.evaluate(_REMEMBER)
         self.click(box)
@@ -425,6 +442,7 @@ class Controls:
     def type_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None,
                        query: str | None = None, place: bool = False) -> str:
         """Type into a filtering dropdown or typeahead, then click the option."""
+        self._seal()
         box = self.find(locators, frame)
         self.click(box)
         box.evaluate(_REMEMBER)
@@ -458,6 +476,7 @@ class Controls:
 
     def search_options(self, locators: list[dict], typed: str, frame: list[str] | None = None) -> list[str]:
         """Type into a search box, read the offered matches once they hold still, and clear the box."""
+        self._seal()
         box = self.find(locators, frame)
         self.click(box)
         box.fill("", timeout=self.timeout_ms)
@@ -478,6 +497,7 @@ class Controls:
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
+        self._seal()
         box = self.find(locators, frame, hidden_ok=True)
         drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
         # Hidden counts as a person sees it: an input of no size or no opacity is not on the screen either.
@@ -495,6 +515,7 @@ class Controls:
 
     def set_file(self, locators: list[dict], path: Path, frame: list[str] | None = None) -> None:
         """Upload a file. File inputs are often visually hidden."""
+        self._seal()
         self.find(locators, frame, hidden_ok=True).set_input_files(path, timeout=self.timeout_ms)
 
     # reading back
