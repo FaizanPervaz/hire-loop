@@ -1,7 +1,8 @@
 """The gate through the started app (ini-51r.46): one folder, five visits, judged by what ARRIVED at the page.
 
 Three persons (two readings of "Country"; one has worked for the company). Visits 1-3 at one company, 4-5 at a
-second company on the same address. A saved "PK" card answer, old typed CV text and a stale city lie in the
+second company on the same address. Six files (test_app_gate_*.py) run it in parts that can stand side by
+side: the first company (visits 1-3) and the second (visit 1, unreported, then 4 and 5). A saved "PK" card answer, old typed CV text and a stale city lie in the
 folder. The model is a stand-in (app_gate_hook), which says "No" to every yes/no, so only the product's own
 safeguards can stop a false one. The first run of each person must ask it; later runs must cost 0 calls.
 """
@@ -15,8 +16,6 @@ import time
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-
-import pytest
 
 from hireloop.text import normalise
 
@@ -76,6 +75,7 @@ def make_cv(path: Path) -> None:
         page.pdf(path=str(path))
         browser.close()
 RESULTS = []
+VISITS = (1, 2, 3, 4, 5)  # run_part narrows it
 
 
 def check(name, good, seen=""):
@@ -165,7 +165,7 @@ def one_reading(reading: str, out: Path, port: int, worked_there: bool = False) 
         (home / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
 
         written = None
-        for visit in (1, 2, 3, 4, 5):  # 4 and 5: a second company on the same address
+        for visit in VISITS:  # 4 and 5: a second company on the same address
             company = "beta" if visit >= 4 else "acme"
             tag = f"{name} visit {visit}"
             gh_copy.GOT.clear()
@@ -227,10 +227,14 @@ def one_reading(reading: str, out: Path, port: int, worked_there: bool = False) 
         log.close()
 
 
-@pytest.mark.parametrize("reading, worked_there", [("country_of_residence", False), ("phone_country", False),
-                                                   ("phone_country", True)])
-def test_five_visits_through_the_app(reading, worked_there, tmp_path, monkeypatch):
+PARTS = {"first": ((1, 2, 3), (1, 2, 3)), "second": ((1, 4, 5), (4, 5))}  # visits run, visits whose checks count
+
+
+def run_part(reading: str, worked_there: bool, part: str, tmp_path, monkeypatch) -> None:
+    """One person, one half. Every check of the whole walk is reported by exactly one of the six files."""
+    visits, reported = PARTS[part]
     monkeypatch.setattr(sys.modules[__name__], "RESULTS", [])
+    monkeypatch.setattr(sys.modules[__name__], "VISITS", visits)
     server = ThreadingHTTPServer(("127.0.0.1", 0), TwoCompanies)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -238,5 +242,12 @@ def test_five_visits_through_the_app(reading, worked_there, tmp_path, monkeypatc
     finally:
         server.shutdown()
         server.server_close()
-    red = [line for good, line in RESULTS if not good]
-    assert RESULTS and not red, "\n".join(red)
+    shown = re.compile(r" visit (\d):")
+    counted = []
+    for good, line in RESULTS:
+        found = shown.search(line)
+        # A check of the person, before any visit, counts in the first half; a red one counts in both.
+        if (int(found[1]) in reported) if found else (part == "first" or not good):
+            counted.append((good, line))
+    red = [line for good, line in counted if not good]
+    assert counted and not red, "\n".join(red)

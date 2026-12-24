@@ -1,4 +1,4 @@
-"""The stand-in for the model in the app and its child runs, for test_app_gate.py (loaded by PYTHONPATH)."""
+"""The stand-in for the model in the app and its child runs, for app_gate.py (loaded by PYTHONPATH)."""
 import json
 import os
 

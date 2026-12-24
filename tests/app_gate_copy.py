@@ -2,7 +2,7 @@
 
 Country: a required search list beside the phone ("Pakistan +92"), where the site has guessed "+1" and only the
 dial code stands after a choice. City: finds a city by its own name, "City, Country" finds nothing. CV: the box
-is emptied at once and the file name appears only 5 s later; uploads are counted. Served by test_app_gate.py.
+is emptied at once and the file name appears only 5 s later; uploads are counted. Served by app_gate.py.
 """
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
