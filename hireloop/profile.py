@@ -1,8 +1,9 @@
 """The applicant's facts, and the answers computed from them at run time. Nothing here is cached."""
 
 import json
+import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from hireloop import skills as skill_list
@@ -48,6 +49,7 @@ class Profile:
     consents: dict
     answer_book: dict
     skills: tuple = ()
+    agreed: dict = field(default_factory=dict)  # consent text the person agreed to -> the date
 
     def answer(self, meaning: Meaning, job: Job, label: str = "", options: tuple = ()) -> Answer | MissingFact:
         """The answer to a meaning, only from a fact that is present.
@@ -55,7 +57,9 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
-        if name in _COMPANY_LISTS and _COMPANY_LISTS[name] in self.facts:
+        # The app cannot save an empty list: one confirmed complete and absent is empty.
+        if name in _COMPANY_LISTS and (_COMPANY_LISTS[name] in self.facts
+                                       or self.facts.get(f"{_COMPANY_LISTS[name]}_complete") is True):
             return self._at_company(meaning, job, _COMPANY_LISTS[name])
         if name == "preferred_name":
             name = _name_part(label)
@@ -81,11 +85,15 @@ class Profile:
             return _yes_no(held == meaning.country, meaning.polarity)
         if name == "school":
             return self._first_offered(self.facts.get(name), options, _NOT_LISTED)
-        if name == "citizenship" and meaning.country is not None:
+        if name == "citizenship":
             held = self.facts.get(name)
-            if not held or meaning.country in ("JOB", "SELECTED") or meaning.polarity not in ("positive", "negative"):
+            held = [held] if isinstance(held, str) else list(held or [])
+            if meaning.country is None and meaning.polarity is None and held:
+                return _text(", ".join(held))
+            if not held or meaning.country in (None, "JOB", "SELECTED") \
+                    or meaning.polarity not in ("positive", "negative"):
                 return MissingFact(f"citizenship of {meaning.country}")
-            return _yes_no(held == meaning.country, meaning.polarity)
+            return _yes_no(meaning.country in held, meaning.polarity)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
         if name in _EMPLOYER_LISTS and _EMPLOYER_LISTS[name] in self.facts:
@@ -159,8 +167,12 @@ class Profile:
         skill = skill_list.find(self.skills, asked[1])
         if skill is None:
             return MissingFact(f"skill not listed: {asked[1]}")  # never a No
+        if meaning.meaning == "skill_years" and skill.get("years") is None:
+            return MissingFact(f"years of {asked[1]}")
         if meaning.meaning == "skill_experience":
             return MissingFact("polarity") if meaning.polarity is None else _yes_no(True, meaning.polarity)
+        if skill.get("years") is None:
+            return MissingFact(f"years of {asked[1]} not given")
         if not options:
             return _text(str(skill["years"]))
         option = skill_list.years_option(list(options), skill["years"])
@@ -171,7 +183,7 @@ class Profile:
         company = _company_words(job.company_name or job.company)
         if meaning.employer != "this" or meaning.polarity not in ("positive", "negative") or not company:
             return MissingFact(f"{meaning.meaning} about that employer")
-        names = [_company_words(name) for name in self.facts[listed]]
+        names = [_company_words(name) for name in self.facts.get(listed, [])]
         if company in names:
             return _yes_no(True, meaning.polarity)
         near = any(set(company.split()) & set(name.split()) for name in names)
@@ -207,7 +219,7 @@ def _name_part(label: str) -> str:
 
 # Facts the agent takes as a list; any other list is joined into one line.
 _LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
-               "relative_companies")
+               "relative_companies", "citizenship")
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 
 
@@ -243,10 +255,15 @@ def salary_number(salary, choice, question: str, job_country: str | None) -> str
 
 
 def load_real(path: Path | str) -> Profile:
-    """The app's own profile, which may be a real person's. Only the app's runs call this."""
+    """Read a profile as the app saves it; the one way in. It may be a real person's: only the app's runs call this.
+
+    ``fictional`` decides safety, never how the facts are read.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema") != 1 or not isinstance(data.get("fictional"), bool):
         raise ValueError("unknown profile schema")
+    if not data["fictional"] and os.environ.get("CLAUDECODE"):
+        raise ValueError("a real person's details are not used inside an AI coding session")
     facts = dict(data.get("facts", {}))
     for name, value in list(facts.items()):
         if isinstance(value, list) and name not in _LIST_FACTS:
@@ -260,19 +277,14 @@ def load_real(path: Path | str) -> Profile:
     if not facts.get("full_name") and facts.get("first_name") and facts.get("last_name"):
         facts["full_name"] = f"{facts['first_name']} {facts['last_name']}"
     return Profile(data["id"], facts, data.get("work_status", {}), data.get("consents", {}),
-                   data.get("answer_book", {}), tuple(data.get("skills", ())))
+                   data.get("answer_book", {}), tuple(data.get("skills", ())), dict(data.get("agreed", {})))
 
 
 def load(path: Path | str) -> Profile:
-    """Read a profile. Refused unless it says it is fictional."""
+    """The same reading, refused unless the profile says it is fictional."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema") != 1:
         raise ValueError("unknown profile schema")
     if data.get("fictional") is not True:
         raise ValueError("profile is not marked fictional")
-    facts = dict(data["facts"])
-    if isinstance(salary := facts.get("salary_expectation"), dict):
-        facts |= {"salary_range": salary, "salary_expectation":
-                  f"{salary['min']}-{salary['max']} {salary['currency']} per {salary['period']}"}
-    return Profile(data["id"], facts, data["work_status"], data["consents"], data["answer_book"],
-                   tuple(data.get("skills", ())))
+    return load_real(path)

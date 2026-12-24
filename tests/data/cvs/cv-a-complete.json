@@ -1,0 +1,18 @@
+{
+  "file": "cv-a-complete.pdf",
+  "invented": true,
+  "has_text_layer": true,
+  "layout": "one column",
+  "name": "Jordan Sample",
+  "email": "jordan.sample@example.com",
+  "phone": "+1 415 555 0132",
+  "location": "San Francisco, California, United States",
+  "links": {
+    "linkedin": "https://www.linkedin.example.com/in/jordan-sample",
+    "github": "https://github.example.com/jordan-sample",
+    "website": "https://jordan-sample.example.com"
+  },
+  "experience": [{"title": "Software Engineer", "employer": "Example Analytics Ltd", "start": "2019", "end": "2024"}],
+  "education": [{"degree": "BSc Computer Science", "school": "Example University", "start": "2015", "end": "2019"}],
+  "skills": ["Python", "SQL", "Kubernetes", "technical writing"]
+}

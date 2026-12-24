@@ -9,6 +9,8 @@ from pathlib import Path
 
 GROUPS = {
     "1": [
+        "tests/test_app.py",
+        "tests/test_cv.py",
         "tests/test_assist.py",
         "tests/test_pages_next.py",
         "tests/test_required_signs.py",
@@ -35,6 +37,9 @@ GROUPS = {
         "tests/test_cli_overhead.py",
     ],
     "3": [
+        "tests/test_portal_workable.py",
+        "tests/test_private.py",
+        "tests/test_full_profile.py",
         "tests/test_next_rule.py",
         "tests/test_open_form.py",
         "tests/test_ashby.py",
@@ -47,6 +52,8 @@ GROUPS = {
         "tests/test_runlog.py",
     ],
     "4": [
+        "tests/test_fields.py",
+        "tests/test_ashby_salary.py",
         "tests/test_unread_labels.py",
         "tests/test_summary.py",
         "tests/test_barrier.py",
@@ -56,10 +63,10 @@ GROUPS = {
         "tests/test_profile.py",
         "tests/test_cli.py",
         "tests/test_seam.py",
-        "tests/test_portal_workable.py",
     ],
     "5": [
         "tests/test_ready.py",
+        "tests/test_real_person.py",
         "tests/test_reader.py",
         "tests/test_teamtailor.py",
         "tests/test_local_form_page.py",
@@ -67,10 +74,11 @@ GROUPS = {
         "tests/test_families.py",
         "tests/test_person.py",
         "tests/test_report.py",
+        "tests/test_page_plumbing.py",
+        "tests/test_places.py",
         "tests/test_census.py",
         "tests/test_independent_count.py",
         "tests/test_skeleton.py",
-        "tests/test_ashby_salary.py",
     ],
 }
 

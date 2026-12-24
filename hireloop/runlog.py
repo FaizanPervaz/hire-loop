@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 EVENTS = frozenset(
-    {"run_start", "step", "ai_call", "human_help", "error", "cache_refused", "cache_saved", "run_end"}
+    {"run_start", "step", "ai_call", "human_help", "error", "cache_refused", "cache_saved", "run_end", "ai_refused"}
 )
 TOKEN_FIELDS = ("input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 

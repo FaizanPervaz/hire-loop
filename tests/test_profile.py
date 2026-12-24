@@ -1,6 +1,7 @@
 """Profile loading and answers computed from facts."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -149,3 +150,18 @@ def test_a_consent_without_polarity_is_not_answered(tmp_path):
 def test_a_polarity_that_is_neither_value_is_not_answered(tmp_path, meaning):
     p = profile(tmp_path, work_status=status(), facts={"at_least_18": True})
     assert isinstance(p.answer(meaning, JOB), MissingFact)
+
+
+def test_a_skill_with_no_years_given_is_known_but_its_years_are_not():
+    me = load(Path(__file__).resolve().parents[1] / "profiles" / "test.json")
+    me = replace(me, skills=({"name": "Python", "years": None},))
+    job = Job("u", "greenhouse", "acme", "1", "US", "Acme")
+    assert me.answer(Meaning("skill_experience", polarity="positive"), job, "Do you have experience with Python?").text == "Yes"
+    years = me.answer(Meaning("skill_years"), job, "How many years of Python experience do you have?")
+    assert isinstance(years, MissingFact)
+
+
+@pytest.mark.parametrize("country, expected", [("US", "yes"), ("PK", "yes"), ("CA", "no")])
+def test_a_person_with_two_citizenships_is_a_citizen_of_both(tmp_path, country, expected):
+    p = profile(tmp_path, facts={"citizenship": ["US", "PK"]})
+    assert p.answer(m("citizenship", country, None), JOB).canonical == expected

@@ -17,10 +17,11 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
+from hireloop import private
 from hireloop.runlog import TOKEN_FIELDS, RunLog
 
 MODEL = "claude-opus-5-6"
-PURPOSES = frozenset({"understand", "layout", "repair", "essay", "custom", "baseline_step"})
+PURPOSES = frozenset({"understand", "layout", "repair", "essay", "custom", "baseline_step", "cv"})
 
 API_URL = "https://api.anthropic.com/v1/messages"
 API_MAX_TOKENS = 16000
@@ -60,6 +61,7 @@ _MESSAGES = {
     "empty": "the reply is empty",
     "schema": "the reply does not match the schema",
     "other": "the call failed",
+    "private": "the text holds a personal detail of the applicant; it was not sent",
 }
 
 
@@ -112,6 +114,11 @@ def ask(
     if purpose not in PURPOSES:
         raise ValueError(f"unknown purpose: {purpose}")
     _check_schema(schema)
+    # The applicant's details travel with no call but the one that reads the CV.
+    held = private.find(prompt, getattr(log, "private", None) or []) if purpose != "cv" else []
+    if held:
+        log.write("ai_refused", purpose=purpose, fields=held)
+        raise AIError("private")
 
     route = os.environ.get("HIRELOOP_AI_ROUTE") or "cli"
     key = os.environ.get("ANTHROPIC_API_KEY", "") if route == "api" else ""
@@ -291,7 +298,8 @@ def _ask_cli(system: str, prompt: str, timeout_s: float, lean: bool = True) -> _
         return _Result("not_installed", _zero(), 0.0)
     env = dict(os.environ)
     dropped = [name for name in DROPPED_ENV if env.pop(name, None) is not None]
-    command += ["-p", "--model", MODEL, "--output-format", "json"]
+    # Without the last flag the command line keeps a copy of every call, a CV included, on disk.
+    command += ["-p", "--model", MODEL, "--output-format", "json", "--no-session-persistence"]
     if lean:
         command += ["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", system]
     if len(subprocess.list2cmdline(command)) > MAX_COMMAND_LINE:

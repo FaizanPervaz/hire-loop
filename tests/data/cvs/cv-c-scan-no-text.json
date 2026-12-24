@@ -1,0 +1,19 @@
+{
+  "file": "cv-c-scan-no-text.pdf",
+  "invented": true,
+  "has_text_layer": false,
+  "layout": "one column, picture only",
+  "name": "Riley Chen",
+  "email": "riley.chen@example.com",
+  "phone": "+1 415 555 0199",
+  "location": "San Francisco, California, United States",
+  "links": {
+    "linkedin": "https://www.linkedin.example.com/in/jordan-sample",
+    "github": "https://github.example.com/jordan-sample",
+    "website": "https://jordan-sample.example.com"
+  },
+  "experience": [{"title": "Software Engineer", "employer": "Example Analytics Ltd", "start": "2019", "end": "2024"}],
+  "education": [{"degree": "BSc Computer Science", "school": "Example University", "start": "2015", "end": "2019"}],
+  "skills": ["Python", "SQL", "Kubernetes", "technical writing"],
+  "note": "The reader must say there is no text in this PDF; the truth above is what the picture shows."
+}

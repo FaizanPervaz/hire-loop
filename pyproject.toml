@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Learn a job application form once, repeat it almost free."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = ["playwright==1.66.1"]
+dependencies = ["playwright==1.66.1", "pypdf==7.4.2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
@@ -17,7 +17,7 @@ dev = ["pytest>=8,<10"]
 include = ["hireloop*"]
 
 [tool.setuptools.package-data]
-hireloop = ["*.json"]
+hireloop = ["*.json", "app/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

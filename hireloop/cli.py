@@ -7,12 +7,13 @@ Each subcommand imports its module only when it runs and calls that module's
 
 import argparse
 import importlib
+import signal
 import sys
 from pathlib import Path
 
 EXIT_READY, EXIT_FAILED, EXIT_NEEDS_PERSON, EXIT_USAGE = 0, 1, 2, 3
 
-_MODULES = {"run": "agent", "baseline": "baseline", "report": "report", "cache": "cache"}
+_MODULES = {"app": "app.server", "run": "agent", "baseline": "baseline", "report": "report", "cache": "cache"}
 
 
 class _Parser(argparse.ArgumentParser):
@@ -28,11 +29,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="hireloop")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    app = commands.add_parser("app", help="the local web app: your CV, your details, job links")
+    app.add_argument("--home", metavar="DIR", help="the private folder; default is in your user data")
+    app.add_argument("--port", type=int, default=0)
+    app.add_argument("--test-person", action="store_true", help="a made-up applicant, for testing")
+    app.add_argument("--no-browser", action="store_true")
+
     run = commands.add_parser("run", help="fill one application, learning as it goes")
     run.add_argument("url")
     run.add_argument("--cache", default="cache", metavar="DIR")
     run.add_argument("--no-ai", action="store_true", help="any need for AI fails the run")
     run.add_argument("--home", metavar="DIR", help="private folder with profile.json, cache and runs")
+    run.add_argument("--allow-host", action="append", default=[], metavar="HOST",
+                     help="another site the form may be on, after the person agreed (repeatable)")
     run.add_argument("--assist", action="store_true",
                      help="show the browser, ask you what it cannot answer, leave the form open")
 
@@ -64,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
+    if args.command == "run" and getattr(args, "home", None) and hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)  # the app's Stop ends the run cleanly
     name = f"hireloop.{_MODULES[args.command]}"
     try:
         module = importlib.import_module(name)
