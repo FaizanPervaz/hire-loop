@@ -1319,12 +1319,14 @@ class Run:
                           "about_company": meaning in ("why_company", "why_role")})
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
-        details = {name: self.profile.facts[name] for name in _TOLD if self.profile.facts.get(name) not in (None, "", [])}
+        told = self.profile.facts | ({"skills": list(self.profile.skills)} if self.profile.skills else {})  # kept apart
+        details = {name: told[name] for name in _TOLD if told.get(name) not in (None, "", [])}
         # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
-        memory = worked.Memory(self.drafting, lines, details, job.answer_key or f"page:{job.url.split('?')[0]}")
+        here = f"page:{job.url.split('?')[0]}"
+        memory = worked.Memory(self.drafting, lines, details, job.answer_key or here, here, self.job_text)
         found, new = {}, []
         for entry in asked:
-            kept_answer = memory.recall(entry["question"], entry["options"])
+            kept_answer = memory.recall(entry["question"], entry["options"], entry["limit"])
             if kept_answer is None:
                 new.append(entry)
             elif kept_answer:
