@@ -18,7 +18,7 @@
 
 *Completed* means: every required field filled and read back, the CV in, no visible error, the last page reached, Submit found and **not pressed**. Some errors only appear after Submit, so completed does not mean accepted. A saving is given only where both jobs were completed.
 
-**Trials, not results.** While building, we ran 17 such pairs through the app at four companies on Workable, Lever, Ashby and Greenhouse. First jobs used 1,588 to 3,614 tokens. In all 17 the second job made no AI call. Both jobs were completed in 8 of the 17, with 0 to 10 answers by the test person for each job. We had tuned on these companies and repeated some until they worked, so this shows what is possible, not how often. At a second company we made 4 trials and completed none.
+**Trials, not results.** While building, we ran 17 such pairs through the app at four companies on Workable, Lever, Ashby and Greenhouse. First jobs used 1,588 to 3,614 tokens. In all 17 the second job made no AI call. Both jobs were completed in 8 of the 17, with 0 to 10 answers by the test person for each job. We had tuned on these companies and repeated some until they worked, so this shows what is possible, not how often. **Completed does not mean correct:** in all 5 Lever pairs both jobs held the same wrong answer, among them 3 of the 8 completed pairs. "We require at least 3 days in the office, are you able to adhere to this?" was answered Yes, although the test person comes in at most 2 days a week. The agent did not compare the number in the question with the person's limit, and our testers overlooked it at first. At a second company we made 4 trials and completed none.
 
 ## 1. Where do the tokens go?
 

@@ -10,6 +10,15 @@ def decode(text: str) -> str:
     return unicodedata.normalize("NFKC", html.unescape(text))
 
 
+def composed(value):
+    """Text as it is compared: one Unicode form and one kind of line end. Anything else is unchanged."""
+    if isinstance(value, str):
+        return unicodedata.normalize("NFC", value.replace("\r\n", "\n"))
+    if isinstance(value, list):
+        return [composed(item) for item in value]
+    return value
+
+
 def normalise(label: str, company: str) -> str:
     """The key under which a question wording is saved."""
     text = re.sub(r"[{}]", " ", decode(label).lower())

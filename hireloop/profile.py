@@ -60,6 +60,8 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
+        if name == "phone_country" and options and not self.facts.get(name) and (found := self._dial_code(options)):
+            return found
         if name in _LINKS and (services := _services(label)):
             return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
@@ -169,9 +171,22 @@ class Profile:
             held = self.facts.get(name)
             for url in held if isinstance(held, list) else str(held or "").split(", "):
                 host = (urlsplit(url if "//" in url else f"https://{url}").hostname or "").lower()
-                if url and not host.endswith((".github.io", ".gitlab.io")) and services & set(host.split(".")):
+                if url and not host.endswith((".github.io", ".gitlab.io")) and _site_name(host) in services:
                     return _text(url)
         return MissingFact(f"no link to {' or '.join(sorted(services))}")
+
+    def _dial_code(self, options: tuple) -> Answer | None:
+        """The one offered country code that the person's own number starts with."""
+        number = str(self.facts.get("phone", "")).strip()
+        digits = re.sub(r"\D", "", number)
+        if not number.startswith("+"):
+            return None
+        fits = [label for label in options if (code := re.search(r"\+(\d{1,4})", label)) and digits.startswith(code[1])]
+        if len(fits) > 1:  # +1 is many countries: the one the person lives in
+            home = str(self.facts.get("country_of_residence", ""))
+            names = {"US": "united states", "CA": "canada", "PK": "pakistan", "GB": "united kingdom"}
+            fits = [label for label in fits if names.get(home, "\0") in label.lower()]
+        return _text(fits[0]) if len(fits) == 1 else None
 
     def _first_offered(self, wanted, options: tuple, otherwise: tuple) -> Answer | MissingFact:
         """The first true answer offered word for word, else an exact "other" option, else nothing."""
@@ -297,6 +312,18 @@ _SERVICES = {"linkedin": "linkedin", "github": "github", "gitlab": "gitlab", "tw
              "mastodon": "mastodon", "bluesky": "bsky", "scholar": "scholar"}
 # A box that also asks for one of these takes any page of the person's.
 _GENERAL = {"website", "portfolio", "other", "links", "site", "blog", "personal"}
+
+
+def _site_name(host: str) -> str:
+    """The part of a host that names the site: before the ending, never a subdomain."""
+    for reserved in (".example.com", ".example.org", ".example.net", ".example", ".test"):
+        if host.endswith(reserved):  # made-up addresses: what stands before the reserved ending
+            host = host[: -len(reserved)] + ".invalid"
+            break
+    parts = host.split(".")[:-1]
+    if len(parts) > 1 and parts[-1] in ("co", "com"):  # linkedin.co.uk
+        parts.pop()
+    return parts[-1] if parts else ""
 
 
 def _services(label: str) -> set[str]:

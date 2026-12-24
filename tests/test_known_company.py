@@ -1,4 +1,7 @@
-"""arch Y4: the person is asked instead of a call only at a company seen before (ini-51r.43)."""
+"""arch Y4: the person is asked instead of a call only at a company seen before (ini-51r.43).
+
+The visa question is never sent to the AI, so the person is asked it anyway; the other one is new and harmless.
+"""
 
 import json
 
@@ -28,7 +31,7 @@ def test_only_at_a_company_already_known_a_new_question_waits_for_the_person(tmp
                 f"{boxes}<button>Submit application</button></form>")
     with open_page() as page:
         for company, job, body in (("alpha", 1, form("Favourite tool")),
-                                   (second, 2, form("Would you need a visa for Canada", "What is your address of residence"))):
+                                   (second, 2, form("Would you need a visa for Canada", "Which blorp shift suits you?"))):
             asked.clear()
             page.unroute_all()
             page.route("**/*", lambda route, _request, body=body: route.fulfill(body=body, content_type="text/html"))

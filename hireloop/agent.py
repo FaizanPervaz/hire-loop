@@ -21,12 +21,13 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, prepared
+from hireloop.restricted import restriction
 from hireloop.browser import open_page
 from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import SENSITIVE, decode, normalise, refers_back
+from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -421,6 +422,7 @@ class Run:
         self.left_held = False
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
+        self.untouched: dict = {}  # key -> (field, meaning) of each box on this page left unfilled
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
 
     def step(self, kind: str, target: str, method: str, *, ok: bool = True, level=None, detail=None, ms: int = 0,
@@ -499,8 +501,10 @@ class Run:
             self.opener = name
 
     def open(self) -> tuple[Job, object]:
-        self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
+        response = self.page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
+        self.stop_if_restricted(response)
         self.arrive()
+        self.stop_if_restricted()
         banner = cookies.dismiss(self.page, self.controls)
         if banner:
             self.log.write("step", kind="cookie_banner", page=0, target="cookies", method="rule", level=None,
@@ -550,7 +554,16 @@ class Run:
                            detail={"found": found}, ok=found, ms=0)
         self.opening = []
 
+    def stop_if_restricted(self, response=None) -> None:
+        said = restriction(self.page, response)
+        if said:
+            self.log.write("human_help", reason="the site shows a restriction")
+            raise Stop("needs_person", f"this site shows a restriction, so I stopped: {said}. "
+                                       "I will not try again by myself.")
+
+
     def check_wall(self) -> None:
+        self.stop_if_restricted()
         if self.controls.captcha_shown():
             self.log.write("human_help", reason="captcha shown")
             raise Stop("needs_person", "captcha")
@@ -931,9 +944,10 @@ class Run:
                 and not re.search(r"\d{5,}\s*-\s*\d{5,}", answer.text):  # a range is not a phone number
             short, long = sorted((digits, wanted), key=len)  # a phone number, with or without its country code
             return len(short) >= 10 and len(long) - len(short) <= 3 and long.endswith(short), actual
-        if isinstance(actual, list) and not isinstance(expected, list):
-            return expected in actual, actual
-        return actual == expected, actual
+        held, wanted_text = composed(actual), composed(expected)  # a site may store the other Unicode form
+        if isinstance(held, list) and not isinstance(wanted_text, list):
+            return wanted_text in held, actual
+        return held == wanted_text, actual
 
     # one page
 
@@ -1058,6 +1072,7 @@ class Run:
         self.readbacks.extend(kept.values())
         boxes, held = self.file_boxes(kept)  # while the page is here: what it holds is not seen again
         self.filled.clear()
+        self.untouched.clear()
         before = [f.key for f in self.read(job)]
         shown = self.controls.scope(self.frame)
         host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
@@ -1389,6 +1404,47 @@ class Run:
         self.step("answer", question.field.key, "skip", ok=False, field=question.field)
         self.left.append(question)
 
+    def site_filled(self, field) -> tuple[str, bool]:
+        """What the site itself put into a box, taken out: (what it was, whether nothing of it is left).
+
+        What stands in a box and does not come from the person is not an answer (a guess from where
+        this PC is, a ticked box, a default choice). A box that cannot be read is not known to be
+        empty. A chosen radio button cannot be taken back by a click, so it is never called gone.
+        """
+        if field.control in ("file", "unsupported"):
+            return "", True
+        try:
+            if field.control in ("radio", "checkbox_group"):
+                chosen = [(o.label, [{"by": "id", "value": o.dom_id}]) for o in field.options
+                          if o.dom_id and self.controls.read("radio", [{"by": "id", "value": o.dom_id}], self.frame)]
+                if field.control == "radio":
+                    return ", ".join(label for label, _ in chosen), not chosen
+                gone = [self.controls.empty("checkbox", at, self.frame) for _, at in chosen]
+                return ", ".join(label for label, _ in chosen), all(gone)
+            if field.control == "checkbox":
+                if not self.controls.read("checkbox", self.spec(field), self.frame):
+                    return "", True
+                return "ticked", self.controls.empty("checkbox", self.spec(field), self.frame)
+            held = self.controls.held(field.control, self.spec(field), self.frame)
+            return held, not held or self.controls.empty(field.control, self.spec(field), self.frame)
+        except Exception as failure:
+            self.log.write("error", message=f"box not checked: {field.key}: {type(failure).__name__}")
+            return "", False
+
+    def empty_again(self) -> None:
+        """A box left unfilled must still be empty: a site can fill it after we passed it."""
+        for place, (field, meaning) in self.untouched.items():
+            if place in self.filled:  # the person's reply filled it
+                continue
+            late, gone = self.site_filled(field)
+            if late:
+                self.step("read", field.key, "rule", field=field,
+                          detail={"note": f"The site filled in {field.label.strip(' *✱')[:60]} later; "
+                                          + ("I took it out." if gone else "I could not take it out.")})
+            if not gone and all(q.field is not field for q in self.waiting + self.left):
+                offered = f"; the site suggests: {late[:80]}" if late else ""
+                self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
+
     def holds_something(self, field) -> bool:
         """Whether the page has a value in this field; a placeholder choice is not one."""
         try:
@@ -1476,6 +1532,9 @@ class Run:
         another field is filled). An emptied field is filled once more, then all are read again.
         One that holds something else is not overwritten: the person may have changed it.
         """
+        if self.untouched:
+            self._read_all()  # leaving the last box lets a page fill others: look after that, not before
+            self.empty_again()
         if not self.filled:
             return {}
         first = self._read_all()
@@ -1582,6 +1641,11 @@ class Run:
             self.learned.append((field, meaning, options, "ai"))
 
     def one_field(self, job, field, meaning, method, level, saved) -> None:
+        suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
+        if suggested:
+            self.step("read", field.key, "rule", field=field,
+                      detail={"note": f"The site had filled in {field.label.strip(' *✱')[:60]} by itself; "
+                                      + ("I took it out." if gone else "I could not take it out.")})
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         self.read_as[(field.key, field.occurrence)] = meaning.meaning
         if method == "ai" and meaning.meaning in WORK_STATUS:
@@ -1620,6 +1684,9 @@ class Run:
             answer = None  # a typed search could pick a longer, untrue option
         self.step("answer", field.key, how, ok=answer is not None, field=field)
         if field.control == "checkbox" and answer and answer.canonical != "yes":
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            if not gone:
+                self.leave_open(field, meaning, "the site filled this in and I could not empty it")
             return
         school = self.profile.facts.get("school")
         if meaning.meaning == "school" and school and option is None and not field.options_complete \
@@ -1631,12 +1698,16 @@ class Run:
                       detail={"control": field.control, "expected": school, "actual": school}, field=field)
             return
         if answer is None or (self.needs_options(field) and option is None):
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
-                self.leave_open(field, meaning, "question text not read")
+                self.leave_open(field, meaning, "question text not read" + offered)
             elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                self.leave_open(field, meaning, f"{why} for required {kind} question")
+                self.leave_open(field, meaning, f"{why} for required {kind} question{offered}")
+            elif not gone:  # never left in silently
+                self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
             return
         if how == "answer_book" and self.is_number_box(field):  # their own figure, as they gave it
             figure = one_number(answer.text)

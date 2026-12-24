@@ -255,8 +255,9 @@ class Snapshot:
 
         ``job.company`` is the address piece: good enough to choose between asking and one call, never a name.
         """
-        prefix = f"{job.site_type}/{job.company}/"
-        return any(key.startswith(prefix) for key in self._data["jobs"])
+        company = f"{job.site_type}/{job.company}"
+        # A run that stopped for the person has learned the company's boxes but not the job's whole form.
+        return company in self._data["companies"] or any(key.startswith(f"{company}/") for key in self._data["jobs"])
 
     def standard(self, site_type: str, field: Field) -> Meaning | None:
         """The meaning of a standard control, found by its `name` or `id`."""
