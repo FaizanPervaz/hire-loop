@@ -25,7 +25,8 @@ _COUNT = r"""listed => {
   const covered = new Set(all.filter(e => wanted.has('id\n' + e.id) || wanted.has('name\n' + e.getAttribute('name'))));
   const accounted = e => [...covered].some(c => c === e || c.contains(e) || e.contains(c));
   // A stand-in (screen readers, form validation) sits in the same small block as a listed control.
-  const standIn = e => !drawn(e) || e.getAttribute('aria-hidden') === 'true' || e.tabIndex < 0
+  const standIn = e => e.matches('input,textarea,select')
+      && (!drawn(e) || e.getAttribute('aria-hidden') === 'true' || e.getAttribute('tabindex') === '-1')
       ? [e.parentElement, e.parentElement && e.parentElement.parentElement]
           .some(n => n && [...covered].some(c => n.contains(c))) : false;
   const clean = t => (t || '').replace(/\s+/g, ' ').trim();
