@@ -150,6 +150,9 @@ def summary(lines: list[dict]) -> dict:
     if moved:
         out["state"], out["now"] = "open", f"The form is on {moved[1]}."
     out["more_pages"] = (end.get("success") or {}).get("last_page") is False
+    # Things a person must know even when the run is ready, such as a form with no place for a CV.
+    out["notes"] = [line["detail"]["note"] for line in lines
+                    if line.get("event") == "step" and (line.get("detail") or {}).get("note")]
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
     return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],

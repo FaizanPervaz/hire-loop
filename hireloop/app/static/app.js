@@ -258,6 +258,7 @@ function draw(job, card) {
         el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
     done && job.other_site ? el("div", {}, el("p", { textContent: `The form is on ${job.other_site}, not the site of your link. Your details and your CV would go there. Go on?` }),
       el("button", { class: "primary", textContent: "Yes, go on", onclick: () => api("POST", `jobs/${job.id}/allow`) })) : null,
+    ...(done ? job.notes : []).map(note => el("p", {}, el("b", { textContent: note }))),
     done && job.more_pages ? el("p", { textContent: "This form has several pages; there may be more questions after these." }) : null,
     done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
       q_link(job),

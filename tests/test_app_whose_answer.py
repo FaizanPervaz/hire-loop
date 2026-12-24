@@ -177,3 +177,10 @@ def test_a_city_changed_before_the_answer_still_forgets_the_pick(app, monkeypatc
     app.answers(job["id"], [{"question": "q0", "value": "Blue"}])
     app.jobs._forget_stale(job)
     assert "where|run" not in job["once"]["answer_book"] and job["once"]["answer_book"]["q|run"] == "Blue"
+
+
+def test_a_ready_run_still_says_that_the_form_had_no_place_for_a_cv():
+    note = "This form has no place for a CV"
+    shown = view.summary([{"event": "step", "kind": "read", "target": "cv", "method": "rule", "ok": True,
+                           "detail": {"note": note}}, {"event": "run_end", "outcome": "ready"}])
+    assert shown["state"] == "ready" and shown["notes"] == [note]
