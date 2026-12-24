@@ -176,7 +176,7 @@ def test_with_the_real_lines_of_an_invented_cv(tmp_path, monkeypatch):
 
     def ask(**call):
         prompts.append(call["prompt"])
-        if call["purpose"] == "cv":
+        if call["purpose"] == "cv_lines":
             return {"lines": [{"n": n, "kind": "job", "not_done": False} for n, _ in json.loads(call["prompt"])]}
         if '"claim"' in call["prompt"]:
             return {"ok": [True] * call["prompt"].count('"claim"')}

@@ -32,7 +32,7 @@ def stand_in(monkeypatch, calls):
     def ask(**kwargs):
         calls.append(kwargs["purpose"])
         asked = json.loads(kwargs["prompt"])
-        if kwargs["purpose"] == "cv":
+        if kwargs["purpose"] == "cv_lines":
             return {"lines": [{"n": n, "kind": "job" if "Built" in text else "skills" if "," in text else "other",
                                "not_done": False} for n, text in asked]}
         answers = []
@@ -72,7 +72,7 @@ def test_skills_are_proven_by_the_cv_and_the_place_by_where_they_live(tmp_path, 
     words = {line["n"]: line["text"] for line in cvlines.stored(folder)}
     assert [words[n] for n in filled[first]["cv_lines"]] == ["Built a WebSocket feed in Python"]
     assert "Built a WebSocket feed" not in raw, "the log holds the line number, not the words"
-    assert sorted(calls) == ["cv", "understand"]
+    assert sorted(calls) == ["cv_lines", "understand"]
     calls.clear()
     lines, _ = apply(folder)
     again = {f["label"].rstrip(" *"): f["value"] for f in view.summary(lines)["filled"]}
