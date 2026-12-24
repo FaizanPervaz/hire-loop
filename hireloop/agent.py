@@ -1319,7 +1319,9 @@ class Run:
     def keep_refusing(self, route) -> None:
         """An address refused once stays refused, or a page that tries again would send now."""
         request = route.request
-        if (request.method, request.url.split("?")[0]) in self.refused:
+        # Once the page is the person's (Controls.shut), what was refused while we filled is theirs to send.
+        theirs_now = getattr(self.page.context, "hireloop_shut", False) is True
+        if not theirs_now and (request.method, request.url.split("?")[0]) in self.refused:
             route.abort("aborted")
         else:
             route.fallback()
@@ -2288,6 +2290,7 @@ def send_from(page, args, end: dict, token: str, private: bool, stand_in=None) -
     if database:  # written before the button can send: a killed app must not forget that it may have (H15)
         for key in keys:
             store.mark_sent(database, key, handover.CANNOT_TELL, "seen")
+    page.context.set_offline(False)  # the run went offline when it had filled; from here on the person may send
     state = handover.hand_over(page, token, handover.Record(args.runs, end["run_id"]),
                                lambda url: handover.may_release(url, args.profile, private),
                                (start.get("job") or {}).get("site_type"), stand_in)

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from hireloop import agent, handover, store
+from hireloop import agent, cli, handover, store
 from hireloop.browser import SUBMIT_BARRIER, open_page, send_barrier
 from hireloop.app import home
 from hireloop.controls import Controls, SubmitRefused
@@ -496,3 +496,52 @@ def test_a_frame_on_a_socket_opened_before_the_hand_over_counts(tmp_path):
         server.shutdown()
         server.server_close()
     assert frames and said == handover.CANNOT_TELL
+
+
+# arch Z2: through the command itself. The run cuts its own network once it has filled.
+def command(site, tmp_path, monkeypatch, act):
+    """``hireloop run <link> --home DIR --send``, a stand-in for the person's hand, no window shown."""
+    person = home.new_profile(True)
+    person["facts"] = person.get("facts", {}) | {"first_name": "Robin"}
+    home.save_profile(tmp_path, person)
+    real = agent.command
+
+    def stand_in(args):
+        args.at_window = act
+        return real(args)
+
+    monkeypatch.setattr(agent, "command", stand_in)
+    cli.main(["run", site["url"], "--home", str(tmp_path), "--send"])
+
+
+SEND_FORM = ('<title>Job at Acme</title><form method="post" action="/posted"><label for="first_name">First Name*</label>'
+             '<input id="first_name" name="first_name" required><button id="go">Submit application</button></form>')
+
+
+def test_from_the_run_itself_the_persons_press_really_sends(site, tmp_path, monkeypatch):
+    site["page"] = SEND_FORM
+    command(site, tmp_path, monkeypatch, mouse)
+    said = next(tmp_path.glob("runs/*/sending.jsonl")).read_text(encoding="utf-8").splitlines()[-1]
+    assert site["posts"] == 1 and json.loads(said)["state"] == handover.SENT
+
+
+def test_a_page_with_a_check_gets_no_window_and_stays_offline(site, tmp_path, monkeypatch):
+    """The line that takes the run online again is inside send_from, which is never reached then."""
+    site["page"] = "<title>One moment</title><p>Are you a person?</p>"
+    reached = []
+    monkeypatch.setattr(agent, "send_from", lambda *args: reached.append(1))
+    command(site, tmp_path, monkeypatch, mouse)
+    assert reached == [] and site["posts"] == 0
+
+
+@pytest.mark.parametrize("shut, expected", [(False, "abort"), (True, "fallback")])
+def test_an_address_refused_while_filling_is_open_to_the_persons_press(shut, expected):
+    from types import SimpleNamespace
+
+    done = []
+    route = SimpleNamespace(request=SimpleNamespace(method="POST", url="http://a.test/send?x=1"),
+                            abort=lambda why: done.append("abort"), fallback=lambda: done.append("fallback"))
+    run = SimpleNamespace(refused={("POST", "http://a.test/send")},
+                          page=SimpleNamespace(context=SimpleNamespace(hireloop_shut=shut)))
+    agent.Run.keep_refusing(run, route)
+    assert done == [expected]
