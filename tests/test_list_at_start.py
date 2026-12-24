@@ -72,3 +72,74 @@ def test_the_list_is_open_in_one_place_nothing_preset_and_one_click_takes_the_us
     assert kept["consents.privacy_ack"] is True and kept["consents.role_terms_ack"] is True
     assert kept["consents.marketing_opt_in"] is False and "consents.truth_certification" not in kept
     assert "facts.cv_is_complete" not in kept and "facts.sponsorship_elsewhere" not in kept
+
+
+# arch L2 and super: a citizen may work there and needs no sponsorship, in that country only; their own word wins.
+def status(facts, country, work_status=None, meaning="needs_sponsorship", polarity="positive"):
+    return needs(meaning, polarity, facts, work_status, country)
+
+
+PK = {"citizenship": ["PK"], "sponsorship_elsewhere": True}
+
+
+def test_citizenship_proves_that_country_and_no_other():
+    assert status(PK, "PK") == "no" and status(PK, "PK", meaning="work_authorized") == "yes"
+    assert status(PK, "PK", meaning="authorized_without_sponsorship") == "yes"
+    assert status(PK, "DE") == "yes" and status(PK, "DE", meaning="work_authorized") is None
+    assert status({"citizenship": ["PK"]}, "DE") is None
+    assert status({"citizenship": ["PK", "GB"]}, "GB") == "no"
+    assert status(PK, None) is None
+
+
+def test_what_the_person_said_for_that_country_wins():
+    listed = {"PK": {"authorized": False, "needs_sponsorship_now": True, "needs_sponsorship_future": True}}
+    assert status(PK, "PK", listed) == "yes"
+    assert status(PK, "PK", listed, meaning="work_authorized") is None  # their "not now" says nothing of later: asked
+
+
+@pytest.mark.parametrize("home_country, job", [("DE", "FR"), ("FR", "NL"), ("SE", "NO")])
+def test_within_free_movement_neither_statement_decides(home_country, job):
+    facts = {"citizenship": [home_country], "sponsorship_elsewhere": True}
+    assert status(facts, job) is None and status(facts, job, meaning="work_authorized") is None
+    assert status(facts, home_country) == "no"
+
+
+def test_buttons_in_any_order_twice_and_after_typing_fill_only_what_is_empty(app):
+    app.put_profile({"facts.first_name": "Robin", "facts.noncompete": True})
+    with open_page() as page:
+        page.goto(f"{app.url}/#{app.token}")
+        page.get_by_role("button", name="2. Your details").click()
+        page.locator("section.ask").wait_for()
+        select(page, "Government official, now").select_option("0")  # typed before the press: Yes
+        usual = page.get_by_role("button", name="Take the usual agreements")
+        none = page.get_by_role("button", name="None of these are true for me")
+        usual.click()
+        none.click()
+        page.get_by_text("5 answers set, 0 of yours kept").wait_for()
+        page.get_by_text("4 answers set, 2 of yours kept").wait_for()
+        assert select(page, "Government official, now").input_value() == "0"
+        assert select(page, "Bound by a non-compete").input_value() == "0"
+        page.get_by_role("button", name="Undo").first.click()  # the one beside "None of these"
+        assert select(page, "Hold a security clearance").input_value() == ""
+        assert select(page, "Government official, now").input_value() == "0"
+        none.click()
+        select(page, "Hold a security clearance").select_option("0")  # changed after the press
+        none.click()
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Saved.").wait_for()
+    kept = home.values(app.profile())
+    assert (kept["facts.noncompete"], kept["facts.government_official"], kept["facts.security_clearance"]) == (True,) * 3
+    assert kept["consents.privacy_ack"] is True
+
+
+def test_the_country_of_citizenship_is_shown_filled_and_saved_only_if_changed(app):
+    app.put_profile({"facts.first_name": "Robin", "facts.citizenship": ["PK"]})
+    with open_page() as page:
+        page.goto(f"{app.url}/#{app.token}")
+        page.get_by_role("button", name="2. Your details").click()
+        page.get_by_text("because you are a citizen of Pakistan").first.wait_for()
+        assert select(page, "Allowed to work there now (PK)").input_value() == "0"
+        assert select(page, "Need sponsorship now (PK)").input_value() == "1"
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Saved.").wait_for()
+    assert not [path for path in home.values(app.profile()) if path.startswith("work_status.PK")]

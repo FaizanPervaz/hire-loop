@@ -216,7 +216,9 @@ async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
   followCountry = () => {};
-  countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1])])];
+  const proven = profile.proven || {};
+  countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1]),
+    ...Object.keys(proven)])];
   const inputs = [];
   const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
   const all = entries.flatMap(e => e.path.includes("{country}")
@@ -231,11 +233,20 @@ async function profileScreen(countries) {
   const row = entry => {
     const [node, read] = control(entry, values[entry.path]);
     if (entry.path === "facts.country_of_residence") watchCountry(node);
-    inputs.push([entry.path, read, values[entry.path] ?? null]);
+    const country = entry.path.startsWith("work_status.") ? entry.path.split(".")[1] : null;
+    const because = country in proven && !(entry.path in values);
+    let shown = read;
+    if (because) {
+      node.value = entry.path.endsWith(".authorized") ? "0" : "1";
+      const as = node.value;
+      shown = () => node.value === as ? null : read();  // saved only when the person changes it
+    }
+    inputs.push([entry.path, shown, values[entry.path] ?? null]);
     const from = profile.origin[entry.path];
     return rows[entry.path] = el("div", { class: "row" }, el("div", { textContent: entry.label }), el("div", {}, node),
       strays(entry) ? el("div", { class: "note", textContent: `Please remove: ${strays(entry).join(", ")}. These are parts of web addresses, not companies; an earlier version may have added them.` }) : null,
       from && from.from === "cv" ? el("div", { class: "note", textContent: `From your CV: “${from.quote}”` }) : null,
+      because ? el("div", { class: "note", textContent: `Filled in because you are a citizen of ${proven[country]}. Change it if that is not so.` }) : null,
       entry.help ? el("div", { class: "note", textContent: entry.help }) : null);
   };
   const cv = (await api("GET", "cv"));
@@ -260,21 +271,36 @@ async function profileScreen(countries) {
     bar.value = done;
     count.textContent = ` ${done} of ${asked.length} answered. What you leave is left empty on forms; you are not asked in the middle.`;
   };
+  // A button fills only what is empty: never an answer given, now or saved earlier. It can be taken back.
+  const once = (label, choices, said) => {
+    const told = el("span", { class: "note" });
+    let set = [];
+    const undo = el("button", { class: "plain", textContent: "Undo", type: "button", hidden: true, onclick: () => {
+      for (const [select, value] of set) if (select.value === value) select.value = "";
+      set = []; undo.hidden = true; told.textContent = ""; moved();
+    } });
+    const press = el("button", { class: "plain", textContent: label, type: "button", onclick: () => {
+      let kept = 0;
+      for (const [path, value] of Object.entries(choices)) {
+        const select = rows[path]?.querySelector("select");
+        if (!select) continue;
+        if (select.value !== "") { if (!set.some(([other]) => other === select)) kept++; continue; }
+        select.value = value ? "0" : "1";
+        set.push([select, select.value]);
+      }
+      undo.hidden = !set.length;
+      told.textContent = ` ${set.length} answers set, ${kept} of yours kept.`;
+      moved();
+    } });
+    return el("p", {}, press, said, told, " ", undo);
+  };
   const ask = el("section", { class: "ask" }, el("h2", { textContent: "What application forms often ask" }), el("p", {}, bar, count),
-    el("p", {},
-      el("button", { class: "plain", textContent: "None of these are true for me", type: "button", onclick: () => pick(NONE_APPLY) }),
-      " no non-compete, not a government official or related to one, no clearance, and no earlier work or relatives at a company beyond those listed. ",
-      el("button", { class: "plain", textContent: "Take the usual agreements", type: "button", onclick: () => pick(USUAL) }),
+    once("None of these are true for me", NONE_APPLY,
+      " no non-compete, not a government official or related to one, no clearance, and no earlier work or relatives at a company beyond those listed."),
+    once("Take the usual agreements", USUAL,
       " yes to privacy notices for this application and to the page's terms; no to other jobs, marketing and text messages."),
     ...toAsk.map(row),
     el("p", { class: "note", textContent: "A form of several pages sends what is written to the site when Next is pressed, before you have read it. It is not an application until you submit it yourself." }));
-  const pick = choices => {
-    for (const [path, value] of Object.entries(choices)) {
-      const select = rows[path]?.querySelector("select");
-      if (select) { select.value = value ? "0" : "1"; }
-    }
-    moved();
-  };
   ask.addEventListener("input", moved); ask.addEventListener("change", moved);
   const optional = sections.map(s => block(s, all.filter(e => e.section === s && !answered(e) && place(e) < 0)));
   const parts = [el("h1", { textContent: "Your details" }),

@@ -102,7 +102,8 @@ ENTRIES = (
     _fact("Right to work", "citizenship", "Citizenship", "countries", group="legal"),
     # Closing statements: said once by the person, never preset, and only then is a "no" theirs to give.
     _legal("cv_is_complete", "My CV and my skills are complete: what is not there, I do not have", meanings=()),
-    _legal("sponsorship_elsewhere", "I need sponsorship in every country I have not listed as allowed", meanings=()),
+    _legal("sponsorship_elsewhere", "I need sponsorship in every country I have not listed as allowed", meanings=(),
+           help="Countries you are a citizen of count as allowed."),
     _legal("at_least_18", "18 or older"),
     _legal("legal_name", "Used another legal name"),
     _legal("noncompete", "Bound by a non-compete or another agreement"),

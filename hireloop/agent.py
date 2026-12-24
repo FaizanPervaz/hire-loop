@@ -23,6 +23,7 @@ from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, porta
 from hireloop import cv, cvlines, pages, pause, prepared, proof
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
+from hireloop.countries import country_name
 from hireloop.channel import Channel, own_input
 from hireloop.places import is_address, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -433,6 +434,7 @@ class Run:
         self.site_known, self.bought, self.read_through = False, False, False
         self.company_known = False  # a form of this very company was learned before
         self.cv_source, self._cv_lines = {}, None  # which CV lines proved an answer
+        self.because = {}  # where an answer comes from, said beside it
         self.opening: list = []  # loads made while opening, written once run_start is in the log
         self.pages_dir: Path | None = None
         self.place = ""  # where the job is, as the page or the board says
@@ -864,6 +866,11 @@ class Run:
         if meaning.meaning == "why_company" and not isinstance(found, profiles.MissingFact) \
                 and self.names_a_company(found.text):
             return None, "skip"
+        if meaning.meaning in WORK_STATUS and not isinstance(found, profiles.MissingFact):
+            country = job.country if meaning.country == "JOB" else meaning.country
+            if country and country not in self.profile.work_status \
+                    and country in (self.profile.facts.get("citizenship") or ()):
+                self.because[field.key] = f"because you are a citizen of {country_name(country)}"
         if isinstance(found, profiles.MissingFact):
             # One skill the list does not hold may still stand in a line of the CV.
             if meaning.meaning == "skill_experience" and (asked := skills.question(field.label)):
@@ -921,7 +928,7 @@ class Run:
         """
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
-            return meanings.work_status_option(field, answer, self.profile.work_status.get(country, {}))
+            return meanings.work_status_option(field, answer, self.profile.status_in(country) or {})
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -2225,6 +2232,7 @@ class Run:
                 self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
                   detail=({"cv_lines": self.cv_source[field.key]} if self.cv_source.get(field.key) else {})
+                         | ({"because": self.because[field.key]} if field.key in self.because else {})
                   | {"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error}, field=field)
         if cv_not_taken:  # a note on the card: no question and no field
