@@ -46,7 +46,7 @@ On a new job the agent reads the form, looks up each question, works out the ans
 
 ## 3. How similar is similar enough?
 
-**Exact wording is not enough.** Of 267 custom questions from 25 companies, 57 (21%) had the same wording at another company, 43 of them profile links or "how did you hear about us". *(`experiments/reuse_count.py`, `evidence/experiments/reuse_count-20261223T191911781000Z.json`)* At the *same* company it is different: at 20 companies, 146 of 187 required questions (78%) of a second job had stood word for word on the first. This is a count on public question lists, not a run. *(`experiments/second_job.py`, `evidence/experiments/second_job-20261224T052526437448Z.json`)*
+**Exact wording is not enough.** Of 267 custom questions from 25 companies, 57 (21%) had the same wording at another company, 43 of them profile links or "how did you hear about us". *(`experiments/reuse_count.py`, `evidence/experiments/reuse_count-20261223T191911781000Z.json`)* At the *same* company it is different: at 20 companies the agent was built on, 146 of 187 required questions (78%) of a second job had stood word for word on the first; name, e-mail, phone and CV, the same everywhere, are left out. This is a count on public question lists, not a run. *(`experiments/second_job.py`, `evidence/experiments/second_job-20261224T052526437448Z.json`)*
 
 **So we match meaning, in five parts:** what is asked, which country, now or future, whether "yes" is the positive answer, and which employer. "Are you authorized to work in the US?" and "Do you have the legal right to work in the United States?" agree in all five. "Will you need sponsorship?" does not, although it looks alike.
 
@@ -79,7 +79,7 @@ Not shown: a change in the middle of a run, a renamed Next button, or any live s
 
 Real runs never experiment: methods are tried in a fixed order, and knowledge changes only between runs. Each run records a fingerprint of its path. Same job again, AI switched off: [B] of 4 ended as before, [B] with the same fingerprint.
 
-**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. This is about finding a field: the ways of filling one never failed here, so they show no difference. *(`experiments/bandit_compare.py`, `evidence/experiments/bandit_local-20261224T000704924212Z.json`)*
+**Does a learning rule find the best way faster?** On a local form a field's id changes after 30 of 60 attempts. Failed attempts: always the first way 15.0; taking turns 15.0; **switch after a failure 0.5**; multi-armed bandit, the simplest form of reinforcement learning, 3.5. The bandit loses to the simplest sensible rule, so the agent uses that rule. This is about finding a field: the ways of filling one never failed here, so they show no difference. *(`experiments/bandit_compare.py`, `evidence/experiments/bandit_local-20261224T000704924212Z.json`, logs in `runs/experiments/`)*
 
 ## 6. What exists, what we reuse, what we build
 
@@ -122,7 +122,7 @@ Completed jobs only. The person's time is shown in seconds, not priced. Calls we
 
 **Dropped 1: accept a match by similarity score.** On the 370 unseen questions shared words gave 122 right and 4 wrong, one of them legal; our rules 101 right and 0 wrong. More matches, but our limit was no wrong legal one. *(`experiments/similarity.py`, `evidence/experiments/similarity-20261223T192021268378Z.json`)*
 
-**Dropped 2: record and replay.** Recorded once and played back without AI, it completed the *same* job: 12 of 16 required fields right, none wrong, 4 voluntary questions about the person not judged. At four other companies it completed none and got 26 of 64 right; our agent, also without AI, completed none and got 45. At all 23 others: 136 of 347 against 235, with one wrong answer by our agent. *(`experiments/record_replay.py`, `evidence/experiments/record_replay_local-20261223T233146640332Z.json`; its run logs were not kept)*
+**Dropped 2: record and replay.** Recorded once and played back without AI, it completed the *same* job: 12 of 16 required fields right, none wrong, 4 voluntary questions about the person not judged. At four other companies it completed none and got 26 of 64 right; our agent, also without AI, completed none and got 45. At all 23 others: 136 of 347 against 235, with one wrong answer by our agent. *(`experiments/record_replay.py`, `evidence/experiments/record_replay_local-20261223T233146640332Z.json`, logs in `runs/experiments/`)*
 
 **Dropped 3: a small trained model.** The AI labelled 760 wordings from 100 other companies; a free model on our PC learned from them. Of 156 questions the rules did not know it answered 13, 2 of them wrongly. *(`experiments/apprentice.py`, `evidence/experiments/apprentice-20261223T195233661499Z.json`; its training questions were not kept, so it cannot be repeated exactly)*
 
