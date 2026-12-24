@@ -93,7 +93,9 @@
   ],
   "why_company": "I want to work on developer tools that teams rely on every day.",
   "about_you": "Software engineer with five years of backend and data work.",
-  "resume": "tests/data/cvs/cv-a-complete.pdf"
+  "resume": "tests/data/cvs/cv-a-complete.pdf",
+  "current_end_month": "December",
+  "current_end_year": "2024"
  },
  "work_status": {
   "US": {

@@ -57,6 +57,9 @@ def summary(lines: list[dict]) -> dict:
             out["filled"].append({"label": label, "value": str(detail.get("actual", "")),
                                   "check": understood.get(line["target"], ("", ""))[1] == "ai"})
             event(line, "filling", f"Filled {label}")
+        elif name == "step" and kind == "fill" and detail.get("required"):
+            questions[(line["target"], detail.get("occurrence", 0))] = (label, detail | {"why": "could not fill"})
+            event(line, "open_question", f"Left for you: {label}")
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (label, detail)
             event(line, "open_question", f"Left for you: {label}")
@@ -77,6 +80,8 @@ def summary(lines: list[dict]) -> dict:
                             "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
     if out["state"] == "open" and not out["open"]:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
+    if out["state"] == "could_not" and out["open"] and out["filled"]:
+        out["state"], out["now"] = "open", "Filled, except for a short list"
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
     return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],

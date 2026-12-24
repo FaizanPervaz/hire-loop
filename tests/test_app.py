@@ -219,3 +219,14 @@ def test_an_empty_company_list_confirmed_complete_is_answered():
     profile = home.apply(home.new_profile(True), {"facts.prior_employers_complete": True})
     wanted = home.missing(profile)
     assert "facts.prior_employers" not in wanted and "facts.interviewed_companies" in wanted
+
+
+def test_a_required_field_that_would_not_fill_is_listed_for_the_person():
+    from hireloop.app import view
+
+    step = {"event": "step", "target": "city", "method": "set_value"}
+    lines = [step | {"kind": "fill", "ok": True, "target": "name", "detail": {"label": "Name", "actual": "R"}},
+             step | {"kind": "fill", "ok": False, "detail": {"label": "Where do you live?", "required": True}},
+             {"event": "run_end", "outcome": "failed", "reason": "checks failed: ok, required_filled"}]
+    shown = view.summary(lines)
+    assert shown["state"] == "open" and [q["label"] for q in shown["open"]] == ["Where do you live?"]

@@ -13,8 +13,8 @@ CV_A = json.loads((ROOT / "tests" / "data" / "cvs" / "cv-a-complete.json").read_
 home = pytest.importorskip("hireloop.app.home", reason="needs hireloop/app from ini-51r.43-app")
 fields = pytest.importorskip("hireloop.fields", reason="needs hireloop/fields.py from ini-51r.43-cv")
 
-# Lists cannot hold "none" (the app refuses an empty list), so these two stay unanswered on purpose.
-UNANSWERABLE = {"facts.interviewed_companies", "facts.relative_companies"}
+# Empty lists are answered by their "list is complete" flag, so the lists themselves are absent on purpose.
+EMPTY_LISTS_CONFIRMED = {"facts.interviewed_companies", "facts.relative_companies"}
 VOLUNTARY_LEFT_TO_DECLINE = {"facts.gender", "facts.race_ethnicity", "facts.veteran_status", "facts.disability_status"}
 RESUME_SET_BY_UPLOAD = {"facts.resume"}
 
@@ -44,10 +44,8 @@ def test_every_fact_of_cv_a_is_on_the_profile_and_none_is_asked_again():
     assert values["facts.school"] == CV_A["education"][0]["school"]
 
 
-def test_only_the_fields_the_profile_cannot_hold_are_asked():
-    # Only the end of a job the person has left, which full.json does not give yet. A company list
-    # confirmed complete and empty is answered.
-    assert home.missing(_saved_and_loaded()) == ["facts.current_end_month", "facts.current_end_year"]
+def test_nothing_is_asked_again():
+    assert home.missing(_saved_and_loaded()) == []
 
 
 def test_every_field_is_answered_or_named_as_left_out():
@@ -58,9 +56,7 @@ def test_every_field_is_answered_or_named_as_left_out():
         else:
             paths = {entry.path}
         for path in paths:
-            if path.startswith("facts.current_end_"):  # full.json does not give the end date yet
-                continue
-            if path in RESUME_SET_BY_UPLOAD or path in VOLUNTARY_LEFT_TO_DECLINE or path in UNANSWERABLE:
+            if path in RESUME_SET_BY_UPLOAD or path in VOLUNTARY_LEFT_TO_DECLINE or path in EMPTY_LISTS_CONFIRMED:
                 continue
             assert path in values, path
 
