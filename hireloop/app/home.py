@@ -78,6 +78,8 @@ def check(path: str, value):
     if entry is None:
         raise Refused(path, "There is no such field.")
     control = entry.control
+    if path == "facts.salary_single" and str(value).isdecimal() and 0 < int(value) < 10 ** 9:
+        return int(value)  # "another number"
     if path == "skills":
         if isinstance(value, list) and len(value) <= 200:
             given = [{"name": s} if isinstance(s, str) else s for s in value]  # a CV names skills without years

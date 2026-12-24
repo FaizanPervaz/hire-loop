@@ -177,6 +177,10 @@ async function picture(job, img) {
   if (old.startsWith("blob:")) URL.revokeObjectURL(old);
 }
 
+function q_link(job) {
+  return /^https?:/.test(job.link) ? el("p", {}, el("a", { href: job.link, target: "_blank", rel: "noreferrer noopener", textContent: "Open the job page" })) : null;
+}
+
 function draw(job, card) {
   const done = !["waiting", "working"].includes(job.state);
   const stamp = JSON.stringify([job.state, job.now, job.filled.length, job.open.length, job.tokens, job.seconds]);
@@ -184,9 +188,17 @@ function draw(job, card) {
   card.stamp = stamp;
   const inputs = [];
   const open = job.open.map(q => {
-    const [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
+    let node, read;
+    if (q.keeps === "agreement") {
+      const box = el("input", { type: "checkbox" });
+      node = el("label", { class: "choice" }, box, " I agree");
+      read = () => box.checked ? "yes" : null;
+    } else {
+      [node, read] = control({ control: q.options.length ? "one_of" : "text", choices: q.options, path: q.question }, null);
+    }
     inputs.push([q.question, read]);
-    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company", nothing: "Not saved: asked again next time" }[q.keeps];
+    const where = { profile: "Will be saved for all jobs", company: "Will be saved for this company", nothing: "Used for this application only",
+      agreement: "Saved for this exact wording: the same text is ticked next time without asking. Read it on the job page first" }[q.keeps];
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
       el("div", { class: "note", textContent: `${q.why}. ${where}.` }));
   });
@@ -194,18 +206,19 @@ function draw(job, card) {
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
     job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
     el("p", {}, el("b", { textContent: job.now })),
-    el("p", { class: "numbers", textContent: `${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
+    el("p", { class: "numbers", textContent: `${job.rounds > 1 ? job.rounds + " rounds · " : ""}${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
     job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
       : done && job.site === "known" ? el("p", { textContent: "Not finished: no saving counted." }) : null,
     job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
       el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
         el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
+    done && job.more_pages ? el("p", { textContent: "This form has several pages; there may be more questions after these." }) : null,
     done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
-      el("button", { class: "primary", textContent: "Save and fill again", onclick: async () => {
+      q_link(job),
+      el("button", { class: "primary", textContent: "Answer and carry on", onclick: async () => {
         const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
         if (!answers.length) return say("Answer at least one question first.");
-        await api("POST", `jobs/${job.id}/answers`, { answers });
-        await api("POST", `jobs/${job.id}/again`); say("");
+        await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
       } })) : null,
     done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
@@ -264,7 +277,7 @@ async function resultsScreen() {
         [four("This agent", results.agent), four("AI on every step", results.baseline)].filter(Boolean))),
     el("section", {}, el("h2", { textContent: "Every run" }),
       table(["Site", "Company", "Visit", "Result", "Tokens", "Cost", "Time", "Saved"],
-        results.runs.map(r => [r.portal, r.company, r.visit, word[r.result] || r.result, r.tokens, money(r.cost_usd), Math.round(r.seconds) + " s", r.saving !== null ? r.saving + "%" : r.compared_with ? "not finished: no saving counted" : ""]))),
+        results.runs.map(r => [r.portal, r.company, r.visit, r.state === "open" ? `waiting for ${r.waiting_for} answer${r.waiting_for === 1 ? "" : "s"}` : word[r.result] || r.result, r.tokens, money(r.cost_usd), Math.round(r.seconds) + " s", r.saving !== null ? r.saving + "%" : r.compared_with ? "not finished: no saving counted" : ""]))),
     ...portals.map(p => el("section", {}, el("h2", { textContent: `How we applied here: ${p.name}` }),
       el("p", { textContent: `Recognised by ${p.recognised_by}. To reach the form: ${p.form_reached}.` }),
       ...p.applications.map(a => { const into = el("div"); return el("div", {},

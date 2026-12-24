@@ -11,7 +11,7 @@ from playwright.sync_api import ElementHandle, Frame, Locator, Page
 _CAPTCHA = 'iframe[src*="recaptcha"][src*="bframe"], iframe[src*="hcaptcha"][src*="challenge"]'
 
 _SUBMITS = re.compile(r"submit|finish|complete|confirm|\bsend\b|\bapply\b|\bhand in\b", re.I)
-_NEXT = re.compile(r"^\s*(next|next step|continue|save and continue|save & continue|proceed)\s*$", re.I)
+_NEXT = re.compile(r"^\s*(next|next step|continue|save and continue|save & continue|proceed)[\s>\u203a\u2192\u00bb]*$", re.I)
 _SAFE_KEYS = {"Tab", "Escape", "ArrowDown", "ArrowUp"}
 
 _DESCRIBE = """el => {
@@ -67,6 +67,40 @@ _MARK_NEW = """box => {
   fresh.forEach(e => e.setAttribute('data-hireloop-offered', ''));
   return fresh.length;
 }"""
+
+
+# Words that say the button may be the end, not another page.
+_SENDING_WORDS = re.compile(r"\b(?:review|submit\w*|apply|send\w*|finish\w*)\b|complete your application", re.I)
+
+# The smallest block that holds the button and no field, and what the button is described by.
+_BESIDE = """e => {
+  let block = e;
+  while (block.parentElement && block.parentElement !== document.body
+         && !block.parentElement.querySelector('input:not([type=hidden]), textarea, select')) block = block.parentElement;
+  const described = (e.getAttribute('aria-describedby') || '').split(' ')
+      .map(id => (document.getElementById(id) || {}).textContent || '').join(' ');
+  return (block.innerText || block.textContent || '') + ' ' + described;
+}"""
+
+# Whether the page says that another page follows.
+_ANNOUNCES_MORE = r"""() => {
+  const more = (a, b) => Number(a) < Number(b);
+  const said = [...document.body.innerText.matchAll(/\b(?:step|page)\s+(\d+)\s*(?:of|\/)\s*(\d+)\b/gi)];
+  if (said.length) return said.some(m => more(m[1], m[2]));
+  for (const e of document.querySelectorAll('p, span, div, li, h1, h2, h3')) {
+    const m = (e.textContent || '').trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (m && e.checkVisibility() && more(m[1], m[2])) return true;
+  }
+  const current = document.querySelector('[aria-current=step]');
+  if (current && current.nextElementSibling) return true;
+  return [...document.querySelectorAll('[role=progressbar][aria-valuenow][aria-valuemax]')]
+      .some(e => /step|page/i.test(e.getAttribute('aria-label') || '') && more(e.getAttribute('aria-valuenow'), e.getAttribute('aria-valuemax')));
+}"""
+
+
+def is_next(name: str) -> bool:
+    """Whether a button's whole name reads as going to the next page."""
+    return bool(_NEXT.match(name))
 
 
 class SubmitRefused(Exception):
@@ -148,11 +182,41 @@ class Controls:
         if info["submitType"] and not any(_NEXT.match(name) for name in info["names"]):
             raise SubmitRefused(f"submit-type button that is not next/continue: {info['names']}")
 
+    def announces_more(self, frame: list[str] | None = None) -> bool:
+        """Whether the page says that another page follows this one."""
+        return bool(self.scope(frame).evaluate(_ANNOUNCES_MORE))
+
+    def _guard_next(self, element: ElementHandle) -> None:
+        """A Next that may be the end is not pressed: unclear means stop and show the page."""
+        if _SENDING_WORDS.search(element.evaluate(_BESIDE)):
+            raise SubmitRefused("words of sending stand beside the button")
+        frame = element.owner_frame()
+        if frame.evaluate(_ANNOUNCES_MORE):
+            return
+        for other in frame.query_selector_all("button, input[type=submit], input[type=button], [role=button]"):
+            if other.is_visible() and any(_SUBMITS.search(n) for n in other.evaluate(_DESCRIBE)["names"]):
+                return  # the final button is here too, so this one is not it
+        raise SubmitRefused("no further page is announced and no final button shows")
+
     def click(self, target: Locator) -> None:
         """Click one element, unless it could submit."""
         element = target.element_handle(timeout=self.timeout_ms)
         self._guard(element)
-        element.click(timeout=self.timeout_ms)
+        onward = element.evaluate(
+            "(e) => e.hasAttribute('data-hireloop-next')") or any(is_next(n) for n in element.evaluate(_DESCRIBE)["names"])
+        if not onward:
+            element.click(timeout=self.timeout_ms)
+            return
+        self._guard_next(element)
+        frame = element.owner_frame()
+        frame.evaluate("window.__hireloopGo = true")  # only the agent's own click may post a page
+        try:
+            element.click(timeout=self.timeout_ms)
+        finally:
+            try:
+                frame.evaluate("window.__hireloopGo = false")
+            except Exception:  # the page has moved on, and the flag with it
+                pass
 
     def press(self, target: Locator, key: str) -> None:
         """Press a navigation key. Enter is allowed only inside an open dropdown list."""
@@ -176,6 +240,7 @@ class Controls:
             name = " ".join((button.get_attribute("aria-label") or button.inner_text()
                              or button.get_attribute("value") or "").split())
             if _NEXT.match(name) or (known and name == known):
+                button.evaluate("e => e.setAttribute('data-hireloop-next', '')")  # held to the Next rule
                 return button
         return None
 
@@ -344,7 +409,13 @@ class Controls:
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
-        box = self.find(locators, frame)
+        box = self.find(locators, frame, hidden_ok=True)
+        drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
+        if drawn.count() == 1 and drawn.is_visible() and not box.is_visible():  # the real input is hidden
+            if not box.is_checked():
+                self._guard(drawn.element_handle(timeout=self.timeout_ms))
+                drawn.click(timeout=self.timeout_ms)
+            return
         self._guard(box.element_handle(timeout=self.timeout_ms))
         if box.evaluate(_IS_CHOICE_BUTTON):  # a Yes/No pair made of buttons
             box.click(timeout=self.timeout_ms)
@@ -361,7 +432,7 @@ class Controls:
         """Return what the page now holds for a field."""
         if control == "file":
             return self.find(locators, frame, hidden_ok=True).evaluate("e => [...e.files].map(f => f.name)")
-        field = self.find(locators, frame)
+        field = self.find(locators, frame, hidden_ok=control in ("radio", "checkbox"))  # drawn over, often
         if control in ("radio", "checkbox"):
             if field.evaluate(_IS_CHOICE_BUTTON):
                 return field.evaluate(_PRESSED)

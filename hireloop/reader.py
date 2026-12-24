@@ -18,8 +18,12 @@ _SCAN = r"""() => {
     }
     return null;
   };
+  // Text as a person sees it: what stands inside an icon for old browsers is not part of the label.
+  const words = n => { const copy = n.cloneNode(true); copy.querySelectorAll('svg').forEach(s => s.remove()); return copy.textContent; };
+  // A box drawn over the real one: the wrapper that says it is a box is what a person sees and clicks.
+  const drawn = e => (e.type === 'checkbox' || e.type === 'radio') && e.closest('[role=checkbox], [role=radio]');
   const labelOf = e => clean(textOf(e.getAttribute('aria-labelledby'))
-      || (e.labels && e.labels[0] && e.labels[0].textContent)
+      || (e.labels && e.labels[0] && words(e.labels[0]))
       || e.getAttribute('aria-label') || (nearby(e) || {}).textContent || e.getAttribute('placeholder'));
   const groupOf = e => e.closest('fieldset, [role=group], [role=radiogroup]');
   // A group's heading: its legend, or a label of its own that names no control.
@@ -36,8 +40,15 @@ _SCAN = r"""() => {
   const clear = e => e.checkVisibility({opacityProperty: true}) && e.getBoundingClientRect().width > 1;
   // Styled file, radio and checkbox inputs are hidden on purpose; their label or wrapper is what shows.
   const visible = e => {
+    // "Autofill from resume" boxes fill other fields from a file: never used, so not a question.
+    if (e.type === 'file') for (let n = e.parentElement, i = 0; n && i < 3; n = n.parentElement, i++) {
+      if (n.querySelectorAll('input:not([type=hidden]),textarea,select').length > 1) break;
+      if (/auto-?fill/i.test(n.textContent)) return false;
+    }
     if (e.type === 'file') return !e.closest('[aria-hidden=true]') && !!e.parentElement
         && (groupOf(e) || e.parentElement).checkVisibility({visibilityProperty: true});
+    const box = drawn(e);
+    if (box && !e.disabled && shown(box) && clear(box)) return true;
     if (e.type === 'radio' || e.type === 'checkbox')
       return shown(e) && (clear(e) || [...(e.labels || [])].some(clear));
     return shown(e) && clear(e);
@@ -63,8 +74,11 @@ _SCAN = r"""() => {
     }
     return block;
   };
+  // A star the stylesheet draws is as much a mark as one in the text.
+  const drawnStar = n => ['::before', '::after'].some(
+      part => /^["']\s*[*✱∗＊]\s*["']$/.test(getComputedStyle(n, part).content));
   // A sign in the block that is not the text of the label itself: a lone star or "required", a marked class.
-  const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n)
+  const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n) || drawnStar(n)
       || (!n.children.length && /^\s*([*✱∗＊]|\(?required\)?)\s*$/i.test(n.textContent))
       || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || ENDS.test(clean(n.textContent)))));
   // Some systems give every box its own name: boxes in one block under one heading are one question.
@@ -104,7 +118,8 @@ _SCAN = r"""() => {
           ? (e.closest('.select__value-container--is-multi') ? 'multiselect' : 'combobox')
         : ['file', 'radio', 'checkbox', 'date'].includes(e.type) ? e.type : 'text';
     // A text box with a list of its own takes only what is picked from it, whatever can be typed.
-    if (control === 'text' && (['list', 'both'].includes(e.getAttribute('aria-autocomplete'))
+    // A phone, e-mail or number box is typed: the list beside a phone box is its country picker.
+    if (control === 'text' && ['text', 'search'].includes(e.type) && (['list', 'both'].includes(e.getAttribute('aria-autocomplete'))
         || (tag === 'input' && ownBlockOf(e).querySelector('[role=listbox]')))) control = 'typeahead';
     let label = labelOf(e), members = [e];
     if (control === 'radio' || control === 'checkbox') {
@@ -133,6 +148,7 @@ _SCAN = r"""() => {
         ? [...e.options].filter(o => o.value !== '').map(o => [clean(o.textContent), o.value])
         : control === 'radio' || control === 'checkbox_group' ? members.map((m, n) => [labelOf(m), identify(m, n)]) : [];
     const required = members.some(m => m.required) || e.getAttribute('aria-required') === 'true'
+        || (!!drawn(e) && drawn(e).getAttribute('aria-required') === 'true')
         || /required/i.test((nearby(e) || {}).className || '')
         || /required/i.test((heading(group) || {}).className || '')
         || (!!group && group.getAttribute('aria-required') === 'true') || ENDS.test(label)

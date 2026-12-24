@@ -9,6 +9,7 @@ import urllib.request
 import pytest
 
 from hireloop import agent, cv
+from tests.test_agent import page  # noqa: F401  (fixture)
 from hireloop.app import home, jobs, server
 from hireloop.browser import open_page
 
@@ -134,15 +135,17 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         assert "Robin" in card.inner_text() and "Zorp preference" in card.inner_text()
         assert "Nothing was submitted" in card.inner_text()
         page.locator(".card .row input[type=text]").fill("Quux")
-        page.get_by_role("button", name="Save and fill again").click()
+        page.get_by_role("button", name="Answer and carry on").click()
         page.get_by_text("Filled and ready for you to check").wait_for(timeout=60000)
+        assert page.locator(".card").count() == 1 and "2 rounds" in page.locator(".card").inner_text()
         for _ in range(100):  # the screen reads the log a moment before the job is recorded
-            if app.jobs.items[1]["state"] == "ready":
+            if app.jobs.items[0]["state"] == "ready":
                 break
             time.sleep(0.1)
         page.get_by_role("button", name="4. Results").click()
         page.get_by_text("How we applied here").wait_for()
-        assert "needed you" in page.locator("main").inner_text() and "filled" in page.locator("main").inner_text()
+        results = page.locator("main").inner_text()
+        assert "filled" in results and "could not finish" not in results
     time.sleep(0.2)
     saved = json.loads((app.folder / "profile.json").read_text(encoding="utf-8"))
     assert [s["name"] for s in saved["skills"]] == ["R", "Excel"] and saved["skills"][0]["years"] is None
@@ -259,3 +262,39 @@ def test_a_saving_is_counted_only_when_both_runs_finished(tmp_path, first, secon
         store.record(database, log.path)
         time.sleep(0.01)
     assert store.applications(database)[-1]["saving"] == saving
+
+
+def run_lines(outcome, label="I consent to the processing of my data at Acme.", last_page=True):
+    return [{"event": "step", "kind": "answer", "target": "box", "method": "skip", "ok": False,
+             "detail": {"label": label, "required": True, "options": []}},
+            {"event": "run_end", "outcome": outcome, "reason": "x", "success": {"last_page": last_page}}]
+
+
+def test_a_consent_is_the_persons_own_decision_and_is_said_so():
+    from hireloop.app import view
+
+    shown = view.summary(run_lines("needs_person", last_page=False))
+    assert shown["open"][0]["keeps"] == "agreement" and shown["more_pages"]
+
+
+def test_agreeing_once_ticks_the_same_text_and_not_a_changed_one(page, tmp_path, monkeypatch):
+    path = tmp_path / "profile.json"
+    text = "I consent to the collection of my data by Acme for this application."
+    path.write_text(json.dumps({"schema": 1, "id": "me", "fictional": True, "facts": {}, "work_status": {},
+                                "consents": {}, "answer_book": {},
+                                "agreed": {"i consent to the collection of my data by {company} for this application":
+                                           "2026-01-05"}}), encoding="utf-8")
+
+    def never(**kwargs):
+        raise AssertionError("asked the AI")
+
+    monkeypatch.setattr(agent.ai, "ask", never)
+    for label, ticked in ((text, True), (text.replace("this application", "any application"), False)):
+        body = f"""<title>Job at Acme</title><form><label><input type="checkbox" id="c" required> {label}</label>
+          <button type="submit">Submit application</button></form>"""
+        page.unroute("**/*")
+        page.route("**/*", lambda r, _request, b=body: r.fulfill(body=b, content_type="text/html"))
+        end = agent.run(page, "https://jobs.example.test/j", cache_dir=tmp_path / f"c{ticked}",
+                        runs_dir=tmp_path / "runs", profile_path=path, no_ai=True)
+        assert page.locator("#c").is_checked() is ticked
+        assert (end["outcome"] == "ready") is ticked

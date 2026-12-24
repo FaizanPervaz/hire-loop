@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from hireloop import store
-from hireloop.app import view
+from hireloop.app import home, view
 from hireloop.runlog import read_run
 
 
@@ -38,7 +38,7 @@ class Jobs:
     def __init__(self, folder: Path, start=None):
         self.folder, self.items = folder, []
         self.start = start or self._process
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()  # also held by whoever writes the profile
         self.wake = threading.Event()
         threading.Thread(target=self._work, daemon=True).start()
 
@@ -46,10 +46,31 @@ class Jobs:
         with self.lock:
             job = {"id": f"j{len(self.items) + 1}", "link": link, "host": urlsplit(link).hostname,
                    "problem": problem, "state": "could_not" if problem else "waiting", "run_id": None,
-                   "stop": False}
+                   "stop": False, "earlier": [], "once": {}}
             self.items.append(job)
         self.wake.set()
         return job
+
+    def carry_on(self, job: dict, once: dict) -> None:
+        """Run the same application again with what was just answered; its numbers add up."""
+        with self.lock:
+            job["earlier"].append(view.summary(self.lines(job)) | {"run_id": job["run_id"]})
+            job["once"] |= once
+            job |= {"state": "waiting", "run_id": None, "stop": False, "problem": None}
+        self.wake.set()
+
+    def _lend(self, once: dict, give: bool) -> None:
+        """Answers that may not be kept are in the profile only while their own application runs."""
+        if not once:
+            return
+        with self.lock:
+            saved = home.load_profile(self.folder)
+            for key in saved.pop("once", []):
+                saved["answer_book"].pop(key, None)
+            if give:
+                saved["once"] = [key for key in once if key not in saved["answer_book"]]
+                saved["answer_book"] |= {key: once[key] for key in saved["once"]}
+            home.save_profile(self.folder, saved)
 
     def get(self, ident: str) -> dict | None:
         return next((j for j in self.items if j["id"] == ident), None)
@@ -110,6 +131,7 @@ class Jobs:
         before = set(runs.glob("*.jsonl"))
         (self.folder / "last-run.txt").unlink(missing_ok=True)
         job["state"], job["started"] = "working", time.monotonic()
+        self._lend(job.get("once"), True)
         process = self.start(job["link"])
         while process.poll() is None:
             job["run_id"] = job["run_id"] or self._run_id(before)
@@ -117,6 +139,7 @@ class Jobs:
                 self._end(process)
                 break
             time.sleep(0.5)
+        self._lend(job.get("once"), False)
         job["run_id"] = job["run_id"] or self._run_id(before)
         if job["run_id"]:  # recorded before the job reads as ended
             store.record(self.folder / "hireloop.db", runs / f"{job['run_id']}.jsonl")
@@ -150,7 +173,16 @@ class Jobs:
             row = next((r for r in store.applications(self.folder / "hireloop.db") if r["run_id"] == job["run_id"]), None)
             if row and row["saving"] is not None:
                 summary["saving"] = {"first_tokens": row["first_tokens"], "percent": row["saving"]}
-        return summary | {k: job[k] for k in ("id", "link", "host", "state", "problem", "run_id")}
+        for earlier in job.get("earlier", []):  # one application, however many runs it took
+            for name in ("tokens", "ai_calls", "seconds"):
+                summary[name] += earlier[name] or 0
+            summary["cost_usd"] = None if None in (summary["cost_usd"], earlier["cost_usd"]) \
+                else summary["cost_usd"] + earlier["cost_usd"]
+            summary["tokens_known"] = summary["tokens_known"] and earlier["tokens_known"]
+            summary["company"] = summary["company"] or earlier["company"]
+            summary["site"] = earlier["site"] or summary["site"]
+        return summary | {k: job[k] for k in ("id", "link", "host", "state", "problem", "run_id")} \
+            | {"rounds": len(job.get("earlier", [])) + 1}
 
     def picture(self, job: dict) -> Path | None:
         if not job["run_id"]:

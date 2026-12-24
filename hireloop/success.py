@@ -42,7 +42,7 @@ _BUTTONS = """() => [...document.querySelectorAll('button, input[type=submit], i
   .map(e => (e.getAttribute('aria-label') || e.value || e.textContent || '').replace(/\\s+/g, ' ').trim())"""
 
 # "Continue with LinkedIn" is a sign-in, not a next page.
-_NEXT = re.compile(r"(?:save (?:and|&) )?(?:next|continue)(?: (?:step|page|to \w[\w ]*))?[ >›→»]*", re.I)
+_NEXT = re.compile(r"(?:save (?:and|&) )?(?:next|continue|proceed)(?: (?:step|page|to \w[\w ]*))?[ >›→»]*", re.I)
 
 _VISIBLE_ERRORS = """() => [...document.querySelectorAll('[aria-invalid=true], [id$=-error], [role=alert]')]
   .filter(e => e.checkVisibility() && (e.getAttribute('aria-invalid') === 'true' || e.textContent.trim()))
@@ -76,6 +76,8 @@ def evaluate(controls, submit: list[dict], readbacks: Iterable[bool], frame: lis
         return not _NEXT.fullmatch(" ".join(name.split()))
 
     def last_page() -> bool:
+        if controls.announces_more(frame):  # whatever the button says, another page follows
+            return False
         return not any(_NEXT.fullmatch(name) for name in controls.scope(frame).evaluate(_BUTTONS))
 
     def nothing_unread() -> bool:

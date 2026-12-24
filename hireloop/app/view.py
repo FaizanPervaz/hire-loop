@@ -1,5 +1,7 @@
 """A raw run log in plain words for the screen. Nothing is counted a second time."""
 
+import re
+
 from hireloop import fields
 from hireloop.person import _wording_may_be_saved, plain_why
 from hireloop.runlog import totals
@@ -14,8 +16,13 @@ def _field_path(meaning: str) -> str | None:
     return found[0] if found else None
 
 
-def keeps(label: str, key: str, understood: tuple | None) -> tuple[str, str | None]:
+_AGREEMENT = re.compile(r"\b(?:i )?(?:consent|agree|acknowledge|accept|certify|confirm|understand)\b|\bprivacy\b", re.I)
+
+
+def keeps(label: str, key: str, understood: tuple | None, options: list | None = None) -> tuple[str, str | None]:
     """Where an answer typed at the end goes: ``("profile", path)``, ``("company", None)`` or ``("nothing", None)``."""
+    if not options and _AGREEMENT.search(label):
+        return "agreement", None  # the person's own decision, saved by its exact text
     meaning, method, country = (*(understood or ("unknown", "")), None)[:3]
     path = _field_path(meaning)
     if path and method in ("rule", "standard") and country is None:
@@ -37,7 +44,8 @@ def summary(lines: list[dict]) -> dict:
 
     for line in lines:
         name, kind, detail = line.get("event"), line.get("kind"), line.get("detail") or {}
-        label = (detail.get("label") or line.get("target") or "")[:120]
+        full = detail.get("label") or line.get("target") or ""
+        label = full[:120]
         if name == "run_start":
             out["company"] = line["job"].get("company_name")
             out["site"] = "known" if line.get("site_known") else "first"
@@ -54,14 +62,15 @@ def summary(lines: list[dict]) -> dict:
                                           detail.get("polarity"))
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
-            out["filled"].append({"label": label, "value": str(detail.get("actual", "")),
-                                  "check": understood.get(line["target"], ("", ""))[1] == "ai"})
+            value = f"agreed by you on {detail['agreed']}" if detail.get("agreed") else str(detail.get("actual", ""))
+            out["filled"].append({"label": label, "value": value, "check": detail.get("control") != "file"
+                                  and understood.get(line["target"], ("", ""))[1] == "ai"})
             event(line, "filling", f"Filled {label}")
         elif name == "step" and kind == "fill" and detail.get("required"):
-            questions[(line["target"], detail.get("occurrence", 0))] = (label, detail | {"why": "could not fill"})
+            questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "could not fill"})
             event(line, "open_question", f"Left for you: {label}")
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
-            questions[(line["target"], detail.get("occurrence", 0))] = (label, detail)
+            questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
             event(line, "open_question", f"Left for you: {label}")
         elif name == "human_help":
             event(line, "problem", "This page needs a person: " + str(line.get("reason", "")))
@@ -73,7 +82,7 @@ def summary(lines: list[dict]) -> dict:
             if out["state"] == "could_not":
                 out["now"] = "Could not finish: " + reason[:200]
     for number, ((key, _), (label, detail)) in enumerate(questions.items()):
-        where, path = keeps(label, key, understood.get(key))
+        where, path = keeps(label, key, understood.get(key), detail.get("options"))
         why = detail.get("why") or "no answer"
         out["open"].append({"question": f"q{number}", "key": key, "label": label, "help": "",
                             "options": detail.get("options", []), "why": plain_why(why), "keeps": where,
@@ -82,6 +91,8 @@ def summary(lines: list[dict]) -> dict:
         out["now"] = next((plain_why(x.get("reason") or "") for x in lines if x.get("event") == "run_end"), out["now"])
     if out["state"] == "could_not" and out["open"] and out["filled"]:
         out["state"], out["now"] = "open", "Filled, except for a short list"
+    end = next((x for x in lines if x.get("event") == "run_end"), {})
+    out["more_pages"] = (end.get("success") or {}).get("last_page") is False
     used = totals(lines)
     seconds = next((x["duration_ms"] / 1000 for x in lines if x.get("event") == "run_end" and x.get("duration_ms")), None)
     return out | {"tokens": used["total_tokens"], "tokens_known": used["tokens_known"],

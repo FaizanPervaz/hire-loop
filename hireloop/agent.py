@@ -17,10 +17,10 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, cookies, meanings, portal, posting, private, profile as profiles, success, summary
+from hireloop import ai, ai_ban, cache, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages
 from hireloop.browser import open_page
-from hireloop.controls import ControlError, Controls
+from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
 from hireloop.text import SENSITIVE, decode, normalise, refers_back
@@ -306,7 +306,7 @@ class Run:
                            prompt=json.dumps({"controls": [{"n": n, "name": name} for n, name in enumerate(names)]}))
         except ai.AIError:
             return None
-        return reply["n"]
+        return reply.get("n")
 
     def reach_form(self) -> None:
         """A job page without a form: open it, the way that worked here before if there was one."""
@@ -437,6 +437,20 @@ class Run:
             return meanings.UNKNOWN, "cache", "question", {}
         return None, "", None, {}
 
+    def ask_compact(self, job: Job, fields: list) -> list:
+        """A known site's one call: only the new questions, each with a short list of meanings (tiny.py).
+
+        Returns (meaning, options) per field, or (None, {}) for one that was not sent: it may be sent another time.
+        """
+        if self.no_ai:
+            return [(None, {})] * len(fields)
+        try:
+            found = tiny.read(fields, job.company_name, self.log)
+        except ai.AIError as error:
+            raise Stop("failed", f"ai not available: {error.kind}") from error
+        return [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
+                for field, (meaning, why) in zip(fields, found)]
+
     def ask_ai(self, fields: list) -> list[tuple[Meaning, dict]]:
         """One batched call for all of them; one retry."""
         if self.no_ai and self.person:
@@ -489,10 +503,18 @@ class Run:
 
     # answer
 
+    def agreed_on(self, job: Job, field) -> str | None:
+        """The date the person agreed to exactly this box text, the company's name aside."""
+        if field.control != "checkbox":
+            return None
+        return self.profile.agreed.get(normalise(field.label, job.company_name))
+
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
         if not meanings.is_question(field):
             return None, "skip"
+        if self.agreed_on(job, field):  # the person's own yes to exactly this text
+            return Answer("yes", "Yes"), "agreed"
         booked = self.profile.book_answer(field.key, job.company)
         if booked:
             return booked, "answer_book"
@@ -535,6 +557,9 @@ class Run:
             hits = [o for o in field.options if ACKNOWLEDGE.fullmatch(normalise(o.label, ""))]
         elif meaning.meaning == "prior_employment" and answer.canonical == "no":
             hits = [o for o in field.options if NEVER_WORKED.fullmatch(normalise(o.label, job.company_name))]
+        elif meaning.meaning in ("start_date", "notice_period"):
+            chosen = skills.duration_option([o.label for o in field.options], answer.text)
+            hits = [o for o in field.options if o.label == chosen]
         else:
             hits = []
         return hits[0] if len(hits) == 1 else None
@@ -545,6 +570,12 @@ class Run:
         leading = {o.label: re.match(r"\s*(yes|no)\s*(?:,|\.|$)", o.label, re.I) for o in field.options}
         return {normalise(label, ""): found[1].lower() if found else normalise(label, "")
                 for label, found in leading.items()}
+
+    def is_number_box(self, field) -> bool:
+        try:
+            return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
+        except Exception:
+            return False
 
     def needs_options(self, field) -> bool:
         return field.control in ("select", "combobox", "multiselect", "radio", "checkbox_group")
@@ -666,6 +697,8 @@ class Run:
                             and self.harmless(field):
                         ask.append(index)
                     continue
+                if self.agreed_on(job, field):
+                    continue  # agreed before: nothing to ask
                 if meaning is None:
                     ask.append(index)
                     continue
@@ -678,9 +711,13 @@ class Run:
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
             if ask:
                 self.bought = self.bought or self.site_known
-                for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
+                asked = [fields[i] for i in ask]
+                for index, (meaning, options) in zip(ask, self.ask_compact(job, asked) if self.site_known
+                                                     else self.ask_ai(asked)):
                     field = fields[index]
                     known, method, level, _ = found[index]
+                    if meaning is None:
+                        continue
                     if known is None:
                         found[index] = (meaning, "ai", None, options)
                         self.remember(job, field, meaning, options)
@@ -700,6 +737,12 @@ class Run:
 
     # the person
 
+    def refuse_next_on_a_live_portal(self) -> None:
+        """The fictional person presses no Next anywhere but this PC: nothing of theirs may reach a portal."""
+        hosts = {urlsplit(address).hostname for address in (self.page.url, self.controls.scope(self.frame).url)}
+        if not self.real_person and hosts != {"127.0.0.1"}:
+            raise Stop("failed", f"several pages: tested up to page {self.page_number + 1}")
+
     def go_on(self, job: Job) -> bool:
         """Press Next when this page is done. True only when another page really came."""
         if self.page_number + 1 >= MAX_PAGES:
@@ -710,6 +753,7 @@ class Run:
             return False
         if self.waiting or self.left or self.empty_required():
             return False  # Next waits until everything required on this page is done
+        self.refuse_next_on_a_live_portal()
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
         gaps = self.empty_required()
@@ -757,7 +801,9 @@ class Run:
             moved = [f.key for f in self.read(job)] not in (before, [])
         except Stop:
             raise
-        except Exception as failure:  # a refused or broken button is where the form ends for us
+        except SubmitRefused as why:  # unclear: stop and show the page
+            raise Stop("needs_person", f"Next not pressed on page {self.page_number + 1}: {why}"[:300]) from why
+        except Exception as failure:  # a broken button is where the form ends for us
             self.log.write("error", message=f"next: {type(failure).__name__}")
             return False
         detail = {"posted": sent[0], "page": self.page_number + 1} if sent else {}
@@ -1159,6 +1205,7 @@ class Run:
         answer, how = self.answer(job, field, meaning)
         if answer and answer.canonical == "yes" \
                 and (field.control == "checkbox" or meanings.KINDS.get(meaning.meaning) == "consent") \
+                and how not in ("agreed", "answer_book") \
                 and self.from_ai(field, method) and not meanings.ai_may_agree(field, meaning):
             answer, how = None, "skip"  # required: stops for a person; optional: left unticked
         option = self.choose(job, field, meaning, answer, saved, method) \
@@ -1185,6 +1232,15 @@ class Run:
                 why = "no matching option" if answer else "no answer"
                 self.leave_open(field, meaning, f"{why} for required {kind} question")
             return
+        if meaning.meaning == "salary_expectation" and self.is_number_box(field):
+            figure = profiles.salary_number(self.profile.facts.get("salary_range"),
+                                            self.profile.facts.get("salary_single"),
+                                            f"{field.label} {field.help}", job.country)
+            if figure is None:  # currency, period or the person's choice is not certain
+                if field.required:
+                    self.leave_open(field, meaning, "a single salary figure is for you to give")
+                return
+            answer = Answer(figure, figure)
         started = time.monotonic()
         try:
             ok, how, expected, actual = self.fill(field, answer, option)
@@ -1203,7 +1259,7 @@ class Run:
             self.filled[(field.key, field.occurrence)] = (field, answer, option, expected, None)
             self.snap.learn_method(job, f"fill:{field.key}", how, "readback ok")
         self.step("fill", field.key, how, ok=ok, ms=int((time.monotonic() - started) * 1000),
-                  detail={"control": field.control, "locator": field.locators[0].by if field.locators else None,
+                  detail={"agreed": self.agreed_on(job, field), "control": field.control, "locator": field.locators[0].by if field.locators else None,
                           "expected": expected, "actual": actual, "error": error}, field=field)
         if not ok:
             self.page.screenshot(path=self.log.path.with_suffix("") / f"fail-{len(self.readbacks)}.png",

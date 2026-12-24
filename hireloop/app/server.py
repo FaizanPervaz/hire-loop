@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 from hireloop import fields, store
 from hireloop.app import home, jobs, view
 from hireloop.runlog import RunLog, read_run, totals
+from hireloop.text import normalise
 
 STATIC = Path(__file__).with_name("static")
 FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -43,7 +44,10 @@ class App:
         self.jobs = jobs.Jobs(folder, start)
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
-        self.lock = threading.Lock()
+        self.lock = self.jobs.lock
+        saved = home.load_profile(folder)
+        if saved and saved.get("once"):  # left by a run that the app did not see end
+            self.jobs._lend({"": ""}, False)
 
     def profile(self) -> dict:
         return home.load_profile(self.folder) or home.new_profile(self.test_person)
@@ -130,23 +134,35 @@ class App:
         start = next((x for x in lines if x.get("event") == "run_start"), None)
         if not isinstance(given, list) or not start:
             raise Problem(400, "Nothing to save.")
-        company, saved = start["job"]["company"], []
+        company, saved, once = start["job"]["company"], [], {}
+        shown = start["job"].get("company_name") or company
         for item in given:
             question = open_questions.get(item.get("question") if isinstance(item, dict) else None)
             value = str(item.get("value", "")).strip()[:5000] if question else ""
             if not value:
                 continue
-            where = question["keeps"]
-            if where == "profile":
-                where = "profile" if self._keep_in_profile(question, value, start) else "nothing"
-            if where == "company":
+            where, mine = question["keeps"], f"{question['key']}|{company}"
+            if where == "agreement":
+                if value.lower() != "yes":
+                    continue  # no is no: the box stays unticked
                 with self.lock:
                     profile = self.profile()
-                    profile["answer_book"][f"{question['key']}|{company}"] = value
+                    profile.setdefault("agreed", {})[normalise(question["label"], shown)] = jobs.now()[:10]
+                    home.save_profile(self.folder, profile)
+            elif where == "profile" and not self._keep_in_profile(question, value, start):
+                where = "nothing"
+            elif where == "company":
+                with self.lock:
+                    profile = self.profile()
+                    profile["answer_book"][mine] = value
                     home.save_profile(self.folder, profile)
                 store.save_answer(self.folder / "hireloop.db", company, question["key"],
                                   json.dumps(question["options"]), value, jobs.now())
+            if where in ("nothing", "profile"):
+                once[mine] = value  # used for this application, also when it may not be kept
             saved.append({"question": question["question"], "saved": where})
+        if saved and job["state"] not in ("waiting", "working"):
+            self.jobs.carry_on(job, once)
         return {"saved": saved}
 
     def _keep_in_profile(self, question: dict, value: str, start: dict) -> bool:
@@ -180,8 +196,32 @@ class App:
             return False
         return True
 
+    def _applications(self) -> list[dict]:
+        """The runs, with the rounds of one application as one line; tokens and time added up."""
+        found: list[dict] = []
+        for row in store.applications(self.folder / "hireloop.db"):
+            path = self.folder / "runs" / f"{row['run_id']}.jsonl"
+            shown = view.summary(read_run(path)[0]) if path.exists() else {"state": "could_not", "open": []}
+            row |= {"state": shown["state"], "waiting_for": len(shown["open"])}
+            last = next((r for r in reversed(found) if r["link"] == row["link"]), None)
+            if last and last["state"] != "ready":
+                found.remove(last)
+                for name in ("tokens", "cost_usd", "ai_calls", "seconds"):
+                    row[name] = None if None in (row[name], last[name]) else row[name] + last[name]
+                row |= {"visit": last["visit"], "rounds": last["rounds"] + 1}
+            else:
+                row["rounds"] = 1
+            found.append(row)
+        first: dict = {}
+        for row in found:
+            base = first.setdefault(row["portal_id"], row)
+            both = base is not row and base["state"] == row["state"] == "ready" and base["tokens"]
+            row["saving"] = round(100 * (1 - row["tokens"] / base["tokens"]), 1) if both else None
+            row["compared_with"] = None if base is row else base["run_id"]
+        return found
+
     def results(self) -> dict:
-        rows = store.applications(self.folder / "hireloop.db")
+        rows = self._applications()
         baseline = []
         for path in sorted((self.folder / "runs").glob("*.jsonl")):
             lines = read_run(path)[0]
@@ -196,7 +236,7 @@ class App:
 def _averages(rows: list[dict], tokens: str, cost: str) -> dict | None:
     if not rows:
         return None
-    return {"runs": len(rows), "success_rate": round(100 * sum(r["result"] == "ready" for r in rows) / len(rows)),
+    return {"runs": len(rows), "success_rate": round(100 * sum(r.get("state", r.get("result")) == "ready" for r in rows) / len(rows)),
             "tokens": round(sum(r[tokens] or 0 for r in rows) / len(rows)),
             "cost_usd": sum(r[cost] or 0 for r in rows) / len(rows),
             "seconds": round(sum(r["seconds"] or 0 for r in rows) / len(rows))}

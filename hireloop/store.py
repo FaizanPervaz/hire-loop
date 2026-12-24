@@ -59,6 +59,8 @@ def steps_of(lines: list[dict]) -> list[dict]:
         if line["kind"] == "understand" and detail.get("meaning") not in (None, "unknown"):
             row["means"] = detail["meaning"]
             row["understood_by"] = UNDERSTOOD.get(line["method"], "written rule")
+        if line["kind"] == "answer" and line["method"] == "answer_book":
+            row["understood_by"] = "your answer"
         if line["kind"] == "fill":
             row["filled_by"] = FILLED.get(line["method"], "picked from the list")
             row["worked"] = int(bool(line["ok"]))

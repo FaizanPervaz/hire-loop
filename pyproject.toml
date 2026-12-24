@@ -16,9 +16,9 @@ dev = ["pytest>=8,<10"]
 [tool.setuptools.packages.find]
 include = ["hireloop*"]
 
+[tool.setuptools.package-data]
+hireloop = ["*.json", "app/static/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-
-[tool.setuptools.package-data]
-hireloop = ["*.json", "app/static/*"]

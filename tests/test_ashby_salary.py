@@ -1,0 +1,66 @@
+"""A number box gets one figure only when currency and period are certain (ini-51r.43, Ashby)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from hireloop import agent, profile
+from hireloop.browser import open_page
+from hireloop.reader import read_fields
+
+ROOT = Path(__file__).resolve().parents[1]
+YEARLY = {"min": 150000, "max": 180000, "currency": "USD", "period": "year"}
+
+
+@pytest.mark.parametrize("choice,figure", [("lower", "150000"), ("middle", "165000"), ("upper", "180000"),
+                                           (170000, "170000")])
+def test_the_figure_is_the_one_the_person_chose(choice, figure):
+    assert profile.salary_number(YEARLY, choice, "Expected annual salary (USD)", "US") == figure
+
+
+@pytest.mark.parametrize("question,country,figure", [
+    ("Expected salary per year in USD", "GB", "165000"),
+    ("Expected yearly salary", "US", "165000"),
+    ("Expected yearly salary ($)", "US", "165000"),
+    ("Expected yearly salary (INR)", "US", None),
+    ("Expected yearly salary", "IN", None),
+    ("Expected yearly salary", None, None),
+    ("Expected yearly salary ($)", "CA", None),
+    ("Expected monthly salary (USD)", "US", None),
+    ("Salary Expectations (USD)", "US", None),
+    ("Expected yearly salary in USD or EUR", "US", None),
+])
+def test_anything_uncertain_is_left_for_the_person(question, country, figure):
+    assert profile.salary_number(YEARLY, "middle", question, country) == figure
+
+
+@pytest.mark.parametrize("salary,choice", [(YEARLY, None), (None, "middle"), ("150000 a year", "middle"),
+                                           (YEARLY, "whatever")])
+def test_with_no_range_or_no_choice_nothing_is_typed(salary, choice):
+    assert profile.salary_number(salary, choice, "Expected annual salary (USD)", "US") is None
+
+
+@pytest.mark.parametrize("help_text,typed", [("", ""), ("Yearly, in USD", "165000")])
+def test_the_run_types_a_figure_or_leaves_the_number_box(tmp_path, help_text, typed):
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["facts"] |= {"salary_expectation": YEARLY, "salary_single": "middle"}
+    person = tmp_path / "profile.json"
+    person.write_text(json.dumps(data), encoding="utf-8")
+    form = (f'<form><label for="s">Salary expectations*</label><p id="h">{help_text}</p>'
+            '<input id="s" type="number" aria-describedby="h" required>'
+            "<button>Submit application</button></form>")
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=form, content_type="text/html"))
+        end = agent.run(page, "https://boards.greenhouse.io/embed/job_app?for=acme&token=1", cache_dir=tmp_path / "c",
+                        runs_dir=tmp_path / "r", profile_path=person, no_ai=True)
+        assert page.locator("#s").input_value() == typed
+    assert (end["outcome"] == "ready") is bool(typed)
+
+
+def test_the_resume_autofill_box_is_not_a_field():
+    with open_page() as page:
+        page.set_content("""<div><div><h3>Autofill from resume</h3><p>Upload your resume here to autofill.</p>
+          <input type="file" style="position:absolute;width:1px;height:1px;opacity:0"><button>Upload file</button></div></div>
+          <div><label class="_required_x" for="cv">CV</label><div><input type="file" id="cv" required></div></div>""")
+        assert [f.label for f in read_fields(page, company="Acme")] == ["CV"]

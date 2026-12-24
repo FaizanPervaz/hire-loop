@@ -118,6 +118,11 @@ REQUIRED = {
 }
 
 
+def named_countries(text: str) -> set[str]:
+    """ISO codes of the countries named in the text."""
+    return _named(text)
+
+
 def _named(text: str) -> set[str]:
     return {code for code, pattern in _COUNTRIES.items() if re.search(pattern, text)}
 

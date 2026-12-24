@@ -16,12 +16,12 @@ TWO = """<label for="email">Email*</label><input id="email" name="email" type="e
 def posted(buttons_one='<button type="submit" name="next" value="1">Next</button>', two=TWO,
            end='<button type="submit">Hand in</button>'):
     """A server-rendered form: page two arrives only when page one is posted."""
-    return (f'<form method="post" action="{URL}/1">{ONE}{buttons_one}</form>',
+    return (f'<p>Step 1 of 2</p><form method="post" action="{URL}/1">{ONE}{buttons_one}</form>',
             f'<form method="post" action="{URL}/2">{two}{end}</form>')
 
 
 def single(body):
-    return f'<form>{ONE}{body}</form>'
+    return f'<p>Step 1 of 2</p><form>{ONE}{body}</form>'
 
 
 @pytest.fixture(scope="module")
@@ -123,33 +123,30 @@ const move = () => {{ document.getElementById('one').hidden = true; document.get
 {script}</script>"""
 
 
-@pytest.mark.parametrize("kind,script", [
-    ("button", "document.getElementById('go').onclick = move;"),
-    ("submit", "document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); move(); });"),
-    ("button", "document.getElementById('go').onclick = () => { fetch('https://stats.test/c', {method: 'POST', "
-               "body: 'click'}).catch(() => {}); move(); };"),
-])
-def test_a_next_that_stays_in_the_page_is_pressed_on_a_real_portal(page, tmp_path, kind, script):
-    end, sent = run_real(page, tmp_path, PANES.format(one=ONE, two=TWO, kind=kind, script=script))
-    assert (end["outcome"], end["reason"]) == ("ready", None) and sent == []
-
-
 @pytest.mark.parametrize("body", [
+    PANES.format(one=ONE, two=TWO, kind="button", script="document.getElementById('go').onclick = move;"),
     f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>',
-    PANES.format(one=ONE, two=TWO, kind="button", script="document.getElementById('go').onclick = () => { "
-                 "fetch('/save', {method: 'POST', body: 'x'}).catch(() => {}); move(); };"),
-    f'<form method="get" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>',
-    f'<form method="post" action="{REAL}/1" id="f">{ONE}<button type="button" onclick="document.getElementById(\'f\')'
-    '.submit()">Next</button></form>',
+    f'<form>{ONE}<button type="button" onclick="window.pressed = 1">Continue</button></form>',
 ])
-def test_the_fictional_person_never_posts_a_page_to_a_real_portal(page, tmp_path, body):
+def test_the_fictional_person_presses_no_next_on_a_portal_that_is_not_this_pc(page, tmp_path, body):
     end, sent = run_real(page, tmp_path, body)
     assert sent == [] and end["outcome"] != "ready"
+    assert end["reason"] == "several pages: tested up to page 1"
+    assert page.evaluate("window.pressed || 0") == 0 and not page.locator("#two").is_visible()
 
 
-def test_the_run_says_the_portal_sends_each_page(page, tmp_path):
-    end, _ = run_real(page, tmp_path, f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>')
-    assert "sends each page as you go: tested up to page 1" in end["reason"]
+def test_the_baseline_presses_none_either(page, tmp_path, monkeypatch):
+    from hireloop import baseline
+
+    moves = iter([[{"do": "fill", "field": 0, "value": "Jordan"}, {"do": "next"}], [{"do": "done"}]])
+    monkeypatch.setattr(baseline.ai, "ask", lambda **kwargs: {"actions": next(moves)})
+    body = PANES.format(one=ONE, two=TWO, kind="button", script="document.getElementById('go').onclick = move;")
+    page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
+    try:
+        end = baseline.run(page, REAL, profile_path="profiles/test.json", runs_dir=tmp_path / "runs")
+    finally:
+        page.unroute_all(behavior="ignoreErrors")
+    assert end["reason"] == "several pages: tested up to page 1" and not page.locator("#two").is_visible()
 
 
 def test_every_posted_page_is_named_by_host_and_number(page, tmp_path):
@@ -163,7 +160,7 @@ def test_a_real_persons_plain_next_may_post(page, tmp_path):
     data = json.loads(open("profiles/test.json", encoding="utf-8").read())
     profile.write_text(json.dumps(data | {"fictional": False}), encoding="utf-8")
     (tmp_path / "resume.pdf").write_bytes(b"%PDF-1.4")
-    body = f'<form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>'
+    body = f'<p>Step 1 of 2</p><form method="post" action="{REAL}/1">{ONE}<button type="submit">Next</button></form>'
     _, sent = run_real(page, tmp_path, body, profile=profile, private=True)
     assert sent == [f"{REAL}/1"]
 
