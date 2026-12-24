@@ -38,6 +38,12 @@ SUBMIT = {"greenhouse": [{"by": "role", "value": "button", "name": "Submit appli
                     {"by": "role", "value": "button", "name": "Submit application"}]}
 ANY_SUBMIT = [{"by": "css", "value": "button[type=submit], input[type=submit], form button:not([type])"}]
 MAX_PASSES = 5
+_VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
+# The words that make a question one about who a person is, and those that make it no voluntary matter.
+_CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military"
+                             r"|disabilit\w*|disabled|pronouns?|transgender|orientation|lgbt\w*)\b", re.I)
+_NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
+                            r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
 SETTLE_MS = 1500  # long enough for a page that clears a box a second after it is left
 # A wrong answer here is a false legal statement: the AI's reading alone never answers one.
@@ -679,6 +685,25 @@ class Run:
             return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
         except Exception:
             return False
+
+    def declined_for_you(self, field, meaning: Meaning):
+        """The one option that plainly declines a voluntary question, when the person declines them all.
+
+        For a question no rule reads (three languages in one label). Declining states nothing about the
+        person, but pay or notice period may offer it too: a word for a personal characteristic must
+        stand in the question or its options, and nothing about work status, law or consent.
+        """
+        facts = self.profile.facts
+        if not (facts.get("decline_voluntary") or all(facts.get(name) == "decline" for name in _VOLUNTARY)):
+            return None
+        if field.control not in ("select", "combobox", "multiselect", "radio", "checkbox_group") \
+                or meanings.KINDS.get(meaning.meaning) in ("legal", "consent"):
+            return None
+        text = decode(" ".join([field.label, field.help, *(o.label for o in field.options)]))
+        if not _CHARACTERISTIC.search(text) or _NOT_VOLUNTARY.search(text):
+            return None
+        plain = [o for o in field.options if canonical_of(o.label) == "decline"]
+        return plain[0] if len(plain) == 1 else None
 
     def needs_options(self, field) -> bool:
         return field.control in ("select", "combobox", "multiselect", "radio", "checkbox_group")
@@ -1425,6 +1450,10 @@ class Run:
             answer, how = None, "skip"  # required: stops for a person; optional: left unticked
         option = self.choose(job, field, meaning, answer, saved, method) \
             if answer and self.needs_options(field) else None
+        declined = self.declined_for_you(field, meaning) if answer is None or option is None else None
+        if declined:
+            answer, how, option = Answer("decline", declined.label), "profile", declined
+            self.step("read", field.key, "rule", detail={"note": f"Declined for you: {field.label.strip(' *✱')[:90]}"})
         if answer and field.control == "typeahead" and meaning.meaning in WORK_STATUS:
             answer = None  # a typed search could pick a longer, untrue option
         self.step("answer", field.key, how, ok=answer is not None, field=field)
