@@ -90,3 +90,11 @@ def test_a_menu_beside_a_hidden_proxy_input_is_a_dropdown(page):
     assert controls.open_then_pick(spec(field), pick) == pick
     assert controls.read("combobox", spec(field)) == pick, "the button's permanent words are not the value"
     assert controls.find([{"by": "css", "value": "button[type=submit], input[type=submit]"}]).count() == 1
+
+
+def test_a_button_that_opens_a_dialog_is_not_a_second_question(page):
+    # As on the real form: the picker's own hidden search box stands before the phone box.
+    page.set_content('<form><div><label for="p">Phone*</label><div><div><button type="button" aria-haspopup="dialog" '
+                     'aria-expanded="false" title="Sweden">+46</button><div hidden><input type="search"></div></div>'
+                     '<input id="p" type="tel" required></div></div></form>')
+    assert [(f.control, f.label) for f in read_fields(page, "acme")] == [("text", "Phone*")]

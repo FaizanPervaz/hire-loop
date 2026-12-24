@@ -1,8 +1,12 @@
 """A system is known by its page, on any address; one kind of mark is never enough."""
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from hireloop import cache, portal
+
+FIXTURES = Path(__file__).parent / "fixtures" / "portals"
 
 
 def page(assets, names, action="", form=""):
@@ -51,3 +55,15 @@ def test_the_cache_keeps_marks_and_every_address_it_has_seen(tmp_path):
     assert snap.site(["jobs.acme.test"], lambda at: False)[0] == "hire"
     assert snap.site(["careers.globex.test"], lambda at: False)[0] == "hire"
     assert portal.recognise(portal.marks(ACME), snap.marks()) == "hire"
+
+
+def saved(name):
+    """A cleaned page structure of a public application form, taken before anything was filled."""
+    return portal.marks(json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8")))
+
+
+def test_a_second_company_on_the_same_system_is_recognised_from_real_saved_pages():
+    first, second = saved("teamtailor-a"), saved("teamtailor-b")
+    assert portal.recognise(second, {"first": first, "other": portal.marks(OTHER)}) == "first"
+    assert portal.recognise(first, {"second": second, "other": portal.marks(OTHER)}) == "second"
+    assert portal.recognise(portal.marks(OTHER), {"first": first}) is None

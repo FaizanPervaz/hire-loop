@@ -239,7 +239,8 @@ _SCAN = r"""() => {
   for (const e of document.querySelectorAll(OPENS)) {
     // A screen-reader proxy input beside the button is not a box anyone types in.
     const box = near(e, 'input:not([type=hidden]):not([type=file]), textarea, select');
-    if (!shown(e) || (box && visible(box))) continue;
+    // A button that opens a dialog (a country picker beside a phone box) is no list of this question's answers.
+    if (e.getAttribute('aria-haspopup') === 'dialog' || !shown(e) || (box && visible(box))) continue;
     const named = (e.getAttribute('aria-labelledby') || '').split(' ').filter(i => i && i !== e.id).join(' ');
     const tag = (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) || near(e, 'label, legend');
     const label = clean(textOf(named) || (tag || {}).textContent);
