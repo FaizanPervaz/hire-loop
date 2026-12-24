@@ -22,7 +22,7 @@ from hireloop.runlog import TOKEN_FIELDS, read_run, totals
 from hireloop.text import normalise
 
 SIDES = ("job1", "job2", "repeat", "baseline1", "baseline2")
-DONE = ("completed alone", "completed with help")
+DONE = ("completed alone", "completed with help", "completed with the answers given")
 
 
 class Refused(Exception):
@@ -111,17 +111,17 @@ def side(paths: list, sheets: list, baseline: bool = False) -> dict:
     helped = bool(answered) or any(x.get("event") == "human_help" for x in every)
     reason = end.get("reason")
     if end.get("outcome") == "ready":
-        result = "completed with help" if helped else "completed alone"
+        result = "completed with help" if helped else \
+            "completed with the answers given" if start.get("answers_given") else "completed alone"
     else:
         several = str(reason).startswith("Next not pressed") or "tested up to page" in str(reason)
         result = "page 1 of several" if several else "not completed"
-    scored = score_run(paths[-1], sheets)
+    scores = [score_run(path, sheets) for path in paths]  # a wrong value of any round counts, once per question
     wrong = None
-    if scored["counts"] is not None:
+    if scores[-1]["counts"] is not None:
         theirs = {normalise(label, "") for label in answered}
-        rows = [r for r in scored["rows"] if r["verdict"] == "wrong"]
-        by_person = sum(normalise(r["label"], "") in theirs for r in rows)
-        wrong = {"agent": len(rows) - by_person, "person": by_person}
+        rows = {normalise(r["label"], "") for scored in scores for r in scored["rows"] if r["verdict"] == "wrong"}
+        wrong = {"agent": len(rows - theirs), "person": len(rows & theirs)}
     required = _required(last)
     reused = {x.get("target") for x in last if x.get("event") == "step" and x.get("kind") == "fill" and x.get("ok")} \
         & {x.get("target") for x in last if x.get("event") == "step" and x.get("kind") == "answer"
@@ -221,6 +221,15 @@ def _show(value) -> str:
     return "?" if value is None else str(value)
 
 
+HEADER = ("pair", "system", "companies", "job 1", "job 2", "repeat", "baseline 1", "baseline 2",
+          "saving vs job 1 %", "saving vs baseline 2 %", "95 % goal", "zero calls")
+
+
+def table(found: dict) -> str:
+    """The row under its column names."""
+    return "\n".join(["| " + " | ".join(HEADER) + " |", "|" + "---|" * len(HEADER), line(found)])
+
+
 def line(found: dict) -> str:
     cells = [_show(found["pair"]), _show(found["system"]), " / ".join(_show(c) for c in found["companies"])]
     for name in SIDES:
@@ -249,7 +258,7 @@ def main(argv: list | None = None) -> int:
     except Refused as why:
         print(f"refused: {why}")
         return 1
-    print(line(found))
+    print(table(found))
     print(json.dumps(found, ensure_ascii=False))
     return 0
 
