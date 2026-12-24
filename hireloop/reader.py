@@ -196,6 +196,7 @@ _SCAN = r"""() => {
         || (!!drawn(e) && drawn(e).getAttribute('aria-required') === 'true')
         || /required/i.test((nearby(e) || {}).className || '')
         || /required/i.test((heading(group) || {}).className || '')
+        || ENDS.test(groupLabel(group))  // "Name (required)" over First and Last
         || (!!group && group.getAttribute('aria-required') === 'true') || ENDS.test(label)
         || marked(ownBlock(members))
         || members.some(m => [...(m.labels || [])].some(l => flagged(l) || starAfter(l)));
@@ -204,7 +205,9 @@ _SCAN = r"""() => {
         || (members.length > 1 && !!groupLabel(group)) || !!question(e);
     const help = clean((e.getAttribute('aria-describedby') || '').split(' ')
         .filter(i => !/(error|placeholder)$/.test(i)).map(i => (document.getElementById(i) || {}).textContent || '').join(' ')
-        + (lone && card && card !== label ? ' ' + card : ''));
+        + (lone && card && card !== label ? ' ' + card : ''))
+        // A box in a named group asks under that name: "First" means little without "Name" above it.
+        || (['text', 'textarea'].includes(control) && groupLabel(group) !== label ? groupLabel(group) : '');
     if (!e.id && !e.name) e.id = 'hireloop-field-' + out.length;  // the only way to find it again
     out.push({label, control, required, placed, options, section, help, id: e.id, name: e.name || '',
         accept: e.getAttribute('accept'), max: e.maxLength > 0 ? e.maxLength : null});

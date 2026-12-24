@@ -83,3 +83,13 @@ def test_the_word_on_its_own_or_in_brackets_is_a_mark(page, html):
 def test_a_page_that_states_its_star_rule_makes_an_unstarred_labelled_field_optional(page):
     fields = read(page, '<p>Fields marked * are required.</p><label for="w">Why this role?</label><textarea id="w"></textarea>')
     assert not fields["Why this role?"].required and not fields["Why this role?"].unsure
+
+
+def test_a_mark_on_a_named_group_holds_for_the_boxes_in_it(page):
+    # As saved from a public Personio form: the mark stands on the group's own heading, not on "First" or "Last".
+    fields = read(page, '<div role="group" aria-labelledby="g"><span id="g">Name<span aria-hidden="true">*</span>'
+                        '<span> (required)</span></span><div><label for="a">First</label><input id="a"></div>'
+                        '<div><label for="b">Last</label><input id="b"></div></div>'
+                        '<label for="p">Phone</label><input id="p">')
+    assert [(n, fields[n].required) for n in ("First", "Last", "Phone")] == [("First", True), ("Last", True), ("Phone", False)]
+    assert fields["First"].help == "Name* (required)"
