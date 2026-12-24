@@ -27,7 +27,7 @@ def test_the_message_waited_for_is_taken_and_no_other():
     ("not json", "broken"), ("[1]", "broken"), ('{"do": "open", "value": "x"}', "unknown"),
     ('{"do": "lent"}', "unknown"), ('{"do": "lent", "answer_book": {"q|acme.test|acme": "x"}, "agreed": {}}', "unknown"),
     ('{"do": "code", "value": ""}', "unknown"), ('{"do": "code", "value": 5}', "unknown"),
-    ('{"do": "go_on", "x": "' + "a" * 70000 + '"}', "too long"),
+    ('{"do": "go_on", "x": "' + "a" * 1_100_000 + '"}', "too long"),
 ])
 def test_a_broken_unknown_or_oversized_line_is_ignored_by_kind_only(line, why):
     c = channel(line)
