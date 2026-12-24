@@ -52,3 +52,14 @@ def test_help_is_the_description_without_the_error_and_page_is_set(fields):
     assert fields["About"].help == "Keep it short."
     assert fields["First Name*"].help == ""
     assert fields["About"].page == {"index": 0, "id": None}
+
+
+def test_a_page_with_no_body_for_a_moment_is_read_again():
+    """Pinterest: the page was replacing itself, and "innerText of null" ended the run."""
+    from hireloop.browser import open_page
+
+    with open_page() as page:
+        page.set_content('<form><label for="n">Full name*</label><input id="n" required></form>')
+        page.evaluate("() => { const body = document.body; body.remove(); "
+                      "setTimeout(() => document.documentElement.append(body), 700); }")
+        assert [f.label for f in read_fields(page, company="Acme")] == ["Full name"]
