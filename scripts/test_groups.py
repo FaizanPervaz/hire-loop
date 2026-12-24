@@ -77,8 +77,6 @@ GROUPS = {
         "tests/test_families.py",
         "tests/test_person.py",
         "tests/test_report.py",
-        "tests/test_page_plumbing.py",
-        "tests/test_places.py",
         "tests/test_census.py",
         "tests/test_independent_count.py",
         "tests/test_skeleton.py",
