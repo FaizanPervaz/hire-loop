@@ -69,7 +69,8 @@ def test_where_the_person_lives_proves_it(facts, expected):
 
 
 @pytest.mark.parametrize("places, label, more", [
-    ([{"name": "Europe", "country": None}], "Are you located in Europe?", []),
+    ([{"name": "EMEA", "country": None}], "Are you located in EMEA?", []),  # disputed for Pakistan
+    ([{"name": "the Alps", "country": None}], "Are you located in the Alps?", []),  # a region no table knows
     (SF["places"], ASKED[:-1] + " or willing to relocate?", []),
     (SF["places"], ASKED, ["or able to commute"]),
     ([{"name": "Berlin", "country": "DE"}], ASKED, []),  # a place the question never named
@@ -77,6 +78,12 @@ def test_where_the_person_lives_proves_it(facts, expected):
 ])
 def test_a_region_or_a_second_condition_is_never_a_no(places, label, more):
     assert proof.located({"places": places, "more": more}, label, {"city": "Lahore", "country_of_residence": "PK"}) is None
+
+
+def test_a_known_group_the_person_is_surely_outside_is_a_no():
+    """arch's ruling D: the table of groups, not a gap, says it."""
+    detail = {"places": [{"name": "Europe", "country": None}], "more": []}
+    assert proof.located(detail, "Are you located in Europe?", {"country_of_residence": "PK"}) == "no"
 
 
 def test_a_country_that_is_named_is_the_persons():

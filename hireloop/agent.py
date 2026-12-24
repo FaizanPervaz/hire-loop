@@ -25,7 +25,7 @@ from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, re
 from hireloop.browser import SUBMIT_BARRIER, open_page
 from hireloop.countries import country_name
 from hireloop.channel import Channel, own_input
-from hireloop.places import is_address, same_address, same_place
+from hireloop.places import is_address, job_places, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
@@ -256,10 +256,8 @@ def _country_of_place(place: str) -> str | None:
 
 
 def country_of(location: str) -> str | None:
-    """US when every listed place is in the US; anything else means not stated."""
-    places = [p.strip() for p in re.split(r"[;|]| or ", location) if p.strip()]
-    found = {_country_of_place(place) for place in places}
-    return "US" if found == {"US"} else None
+    """US when every place a location names is in the US; anything else means not stated."""
+    return "US" if job_places(location, _US_CITIES) == {"US"} else None
 
 
 # A box that asks for more only after certain answers to the question before it.
@@ -317,6 +315,20 @@ def posted_country(places: list[dict]) -> str | None:
     found = {("US" if normalise(p["country"], "") in _US_NAMES else None) if p["country"]
              else country_of(p["text"]) for p in places}
     return "US" if found == {"US"} else None
+
+
+def job_countries(postings: list[dict], shown: str) -> tuple:
+    """Every country the job is in, from the posting's places, else from the location shown. () when any place
+    is not known: a guess about where a job is would be a false legal statement (arch F)."""
+    places = [p for data in postings if data for p in data.get("places") or []]
+    found = set()
+    for text in [p.get("country") or p.get("text") or "" for p in places] or [shown]:
+        one = job_places(text.strip(), _US_CITIES) if len(text.strip()) != 2 else \
+            ({countries.country(text.strip())} if places and countries.country(text.strip()) else None)
+        if not one:
+            return ()
+        found |= one
+    return tuple(sorted(found))
 
 
 def canonical_of(label: str) -> str:
@@ -675,8 +687,9 @@ class Run:
         said = ((job_page or {}).get("company"), (form_page or {}).get("company"), record)
         titled = re.search(r" at (.+?)\s*$", frame.title() or "")
         hint = stated_name(*said) or (titled[1] if titled else job.wording_name)
+        where = job_countries([job_page, form_page], location.first.inner_text() if location.count() else listed)
         return replace(job, url=self.url, country=country, company_name=stated_name(*said), wording_name=hint,
-                       answer_key=answer_key(self.url, *said)), frame
+                       answer_key=answer_key(self.url, *said), countries=where), frame
 
     def log_opening(self) -> None:
         for kind, target, found in self.opening:
@@ -1044,7 +1057,10 @@ class Run:
                 return next((o for o in field.options if o.label == chosen), None)
         if meaning.meaning in WORK_STATUS and answer.canonical in ("yes", "no"):
             country = job.country if meaning.country == "JOB" else meaning.country
-            return meanings.work_status_option(field, answer, self.profile.status_in(country) or {})
+            # A job in several countries: the option must be the wholly true one in every one of them (arch F).
+            where = [country] if country or meaning.country != "JOB" or not job.countries else list(job.countries)
+            picked = [meanings.work_status_option(field, answer, self.profile.status_in(code) or {}) for code in where]
+            return picked[0] if all(option == picked[0] for option in picked) else None
         option = meanings.pick(field, answer, saved or {normalise(o.label, ""): canonical_of(o.label)
                                                         for o in field.options})
         if option is None and answer.canonical in COUNTRY_LABELS:
@@ -1620,7 +1636,7 @@ class Run:
         reply = replies[0] if replies else None
         if isinstance(reply, Option) and reply.label in self.profile.work_status:
             return replace(job, country=reply.label)
-        return job
+        return replace(job, countries=())  # "other / not sure" is their answer: nothing is read off the page instead
 
     def said_above(self, field) -> tuple[str, ...]:
         """What the form holds in the field a question points back to, named by that field's label."""
@@ -2456,7 +2472,14 @@ class Run:
             elif field.required:
                 kind = meanings.KINDS.get(meaning.meaning, "unknown")
                 why = "no matching option" if answer else "no answer"
-                self.leave_open(field, meaning, f"{why} for required {kind} question{offered}")
+                why = f"{why} for required {kind} question"
+                if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
+                    # The true reason, in arch's words: it is the page that does not say, or the countries differ.
+                    silent = [code for code in job.countries if self.profile.status_in(code) is None]
+                    why += ("; this page does not say in which country the job is" if not job.countries else
+                            f"; you have not said whether you may work in {countries.country_name(silent[0])}" if silent
+                            else "; it differs between the countries this job is in")
+                self.leave_open(field, meaning, why + offered)
             elif not gone:  # never left in silently
                 self.leave_open(field, meaning, f"the site filled this in and I could not empty it{offered}")
             return

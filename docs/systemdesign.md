@@ -245,6 +245,10 @@ A yes or no from the profile passes `limits.judge()` last. It can only take a Ye
 
 **Proof from the CV and from where the person lives.** For `has_skill` and `located_in` the reading also splits the question (`Meaning.detail`); `proof.py` decides with no AI. A skill is Yes when a part, in the question's own words and with its capitals, stands in a job, project or skills line of the CV that is no wish and no denial (as a line's first word only when the skills list holds it) ("strong": a job or project line; a name of up to three letters: from the skills list, as written); any other condition, a figure or a time is not proven. A place is Yes for the person's own city or named country, No when every named place has a country and none is theirs; a region, the same country's other city or a second condition is neither. Never a No from a gap in the CV. The log holds the numbers of the CV lines; the card reads their words from the person's folder. A known site's short call may only name these two kinds; the full reading then splits them, once. Every new question is read when it is met: nothing is held back to ask the person.
 
+**Groups of countries** (`groups.py`). "Are you based in Europe?" is answered from where the person lives and a table that gives, for each group, who is surely in and who is disputed; everyone else is surely out. Disputed, or a group the table does not know, stays open. The EU and the EEA are exact lists.
+
+**The job's country** for permission to work is the one the question names, else the posting's. With several countries the answer is given only when it is the same for each; with none, or one place not known, the box stays open and says the page does not name the country.
+
 ## 5. Cache
 
 One snapshot file per version holds all four levels, so one number names everything the agent knew.

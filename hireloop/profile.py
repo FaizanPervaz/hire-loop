@@ -205,6 +205,14 @@ class Profile:
 
     def _work(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         country = job.country if meaning.country == "JOB" else meaning.country
+        if meaning.country == "JOB" and not country:
+            # The job's country and no other (arch F): several are answered only when each gives the same answer.
+            if not job.countries:
+                return MissingFact("work status: this page does not say in which country the job is")
+            found = [self._work(replace(meaning, country=code), job) for code in job.countries]
+            if all(isinstance(a, Answer) for a in found) and len({a.canonical for a in found}) == 1:
+                return found[0]
+            return MissingFact("work status: it differs between the countries of this job")
         status = self.status_in(country)
         if status is None or meaning.polarity not in ("positive", "negative"):
             return MissingFact(f"work status for {country}")
