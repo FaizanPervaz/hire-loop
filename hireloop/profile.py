@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from hireloop import meanings
 from hireloop import skills as skill_list
-from hireloop.countries import country_name
+from hireloop.countries import country as country_of, country_name
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
 
@@ -65,7 +65,7 @@ class Profile:
         if name in _LINKS and (services := _services(label)):
             return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
-        if _about_one_company(name) and meaning.employer in (None, "this") and not _company_words(job.company_name):
+        if about_one_company(name) and meaning.employer in (None, "this") and not company_words(job.company_name):
             return MissingFact(f"{name}: the page does not surely name the company")
         # The app cannot save an empty list: one confirmed complete and absent is empty.
         if name in _COMPANY_LISTS and (_COMPANY_LISTS[name] in self.facts
@@ -154,11 +154,11 @@ class Profile:
     def _employer(self, meaning: Meaning, job: Job) -> Answer | MissingFact:
         """In the person's list: yes. Not in it: no, only when the person says the list is complete."""
         key = _EMPLOYER_LISTS[meaning.meaning]
-        company = _company_words(job.company_name)  # no stated name = an open question, never a No
+        company = company_words(job.company_name)  # no stated name = an open question, never a No
         if meaning.polarity not in ("positive", "negative") or not company \
                 or meaning.employer not in (None, "this"):
             return MissingFact(f"{meaning.meaning} about another employer")
-        names = [_company_words(name) for name in self.facts[key]]
+        names = [company_words(name) for name in self.facts[key]]
         listed = company in names  # compared whole: Acme is not Acme Health; near but not equal is asked
         near = any(set(company.split()) & set(name.split()) for name in names)
         if not listed and (near or self.facts.get(f"{key}_complete") is not True):
@@ -175,6 +175,12 @@ class Profile:
                     return _text(url)
         return MissingFact(f"no link to {' or '.join(sorted(services))}")
 
+    def fits_number(self, shown: str) -> bool:
+        """Whether this is a country code that the person's own number starts with: then it is theirs."""
+        number = str(self.facts.get("phone", "")).strip()
+        code = re.search(r"\+(\d{1,4})\)?\s*$", shown)
+        return bool(code and number.startswith("+") and re.sub(r"\D", "", number).startswith(code[1]))
+
     def _dial_code(self, options: tuple) -> Answer | None:
         """The one offered country code that the person's own number starts with."""
         number = str(self.facts.get("phone", "")).strip()
@@ -183,9 +189,8 @@ class Profile:
             return None
         fits = [label for label in options if (code := re.search(r"\+(\d{1,4})", label)) and digits.startswith(code[1])]
         if len(fits) > 1:  # +1 is many countries: the one the person lives in
-            home = str(self.facts.get("country_of_residence", ""))
-            names = {"US": "united states", "CA": "canada", "PK": "pakistan", "GB": "united kingdom"}
-            fits = [label for label in fits if names.get(home, "\0") in label.lower()]
+            home = country_of(str(self.facts.get("country_of_residence", "")))
+            fits = [label for label in fits if home and country_of(re.sub(r"\(?\+\d{1,4}\)?", " ", label).strip()) == home]
         return _text(fits[0]) if len(fits) == 1 else None
 
     def _first_offered(self, wanted, options: tuple, otherwise: tuple) -> Answer | MissingFact:
@@ -221,10 +226,10 @@ class Profile:
 
     def _at_company(self, meaning: Meaning, job: Job, listed: str) -> Answer | MissingFact:
         """Yes when this employer is on the list. No only when the list is complete and nothing comes near."""
-        company = _company_words(job.company_name)
+        company = company_words(job.company_name)
         if meaning.employer != "this" or meaning.polarity not in ("positive", "negative") or not company:
             return MissingFact(f"{meaning.meaning} about that employer")
-        names = [_company_words(name) for name in self.facts.get(listed, [])]
+        names = [company_words(name) for name in self.facts.get(listed, [])]
         if company in names:
             return _yes_no(True, meaning.polarity)
         near = any(set(company.split()) & set(name.split()) for name in names)
@@ -246,14 +251,14 @@ class Profile:
 
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""
-        value = self.answer_book.get(f"{field_key}|{company}")
+        value = kept_under(self.answer_book, field_key, company)
         return None if value is None else _text(value)
 
 
 # The meaning about one employer, and the list of companies it is looked up in.
 _COMPANY_LISTS = {"prior_employment": "prior_employers", "prior_interview": "interviewed_companies",
                   "conflict_of_interest": "relative_companies"}
-_LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
+LEGAL_FORMS = r"\b(?:inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc|ag|sa|bv)\b"
 
 
 def _named_in_brackets(wanted, options: tuple) -> list:
@@ -268,13 +273,28 @@ def _named_in_brackets(wanted, options: tuple) -> list:
     return found
 
 
-def _about_one_company(name: str) -> bool:
+def kept_under(table: dict, what: str, key: str):
+    """``table["what|key"]``; else what was saved when the key still held the company's legal form.
+
+    ``key`` is "<host>|<name without legal form>". Older profiles have "<host>|acme inc". New saves use ``key``.
+    """
+    found = table.get(f"{what}|{key}")
+    host, bar, name = key.rpartition("|")
+    if found is not None or not bar:
+        return found
+    start = f"{what}|{host}|"
+    old = [value for saved, value in table.items()
+           if saved.startswith(start) and company_words(saved[len(start):]) == name]
+    return old[0] if len(old) == 1 else None  # "acme inc" and "acme gmbh": which one is unknown, so ask
+
+
+def about_one_company(name: str) -> bool:
     return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" \
         or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
 
-def _company_words(name: str) -> str:
-    return " ".join(re.sub(_LEGAL_FORMS, " ", normalise(name, "")).split())
+def company_words(name: str) -> str:
+    return " ".join(re.sub(LEGAL_FORMS, " ", normalise(name, "")).split())
 
 
 def _name_part(label: str) -> str:
@@ -321,7 +341,7 @@ def _services(label: str) -> set[str]:
     return {part for word in words if word in _SERVICES for part in _SERVICES[word].split()}
 
 
-_LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
+_LIST_FACTS = ("relocation_places", "how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
                "relative_companies", "citizenship")
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 

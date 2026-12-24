@@ -532,6 +532,16 @@ class Controls:
             return ", ".join(shown) if isinstance(shown, list) else str(shown or "")
         return self.find(locators, frame, hidden_ok=control == "checkbox").evaluate(_HELD)
 
+    def locked(self, control: str, locators: list[dict], frame: list[str] | None = None) -> bool:
+        """Whether a person could not change this box: it is the site's, never emptied and never filled."""
+        try:
+            box = self.find(locators, frame, hidden_ok=control in ("radio", "checkbox"))
+            typed = control in ("text", "textarea", "date")  # a list box may be read-only and still pick by click
+            return box.evaluate("""(e, typed) => e.matches(':disabled') || e.getAttribute('aria-disabled') === 'true'
+                || typed && (e.readOnly === true || e.getAttribute('aria-readonly') === 'true')""", typed)
+        except Exception:
+            return False
+
     def empty(self, control: str, locators: list[dict], frame: list[str] | None = None) -> bool:
         """Take out what stands in a box; True when nothing is left in it."""
         self._seal()

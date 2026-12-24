@@ -128,3 +128,25 @@ def test_several_pages_without_a_file_box_are_ready_and_said_to_have_none(page, 
     end, listed = paged(page, tmp_path, NAME, EMAIL)
     assert (end["outcome"], end["reason"]) == ("ready", None)
     assert "This form has no place for a CV" in listed
+
+
+@pytest.mark.parametrize("first,second", [(NAME + box("cv", "Resume/CV"), EMAIL), (NAME, EMAIL + box("cv", "Resume/CV"))],
+                         ids=["left page", "last page"])
+def test_the_card_names_the_cv_that_was_seen(page, tmp_path, first, second):
+    """qa1: with the CV on page 1 every ready card said the form had no place for one."""
+    end, listed = paged(page, tmp_path, first, second)
+    assert end["outcome"] == "ready", end["reason"]
+    assert "Your CV is in (resume.pdf)." in listed and "no place for a CV" not in listed
+
+
+def test_no_box_on_any_page_is_said_as_that(page, tmp_path):
+    _, listed = paged(page, tmp_path, NAME, EMAIL)
+    assert "This form has no place for a CV" in listed and "Your CV is in" not in listed
+
+
+def test_a_box_that_lost_the_file_is_an_empty_place_not_a_missing_one(page, tmp_path):
+    drop = ("document.querySelector('[type=file]').addEventListener('change',"
+            " e => setTimeout(() => e.target.value = '', 700));")
+    end, listed = paged(page, tmp_path, NAME + box("cv", "Resume/CV"), EMAIL, drop)
+    assert end["outcome"] != "ready" and end["success"]["cv_in"] is False, end["reason"]
+    assert "This form has a place for a CV and it is empty" in listed and "no place for a CV" not in listed

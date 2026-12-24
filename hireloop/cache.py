@@ -250,6 +250,15 @@ class Snapshot:
         known = self._data["jobs"].get(_job_key(job))
         return None if known is None else known["field_keys"] != list(field_keys)
 
+    def knows_company(self, job: Job) -> bool:
+        """Whether a form of this company on this kind of site was learned before.
+
+        ``job.company`` is the address piece: good enough to choose between asking and one call, never a name.
+        """
+        company = f"{job.site_type}/{job.company}"
+        # A run that stopped for the person has learned the company's boxes but not the job's whole form.
+        return company in self._data["companies"] or any(key.startswith(f"{company}/") for key in self._data["jobs"])
+
     def standard(self, site_type: str, field: Field) -> Meaning | None:
         """The meaning of a standard control, found by its `name` or `id`."""
         standard = self._data["site_types"].get(site_type, {}).get("standard", {})

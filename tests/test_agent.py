@@ -530,12 +530,12 @@ def person_file(tmp_path, **facts):
     return path
 
 
-def second_run(page, tmp_path, monkeypatch, extra, **facts):
+def second_run(page, tmp_path, monkeypatch, extra, company="acme", **facts):
     """Learn the site, then meet new questions. Returns (the second end line, the questions sent for it)."""
     asked = counting(monkeypatch, "unknown", {})
     assert apply(page, "acme", tmp_path)["outcome"] == "ready"
     serve(page, with_extra(extra))
-    end = agent.run(page, url("globex"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+    end = agent.run(page, url(company), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
                     profile_path=person_file(tmp_path, **facts))
     return end, asked[1:]
 
@@ -552,6 +552,12 @@ def test_the_setting_uses_the_ai_to_save_a_question(page, monkeypatch, tmp_path)
 
 def test_when_nobody_has_to_be_asked_the_one_short_call_is_made(page, monkeypatch, tmp_path):
     _, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE)
+    assert sent == [["Which blorp shift suits you?*"]]
+
+
+def test_at_a_company_not_seen_before_the_one_call_is_still_made(page, monkeypatch, tmp_path):
+    """arch Y4: what it reads serves every later form of that company."""
+    _, sent = second_run(page, tmp_path, monkeypatch, NEW_ONE + NEW_LEGAL, company="globex")
     assert sent == [["Which blorp shift suits you?*"]]
 
 

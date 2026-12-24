@@ -403,7 +403,7 @@ Order of work for the fields of a page:
 3. One AI call for the fields still without a meaning, and for those with a meaning whose options cannot be matched. The guard checks each reply; what it refuses becomes `unknown`, and so does every status meaning from section 3 that only the AI gave.
 4. `SELECTED` is replaced by the country answered in the `context` question; several countries whose answers differ make it an open question.
 5. `profile.answer`, then `meanings.pick(field, answer, saved_options) -> Option | None` for controls with options. It accepts exactly one offered option: the one whose saved canonical answer is equal, or whose normalised label is exactly the answer. None or several is no match, never the nearest.
-6. Fill and read back through `controls`, in page order. What a site put into a box by itself is taken out first; a box left unfilled is checked again with the read-back. A box that cannot be emptied or read is left to the person, with the site's suggestion.
+6. Fill and read back through `controls`, in page order. What a site put into a box by itself is taken out first; a box left unfilled is checked again with the read-back. A box that cannot be emptied or read is left to the person, with the site's suggestion. A country code that fits the typed phone number stays; a number typed with that box left empty is never ready.
 
 - `context` is set by the reader when `text.refers_back(label)` is true ("if yes", "if so", "above", "previous response", "you selected"): the key of the field before it.
 - One company name is used everywhere a key is made: `Job.company_name`, as displayed on the page, or `company` when none is shown. `Job.company` is the short name in addresses and cache keys.

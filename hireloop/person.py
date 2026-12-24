@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+from hireloop import profile as profiles
 from hireloop.meanings import KINDS
 from hireloop.text import decode, may_be_saved, wording_may_be_saved
 from hireloop.types import IN_BROWSER, Field, Meaning, Option, Question
@@ -96,7 +97,7 @@ class Person:
 
     def saved(self, field: Field, company: str) -> str | None:
         """The saved answer for this wording at this company, if it is still offered."""
-        value = self.answers.get(f"{field.key}|{company}")
+        value = profiles.kept_under(self.answers, field.key, company)
         if value is None or not _wording_may_be_saved(field):
             return None
         if field.options and value not in [o.label for o in field.options]:

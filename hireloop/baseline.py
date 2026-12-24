@@ -286,6 +286,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = Fa
                   git_sha=_git_sha(), model=ai.MODEL,
                   answers_given=len(prepared.for_company(agent.given, job.company_name)),
                   host="container" if Path("/.dockerenv").exists() else "local")
+        agent.log_opening()
         agent.work(job)
     except Stop as stop:
         outcome, reason = stop.outcome, stop.reason
