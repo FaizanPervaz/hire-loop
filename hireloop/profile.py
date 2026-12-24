@@ -3,9 +3,10 @@
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from hireloop import meanings
 from hireloop import skills as skill_list
 from hireloop.text import normalise
 from hireloop.types import Answer, Job, Meaning
@@ -99,6 +100,11 @@ class Profile:
                     or meaning.polarity not in ("positive", "negative"):
                 return MissingFact(f"citizenship of {meaning.country}")
             return _yes_no(meaning.country in held, meaning.polarity)
+        if name == "state":
+            named = meanings.named_countries(label) | ({meaning.country} - {None, "JOB", "SELECTED"})
+            if named and self.facts.get("country_of_residence") not in named:
+                return MissingFact("state: the question is about a country the person does not live in")
+            meaning = replace(meaning, country=None)
         if name in _WORK_STATUS:
             return self._work(meaning, job)
         if name in _EMPLOYER_LISTS and _EMPLOYER_LISTS[name] in self.facts:
@@ -232,7 +238,8 @@ def _named_in_brackets(wanted, options: tuple) -> list:
 
 
 def _about_one_company(name: str) -> bool:
-    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" or "referr" in name
+    return name in _COMPANY_LISTS or name in _EMPLOYER_LISTS or _EMPLOYER.get(name) == "this" \
+        or name.split("_")[0] in ("referred", "referral")  # not "preferred_..."
 
 
 def _company_words(name: str) -> str:
