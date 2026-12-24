@@ -1,108 +1,103 @@
-"""The test files of the CI matrix. Every tests/test_*.py file is in exactly one group.
+"""The CI test groups, computed from the files in tests/. Nothing to keep up by hand.
 
-Run one group: python scripts/test_groups.py files 3   (prints the file paths)
-Check the split: python scripts/test_groups.py check   (fails if a file is missing or listed twice)
+Each tests/test_*.py file goes to the group with the smallest known load, in name order, so the
+result is the same on every machine. A file not in KNOWN counts as DEFAULT, so a new file needs no edit.
+
+  python scripts/test_groups.py files 3   prints the files of group 3 (CI runs this)
+  python scripts/test_groups.py check    fails unless the groups are exactly the files on disk, each once
 """
 
 import sys
 from pathlib import Path
 
-GROUPS = {
-    "1": [
-        "tests/test_app.py",
-        "tests/test_cv.py",
-        "tests/test_assist.py",
-        "tests/test_pages_next.py",
-        "tests/test_required_signs.py",
-        "tests/test_persons_turn.py",
-        "tests/test_portal.py",
-        "tests/test_consent_whole.py",
-        "tests/test_score.py",
-        "tests/test_tiny.py",
-        "tests/test_work_status_option.py",
-        "tests/test_posting.py",
-        "tests/test_experiments.py",
-    ],
-    "2": [
-        "tests/test_agent.py",
-        "tests/test_baseline.py",
-        "tests/test_reader_lever.py",
-        "tests/test_success.py",
-        "tests/test_p0_unnamed_question.py",
-        "tests/test_skills.py",
-        "tests/test_cache.py",
-        "tests/test_consent.py",
-        "tests/test_ai_ban.py",
-        "tests/test_counter.py",
-        "tests/test_cli_overhead.py",
-    ],
-    "3": [
-        "tests/test_app_ends.py",
-        "tests/test_portal_workable.py",
-        "tests/test_private.py",
-        "tests/test_full_profile.py",
-        "tests/test_next_rule.py",
-        "tests/test_open_form.py",
-        "tests/test_ashby.py",
-        "tests/test_app_hooks.py",
-        "tests/test_place_picker.py",
-        "tests/test_ai.py",
-        "tests/test_controls.py",
-        "tests/test_name_family.py",
-        "tests/test_option_wordings.py",
-        "tests/test_runlog.py",
-    ],
-    "4": [
-        "tests/test_places.py",
-        "tests/test_page_plumbing.py",
-        "tests/test_fields.py",
-        "tests/test_ashby_salary.py",
-        "tests/test_unread_labels.py",
-        "tests/test_summary.py",
-        "tests/test_barrier.py",
-        "tests/test_button_lists.py",
-        "tests/test_local_portal_flow.py",
-        "tests/test_meanings.py",
-        "tests/test_profile.py",
-        "tests/test_cli.py",
-        "tests/test_seam.py",
-    ],
-    "5": [
-        "tests/test_ready.py",
-        "tests/test_reader.py",
-        "tests/test_teamtailor.py",
-        "tests/test_local_form_page.py",
-        "tests/test_pages.py",
-        "tests/test_families.py",
-        "tests/test_person.py",
-        "tests/test_report.py",
-        "tests/test_census.py",
-        "tests/test_independent_count.py",
-        "tests/test_skeleton.py",
-    ],
+ROOT = Path(__file__).resolve().parents[1]
+GROUP_COUNT = 5
+DEFAULT = 20
+# Tests collected per file when this was written; only used to spread the files evenly.
+KNOWN = {
+    "test_agent.py": 45,
+    "test_ai.py": 82,
+    "test_ai_ban.py": 16,
+    "test_app_hooks.py": 7,
+    "test_ashby.py": 11,
+    "test_assist.py": 46,
+    "test_barrier.py": 11,
+    "test_baseline.py": 15,
+    "test_button_lists.py": 7,
+    "test_cache.py": 49,
+    "test_cli.py": 13,
+    "test_cli_overhead.py": 1,
+    "test_consent.py": 28,
+    "test_consent_whole.py": 62,
+    "test_controls.py": 51,
+    "test_counter.py": 6,
+    "test_experiments.py": 8,
+    "test_families.py": 150,
+    "test_local_form_page.py": 11,
+    "test_local_portal_flow.py": 2,
+    "test_meanings.py": 135,
+    "test_name_family.py": 29,
+    "test_next_rule.py": 39,
+    "test_open_form.py": 15,
+    "test_option_wordings.py": 17,
+    "test_p0_unnamed_question.py": 4,
+    "test_pages.py": 6,
+    "test_pages_next.py": 16,
+    "test_person.py": 43,
+    "test_persons_turn.py": 10,
+    "test_place_picker.py": 3,
+    "test_portal.py": 5,
+    "test_posting.py": 23,
+    "test_profile.py": 46,
+    "test_reader.py": 13,
+    "test_reader_lever.py": 12,
+    "test_ready.py": 19,
+    "test_report.py": 13,
+    "test_required_signs.py": 13,
+    "test_runlog.py": 12,
+    "test_score.py": 52,
+    "test_seam.py": 11,
+    "test_skeleton.py": 11,
+    "test_skills.py": 79,
+    "test_success.py": 10,
+    "test_summary.py": 14,
+    "test_test_groups.py": 3,
+    "test_unread_labels.py": 27,
+    "test_work_status_option.py": 31,
 }
 
-ROOT = Path(__file__).resolve().parents[1]
+
+def _files():
+    return sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tests").glob("test_*.py"))
+
+
+def groups():
+    """{"1": [files], ...}: files in name order, each to the least-loaded group (lowest number on a tie)."""
+    bins = {str(i + 1): [] for i in range(GROUP_COUNT)}
+    load = {g: 0 for g in bins}
+    for path in _files():
+        weight = KNOWN.get(path.split("/")[-1], DEFAULT)
+        target = min(bins, key=lambda g: (load[g], int(g)))
+        bins[target].append(path)
+        load[target] += weight
+    return bins
 
 
 def check() -> int:
-    listed = [f for files in GROUPS.values() for f in files]
-    on_disk = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tests").glob("test_*.py"))
-    duplicated = sorted({f for f in listed if listed.count(f) > 1})
-    missing = sorted(set(on_disk) - set(listed))
-    unknown = sorted(set(listed) - set(on_disk))
-    if duplicated or missing or unknown:
-        print("duplicated:", duplicated, "missing:", missing, "unknown:", unknown)
+    bins = groups()
+    listed = [f for files in bins.values() for f in files]
+    if sorted(listed) != _files() or any(not files for files in bins.values()):
+        print("groups do not match the files on disk", file=sys.stderr)
         return 1
-    print(f"{len(listed)} files in {len(GROUPS)} groups, each file once")
+    print(f"{len(listed)} files in {len(bins)} groups, each file once")
     return 0
 
 
 def main(argv):
     if argv[:1] == ["check"]:
         return check()
-    if argv[:1] == ["files"] and len(argv) == 2 and argv[1] in GROUPS:
-        print(" ".join(GROUPS[argv[1]]))
+    if argv[:1] == ["files"] and len(argv) == 2 and argv[1] in groups():
+        print(" ".join(groups()[argv[1]]))
         return 0
     print(__doc__, file=sys.stderr)
     return 2
