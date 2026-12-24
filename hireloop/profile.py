@@ -336,7 +336,7 @@ def _services(label: str) -> set[str]:
     return {part for word in words if word in _SERVICES for part in _SERVICES[word].split()}
 
 
-_LIST_FACTS = ("how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
+_LIST_FACTS = ("relocation_places", "how_heard", "pronouns", "work_location", "prior_employers", "interviewed_companies",
                "relative_companies", "citizenship")
 _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 
