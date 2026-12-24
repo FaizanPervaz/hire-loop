@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote_plus, urlsplit
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from hireloop import ai, ai_ban, cache, cookies, meanings, posting, profile as profiles, success, summary, portal, skills
+from hireloop import ai, ai_ban, cache, census, cookies, meanings, posting, profile as profiles, success, summary, portal, skills, tiny
 from hireloop import pages
 from hireloop.browser import open_page
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -274,6 +274,7 @@ class Run:
         self.learned: list[tuple] = []  # (field, meaning, options, learned_by)
         self.seen: list[tuple] = []  # (field, meaning) of every question answered
         self.marks: dict = {}  # what the system's page is recognised by
+        self.listed: dict = {}  # (key, occurrence) -> every field read on this page
         # What was filled and read back, to be read again before success is judged.
         self.filled: dict = {}  # key -> (field, answer, option, expected, search words)
         self.must_hold: dict = {}  # (key, occurrence) -> a field that is required, or not known to be optional
@@ -305,7 +306,7 @@ class Run:
                            prompt=json.dumps({"controls": [{"n": n, "name": name} for n, name in enumerate(names)]}))
         except ai.AIError:
             return None
-        return reply["n"]
+        return reply.get("n")
 
     def reach_form(self) -> None:
         """A job page without a form: open it, the way that worked here before if there was one."""
@@ -381,6 +382,7 @@ class Run:
         for above, below in zip(fields, fields[1:]):
             self.before[(below.key, below.occurrence)] = (above.key, above.occurrence)
         self.must_hold.update({(f.key, f.occurrence): f for f in fields if f.required})
+        self.listed.update({(f.key, f.occurrence): f for f in fields})
         self.labels.update(field.label for field in fields)
         return fields
 
@@ -435,6 +437,20 @@ class Run:
         if entry:  # this wording was sent before: whatever came of it, it is not sent again
             return meanings.UNKNOWN, "cache", "question", {}
         return None, "", None, {}
+
+    def ask_compact(self, job: Job, fields: list) -> list:
+        """A known site's one call: only the new questions, each with a short list of meanings (tiny.py).
+
+        Returns (meaning, options) per field, or (None, {}) for one that was not sent: it may be sent another time.
+        """
+        if self.no_ai:
+            return [(None, {})] * len(fields)
+        try:
+            found = tiny.read(fields, job.company_name, self.log)
+        except ai.AIError as error:
+            raise Stop("failed", f"ai not available: {error.kind}") from error
+        return [(meaning, option_map(field, {})) if why in ("meaning", "special", "none") else (None, {})
+                for field, (meaning, why) in zip(fields, found)]
 
     def ask_ai(self, fields: list) -> list[tuple[Meaning, dict]]:
         """One batched call for all of them; one retry."""
@@ -540,6 +556,12 @@ class Run:
         leading = {o.label: re.match(r"\s*(yes|no)\s*(?:,|\.|$)", o.label, re.I) for o in field.options}
         return {normalise(label, ""): found[1].lower() if found else normalise(label, "")
                 for label, found in leading.items()}
+
+    def is_number_box(self, field) -> bool:
+        try:
+            return self.controls.find(self.spec(field), self.frame).get_attribute("type") == "number"
+        except Exception:
+            return False
 
     def needs_options(self, field) -> bool:
         return field.control in ("select", "combobox", "multiselect", "radio", "checkbox_group")
@@ -673,9 +695,13 @@ class Run:
             ask = [i for i in ask if not self.carries_applicant(fields[i])]
             if ask:
                 self.bought = self.bought or self.site_known
-                for index, (meaning, options) in zip(ask, self.ask_ai([fields[i] for i in ask])):
+                asked = [fields[i] for i in ask]
+                for index, (meaning, options) in zip(ask, self.ask_compact(job, asked) if self.site_known
+                                                     else self.ask_ai(asked)):
                     field = fields[index]
                     known, method, level, _ = found[index]
+                    if meaning is None:
+                        continue
                     if known is None:
                         found[index] = (meaning, "ai", None, options)
                         self.remember(job, field, meaning, options)
@@ -714,6 +740,9 @@ class Run:
         self.refuse_next_on_a_live_portal()
         # What this page holds is judged now: it cannot be read once it is left.
         here = success.evaluate(self.controls, self.controls.submit_locators, [], self.frame, read=self.labels)
+        missed = census.unlisted(self.controls.scope(self.frame), self.listed.values())
+        if missed:
+            self.log.write("error", message=f"could not read on page {self.page_number + 1}: {'; '.join(missed)}"[:300])
         gaps = self.empty_required()
         self.readbacks.extend(self.check_kept().values())
         self.filled.clear()
@@ -768,10 +797,11 @@ class Run:
         self.step("next_page", "next", "cache" if known else "rule", ok=moved, detail=detail)
         if not moved:
             return False
-        self.earlier.append(not gaps and here["required_filled"] and here["nothing_unread"]
+        self.earlier.append(not gaps and not missed and here["required_filled"] and here["nothing_unread"]
                             and here["no_visible_errors"])
         self.labels = set()
         self.must_hold.clear()  # a page that is left cannot be read again
+        self.listed.clear()
         self.next_name = name
         self.page_number += 1
         return True
@@ -1189,6 +1219,15 @@ class Run:
                 why = "no matching option" if answer else "no answer"
                 self.leave_open(field, meaning, f"{why} for required {kind} question")
             return
+        if meaning.meaning == "salary_expectation" and self.is_number_box(field):
+            figure = profiles.salary_number(self.profile.facts.get("salary_range"),
+                                            self.profile.facts.get("salary_single"),
+                                            f"{field.label} {field.help}", job.country)
+            if figure is None:  # currency, period or the person's choice is not certain
+                if field.required:
+                    self.leave_open(field, meaning, "a single salary figure is for you to give")
+                return
+            answer = Answer(figure, figure)
         started = time.monotonic()
         try:
             ok, how, expected, actual = self.fill(field, answer, option)
@@ -1325,10 +1364,18 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             log.write("error", message=f"recheck: {type(failure).__name__}: {str(failure)[:300]}")
         judged = success.evaluate(agent.controls, agent.controls.submit_locators, agent.readbacks, agent.frame,
                                   read=agent.labels, earlier_pages=agent.earlier)
-        if not keys and not agent.controls.has_form():  # no form: nothing about it succeeded
+        if not (keys or agent.labels or agent.earlier) and not agent.controls.has_form():  # no form at all
             judged = {name: False for name in judged}
         empty = agent.empty_required()
         judged["required_filled"] = judged["required_filled"] and not empty
+        try:  # other code counts the page: what the reader did not list is never ready
+            missed = census.unlisted(agent.controls.scope(agent.frame), agent.listed.values())
+        except Exception as failure:
+            missed = [f"the page could not be counted ({type(failure).__name__})"]
+        for text in missed:  # one line each: a long reason would cut some off
+            agent.step("read", text, "rule", ok=False, detail={"why": "could not read"})
+        if missed:
+            judged["nothing_unread"] = False
         judged["ok"] = all(value for name, value in judged.items() if name != "ok")
         unknown = sum(field.unsure for field in empty)
         if reason is None:
@@ -1336,6 +1383,8 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             reason = None if judged["ok"] else "checks failed: " + ", ".join(k for k, v in judged.items() if not v)
             if lost:
                 reason = f"lost after filling: {lost}"[:300]
+        if missed and reason:
+            reason = f"could not read: {'; '.join(missed)}. {reason}"[:300]
         judged["required_unknown"] = unknown  # empty, and nothing on the page says they may be
         if unknown and reason:
             reason = f"{reason} ({unknown} of the empty fields are not marked required or optional)"[:300]

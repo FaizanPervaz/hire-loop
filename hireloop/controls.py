@@ -32,8 +32,10 @@ _DESCRIBE = """el => {
 _READ_COMBOBOX = """e => {
   const box = e.closest('.select__control');
   if (!box && 'hireloopBlank' in e.dataset) {  // a button that opens a list: what it says now, unless unchanged
-    const now = e.innerText.split('\\n').join(' ').trim();
-    return now === e.dataset.hireloopBlank ? '' : now;
+    // The lines it showed empty ("Select an option") stay beside a choice on some pages: they are not part of it.
+    const lines = text => text.split('\\n').map(l => l.trim()).filter(Boolean);
+    const blank = new Set(lines(e.dataset.hireloopBlank));
+    return lines(e.innerText).filter(l => !blank.has(l)).join(' ');
   }
   if (!box) return e.value;
   const many = [...box.querySelectorAll('.select__multi-value__label')].map(n => n.innerText.trim());
@@ -68,6 +70,8 @@ _MARK_NEW = """box => {
   return fresh.length;
 }"""
 
+
+_MENU_ITEMS = "[role^=menuitem]:visible, [role=treeitem]:visible"
 
 # Words that say the button may be the end, not another page.
 _SENDING_WORDS = re.compile(r"\b(?:review|submit\w*|apply|send\w*|finish\w*)\b|complete your application", re.I)
@@ -161,6 +165,19 @@ class Controls:
             if found.count() == 1:
                 return found
         raise ControlError(f"no locator matches exactly one element: {locators}")
+
+    def find_final(self, locators: list[dict], frame: list[str] | None = None) -> Locator:
+        """The final button: the one match, or of several the only one whose name reads as sending."""
+        try:
+            return self.find(locators, frame)
+        except ControlError:
+            scope = self.scope(frame)
+            for spec in locators:
+                matches = self._locator(scope, spec).filter(visible=True).all()
+                sending = [m for m in matches if any(_SUBMITS.search(n) for n in m.evaluate(_DESCRIBE)["names"])]
+                if len(sending) == 1:
+                    return sending[0]
+            raise
 
     # the guard
 
@@ -336,11 +353,17 @@ class Controls:
         began is the one thing they share.
         """
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        if listbox:
-            return scope.locator(f'[id="{listbox}"]').get_by_role("option")
+        if listbox:  # a list, or a menu: its choices go by several names
+            within = scope.locator(f'[id="{listbox}"]')
+            return within.get_by_role("option").or_(within.locator(_MENU_ITEMS))
         if box.evaluate(_MARK_NEW):
             return scope.locator("[data-hireloop-offered]")
         return scope.get_by_role("option")
+
+    @staticmethod
+    def _choices(where) -> Locator:
+        """The choices of an open list: options, or the menu items some widgets use instead."""
+        return where.get_by_role("option").or_(where.get_by_role("menuitemradio"))
 
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
@@ -354,9 +377,7 @@ class Controls:
         for tick in range(int(max(self.timeout_ms, 4000) / 100)):  # a slow list is waited for, not read as empty
             self.page.wait_for_timeout(100)
             listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-            if listbox:
-                labels = self.scope(frame).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
-            elif button:  # no list is named: what opened is what there is
+            if listbox or button:  # a named list, or for a button whatever opened
                 labels = self._offered(box, self.scope(frame)).all_inner_texts()
             if labels:
                 break
@@ -396,7 +417,7 @@ class Controls:
         self.page.wait_for_timeout(1500)  # a slow list still shows the last search before this
         listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
         scope = self.scope(frame or [])
-        options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
+        options = self._choices(scope.locator(f'[id="{listbox}"]') if listbox else scope)
         labels: list[str] = []
         for _ in range(int(self.timeout_ms / 500)):
             seen, labels = labels, [label.strip() for label in options.all_inner_texts()]
@@ -409,7 +430,15 @@ class Controls:
 
     def check(self, locators: list[dict], frame: list[str] | None = None) -> None:
         """Tick a radio button or checkbox."""
-        box = self.find(locators, frame)
+        box = self.find(locators, frame, hidden_ok=True)
+        drawn = box.locator("xpath=ancestor::*[@role='checkbox' or @role='radio'][1]")
+        # Hidden counts as a person sees it: an input of no size or no opacity is not on the screen either.
+        unseen = "e => !e.checkVisibility({opacityProperty: true}) || e.getBoundingClientRect().width <= 1"
+        if drawn.count() == 1 and drawn.is_visible() and (not box.is_visible() or box.evaluate(unseen)):
+            if not box.is_checked():
+                self._guard(drawn.element_handle(timeout=self.timeout_ms))
+                drawn.click(timeout=self.timeout_ms)
+            return
         self._guard(box.element_handle(timeout=self.timeout_ms))
         if box.evaluate(_IS_CHOICE_BUTTON):  # a Yes/No pair made of buttons
             box.click(timeout=self.timeout_ms)
@@ -426,7 +455,7 @@ class Controls:
         """Return what the page now holds for a field."""
         if control == "file":
             return self.find(locators, frame, hidden_ok=True).evaluate("e => [...e.files].map(f => f.name)")
-        field = self.find(locators, frame)
+        field = self.find(locators, frame, hidden_ok=control in ("radio", "checkbox"))  # drawn over, often
         if control in ("radio", "checkbox"):
             if field.evaluate(_IS_CHOICE_BUTTON):
                 return field.evaluate(_PRESSED)
