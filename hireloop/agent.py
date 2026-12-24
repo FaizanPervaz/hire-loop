@@ -20,7 +20,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
 from hireloop import ai, ai_ban, cache, census, cookies, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
-from hireloop import pages
+from hireloop import pages, prepared
 from hireloop.browser import open_page
 from hireloop.places import same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
@@ -43,6 +43,10 @@ _VOLUNTARY = ("gender", "race_ethnicity", "veteran_status", "disability_status")
 # The words that make a question one about who a person is, and those that make it no voluntary matter.
 _CHARACTERISTIC = re.compile(r"\b(?:gender|sex|sexual\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military"
                              r"|disabilit\w*|disabled|pronouns?|transgender|orientation|lgbt\w*)\b", re.I)
+# The words of a question that each voluntary fact answers.
+_ANSWERED_BY = {name: re.compile(words, re.I) for name, words in (
+    ("pronouns", r"\bpronouns?\b"), ("gender", r"\bgender\b"), ("veteran_status", r"\bveteran"),
+    ("race_ethnicity", r"\b(?:race|racial|ethnic|hispanic|latin[oax]\b)"), ("disability_status", r"\bdisab"))}
 _NOT_VOLUNTARY = re.compile(r"\b(?:visas?|sponsor\w*|authori[sz]\w*|immigration|citizen\w*|right to work|work permit"
                             r"|consent\w*|agree\w*|acknowledg\w*|privacy|certif\w*|terms)\b", re.I)
 MAX_PAGES = 12
@@ -716,6 +720,11 @@ class Run:
             return None
         text = decode(" ".join([field.label, field.help, *(o.label for o in field.options)]))
         if not _CHARACTERISTIC.search(text) or _NOT_VOLUNTARY.search(text):
+            return None
+        # What the person answered about themselves is theirs: a question on it is never declined.
+        asked = decode(f"{field.label} {field.help}")
+        if any(words.search(asked) and facts.get(name) not in (None, "", "decline", [])
+               for name, words in _ANSWERED_BY.items()):
             return None
         plain = [o for o in field.options if canonical_of(o.label) == "decline"]
         return plain[0] if len(plain) == 1 else None
@@ -1611,11 +1620,15 @@ CLOSED = "you closed the window"
 
 def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = False, counter=None,
         person=None, private: bool = False, allow_hosts=(),
-        lent: bool = False, no_rules: bool = False) -> dict:
+        lent: bool = False, no_rules: bool = False, answers=None) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     # A real person's profile is read only from a private folder, by the app's own runs.
     profile = getattr(profiles, "load_real", profiles.load)(profile_path) if private else profiles.load(profile_path)
+    given = None
+    if answers:
+        prepared.invented_only(profile_path)
+        given = prepared.load(answers)
     guess = job_of(url)
     log = RunLog(runs_dir, site=guess.site_type, company=guess.company, counter=counter)
     if private:
@@ -1653,11 +1666,15 @@ def run(page, url: str, *, cache_dir, profile_path, runs_dir, no_ai: bool = Fals
             # A recognised page only adds to what the guard refuses: a wrong match must not narrow it.
             agent.controls.submit_locators = [*SUBMIT.get(system, []), *ANY_SUBMIT]
         agent.site_known = known
+        if given:
+            agent.profile = prepared.lend(profile, given, job.company_name, job.wording_name)
+            agent.lent = True
         # Another name keeps these runs out of every table of the product's own runs.
         log.write("run_start", agent="learn-no-rules" if no_rules else "learn", url=url, job=asdict(job), answer_key=job.answer_key, cache_version=snap.version,
                   site_known=known, profile_id=profile.id,
                   profile_sha256="sha256:" + hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   git_sha=_git_sha(), model=ai.MODEL,
+                  answers_given=len(prepared.for_company(given, job.company_name)) if given else 0,
                   host="container" if Path("/.dockerenv").exists() else "local")
         agent.step("recognise", job.site_type, "cache" if known else "rule",
                    detail={"by": "page marks"} if system else None,
@@ -1774,7 +1791,8 @@ def command(args) -> int:
                   no_ai=args.no_ai, counter=sys.stderr, person=person,
                   private=bool(getattr(args, "home", None)),
                   allow_hosts=getattr(args, "allow_host", None) or (),
-                  lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)))
+                  lent=bool(getattr(args, "lent", False)), no_rules=bool(getattr(args, "no_rules", False)),
+                  answers=getattr(args, "answers", None))
         print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
         print(counter_text(end, end["duration_ms"] / 1000))
         if assist and end["reason"] not in (STOPPED, CLOSED):  # the log is closed: the page is only looked at
