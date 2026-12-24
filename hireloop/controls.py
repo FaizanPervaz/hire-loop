@@ -31,6 +31,10 @@ _DESCRIBE = """el => {
 
 _READ_COMBOBOX = """e => {
   const box = e.closest('.select__control');
+  if (!box && 'hireloopBlank' in e.dataset) {  // a button that opens a list: what it says now, unless unchanged
+    const now = e.innerText.split('\\n').join(' ').trim();
+    return now === e.dataset.hireloopBlank ? '' : now;
+  }
   if (!box) return e.value;
   const many = [...box.querySelectorAll('.select__multi-value__label')].map(n => n.innerText.trim());
   if (many.length) return many;
@@ -49,6 +53,20 @@ _PRESSED = """e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('
 OPENS_FORM = re.compile(r"\s*(?:application|apply|apply now|apply for this job)\s*", re.I)
 # What only an application form has: none of these on the page means there is nothing yet to send.
 _HAS_FORM = 'input[type=email], input[type=file], textarea'
+
+# What is on the page before a box is typed into, and which visible texts appeared since.
+_REMEMBER = """box => { window.__hireloopBefore = new WeakSet(
+  [...box.ownerDocument.querySelectorAll('body *')].filter(e => e.checkVisibility())); }"""
+_MARK_NEW = """box => {
+  const before = window.__hireloopBefore;
+  const all = [...box.ownerDocument.querySelectorAll('body *')];
+  all.forEach(e => e.removeAttribute('data-hireloop-offered'));
+  if (!before) return 0;
+  const own = e => !before.has(e) && e.checkVisibility() && (e.innerText || '').trim();
+  const fresh = all.filter(e => own(e) && ![...e.children].some(own));
+  fresh.forEach(e => e.setAttribute('data-hireloop-offered', ''));
+  return fresh.length;
+}"""
 
 
 class SubmitRefused(Exception):
@@ -231,10 +249,9 @@ class Controls:
         ", region" parts to option also counts.
         """
         scope = self.scope(frame or [])
-        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
-        options = (scope.locator(f'[id="{listbox}"]') if listbox else scope).get_by_role("option")
         wanted = _same(option)
         for _ in range(int(self.timeout_ms / 100)):
+            options = self._offered(box, scope)
             labels = [_same(t) for t in options.all_inner_texts()]
             exact = [i for i, t in enumerate(labels) if t == wanted]
             longer = [i for i, t in enumerate(labels) if place and t.startswith(wanted + ",")]
@@ -247,9 +264,24 @@ class Controls:
             self.page.wait_for_timeout(100)
         raise ControlError(f"no single option for {option!r}; offered: {options.all_inner_texts()[:15]}")
 
+    def _offered(self, box: Locator, scope: Page | Frame) -> Locator:
+        """The choices a box offers now: its own list; else what typing created; else any option.
+
+        Many pickers give their suggestions no role. What was not on the page before the typing
+        began is the one thing they share.
+        """
+        listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
+        if listbox:
+            return scope.locator(f'[id="{listbox}"]').get_by_role("option")
+        if box.evaluate(_MARK_NEW):
+            return scope.locator("[data-hireloop-offered]")
+        return scope.get_by_role("option")
+
     def list_options(self, locators: list[dict], frame: list[str] | None = None) -> list[str]:
         """Open a custom dropdown, read its option labels and close it. Empty when options come from typing."""
         box = self.find(locators, frame)
+        button = box.evaluate("e => e.tagName !== 'INPUT'")
+        box.evaluate(_REMEMBER)
         self.click(box)
         if box.get_attribute("aria-expanded") != "true":
             self.press(box, "ArrowDown")
@@ -259,6 +291,8 @@ class Controls:
             listbox = box.get_attribute("aria-controls") or box.get_attribute("aria-owns")
             if listbox:
                 labels = self.scope(frame).locator(f'[id="{listbox}"]').get_by_role("option").all_inner_texts()
+            elif button:  # no list is named: what opened is what there is
+                labels = self._offered(box, self.scope(frame)).all_inner_texts()
             if labels:
                 break
             if tick == 10 and box.get_attribute("aria-expanded") != "true":
@@ -269,6 +303,7 @@ class Controls:
     def open_then_pick(self, locators: list[dict], option: str, frame: list[str] | None = None) -> str:
         """Open a custom dropdown and click an option."""
         box = self.find(locators, frame)
+        box.evaluate(_REMEMBER)
         self.click(box)
         if box.get_attribute("aria-expanded") != "true":
             self.press(box, "ArrowDown")
@@ -279,6 +314,7 @@ class Controls:
         """Type into a filtering dropdown or typeahead, then click the option."""
         box = self.find(locators, frame)
         self.click(box)
+        box.evaluate(_REMEMBER)
         text = (query or option).replace("\r", " ").replace("\n", " ")
         box.press_sequentially(text, delay=20, timeout=self.timeout_ms)
         return self._pick(box, option, frame, place)

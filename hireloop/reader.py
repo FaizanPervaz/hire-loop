@@ -67,12 +67,27 @@ _SCAN = r"""() => {
   const marked = block => [block, ...block.querySelectorAll('*')].some(n => flagged(n)
       || (!n.children.length && /^\s*([*✱∗＊]|\(?required\)?)\s*$/i.test(n.textContent))
       || (['LABEL', 'LEGEND'].includes(n.tagName) && (starAfter(n) || ENDS.test(clean(n.textContent)))));
+  // Some systems give every box its own name: boxes in one block under one heading are one question.
+  const sharedHeading = e => {
+    for (let n = e.parentElement, i = 0; n && i < 4 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      if (n.querySelector('input:not([type=checkbox]):not([type=hidden]), textarea, select')) return null;
+      const boxes = [...n.querySelectorAll('input[type=checkbox]')].filter(visible);
+      if (boxes.length < 2) continue;
+      const head = [...n.querySelectorAll('legend, label')].find(l => !l.control && !l.querySelector('input'));
+      // A long box text is an agreement: each is judged on its own words.
+      if (!head || boxes.some(b => clean(labelOf(b)).length > 80)) return null;
+      return {boxes, head};
+    }
+    return null;
+  };
+  const joined = new Set();
   const skip = ['hidden', 'submit', 'button', 'reset', 'image', 'password'];
   const out = [], groups = new Set();
   let section = '';
   for (const e of document.querySelectorAll('h1,h2,h3,input,textarea,select')) {
     if (/^H\d$/.test(e.tagName)) { section = clean(e.textContent); continue; }
-    if (skip.includes(e.type) || !visible(e)) continue;
+    if (skip.includes(e.type) || !visible(e) || joined.has(e)) continue;
     const tag = e.tagName.toLowerCase(), group = groupOf(e);
     let control = tag === 'textarea' ? 'textarea'
         : tag === 'select' ? (e.multiple ? 'multiselect' : 'select')
@@ -88,6 +103,14 @@ _SCAN = r"""() => {
         members = same;
         if (control === 'checkbox') control = 'checkbox_group';
         label = question(e) || groupLabel(group) || label;
+      } else {
+        const together = sharedHeading(e);
+        if (together) {
+          members = together.boxes;
+          members.forEach(b => joined.add(b));
+          control = 'checkbox_group';
+          label = clean(together.head.textContent);
+        }
       }
     }
     if (control === 'file') label = groupLabel(group) || label;
@@ -126,6 +149,41 @@ _SCAN = r"""() => {
     out.push({label, control: 'radio', placed: !!found,
         required: !!found && (/required/i.test(found.className) || ENDS.test(label)),
         options: [['Yes', yes.id], ['No', no.id]], section: '', help: '', id: '', name: '', accept: null, max: null});
+  }
+  // Lists opened by a button (no input behind them), and marked questions with nothing here to operate.
+  const OPENS = 'button[aria-haspopup], [aria-haspopup=listbox], [role=combobox]:not(input):not(select), '
+      + 'button[aria-expanded]';
+  const ANY = 'input:not([type=hidden]), textarea, select, [role=combobox], button';
+  const near = (e, wanted) => {
+    for (let n = e.parentElement, i = 0; n && i < 3 && n !== document.body && n.tagName !== 'FORM';
+         n = n.parentElement, i++) {
+      const found = n.querySelector(wanted);
+      if (found) return found;
+    }
+    return null;
+  };
+  const taken = new Set();
+  for (const e of document.querySelectorAll(OPENS)) {
+    if (!shown(e) || near(e, 'input:not([type=hidden]):not([type=file]), textarea, select')) continue;
+    const named = (e.getAttribute('aria-labelledby') || '').split(' ').filter(i => i && i !== e.id).join(' ');
+    const tag = (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) || near(e, 'label, legend');
+    const label = clean(textOf(named) || (tag || {}).textContent);
+    if (!label) continue;  // a menu or an accordion, not a question
+    if (tag) taken.add(tag);
+    if (!e.id) e.id = 'hireloop-list-' + out.length;
+    if (!('hireloopBlank' in e.dataset)) e.dataset.hireloopBlank = clean(e.innerText);  // before anything is filled
+    out.push({label, control: 'combobox', placed: true, required: e.getAttribute('aria-required') === 'true'
+            || ENDS.test(label) || marked(ownBlock([e])), options: [], section: '', help: '', id: e.id, name: '',
+        accept: null, max: null});
+  }
+  for (const tag of document.querySelectorAll('label, legend')) {
+    const label = clean(tag.textContent);
+    if (taken.has(tag) || tag.control || !ENDS.test(label) || !tag.checkVisibility()) continue;
+    if (tag.querySelector(ANY) || near(tag, ANY) || (tag.tagName === 'LEGEND' && tag.parentElement.querySelector(ANY)))
+      continue;
+    if (!tag.id) tag.id = 'hireloop-unread-' + out.length;
+    out.push({label, control: 'unsupported', placed: true, required: true, options: [], section: '', help: '',
+        id: tag.id, name: '', accept: null, max: null});
   }
   // Never "optional" for want of a sign: where nothing is marked, or where the page marks and a field has
   // no words a mark could sit on, it is unknown, and treated as required.
