@@ -15,6 +15,10 @@ def _spread(value: str) -> str:
     return r"\s*".join(re.escape(c) for c in value if not c.isspace())
 
 
+# A saved answer this long is the person's own writing. A shorter one is a choice many forms offer.
+_OWN_WORDS = 40
+
+
 def values(profile) -> list[tuple[str, str]]:
     """``(field name, pattern)`` for every detail worth looking for."""
     found = []
@@ -33,7 +37,7 @@ def values(profile) -> list[tuple[str, str]]:
     if len(digits) >= 7:
         patterns.append(("phone", r"[\s().+-]*".join(digits[-7:])))
     for typed in profile.answer_book.values():
-        if len(str(typed).strip()) >= 8:
+        if len(str(typed).strip()) >= _OWN_WORDS:
             patterns.append(("saved answer", _spread(str(typed).strip())))
     return patterns
 
