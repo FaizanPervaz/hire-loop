@@ -527,7 +527,8 @@ class Run:
 
     def agreed_on(self, job: Job, field) -> str | None:
         """The date the person agreed to exactly this box text, the company's name aside."""
-        if field.control != "checkbox":
+        # A box to tick, or the same words with exactly Yes and No to choose from.
+        if field.control != "checkbox" and {o.label.strip().lower() for o in field.options} != {"yes", "no"}:
             return None
         return self.profile.agreed.get(normalise(field.label, job.company_name))
 

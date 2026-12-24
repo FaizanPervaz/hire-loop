@@ -19,7 +19,7 @@ _SCAN = r"""() => {
     return null;
   };
   // Text as a person sees it: what stands inside an icon for old browsers is not part of the label.
-  const words = n => { const copy = n.cloneNode(true); copy.querySelectorAll('svg').forEach(s => s.remove()); return copy.textContent; };
+  const words = n => { const copy = n.cloneNode(true); copy.querySelectorAll('svg, textarea, select, [contenteditable]').forEach(s => s.remove()); return copy.textContent; };
   // A box drawn over the real one: the wrapper that says it is a box is what a person sees and clicks.
   const drawn = e => (e.type === 'checkbox' || e.type === 'radio') && e.closest('[role=checkbox], [role=radio]');
   const labelOf = e => clean(textOf(e.getAttribute('aria-labelledby'))

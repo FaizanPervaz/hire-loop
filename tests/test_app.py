@@ -324,3 +324,26 @@ def test_a_form_on_another_site_is_asked_about_and_then_allowed(app, monkeypatch
     app.allow(job["id"])
     time.sleep(1.5)
     assert started[-1] == ("https://jobs.example.test/1", ("forms.other.test",))
+
+
+def test_a_privacy_question_given_as_yes_and_no_is_an_agreement_and_a_work_question_is_not():
+    from hireloop.app import view
+
+    privacy = ("I have read, understand and accept the content of Acme's privacy notice and consent to the processing "
+               "of my data as part of this application")
+    assert view.keeps(privacy, "k", None, ["Yes", "No"])[0] == "agreement"
+    for label in ("Do you confirm that you are authorised to work in the UK?",
+                  "I understand the role is on site. Are you able to attend?"):
+        assert view.keeps(label, "k", None, ["Yes", "No"])[0] != "agreement", label
+    assert view.keeps(privacy, "k", None, ["Email", "Phone"])[0] != "agreement"
+
+
+def test_bonus_if_is_not_about_pay():
+    from hireloop.text import wording_may_be_saved
+
+    assert wording_may_be_saved("Have you built production websites? (Bonus if this includes marketing sites)", "")
+    assert wording_may_be_saved("Do you know Rust? Bonus points for async.", "")
+    for place in ("Can you work on site?", "Are you happy at our London site?", "Which sites can you travel to?"):
+        assert not wording_may_be_saved(place, ""), place
+    for pay in ("What bonus do you expect?", "Is a signing bonus required?", "Current salary and bonus"):
+        assert not wording_may_be_saved(pay, ""), pay

@@ -10,6 +10,7 @@ import pytest
 from hireloop import agent
 from hireloop.browser import open_page
 from hireloop.runlog import read_run
+from hireloop.text import normalise
 
 ROOT = Path(__file__).resolve().parents[1]
 FORM = (ROOT / "tests" / "fixtures" / "greenhouse.html").read_text(encoding="utf-8")
@@ -476,3 +477,17 @@ def test_a_known_site_asks_about_only_the_new_question_in_the_compact_form(page,
     apply(page, "globex", tmp_path)
     apply(page, "globex", tmp_path)  # the same new question again costs nothing
     assert asked[1:] == [["Which blorp shift suits you?*"]]
+
+
+def test_an_agreement_given_as_yes_and_no_is_answered_from_the_persons_own_yes(page, calls, tmp_path):
+    words = "I accept Acme's privacy notice and consent to the processing of my data for this application"
+    question = (f'<fieldset><legend>{words}*</legend><label><input type="radio" name="pv" id="pv1" required>Yes</label>'
+                '<label><input type="radio" name="pv" id="pv2">No</label></fieldset><button>Submit application</button>')
+    serve(page, FORM.replace("<button>Submit application</button>", question))
+    data = json.loads((ROOT / "profiles" / "test.json").read_text(encoding="utf-8"))
+    data["agreed"] = {normalise(words, "Acme"): "2026-01-05"}
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps(data), encoding="utf-8")
+    end = agent.run(page, url("acme"), cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs", profile_path=profile)
+    assert end["outcome"] == "ready", end["reason"]
+    assert page.locator("#pv1").is_checked() and not page.locator("#pv2").is_checked()

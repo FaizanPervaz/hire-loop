@@ -65,7 +65,7 @@ SENSITIVE = re.compile(
     r"|background check|clearance|artificial intelligence|llms?|chatgpt|automated|generative"
     # another question, this role, its place or pay
     r"|if (?:yes|no|so|other)|above|previous\w*|following|below|roles?|positions?|jobs?|locations?|offices?"
-    r"|city|sites?|teams?|listed|salary|pay|compensation|rate|wages?|bonus|equity|range)\b)"
+    r"|city|on.?sites?|(?:this|our|the|your|which)(?: \w+)? sites?|teams?|listed|salary|pay|compensation|rate|wages?|bonus(?! if\b| points\b)|equity|range)\b)"
     r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
 )
 
