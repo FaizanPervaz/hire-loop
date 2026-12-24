@@ -95,7 +95,11 @@
   "about_you": "Software engineer with five years of backend and data work.",
   "resume": "tests/data/cvs/cv-a-complete.pdf",
   "current_end_month": "December",
-  "current_end_year": "2024"
+  "current_end_year": "2024",
+  "employment_history": [
+   "Software Engineer, Example Analytics Ltd (2019 to 2024)"
+  ],
+  "salary_single": "middle"
  },
  "work_status": {
   "US": {
@@ -355,6 +359,9 @@
    "from": "you"
   },
   "work_status.US.needs_sponsorship_future": {
+   "from": "you"
+  },
+  "facts.employment_history": {
    "from": "you"
   }
  }
