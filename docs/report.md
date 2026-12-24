@@ -95,7 +95,7 @@ Real runs never experiment: methods are tried in a fixed order, and knowledge ch
 
 **Reused:** Playwright, pypdf, and Claude (Opus 5.6). **Built:** the form reader, the meanings, the memory, the app, the raw logs, the scoring.
 
-**Our own idea: ask once.** The agent fills all it can, collects what only the person can answer, asks it together and finishes. [P1: jobs completed alone and with help; answers per job.]
+**Our own idea: ask once.** The app asks one list of questions at the start and nothing after that. What neither the list nor the CV says is worked out by the AI, checked by a second call against its sources, and marked; what is still open stays empty and is named with the reason. [P1: jobs with every required box filled and right; boxes worked out; boxes left empty; questions during a run: 0.]
 
 ## 7. Cost per application
 
@@ -133,7 +133,7 @@ Our agent had one wrong answer in the first, none in the second. *(`experiments/
 
 **Dropped 3: a small trained model.** The AI labelled 760 wordings from 100 other companies; a free model on our PC learned from them. Of 156 questions the rules did not know it answered 13, 2 of them wrongly. *(`experiments/apprentice.py`, `evidence/experiments/apprentice-20261223T195233661499Z.json`; its training questions were not kept, so it cannot be repeated exactly)*
 
-**An idea of ours without effect: a do-not-reuse guard.** On 111 recorded AI readings it prevented none of 3 wrong answers and refused 5 right ones. It stays only as a second net. *(`experiments/guard_replay.py`, `evidence/experiments/guard_replay-20261223T230824330437Z.json`)*
+**An idea of ours that failed twice: a do-not-reuse guard.** It was to refuse an AI reading of a legal question when country, time or direction look different. On 111 recorded readings it prevented none of 3 wrong answers and refused 5 right ones. Then came the fair test, once, on 100 tricky wordings no builder had seen, with the scoring fixed before: the AI alone answered 63 and all were right; the guard let 24 through. It prevented no wrong answer and cost 39 right ones. 0 wrong of 63 fits a true error rate of up to about 6 in 100, not zero. As shipped, the product answers none of the 63: it leaves questions about the right to work that only the AI could read to the person. That is a choice, not a finding, because a false one stands in their name. *(`experiments/guard_replay.py`, `evidence/experiments/guard_replay-20261223T230824330437Z.json`; `experiments/sealed_readings.py`, `evidence/experiments/sealed_readings-20261224T203002274041Z.json`)*
 
 **Four real failures** (screenshots or traces, causes and fixes: `evidence/failures/failures.md`)
 1. **A false "No, I never worked here"** (012). The page did not name its company, so we took "jobs" from the web address, did not find it among the former employers and ticked No, 6 of 6 times. Now such a question goes to the person.
