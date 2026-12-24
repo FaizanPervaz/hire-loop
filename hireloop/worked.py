@@ -17,9 +17,9 @@ def _usable(cv_lines: list[dict]) -> list[str]:
     return sorted(line["text"] for line in cv_lines if line.get("not_done") is False)
 
 
-def _all(cv_lines: list[dict], details: dict) -> str:
+def _all(cv_lines: list[dict], details: dict, page: str = "") -> str:
     """A fingerprint of everything an answer could have come from."""
-    whole = json.dumps([_usable(cv_lines), details], sort_keys=True, ensure_ascii=False, default=str)
+    whole = json.dumps([_usable(cv_lines), details, page], sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(whole.encode("utf-8")).hexdigest()
 
 
@@ -28,43 +28,59 @@ def _key(question: str, options: list, scope: str) -> str:
 
 
 class Memory:
-    def __init__(self, folder: Path | str, cv_lines: list[dict], details: dict, company: str):
-        """``company``: whose answers those are that rest on the job page or ask about the company."""
+    """A sentence that rests on a job's page is kept for that job, one about the company for that company, one
+    about the person for all. "Nothing known", and a "No" because nothing shows it, hold only while what they
+    were judged from is unchanged: the CV lines, the details, and for a job or company the page's words."""
+
+    def __init__(self, folder: Path | str, cv_lines: list[dict], details: dict, company: str, job: str = "",
+                 page: str = ""):
+        """``company``: whose answers those are that ask about the company; ``job``: the job's own address
+        ("page:<address>") and ``page`` its words."""
         self.path = Path(folder) / FILE
         self.cv_lines, self.details, self.company = cv_lines, details, company
-        try:
-            self.kept = dict(json.loads(self.path.read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError):
-            self.kept = {}
+        self.job, self.page = job or company, page
+        self.kept, self.new = self._read(), {}
 
-    def recall(self, question: str, options: list) -> dict | None:
+    def _read(self) -> dict:
+        try:
+            return dict(json.loads(self.path.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            return {}
+
+    def recall(self, question: str, options: list, limit: int | None = None) -> dict | None:
         """The answer kept for this question, ``{}`` for "nothing known", None when it has to be asked."""
-        for scope in (self.company, "*"):
+        for scope in dict.fromkeys((self.job, self.company, "*")):
             entry = self.kept.get(_key(question, options, scope))
             if entry is None:
                 continue
             if "nothing" in entry:
-                if entry["nothing"] == _all(self.cv_lines, self.details):
+                if entry["nothing"] == _all(self.cv_lines, self.details, self.page):
                     return {}
+            elif "all" in entry and entry["all"] != _all(self.cv_lines, self.details):
+                continue  # a "No" by absence: any new line or detail may be the thing that was missing
             elif set(entry["rests_on"]["lines"]) <= set(_usable(self.cv_lines)) \
-                    and all(self.details.get(name) == value for name, value in entry["rests_on"]["details"].items()):
+                    and all(self.details.get(name) == value for name, value in entry["rests_on"]["details"].items()) \
+                    and not (limit and len(entry["answer"]["text"]) > limit):  # never cut to fit this box
                 return entry["answer"]
         return None
 
     def keep(self, question: str, options: list, about_company: bool, answer: dict | None) -> None:
         """``answer`` as ``drafts.write`` gave it, or None: nothing known."""
-        if answer is None or "used_lines" not in answer:  # nothing, or a choice that only declines to say
-            entry = {"nothing": _all(self.cv_lines, self.details)} if answer is None else None
-            scope = self.company if about_company else "*"
+        if answer is None:  # asked again when the page, the CV or a detail says more
+            entry, scope = {"nothing": _all(self.cv_lines, self.details, self.page)}, self.job
+        elif "used_lines" not in answer:  # a choice that only declines to say
+            return
         else:
             entry = {"answer": answer, "rests_on": {
                 "lines": answer["used_lines"],
                 "details": {name: self.details.get(name) for name in answer["used_details"]}}}
-            scope = self.company if about_company or answer["page"] else "*"
-        if entry is not None:
-            self.kept[_key(question, options, scope)] = entry
+            if answer.get("absent"):
+                entry["all"] = _all(self.cv_lines, self.details)
+            scope = self.job if answer["page"] else self.company if about_company else "*"
+        self.new[_key(question, options, scope)] = self.kept[_key(question, options, scope)] = entry
 
     def save(self) -> None:
+        # Read again right before writing: another run may have kept something meanwhile.
         temporary = self.path.with_name(FILE + ".tmp")
-        temporary.write_text(json.dumps(self.kept, ensure_ascii=False, default=str), encoding="utf-8")
+        temporary.write_text(json.dumps(self._read() | self.new, ensure_ascii=False, default=str), encoding="utf-8")
         os.replace(temporary, self.path)
