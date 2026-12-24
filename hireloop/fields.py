@@ -68,6 +68,8 @@ ENTRIES = (
     _cv("Work", "current_start_month", "Started there: month", "one_of", choices=MONTHS),
     _cv("Work", "current_start_year", "Started there: year", "number"),
     _cv("Work", "current_role", "You still work there", "yes_no"),
+    _cv("Work", "current_end_month", "Left there: month", "one_of", (), choices=MONTHS),
+    _cv("Work", "current_end_year", "Left there: year", "number", ()),
     _cv("Work", "years_experience", "Years of experience", "number"),
     Entry("skills", "Work", "Skills, with years for each", "list", from_cv=True,
           meanings=("skills", "skill_experience", "skill_years")),

@@ -61,7 +61,7 @@ def test_facts_come_back_with_the_words_they_come_from(tmp_path, monkeypatch):
     found = cv.read(pdf(tmp_path / "cv.pdf", LINES), log)
     values = {i["path"]: i["value"] for i in found["found"]}
     assert values == {"facts.first_name": "Alex", "facts.phone": "+1 415 555 0199", "facts.years_experience": 3,
-                      "skills": ["Python", "SQL"]} and found["dropped"] == 0
+                      "skills": [{"name": "Python", "years": None}, {"name": "SQL", "years": None}]} and found["dropped"] == 0
     assert len(asked) == 1 and "Imaginary University" in asked[0]["prompt"]
     written = log.path.read_text(encoding="utf-8")
     assert "Alex" not in written and "ai_call" in written, "the CV is not copied into the log"
@@ -109,3 +109,56 @@ def test_the_invented_cvs(name):
     found = " ".join(cv.text(path).split())
     for value in [truth["name"], truth["email"], truth["experience"][0]["employer"], *truth["skills"]]:
         assert value.casefold() in found.casefold(), value
+
+
+def what_it_says(truth):
+    """The reply a correct reading would give for one of the invented CVs, field by field."""
+    job, study = truth["experience"][0], truth["education"][0]
+    first, last = truth["name"].split()
+    said = {"facts.first_name": first, "facts.last_name": last, "facts.full_name": truth["name"],
+            "facts.email": truth["email"], "facts.phone": truth["phone"], "facts.current_location": truth["location"],
+            "facts.current_title": job["title"], "facts.current_company": job["employer"],
+            "facts.current_start_year": job["start"], "facts.current_end_year": job["end"],
+            "facts.prior_employers": [job["employer"]], "facts.school": study["school"],
+            "facts.degree": study["degree"], "facts.education_start_year": study["start"],
+            "facts.education_end_year": study["end"], "facts.languages": truth.get("languages"),
+            "skills": truth["skills"]}
+    said |= {f"facts.{name}": url for name, url in truth["links"].items()}
+    return {path: value for path, value in said.items() if value}
+
+
+def quoted(text, value):
+    """The words of the CV's text layer that hold this value, line breaks and all."""
+    first = value[0] if isinstance(value, list) else value
+    bare = "".join(text.split())
+    if isinstance(value, list) and len(value) > 1:
+        return text
+    at = bare.casefold().index("".join(str(first).split()).casefold())
+    spots = [i for i, c in enumerate(text) if not c.isspace()]
+    return text[spots[at]:spots[at + len("".join(str(first).split())) - 1] + 1]
+
+
+@pytest.mark.parametrize("name", ["cv-a-complete", "cv-b-two-columns-no-location"])
+def test_every_fact_of_an_invented_cv_has_a_field_and_is_kept(monkeypatch, tmp_path, name):
+    truth = json.loads((ROOT / "tests" / "data" / "cvs" / f"{name}.json").read_text(encoding="utf-8"))
+    path = ROOT / "tests" / "data" / "cvs" / f"{name}.pdf"
+    said = what_it_says(truth)
+    assert set(said) <= set(cv._ALLOWED), "a fact with no field would be asked again"
+    text = cv.text(path)
+    scripted(monkeypatch, [{"path": p, "value": v, "quote": quoted(text, v)} for p, v in said.items()])
+    found = cv.read(path, log_in(tmp_path))
+    assert found["dropped"] == 0 and {i["path"] for i in found["found"]} == set(said)
+    skills = next(i["value"] for i in found["found"] if i["path"] == "skills")
+    assert skills == [{"name": s, "years": None} for s in truth["skills"]], "years not in the CV are not zero"
+
+
+def test_a_link_broken_over_two_lines_is_read_whole(tmp_path, monkeypatch):
+    lines = [*LINES, "https://github.example.com/alex-", "invented"]
+    scripted(monkeypatch, [item("github", "https://github.example.com/alex- invented",
+                                "https://github.example.com/alex-\ninvented")])
+    found = cv.read(pdf(tmp_path / "cv.pdf", lines), log_in(tmp_path))["found"]
+    assert [i["value"] for i in found] == ["https://github.example.com/alex-invented"]
+
+
+def test_the_ai_is_told_what_each_field_means():
+    assert "facts.current_company: Current or last employer" in cv.SYSTEM

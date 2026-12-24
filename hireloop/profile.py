@@ -159,6 +159,8 @@ class Profile:
         skill = skill_list.find(self.skills, asked[1])
         if skill is None:
             return MissingFact(f"skill not listed: {asked[1]}")  # never a No
+        if meaning.meaning == "skill_years" and skill.get("years") is None:
+            return MissingFact(f"years of {asked[1]}")
         if meaning.meaning == "skill_experience":
             return MissingFact("polarity") if meaning.polarity is None else _yes_no(True, meaning.polarity)
         if not options:
