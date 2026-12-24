@@ -64,6 +64,8 @@ class Profile:
         name = meaning.meaning
         if name == "phone_country" and options and (settled := self._phone_country(options)):
             return settled
+        if name == "current_location" and (where := self._where()):
+            return _text(where)
         if name in _LINKS and (services := _services(label)):
             return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
@@ -291,6 +293,19 @@ class Profile:
             state = ""  # a state's short form is how an address is written in the US only
         region = " ".join(str(part) for part in (state, self.facts.get("postal_code")) if part)
         return _text(", ".join(str(part) for part in (street, city, region, country_name(code)) if part))
+
+    def _where(self) -> str:
+        """"City, region, country" from the details: a city alone names many places. What the person wrote
+        as their location stays as it is when it already names a country."""
+        written = str(self.facts.get("current_location") or "").strip()
+        if written and country_of(written.rsplit(",", 1)[-1].strip()):
+            return written
+        city = written or str(self.facts.get("city") or "").strip()
+        code = self.facts.get("country_of_residence")
+        if not city or not code:
+            return written
+        parts = [city, str(self.facts.get("state") or "").strip(), country_name(country_of(str(code)) or code)]
+        return ", ".join(part for i, part in enumerate(parts) if part and part not in parts[:i])
 
     def book_answer(self, field_key: str, company: str) -> Answer | None:
         """A person's own saved answer to a custom or essay question at this company."""

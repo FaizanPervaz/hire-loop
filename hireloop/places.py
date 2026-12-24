@@ -32,6 +32,24 @@ def same_place(offered: str, wanted: str) -> bool:
     return a[1:] == b[1:]
 
 
+def fitting(offered: list[str], wanted: str) -> list[int]:
+    """Which offered places are the wanted "city[, region], country": the city first and the person's country
+    last; of several, those that also name their region. A city without a country fits nothing."""
+    want = [normalise(part, "") for part in wanted.split(",")]
+    home = country(wanted.rsplit(",", 1)[-1].strip())
+    if len(want) < 2 or not want[0] or not home:
+        return []
+    found = {}
+    for index, text in enumerate(offered):
+        parts = [normalise(part, "") for part in text.split(",")]
+        if len(parts) > 1 and parts[0] == want[0] and country(text.rsplit(",", 1)[-1].strip()) == home:
+            found[index] = parts[1:-1]
+    if len(found) > 1 and len(want) > 2:
+        region = {want[1], _STATES.get(want[1], want[1])}
+        found = {i: middle for i, middle in found.items() if region & {_STATES.get(x, x) for x in middle} | region & set(middle)}
+    return list(found)
+
+
 def queries(wanted: str) -> list[str]:
     """What to type into a place search, narrowest last: a list may show other countries for a city alone."""
     parts = [part.strip() for part in wanted.split(",") if part.strip()]

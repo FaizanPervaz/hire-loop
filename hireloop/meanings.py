@@ -218,7 +218,8 @@ _PLAIN = {
     "years_experience": r"how many years of (?:professional |work )?experience do you have",
     "start_date": r"when is the earliest you would (?:want to|like to|be able to) start(?: working with us)?"
                   r"|what is your earliest possible (?:start|starting) date|(?:earliest )?start date",
-    "salary_expectation": r"(?:please mention your |what are your )?(?:salary|compensation) expectations?(?: gross year)?"
+    "salary_expectation": r"what is your (?:desired|expected) (?:salary|compensation)(?: for this (?:role|position))?"
+                          r"|(?:please mention your |what are your )?(?:salary|compensation) expectations?(?: gross year)?"
                           r"(?: private)?",
     "additional_info": r"additional information",
     "work_location": r"from where do you intend to work|in what cities are you available to work"
