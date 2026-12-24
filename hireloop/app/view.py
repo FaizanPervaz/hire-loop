@@ -97,6 +97,8 @@ def summary(lines: list[dict]) -> dict:
            "filled": [], "open": [], "events": [], "saving": None}
     understood, questions = {}, {}
 
+    places: list = []  # the box of each entry of out["filled"]
+
     def event(line, kind, text):
         out["events"].append({"n": line.get("seq", 0), "at": line.get("ts"), "kind": kind, "text": text})
         out["now"] = text
@@ -122,12 +124,20 @@ def summary(lines: list[dict]) -> dict:
         elif name == "step" and kind == "fill" and line.get("ok"):
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
             value = f"agreed by you on {detail['agreed']}" if detail.get("agreed") else str(detail.get("actual", ""))
+            places.append((line["target"], detail.get("occurrence", 0)))
             out["filled"].append({"label": label, "value": value, "check": detail.get("control") != "file"
                                   and understood.get(line["target"], ("", ""))[1] == "ai"})
             event(line, "filling", f"Filled {label}")
         elif name == "step" and kind == "fill" and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "could not fill"})
             event(line, "open_question", f"Left for you: {label}")
+        elif name == "step" and kind == "answer" and line.get("method") == "person" \
+                and (line["target"], detail.get("occurrence", 0)) in places:
+            # The person corrected or took out what we filled: our old value is not in the form any more.
+            at = places.index((line["target"], detail.get("occurrence", 0)))
+            del places[at], out["filled"][at]
+            if not line.get("ok") and detail.get("required"):
+                questions[(line["target"], detail.get("occurrence", 0))] = (full, detail | {"why": "you emptied it"})
         elif name == "step" and kind == "answer" and not line.get("ok") and detail.get("required"):
             questions[(line["target"], detail.get("occurrence", 0))] = (full, detail)
             event(line, "open_question", f"Left for you: {label}")

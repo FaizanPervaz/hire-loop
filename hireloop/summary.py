@@ -50,6 +50,7 @@ def lines(steps, values: dict | None = None) -> list[str]:
             if step.get("method") == "person":  # what the agent filled before no longer stands
                 record.pop("ok", None)
                 record.pop("value", None)
+                record["given"] = (values or {}).get(key)
         else:
             record["ok"], record["value"] = step.get("ok"), detail.get("expected")
             record["saved"] = detail.get("saved")
