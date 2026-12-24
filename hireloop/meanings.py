@@ -87,7 +87,10 @@ _CONSENT_REFUSED = re.compile(
     r"arbitrat|\bwaiv|background|credit (?:check|report)|non[- ]?compet|non[- ]?disclos|\bnda\b|marketing|promotion"
     r"|\bmessag|\btexts?\b|\bsms\b|whatsapp|\bshar(?:e|ed|ing)\b|partners?\b|third[- ]part|talent (?:community|pool|network)"
     r"|future (?:job |career )?(?:opening|opportunit|role|position|job)|\bai\b|artificial intelligence|\brecord"
-    r"|\bdrug|criminal|reference check|in touch|\bcontacted\b", re.I)
+    r"|\bdrug|criminal|reference check|in touch|\bcontacted\b"
+    # a special kind of data: the person's own decision, never a plain privacy notice
+    r"|demographic|self.?identif|equal (?:employment )?opportunit|diversity|sensitive|special categor|health|medical"
+    r"|disabilit|veteran|\bgender\b|\brace\b|racial|ethnic|sexual|biometric|religio", re.I)
 
 REQUIRED = {
     "privacy_ack": (r"privacy|personal (?:data|information)|(?:collect|process)\w*\b.*\bdata",),

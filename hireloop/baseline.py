@@ -37,7 +37,7 @@ SYSTEM = (
     "For a field with options, value is exactly one option label; for a long_list you may give the exact label "
     "without searching. For a field that takes several options, send one fill per option. "
     "For a checkbox, value is yes or no. "
-    "For a file field, value is resume. Use only facts in PROFILE. Leave an optional question with no fact "
+    "For a file field, value is resume. Tick a box whose text is one of agreed_statements. Use only facts in PROFILE. Leave an optional question with no fact "
     "blank. If a required one has no fact, stop. Never submit the application."
 )
 TASK = "Fill every required field correctly, fill optional ones the profile answers, then report done."
@@ -66,6 +66,16 @@ class Baseline(Run):
         self.labels, self.earlier = set(), []
         self.page_number = 0
         self._options: dict = {}
+        self.lent = False
+
+    def prepared(self, job) -> tuple[dict, list]:
+        """The person's saved answers and agreements that the learning agent would use for this job, and no others."""
+        keys = [key for key in (job.answer_key, profiles.LENT if self.lent else None) if key]
+
+        def mine(book: dict) -> dict:
+            return {name[: -len(key) - 1]: value for key in keys for name, value in book.items()
+                    if name.endswith(f"|{key}")}
+        return mine(self.profile.answer_book), sorted(mine(self.profile.agreed))
 
     def step(self, kind, target, method, *, ok=True, level=None, detail=None, ms=0):
         self.log.write("step", kind=kind, page=self.page_number, target=target, method=method, level=level,
@@ -209,9 +219,12 @@ class Baseline(Run):
     def work(self, job) -> None:
         """Look, ask, act, until the model ends the run or the caps do."""
         history, stalls = [], 0
+        answers, agreed = self.prepared(job)
         person = {"facts": self.profile.facts, "work_status": self.profile.work_status,
-                  "consents": self.profile.consents, "saved_answers": self.profile.answer_book,
+                  "consents": self.profile.consents, "saved_answers": answers,
                   "skills": list(self.profile.skills)}
+        if agreed:  # nothing of it is sent for a person who agreed to nothing
+            person["agreed_statements"] = agreed
         task = {"goal": TASK, "company": job.wording_name, "job_country": job.country}
         for _ in range(MAX_STEPS):
             self.check_wall()
@@ -243,7 +256,7 @@ class Baseline(Run):
         raise Stop("failed", "step cap reached")
 
 
-def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
+def run(page, url: str, *, profile_path, runs_dir, counter=None, lent: bool = False) -> dict:
     """Apply once on an open page. Returns the run_end line."""
     profile_path = Path(profile_path)
     profile = profiles.load(profile_path)
@@ -253,6 +266,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
     outcome, reason, judged, agent, job = "failed", None, None, None, None
     try:
         agent = Baseline(page, url, profile, profile_path, log)
+        agent.lent = lent
         log.doing("opening the page")
         job, _ = agent.open()
         agent.controls.submit_locators = SUBMIT.get(job.site_type, ANY_SUBMIT)
@@ -297,6 +311,7 @@ def run(page, url: str, *, profile_path, runs_dir, counter=None) -> dict:
 def command(args) -> int:
     """`hireloop baseline <url>`: exit 0 ready, 1 failed, 2 needs a person."""
     with open_page(headed=args.headed) as page:
-        end = run(page, args.url, profile_path=args.profile, runs_dir=args.runs, counter=sys.stderr)
+        end = run(page, args.url, profile_path=args.profile, runs_dir=args.runs, counter=sys.stderr,
+                  lent=bool(getattr(args, "lent", False)))
     print(f"{end['run_id']}: {end['outcome']} {end['reason'] or ''}")
     return {"ready": 0, "needs_person": 2}.get(end["outcome"], 1)

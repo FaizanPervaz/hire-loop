@@ -6,8 +6,9 @@ from hireloop import meanings
 from hireloop.text import normalise
 from hireloop.types import Field, Meaning
 
-PINTEREST = ("By checking this box, I consent to Pinterest collecting, storing, and processing my responses "
-             "to the demographic data surveys above.*")
+# The plain form of Pinterest's box. The real one is about demographic data: test_consent_special (super, 04:32).
+PINTEREST = ("By checking this box, I consent to Pinterest collecting, storing, and processing "
+             "my personal data for this application.*")
 
 
 def box(label, control="checkbox"):
