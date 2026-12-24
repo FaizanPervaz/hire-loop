@@ -19,7 +19,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 import hireloop.private as personal
-from hireloop import ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
+from hireloop import countries, ai, ai_ban, cache, census, cookies, limits, meanings, portal, posting, private, profile as profiles, skills, success, summary, tiny
 from hireloop import pages, pause, prepared
 from hireloop.restricted import LOOKS_AGAIN, UNKNOWN, UNREAD, Unread, settle, restriction
 from hireloop.browser import SUBMIT_BARRIER, open_page
@@ -125,6 +125,7 @@ _CHECK_MARKS = """e => {
     /captcha/i.test([n.id, n.getAttribute('name'), n.getAttribute('class'), n.getAttribute('src')].join(' ')));
 }"""
 UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in yourself on the site."
+NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the first screen."
 _THE_JOB = ("position", "department", "position applied for", "position you are applying for")
 
 
@@ -698,6 +699,10 @@ class Run:
 
     def lookup(self, job: Job, field) -> tuple[Meaning | None, str, str | None, dict]:
         """(meaning, method, cache level, saved options) from the first method the guard accepts."""
+        codes = [o.label for o in field.options if o.label.strip().lower() not in ("", "select", "select...")]
+        if len(codes) > 1 and all(re.search(r"\+\d{1,4}\)?\s*$", label) for label in codes):
+            # Every choice ends in a dial code: it is the phone's country, whatever it was read as.
+            return Meaning("phone_country"), "rule", None, {}
         marked = self.marked_check(field)  # before the cache and the AI: it is asked of nobody
         if marked is not False:
             if marked is UNKNOWN:
@@ -881,6 +886,10 @@ class Run:
         if option is None and answer.canonical in COUNTRY_LABELS:
             hits = [o for o in field.options if normalise(o.label, "") in COUNTRY_LABELS[answer.canonical]]
             option = hits[0] if len(hits) == 1 else None
+        if option is None and meaning.meaning in ("country_of_residence", "phone_country") \
+                and (code := countries.country(answer.text)):
+            hits = [o for o in field.options if countries.country(o.label) == code]  # "PK" is "Pakistan"
+            option = hits[0] if len(hits) == 1 else None
         return option or self.ordinary_wording(job, field, meaning, answer, method)
 
     def ordinary_wording(self, job: Job, field, meaning: Meaning, answer, method: str | None):
@@ -960,9 +969,9 @@ class Run:
                 self.page.wait_for_timeout(300)  # what the page does with a file starts just after naming it
                 return
             if tick >= 30:
-                try:
-                    if self.controls.read("file", self.spec(field), self.frame) == [name]:
-                        return
+                try:  # a box that is still there holds the file or has dropped it: waiting changes neither
+                    self.controls.read("file", self.spec(field), self.frame)
+                    return
                 except Exception:  # the box is gone: the name is all there will be
                     pass
 
@@ -1206,6 +1215,7 @@ class Run:
         self.untouched.clear()
         self.on_this_page.clear()
         before = [f.key for f in self.read(job)]
+        self.on_this_page.clear()  # that reading was of the page being left: its boxes are judged, not read again
         shown = self.controls.scope(self.frame)
         host = urlsplit(shown.url).hostname or urlsplit(self.page.url).hostname
         may_post = self.real_person or host == "127.0.0.1"
@@ -2055,10 +2065,9 @@ class Run:
             self.left.append(Question(field, why, False, ()))
             return
         suggested, gone = self.site_filled(field)  # before any early way out: nothing of the site's is left in
-        if suggested:
+        if suggested and gone:  # else: filled over, or named further down as the site's
             self.step("read", field.key, "rule", field=field,
-                      detail={"note": f"The site had filled in {field.label.strip(' *✱')[:60]} by itself; "
-                                      + ("I took it out." if gone else "I could not take it out.")})
+                      detail={"note": f"The site had filled in {field.label.strip(' *✱')[:60]} by itself; I took it out."})
         self.step("understand", field.key, method, level=level, detail=asdict(meaning))
         self.read_as[(field.key, field.occurrence)] = meaning.meaning
         if method == "ai" and meaning.meaning in WORK_STATUS:
@@ -2082,6 +2091,14 @@ class Run:
             return
         options = saved or option_map(field, {})
         answer, how = self.answer(job, field, meaning)
+        if field.control == "file" and meaning.meaning == "resume" and not self.app_cv() \
+                and (self.profile_path.resolve().parent / ".hireloop").exists():
+            self.untouched[(field.key, field.occurrence)] = (field, meaning)
+            self.step("answer", field.key, "skip", ok=False, field=field,
+                      detail={"why": NO_CV, "note": NO_CV, "check": True})
+            if field.required:
+                self.left.append(Question(field, NO_CV, False, ()))
+            return
         if field.control == "file" and meaning.meaning == "resume" and self.app_cv():
             answer, how = Answer(str(self.app_cv()), str(self.app_cv())), "profile"
         if answer and answer.canonical == "yes" \
@@ -2155,9 +2172,9 @@ class Run:
             try:  # once more, only into a box that is still there and empty
                 if self.controls.read("file", self.spec(field), self.frame) == []:
                     ok, how, expected, actual = self.fill(field, answer, option)
-            except Exception as failure:
+            except Exception as failure:  # the page took the box: what is left of the CV cannot be seen
                 error = f"{type(failure).__name__}: {str(failure)[:300]}"
-            cv_not_taken = not ok
+                cv_not_taken = True
         if cv_not_taken:  # the app has the CV: it is never a question, only a plain reason
             self.left.append(Question(field, CV_FAILED, False, ()))
         elif how == "emptied":  # nothing wrong stands there: the question is simply open

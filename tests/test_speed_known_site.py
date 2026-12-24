@@ -43,6 +43,7 @@ def scripted(monkeypatch):
 def test_the_second_time_does_not_wait_for_a_form_that_needs_its_button(tmp_path, scripted):
     with open_page() as page:
         first, *_ = apply(page, tmp_path, job_page())
+    with open_page() as page:  # every run has a window of its own: what a run seals stays sealed in it
         again, seconds, email, _ = apply(page, tmp_path, job_page())
     assert first["outcome"] == again["outcome"] == "ready" and email
     assert seconds < 12, seconds  # it was over 23
@@ -51,5 +52,6 @@ def test_the_second_time_does_not_wait_for_a_form_that_needs_its_button(tmp_path
 def test_a_form_that_comes_late_after_the_button_and_a_late_banner_are_not_missed(tmp_path, scripted):
     with open_page() as page:
         apply(page, tmp_path, job_page())
+    with open_page() as page:
         again, _, email, declined = apply(page, tmp_path, job_page(form_after=3000, banner_after=1200))
     assert again["outcome"] == "ready" and email and declined == 1, again["reason"]

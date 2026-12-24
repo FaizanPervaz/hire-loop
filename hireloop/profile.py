@@ -60,8 +60,8 @@ class Profile:
         ``label`` names the skill of a skill question; ``options`` are the labels offered.
         """
         name = meaning.meaning
-        if name == "phone_country" and options and not self.facts.get(name) and (found := self._dial_code(options)):
-            return found
+        if name == "phone_country" and options and (settled := self._phone_country(options)):
+            return settled
         if name in _LINKS and (services := _services(label)):
             return self._link_of(services)
         # A fact about one company is stated only about a company surely named: not even a profile-wide No.
@@ -181,9 +181,27 @@ class Profile:
         code = re.search(r"\+(\d{1,4})\)?\s*$", shown)
         return bool(code and number.startswith("+") and re.sub(r"\D", "", number).startswith(code[1]))
 
+    def _number(self) -> str:
+        """The phone number with "00" written as "+"."""
+        number = str(self.facts.get("phone", "")).strip()
+        return "+" + number[2:] if number.startswith("00") else number
+
+    def _phone_country(self, options: tuple) -> Answer | MissingFact | None:
+        """The choice of a phone's country box, read from the choices: the code of the number decides; a number
+        without a code, or a list of plain names, goes by the country the person lives in. A number whose
+        code fits no choice, or several of which none is home, is never guessed. None: the stored value decides."""
+        if found := self._dial_code(options):
+            return found
+        coded = [o for o in options if re.search(r"\+\d{1,4}", o)]
+        if coded and self._number().startswith("+"):
+            return MissingFact("phone_country: no one choice fits the number")
+        home = country_of(str(self.facts.get("country_of_residence", "")))
+        hits = [o for o in options if home and country_of(re.sub(r"\(?\+\d{1,4}\)?", " ", o).strip()) == home]
+        return _text(hits[0]) if len(hits) == 1 else None
+
     def _dial_code(self, options: tuple) -> Answer | None:
         """The one offered country code that the person's own number starts with."""
-        number = str(self.facts.get("phone", "")).strip()
+        number = self._number()
         digits = re.sub(r"\D", "", number)
         if not number.startswith("+"):
             return None
