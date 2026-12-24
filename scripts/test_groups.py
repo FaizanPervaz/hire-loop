@@ -16,6 +16,7 @@ GROUPS = {
         "tests/test_portal.py",
         "tests/test_consent_whole.py",
         "tests/test_score.py",
+        "tests/test_tiny.py",
         "tests/test_work_status_option.py",
         "tests/test_posting.py",
         "tests/test_experiments.py",
@@ -55,6 +56,7 @@ GROUPS = {
         "tests/test_profile.py",
         "tests/test_cli.py",
         "tests/test_seam.py",
+        "tests/test_portal_workable.py",
     ],
     "5": [
         "tests/test_ready.py",
@@ -65,6 +67,7 @@ GROUPS = {
         "tests/test_person.py",
         "tests/test_report.py",
         "tests/test_skeleton.py",
+        "tests/test_ashby_salary.py",
     ],
 }
 
