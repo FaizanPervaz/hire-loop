@@ -41,9 +41,26 @@ def resolve(chosen: str | None = None) -> Path:
     return folder
 
 
+# Sentences that changed what they ask: an answer to the old wording does not count and is asked once more.
+ASKED_AGAIN = ("facts.cv_is_complete", "facts.prior_employers_complete", "facts.interviewed_companies_complete",
+               "facts.relative_companies_complete", "facts.noncompete", "facts.sanctioned_country",
+               "consents.truth_certification")
+SAID = 2  # which wording an answer was given to
+
+
 def load_profile(folder: Path) -> dict | None:
     path = folder / "profile.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if not path.exists():
+        return None
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    stale = [(group, name) for group, name in (each.split(".") for each in ASKED_AGAIN)
+             if name in profile.get(group, {}) and profile.get("origin", {}).get(f"{group}.{name}", {}).get("said") != SAID]
+    for group, name in stale:  # written at once: a run reads the file itself
+        del profile[group][name]
+        profile.setdefault("origin", {})[f"{group}.{name}"] = {"from": "asked again"}
+    if stale:
+        save_profile(folder, profile)
+    return profile
 
 
 def new_profile(test_person: bool) -> dict:
@@ -114,7 +131,8 @@ def wanted(path: str, value) -> str:
     else:
         what = f"text of up to {10000 if control == 'long_text' else 500} characters"
         example = "Alex Example"
-    return f"“{entry.label}” needs {what}. For example: {example}"
+    said = entry.label.replace("{country}", "that country").replace(": {list}", " listed")
+    return f"“{said}” needs {what}. For example: {example}"
 
 
 class Refused(ValueError):
@@ -290,7 +308,7 @@ def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
             updated["origin"].pop(path, None)
         elif node.get(last) != value:
             node[last] = value
-            updated["origin"][path] = {"from": origin}
+            updated["origin"][path] = {"from": origin} | ({"said": SAID} if path in ASKED_AGAIN else {})
     return updated
 
 

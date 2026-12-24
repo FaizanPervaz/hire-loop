@@ -147,6 +147,7 @@ UNREAD_BOX = "I could not read a box in time, so I did not fill it. Fill it in y
 NO_CV = "You have not uploaded a CV, so this box is empty. Upload it on the first screen."
 _PAY = re.compile(r"(?i)\b(?:salary|compensation|remuneration|wages?|pay|ctc)\b")
 TRUTH_YOURS = "This confirms that your answers are true. Some were written or worked out for you: read them, then tick it yourself."
+TRUTH_LATER = "This confirms that your answers are true. Another page follows: read them all, then tick it yourself."
 # A box that certifies what was given; and one that says the person wrote it themselves, which is never ticked.
 _CERTIFIES = re.compile(r"\b(?:certify|confirm|declare|attest)\b.{0,200}\b(?:true|truthful|accurate|correct)\b", re.I | re.S)
 _OWN_WORK = re.compile(r"\bwithout\b.{0,30}\b(?:ai|artificial intelligence|assistance)\b"
@@ -1412,10 +1413,11 @@ class Run:
                               detail={"agreed": self.agreed_on(job, field), "control": field.control,
                                       "expected": expected, "actual": actual})
                     continue
+            why = TRUTH_YOURS if self.written_count else TRUTH_LATER
             self.step("answer", field.key, "skip", ok=False, field=field,
-                      detail={"why": TRUTH_YOURS, "note": f"{field.label.strip(' *✱')[:90]}: {TRUTH_YOURS}", "check": True})
+                      detail={"why": why, "note": f"{field.label.strip(' *✱')[:90]}: {why}", "check": True})
             if field.required:
-                self.left.append(Question(field, TRUTH_YOURS, False, ()))
+                self.left.append(Question(field, why, False, ()))
 
     def may_work_out(self, field, meaning: str | None) -> bool:
         """Never permission to work, consent, legal, health, voluntary, salary or a file; a choice only of one.
