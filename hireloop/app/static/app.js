@@ -65,7 +65,7 @@ function control(entry, value) {
   if (entry.path === "skills") {
     const lines = (value || []).map(s => typeof s === "string" ? s : s.years === null || s.years === undefined ? s.name : `${s.name}: ${s.years}`);
     const box = el("textarea", { value: lines.join("\n"), placeholder: "One per line, e.g. Python: 5" });
-    return [box, () => box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    return [box, () => box.value.split(/[\n,;]/).map(l => l.trim()).filter(Boolean).map(l => {
       const at = l.lastIndexOf(":"); const years = at < 0 ? NaN : parseInt(l.slice(at + 1), 10);
       return { name: (at < 0 ? l : l.slice(0, at)).trim(), years: Number.isNaN(years) ? null : years };
     })];
@@ -90,7 +90,7 @@ function control(entry, value) {
       () => { const on = boxes.filter(b => b.checked).map(b => b.value); return on.length ? on : null; }];
   }
   if (c === "list" || c === "countries") {
-    const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "One per line, e.g. US" : "One per line" });
+    const box = el("textarea", { value: (value || []).join("\n"), placeholder: c === "countries" ? "e.g. Pakistani, British (or one per line)" : "One per line" });
     return [box, () => { const all = box.value.split("\n").map(v => v.trim()).filter(Boolean); return all.length ? all : null; }];
   }
   if (c === "slider_range") {
@@ -154,7 +154,7 @@ async function profileScreen(countries) {
   main.append(...parts.filter(Boolean),
     el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
       const { code } = await api("GET", "country?name=" + encodeURIComponent(add.value));
-      if (!code) return say("That is not a country we know. Write its name in English, or its two letters.");
+      if (!code) return say("That is not a country we know. Write its name in English, a nationality or its two letters, for example Pakistan.");
       if (countries.includes(code)) return say("That country is already on the screen.");
       say("");
       countries.push(code);

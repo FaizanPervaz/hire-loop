@@ -2,10 +2,11 @@
 
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
-from hireloop import fields
+from hireloop import countries, fields
 from hireloop.app import valid
 
 
@@ -55,6 +56,47 @@ def save_profile(folder: Path, profile: dict) -> None:
     os.replace(temporary, folder / "profile.json")
 
 
+# Lists whose entries never hold a comma, so that several on one line work like one per line. Not places, companies,
+# pronouns or where one heard: a comma or a slash is part of those.
+_SEVERAL = {"skills": r"[,;](?![^()]*\))", "facts.languages": r"[,;/](?![^()]*\))", "facts.job_kinds": r"[,;](?![^()]*\))"}
+_EXAMPLES = {"facts.email": ("an e-mail address", "name@example.com"),
+             "facts.phone": ("a phone number, with its country code if you can", "+1 415 555 0132"),
+             "facts.linkedin": ("the address of your page", "https://www.linkedin.com/in/alex-example"),
+             "facts.github": ("the address of your page", "https://github.com/alex-example"),
+             "facts.website": ("a web address", "https://alex.example.com"),
+             "facts.country_of_residence": ("a country: its name, a nationality or its two letters", "Pakistan")}
+
+
+def wanted(path: str, value) -> str:
+    """What a refused field needs, with an example that is taken. Never what was typed."""
+    entry = entry_for(path)
+    control = entry.control
+    meant = valid.two_countries(value) if path in ("facts.citizenship", "facts.country_of_residence") else []
+    if meant:
+        names = [countries.country_name(code) for code in meant]
+        what, example = f"one country, and that nationality fits {' or '.join(names)}. Write the country's name", names[0]
+    elif path in _EXAMPLES:
+        what, example = _EXAMPLES[path]
+    elif path.endswith("_year"):
+        what, example = "a year from 1950 to 2040, in four digits", "2021"
+    elif control == "countries":
+        what, example = "countries or nationalities, one per line or with commas between them", "Pakistani, British"
+    elif control == "number":
+        what, example = "a whole number below 10000, in digits", "5"
+    elif control == "yes_no":
+        what, example = "Yes or No", "Yes"
+    elif entry.choices:
+        what, example = f"one of: {', '.join(entry.choices)}", entry.choices[0]
+    elif control == "slider_range":
+        what, example = "a lowest and a highest amount, a currency and year or month", "40000 to 60000 USD per year"
+    elif control == "list":
+        what, example = "one entry per line, up to 200 characters each", "Python" if path == "skills" else "Example"
+    else:
+        what = f"text of up to {10000 if control == 'long_text' else 500} characters"
+        example = "Alex Example"
+    return f"“{entry.label}” needs {what}. For example: {example}"
+
+
 class Refused(ValueError):
     """A change that does not fit its field. Names the field, never the value."""
 
@@ -80,6 +122,8 @@ def check(path: str, value):
     if entry is None:
         raise Refused(path, "There is no such field.")
     control = entry.control
+    if path in _SEVERAL and isinstance(value, list):
+        value = _split(path, value)
     if path == "facts.salary_single" and str(value).isdecimal() and 0 < int(value) < 10 ** 9:
         return int(value)  # "another number"
     if path == "skills":
@@ -109,7 +153,19 @@ def check(path: str, value):
             return value
     elif _text(value, 10000 if control == "long_text" else 500):
         return value.strip()
-    raise Refused(path, f"That does not fit “{entry.label}”.")
+    raise Refused(path, wanted(path, value))
+
+
+def _split(path: str, value: list) -> list:
+    found = []
+    for item in value:
+        given = item if isinstance(item, dict) else {"name": item}
+        parts = [p.strip() for p in re.split(_SEVERAL[path], str(given.get("name", ""))) if p.strip()]
+        if isinstance(item, dict):  # a skill with its years: several names on one line share none
+            found += [item] if len(parts) < 2 else [{"name": part, "years": None} for part in parts]
+        else:
+            found += parts or [item]
+    return found
 
 
 def apply_valid(profile: dict, changes: dict) -> tuple[dict, dict]:
@@ -134,7 +190,7 @@ def apply(profile: dict, changes: dict, origin: str = "you") -> dict:
             kept = check(path, value)
             value = valid.fixed(path, kept)
             if value is None:
-                raise Refused(path, f"That is not a valid value for “{entry_for(path).label}”.")
+                raise Refused(path, wanted(path, kept))
         elif entry_for(path) is None:
             raise Refused(path, "There is no such field.")
         checked[path] = value
