@@ -448,3 +448,16 @@ def test_a_work_status_question_bought_on_job_one_costs_nothing_on_job_two(page,
     second = apply(page, "acme", tmp_path)
     assert first["outcome"] == second["outcome"] == "needs_person" and len(asked) == 1
     assert page.locator("#q12").input_value() == ""
+
+
+def test_a_second_company_on_its_own_address_is_known_by_its_page(page, calls, tmp_path):
+    body = ('<script src="https://cdn.hire.test/app.js"></script>'
+            '<form id="application-form" action="/postings/1/apply">'
+            + "".join(f'<input type="hidden" name="cards[{n}][template]">' for n in range(3))
+            + FORM.replace("<form>", "").replace("</form>", "") + "</form>")
+    serve(page, body)
+    ends = [agent.run(page, address, cache_dir=tmp_path / "cache", runs_dir=tmp_path / "runs",
+                      profile_path=ROOT / "profiles" / "test.json")
+            for address in ("https://jobs.acme.test/postings/1", "https://careers.globex.test/postings/2")]
+    start = read_run(tmp_path / "runs" / f"{ends[1]['run_id']}.jsonl")[0][0]
+    assert start["site_known"] and start["job"]["site_type"] == "jobs.acme.test"
