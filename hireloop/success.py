@@ -33,9 +33,9 @@ _EMPTY_REQUIRED = """() => {
 }"""
 
 # What a person sees as required: a label or legend with a star or the word, on the page and shown.
-# Read as the reader reads a label: without the fallback text inside its icons.
+# Read as the reader reads a label: without the fallback text of its icons, or what stands in a control inside it.
 _MARKED = r"""() => [...document.querySelectorAll('label, legend')].filter(e => e.checkVisibility())
-  .map(e => { const copy = e.cloneNode(true); copy.querySelectorAll('svg').forEach(s => s.remove());
+  .map(e => { const copy = e.cloneNode(true); copy.querySelectorAll('svg, textarea, select, [contenteditable]').forEach(s => s.remove());
               return copy.textContent.replace(/\s+/g, ' ').trim(); })
   .filter(t => /(^\s*[*✱∗＊])|([*✱∗＊]|\(required\)|\brequired)\s*[:.]?\s*$/i.test(t))"""
 

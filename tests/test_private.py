@@ -4,20 +4,22 @@ from types import SimpleNamespace
 
 import pytest
 
-from hireloop import ai, private
+from hireloop import agent, ai, private
 from hireloop.runlog import RunLog
+from hireloop.types import Field, Option
 
 PERSON = SimpleNamespace(facts={
     "first_name": "Robin", "last_name": "Zyxwell", "email": "robin.z@example.com", "phone": "+1 415 555 0188",
     "street": "42 Orchard Lane", "linkedin": "https://linkedin.example/in/robinz", "city": "Austin",
-}, answer_book={"q|acme": "because of my grandmother"})
+}, answer_book={"q|acme": "because of my grandmother who ran a small shop",
+                                    "when|acme": "Within 2 weeks"})
 
 
 @pytest.mark.parametrize("text, field", [
     ("Is Robin your name?", "first_name"), ("ZYXWELL family", "last_name"), ("Zyx\nwell", "last_name"),
     ("mail robin.z@example.com now", "email"), ("call (415) 555-0188", "phone"), ("555 0188", "phone"),
     ("42  orchard\nlane", "street"), ("see https://linkedin.example/in/robinz", "linkedin"),
-    ("Because of my Grandmother", "saved answer"),
+    ("Because of my Grandmother who ran a small shop", "saved answer"),
 ])
 def test_each_kind_of_detail_is_found_and_only_its_field_is_named(text, field):
     assert field in private.find(text, private.values(PERSON))
@@ -57,3 +59,34 @@ def test_reading_the_cv_may_carry_them(tmp_path, monkeypatch):
 def test_a_name_that_is_also_a_word_does_not_stop_ordinary_questions(text, found):
     person = SimpleNamespace(facts={"first_name": "Will", "last_name": "Turner"}, answer_book={})
     assert bool(private.find(text, private.values(person))) is found
+
+
+def test_a_plain_choice_saved_once_is_not_a_detail_of_the_person():
+    """arch and super: after one saved "Within 2 weeks" no such question was asked or learned again."""
+    assert private.find("When can you start? Within 2 weeks Within a month", private.values(PERSON)) == []
+
+
+def agent_for(person):
+    run = agent.Run.__new__(agent.Run)
+    run.profile, run.real_person = person, True
+    return run
+
+
+def question(*options, label="When can you start?"):
+    return Field(key="q", label=label, control="select", options=tuple(Option(o) for o in options))
+
+
+def test_a_form_that_offers_a_saved_answer_is_still_asked_and_learned():
+    long_choice = "Yes, I can start within two weeks of an offer being made to me"
+    run = agent_for(SimpleNamespace(facts=PERSON.facts, answer_book={"a|acme": "Within 2 weeks", "b|acme": long_choice}))
+    offered = question("Within 2 weeks", long_choice)
+    assert not run.carries_applicant(offered) and run.may_learn(offered)
+
+
+@pytest.mark.parametrize("field", [
+    question("Robin Zyxwell", "Someone else"),
+    question("Yes", "No", label="Last time you wrote: because of my grandmother who ran a small shop"),
+])
+def test_the_name_as_an_option_and_long_text_in_a_label_are_still_held_back(field):
+    run = agent_for(PERSON)
+    assert run.carries_applicant(field) and not run.may_learn(field)
