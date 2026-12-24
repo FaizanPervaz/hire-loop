@@ -29,7 +29,7 @@ from hireloop.places import is_address, job_places, same_address, same_place
 from hireloop.controls import ControlError, Controls, SubmitRefused
 from hireloop.reader import read_fields
 from hireloop.runlog import RunLog, counter_text, read_run
-from hireloop.text import SENSITIVE, composed, decode, normalise, refers_back, wording_may_be_saved
+from hireloop.text import LEGAL_OR_PERSONAL, SENSITIVE, composed, decode, normalise, refers_back, wording_may_be_saved
 from hireloop.types import Answer, Field, IN_BROWSER, Job, Meaning, Option, Question
 
 SITE_HOSTS = {"greenhouse.io": "greenhouse", "lever.co": "lever", "ashbyhq.com": "ashby",
@@ -2511,9 +2511,11 @@ class Run:
                 why = f"{why} for required {kind} question"
                 if (field.key, field.occurrence) in self.not_read and not answer:
                     why = "question not read"
-                elif kind in ("unknown", "open") and not answer and SENSITIVE.search(decode("\n".join(
+                elif kind in ("unknown", "open") and not answer and LEGAL_OR_PERSONAL.search(decode("\n".join(
                         [field.label, field.help, *(o.label for o in field.options)]))):
                     why = "sensitive question"  # read or not understood, it is never "not in your profile"
+                elif kind == "unknown" and not answer:
+                    why = "not understood"  # nor is one nobody understood: the profile was never looked at
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
                     # The true reason, in arch's words: it is the page that does not say, or the countries differ.
                     silent = [code for code in job.countries if self.profile.status_in(code) is None]

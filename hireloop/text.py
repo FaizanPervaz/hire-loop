@@ -54,8 +54,7 @@ def is_question(label: str, options: list[str]) -> bool:
 
 
 # Wording about work status, law, consent, or the person: never saved and never bought on a known site.
-SENSITIVE = re.compile(
-    r"(?i:\b(?:"
+_LAW_AND_PERSON = (
     # work status
     r"authori[sz]\w*|sponsor\w*|visas?|immigration|citizen\w*|nationality|permits?|green card|residen\w*"
     r"|eligib\w*|right to work|work status"
@@ -69,14 +68,21 @@ SENSITIVE = re.compile(
     r"|gender|sex\w*|race|racial|ethnic\w*|hispanic|latin[oax]|veterans?|military|disabilit\w*|disabled|pronouns?"
     r"|transgender|orientation|lgbt\w*|age|years old|18|birth\w*|religio\w*|marital|married|pregnan\w*|identify"
     r"|relatives?|family|related|spouse|partner|friends?|relationship|household|refer\w*|know anyone"
-    # health, criminal record, clearance, AI
+    # health, criminal record, clearance
     r"|health\w*|medical|accommodat\w*|vaccin\w*|covid|drug\w*|convict\w*|felony|misdemeano\w*|crim\w*|arrest\w*"
-    r"|background check|clearance|artificial intelligence|llms?|chatgpt|automated|generative"
+    r"|background check|clearance"
+)
+SENSITIVE = re.compile(
+    r"(?i:\b(?:" + _LAW_AND_PERSON +
+    # AI
+    r"|artificial intelligence|llms?|chatgpt|automated|generative"
     # another question, this role, its place or pay
     r"|if (?:yes|no|so|other)|above|previous\w*|following|below|roles?|positions?|jobs?|locations?|offices?"
     r"|city|on.?sites?|(?:this|our|the|your|which)(?: \w+)? sites?|teams?|listed|salary|pay|compensation|rate|wages?|bonus(?! if\b| points\b)|equity|range)\b)"
     r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
 )
+# Only what may be about law, consent or the person: words about the job or AI ("role", "office", "LLM") are no reason to say so.
+LEGAL_OR_PERSONAL = re.compile(r"(?i:\b(?:" + _LAW_AND_PERSON + r")\b)|\b(?:OPT|CPT)\b")
 
 
 def wording_may_be_saved(label: str, help_text: str = "") -> bool:

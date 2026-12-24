@@ -13,6 +13,7 @@ from hireloop import agent
 from hireloop.app import home, view
 from hireloop.browser import open_page
 from hireloop.runlog import read_run
+from hireloop.text import LEGAL_OR_PERSONAL
 
 # Each question with a word of it that the CV line and the skills list hold, so that a "skill" would be proven.
 QUESTIONS = {"Do you hold a blorp security clearance?": "clearance", "Blorp ethnicity": "ethnicity",
@@ -98,3 +99,16 @@ def test_read_once_and_never_answered_by_the_ai(tmp_path, monkeypatch, label, co
         assert not any("blorp" in prompt.lower() for prompt in worked_out), "a sensitive question reached the work-out call"
         named = [q for q in view.summary(lines)["open"] if "blorp" in q["label"].lower()]
         assert [q["why"] for q in named] == ["This may be a legal or personal question, so I leave it to you"], named
+
+
+@pytest.mark.parametrize("label, law_or_person", [
+    ("*This is a hybrid role for our office in Athens. Are you currently based in this location?", False),
+    ("Which team would you like to join?", False),
+    ("Do you have practical fluency across the LLM ecosystem?", False),
+    ("Are you a blorp government official?", True),
+    ("Will you need a visa to work in the United States?", True),
+    ("Do you hold a security clearance?", True),
+])
+def test_only_law_and_the_person_are_called_legal_or_personal(label, law_or_person):
+    """Job words stand in SENSITIVE for another purpose; as a reason on the card they would not be true."""
+    assert bool(LEGAL_OR_PERSONAL.search(label)) is law_or_person
