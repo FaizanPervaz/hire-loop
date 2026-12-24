@@ -5,7 +5,7 @@ import json
 import pytest
 
 from hireloop import agent
-from tests.test_agent import FORM, apply, calls, page, serve  # noqa: F401  (fixtures)
+from tests.test_agent import FORM, apply, calls, page, posted_by, serve, url  # noqa: F401  (fixtures)
 
 EXTRA = """<label for="q1">Zorp preference*</label><input id="q1" required>
   <label for="q2">Favourite blorp*</label><select id="q2" required><option value="">Choose</option>
@@ -112,10 +112,10 @@ def test_a_captcha_that_appears_while_asking_still_stops(page, calls, tmp_path):
 
 
 def test_only_what_may_be_saved_is_saved_after_it_was_filled(page, calls, tmp_path):
-    serve(page, BODY)
+    serve(page, posted_by("Acme") + BODY)  # a saved answer needs a company the page states
     person = Person(answers)
     apply(page, "acme", tmp_path, person=person)
-    assert person.saved_answers == [("Favourite blorp*", "acme", "Blue")]
+    assert person.saved_answers == [("Favourite blorp*", agent.answer_key(url("acme"), "Acme", None), "Blue")]
 
 
 def test_a_work_status_question_shows_the_profile_facts_and_not_the_ai_reading(page, monkeypatch, tmp_path):
@@ -148,7 +148,7 @@ def test_a_saved_answer_is_used_without_asking(page, calls, tmp_path):
         def saved(self, field, company):
             return "Blue" if field.label.startswith("Favourite") else None
 
-    serve(page, BODY)
+    serve(page, posted_by("Acme") + BODY)  # a saved answer needs a company the page states
     person = Remembers(answers)
     assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
     assert [q.field.label for q in person.batches[0]] == ["Zorp preference*", "I accept the arbitration agreement.*"]
@@ -236,7 +236,7 @@ class Returning(Person):
 
 @pytest.mark.parametrize("change, value, asked", [(set(), "1", 2), ({0}, "2", 3)])
 def test_a_saved_answer_is_shown_and_kept_or_asked_again(page, calls, tmp_path, change, value, asked):
-    serve(page, BODY)
+    serve(page, posted_by("Acme") + BODY)  # a saved answer needs a company the page states
     person = Returning(change)
     assert apply(page, "acme", tmp_path, person=person)["outcome"] == "ready"
     assert page.locator("#q2").input_value() == value
