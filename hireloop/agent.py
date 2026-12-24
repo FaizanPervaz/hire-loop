@@ -1488,6 +1488,8 @@ class Run:
 
         A salary worked out would be a conversion by another name."""
         said = decode(f"{field.label} {field.help}")
+        if SENSITIVE.search(decode(" ; ".join(o.label for o in field.options))):
+            return False  # "Which group describes you?": only the choices say what is asked
         if meaning == "salary_expectation" or _PAY.search(said) or field.control != "textarea" and _PAY_ALONE.search(said):
             return False
         label, help_text = field.label, field.help

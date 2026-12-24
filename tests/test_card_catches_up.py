@@ -1,0 +1,115 @@
+"""A run that ended is shown as ended within a few seconds, whatever the open page missed on the way."""
+
+import pytest
+
+from hireloop.app import jobs
+from hireloop.browser import open_page
+from tests.test_app import app  # noqa: F401  (fixtures)
+
+ENDED = "The run ended before it wrote anything."
+
+
+@pytest.fixture
+def running(app, monkeypatch):
+    """One job that works until ``running.done`` is set."""
+    monkeypatch.setattr(jobs, "link_problem", lambda link, test_person: None)
+
+    class Run:
+        done = False
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def poll(self):
+            return 0 if Run.done else None
+
+    app.jobs.start = Run
+    app.put_profile({"facts.first_name": "Robin"})
+    return Run
+
+
+def working(page, app):
+    """The screen with its one card at work."""
+    page.goto(f"{app.url}/#{app.token}")
+    page.get_by_placeholder("Paste job links, one per line").fill("https://jobs.example.test/1")
+    page.get_by_role("button", name="Fill these applications").click()
+    page.locator(".card").get_by_text("Opening the page").wait_for()
+
+
+def ends_and_is_seen(page, running):
+    running.done = True
+    page.locator(".card").get_by_text(ENDED).wait_for(timeout=20000)
+
+
+@pytest.mark.parametrize("fault", ["error", "lost", "silent", "not json"])
+def test_one_request_that_fails_does_not_stop_the_page_asking(app, running, fault):
+    hit = []
+
+    def break_one(route):
+        if hit:
+            return route.fallback()
+        hit.append(fault)
+        if fault == "error":
+            route.fulfill(status=500, content_type="application/json", body='{"error": "no"}')
+        elif fault == "lost":
+            route.abort()
+        elif fault == "not json":
+            route.fulfill(content_type="text/html", body="<p>gone</p>")
+        # "silent": the request is never answered
+
+    with open_page() as page:
+        working(page, app)
+        page.route("**/api/jobs", break_one)
+        page.wait_for_timeout(1500)
+        assert hit
+        ends_and_is_seen(page, running)
+
+
+def test_a_card_that_cannot_be_drawn_once_is_drawn_the_next_time(app, running):
+    hit = []
+
+    def spoil_one(route):
+        if hit:
+            return route.fallback()
+        hit.append(1)
+        answer = route.fetch()
+        jobs_now = answer.json()
+        jobs_now[0]["filled"] = None  # drawing this throws
+        jobs_now[0]["state"] = "could_not"
+        route.fulfill(response=answer, json=jobs_now)
+
+    with open_page() as page:
+        working(page, app)
+        page.route("**/api/jobs", spoil_one)
+        page.wait_for_timeout(1500)
+        assert hit
+        ends_and_is_seen(page, running)
+
+
+def test_a_tab_that_slept_catches_up(app, running):
+    with open_page() as page:
+        working(page, app)
+        page.clock.install()
+        page.clock.fast_forward("20:00")
+        page.clock.resume()
+        ends_and_is_seen(page, running)
+
+
+def test_opening_the_screen_again_while_an_answer_is_on_the_way_leaves_one_live_card(app, running):
+    held = []
+
+    def hold_one(route):
+        if held:
+            return route.fallback()
+        held.append(route)
+
+    with open_page() as page:
+        working(page, app)
+        page.route("**/api/jobs", hold_one)
+        page.wait_for_timeout(1500)
+        page.get_by_role("button", name="3. Apply").click()
+        page.wait_for_timeout(500)
+        held[0].fallback()  # the old screen's answer arrives after the new screen stands
+        page.wait_for_timeout(500)
+        assert page.locator(".card").count() == 1
+        ends_and_is_seen(page, running)
