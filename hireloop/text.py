@@ -72,15 +72,23 @@ _LAW_AND_PERSON = (
     r"|health\w*|medical|accommodat\w*|vaccin\w*|covid|drug\w*|convict\w*|felony|misdemeano\w*|crim\w*|arrest\w*"
     r"|background check|clearance"
 )
-SENSITIVE = re.compile(
-    r"(?i:\b(?:" + _LAW_AND_PERSON +
-    # AI
-    r"|artificial intelligence|llms?|chatgpt|automated|generative"
-    # another question, this role, its place or pay
-    r"|if (?:yes|no|so|other)|above|previous\w*|following|below|roles?|positions?|jobs?|locations?|offices?"
-    r"|city|on.?sites?|(?:this|our|the|your|which)(?: \w+)? sites?|teams?|listed|salary|pay|compensation|rate|wages?|bonus(?! if\b| points\b)|equity|range)\b)"
-    r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
-)
+_AI = r"|artificial intelligence|llms?|chatgpt|automated|generative"
+# another question, or pay
+_OTHER_OR_PAY = (r"|if (?:yes|no|so|other)|above|previous\w*|following|below|listed|salary|pay|compensation|rate|wages?"
+                 r"|bonus(?! if\b| points\b)|equity|range")
+# this role and its place: what a question about a skill or about where the person lives is made of
+_JOB_WORDS = (r"|roles?|positions?|jobs?|locations?|offices?|city|on.?sites?"
+              r"|(?:this|our|the|your|which)(?: \w+)? sites?|teams?")
+_UPPER = r"|\b(?:AI|A\.I\.|OPT|CPT)\b"
+
+
+def _words_of(words: str) -> re.Pattern:
+    return re.compile(r"(?i:\b(?:" + words + r")\b)" + _UPPER)
+
+
+SENSITIVE = _words_of(_LAW_AND_PERSON + _AI + _OTHER_OR_PAY + _JOB_WORDS)
+# What bars a question from being proven from the CV or the place the person lives (meanings.guard).
+NEVER_PROVEN = _words_of(_LAW_AND_PERSON + _AI + _OTHER_OR_PAY)
 # Only what may be about law, consent or the person: words about the job or AI ("role", "office", "LLM") are no reason to say so.
 LEGAL_OR_PERSONAL = re.compile(r"(?i:\b(?:" + _LAW_AND_PERSON + r")\b)|\b(?:OPT|CPT)\b")
 

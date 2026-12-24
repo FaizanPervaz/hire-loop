@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from hireloop import skills
-from hireloop.text import SENSITIVE, decode, normalise
+from hireloop.text import NEVER_PROVEN, decode, normalise
 from hireloop.text import is_question as text_is_question
 from hireloop import countries
 from hireloop.types import Answer, Field, Meaning, Option
@@ -545,7 +545,7 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
         return UNKNOWN
     text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
     # A skill or a place is proven from the CV and the details: never an answer about law, consent or the person.
-    if proposed.meaning in ("has_skill", "located_in") and SENSITIVE.search(
+    if proposed.meaning in ("has_skill", "located_in") and NEVER_PROVEN.search(
             decode("\n".join([field.label, field.help, *(o.label for o in field.options)]))):
         return UNKNOWN
 
