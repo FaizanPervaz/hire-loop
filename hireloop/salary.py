@@ -68,7 +68,7 @@ def named(question: str, job_country: str | None, lines: dict) -> set:
     return found
 
 
-def line_for(facts: dict, question: str, job_country: str | None, *, figure: bool, page: str = "") -> dict | None:
+def line_for(facts: dict, question: str, job_country: str | None, *, figure: bool) -> dict | None:
     """The person's line this form asks for. ``figure``: a number box, which takes no doubt at all; a text box
     says its currency and period itself."""
     lines = _lines(facts)
@@ -77,9 +77,8 @@ def line_for(facts: dict, question: str, job_country: str | None, *, figure: boo
     at_home = bool(job_country and lives and job_country == lives)
     asked = named(question, job_country, lines)
     if not job_country:
-        # No place known: the app chooses nothing for the person. Only a currency, named by the form or else shown by
-        # the posting, that one amount of theirs is in.
-        asked = asked or named(page, None, lines)
+        # No place known: the app chooses nothing for the person. Only a currency the form itself names, that one amount
+        # of theirs is in. What the page says elsewhere (money raised, a budget) asks nothing.
         return _only([line for line in lines.values() if line["currency"] in asked]) if len(asked) == 1 else None
     if figure and not asked:
         # A bare number is read in the money of the job's country: only a line in that currency.
@@ -103,33 +102,29 @@ def _only(lines: list[dict]) -> dict | None:
     return lines[0] if lines and len({said(line) for line in lines}) == 1 else None
 
 
-def text_for(facts: dict, question: str, job_country: str | None, page: str = "") -> str | None:
-    """What a text box gets: it says currency and period itself. With no job place known and two amounts that could be
-    meant, both, each with what it is for: the app does not choose."""
-    line = line_for(facts, question, job_country, figure=False, page=page)
+def text_for(facts: dict, question: str, job_country: str | None) -> str | None:
+    """What a text box gets: it says currency and period itself, so it is never left for want of one. With no job
+    place known and two amounts that could be meant, both, each with what it is for: the app does not choose."""
+    line = line_for(facts, question, job_country, figure=False)
     if line or job_country:
         return said(line) if line else None
     lines = _lines(facts)
-    asked = named(question, None, lines) or named(page, None, lines)
     home, abroad = lines.get("salary_range"), lines.get("salary_abroad_range")
-    if not asked:
-        if not (home and abroad):
-            line = _only(list(lines.values()))
-            return said(line) if line else None
-        if said(home) == said(abroad):
-            return said(home)
-    elif len(asked) != 1 or not (home and abroad and {home["currency"], abroad["currency"]} == asked):
-        return None
+    if not (home and abroad):
+        line = _only(list(lines.values()))
+        return said(line) if line else None
+    if said(home) == said(abroad):
+        return said(home)
     where = country_name(facts.get("country_of_residence")) if facts.get("country_of_residence") else None
     return (f"{said(home)} for a job {f'in {where}' if where else 'where I live'}; "
             f"{said(abroad)} for a job in another country")
 
 
-def figure(facts: dict, choice, question: str, job_country: str | None, page: str = "") -> tuple[str, str] | None:
+def figure(facts: dict, choice, question: str, job_country: str | None) -> tuple[str, str] | None:
     """``(the one figure for a number box, what was done to it)``, or None."""
     if re.search(_NET, question, re.I):
         return None  # what was given is before tax
-    line = line_for(facts, question, job_country, figure=True, page=page)
+    line = line_for(facts, question, job_country, figure=True)
     unit = _unit(question)
     if line is None or unit is None:
         return None

@@ -2411,8 +2411,7 @@ class Run:
             answer = Answer(figure, figure)
         elif meaning.meaning == "salary_expectation" and self.is_number_box(field, keypad=True):
             asked = " ".join([field.label, field.help, *(o.label for o in field.options)])
-            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country,
-                                  page=self.job_text)
+            found = salary.figure(self.profile.facts, self.profile.facts.get("salary_single"), asked, job.country)
             if found is None:  # currency, period or the person's choice is not certain
                 if field.required:
                     self.leave_open(field, meaning, salary.missing(self.profile.facts, asked, job.country))
@@ -2422,7 +2421,7 @@ class Run:
                 self.because[field.key] = found[1]
         elif meaning.meaning == "salary_expectation" and how == "profile" and not field.options:
             asked = f"{field.label} {field.help}"
-            text = salary.text_for(self.profile.facts, asked, job.country, page=self.job_text)
+            text = salary.text_for(self.profile.facts, asked, job.country)
             room = self.room_in(field) if text else None
             if text and not (room and len(text) > room):  # never cut: a cut amount says something else
                 answer = Answer(text, text)

@@ -158,17 +158,46 @@ def test_a_unit_in_doubt_leaves_the_box_empty(question):
                                            "60,000 to 80,000 USD per year for a job in another country"),
     ("Expected annual salary (USD)", FACTS, "60000", "60,000 to 80,000 USD per year"),
     ("Expected annual salary (PKR)", FACTS, "3000000", "3,000,000 to 4,000,000 PKR per year"),
-    ("Expected annual salary (EUR)", FACTS, None, None),
-    ("Expected annual salary (USD)", FACTS | {"salary_other_range": USD | {"min": 70000}}, None, None),  # two lines
+    ("Expected annual salary (EUR)", FACTS, None, "3,000,000 to 4,000,000 PKR per year for a job in Pakistan; "
+                                                  "60,000 to 80,000 USD per year for a job in another country"),
+    ("Expected annual salary (USD)", FACTS | {"salary_other_range": USD | {"min": 70000}}, None,  # two in USD
+     "3,000,000 to 4,000,000 PKR per year for a job in Pakistan; 60,000 to 80,000 USD per year for a job in another "
+     "country"),
 ])
 def test_with_no_place_known_only_a_currency_of_one_line_decides(question, facts, figure, words):
     assert number(question, None, facts) == figure and text(question, None, facts) == words
 
 
-def test_a_currency_the_posting_shows_decides_like_a_named_one():
-    found = salary.figure(FACTS, "lower", "Expected annual salary", None, page="Pay range: 90,000 to 120,000 USD")
-    assert found[0] == "60000"
-    assert salary.figure(FACTS, "lower", "Expected annual salary", None, page="We are remote") is None
+def test_nothing_in_the_currency_asked_still_tells_a_text_box_what_was_given():
+    both = ("3,000,000 to 4,000,000 PKR per year for a job in Pakistan; 60,000 to 80,000 USD per year for a job in "
+            "another country")
+    assert text("Expected annual salary (EUR)", None) == both and number("Expected annual salary (EUR)", None) is None
+    one = {"country_of_residence": "PK", "salary_range": PKR}
+    assert text("Expected annual salary (EUR)", None, one) == "3,000,000 to 4,000,000 PKR per year"
+
+
+def test_money_the_posting_speaks_of_asks_nothing(tmp_path, monkeypatch):
+    def ask(**kwargs):
+        questions = json.loads(kwargs["prompt"])["questions"]
+        return {"answers": [{"n": q["n"], "options": {}, "meaning": {"meaning": "salary_expectation"}}
+                            for q in questions]}
+
+    monkeypatch.setattr(agent.ai, "ask", ask)
+    folder = home.resolve(str(tmp_path / "home"))
+    data = json.loads((ROOT / "tests/data/profiles/full.json").read_text(encoding="utf-8"))
+    data["facts"] |= {"country_of_residence": "PK", "salary_expectation": PKR, "salary_abroad": USD,
+                      "salary_single": "lower"}
+    data["facts"].pop("salary_other", None)
+    home.save_profile(folder, data)
+    body = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Engineer","description":'
+            '"We raised $20 million and give a learning budget of EUR 500.","hiringOrganization":{"name":"Acme"}}'
+            '</script><form><label for="n">Expected annual salary*</label><input id="n" type="number" required>'
+            "<button>Submit application</button></form>")
+    with open_page() as page:
+        page.route("**/*", lambda route: route.fulfill(body=body, content_type="text/html"))
+        agent.run(page, "https://jobs.example.test/1", cache_dir=folder / "cache",
+                  profile_path=folder / "profile.json", runs_dir=folder / "runs")
+        assert page.locator("#n").input_value() == ""
 
 
 def test_the_text_box_is_left_and_named_when_nothing_decides(tmp_path, monkeypatch):
