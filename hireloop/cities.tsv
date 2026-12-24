@@ -1,0 +1,3 @@
+# name<TAB>country<TAB>city. Made by scripts/make_cities.py from GeoNames cities15000
+# (https://download.geonames.org/export/dump/), licence CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+# Empty until the file may be downloaded: every name then stays unknown.
