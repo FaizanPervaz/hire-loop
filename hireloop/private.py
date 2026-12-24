@@ -26,7 +26,9 @@ def values(profile) -> list[tuple[str, str]]:
         for value in raw if isinstance(raw, list) else str(raw).split(", ") if name == "other_links" else [raw]:
             if len(str(value)) >= 5:
                 found.append((name, str(value).rstrip("/")))
-    patterns = [(name, rf"(?<!\w){_spread(value)}(?!\w)") for name, value in found]
+    patterns = [(name, rf"(?#word)(?<![\w])(?<![.?!\n\"] )(?<!^)(?<![\n\"]){_spread(value.title())}(?!\w)"
+                 if name in _NAMES and value.lower() in _WORDS else rf"(?<!\w){_spread(value)}(?!\w)")
+                for name, value in found]
     digits = re.sub(r"\D", "", str(facts.get("phone", "")))
     if len(digits) >= 7:
         patterns.append(("phone", r"[\s().+-]*".join(digits[-7:])))
@@ -36,6 +38,12 @@ def values(profile) -> list[tuple[str, str]]:
     return patterns
 
 
+# First names that are also ordinary words of a form: matched only as written, and not where a sentence starts.
+_WORDS = {"will", "may", "mark", "bill", "grant", "hope", "joy", "faith", "page", "chase", "art", "june", "august",
+          "april", "long", "day", "best", "young", "major", "case", "field", "price", "new", "page", "summer"}
+
+
 def find(text: str, patterns: list[tuple[str, str]]) -> list[str]:
     """The names of the fields whose value stands in the text."""
-    return sorted({name for name, pattern in patterns if re.search(pattern, text, re.I)})
+    return sorted({name for name, pattern in patterns
+                   if re.search(pattern, text, 0 if pattern.startswith("(?#word)") else re.I)})

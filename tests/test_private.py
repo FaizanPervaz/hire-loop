@@ -48,3 +48,12 @@ def test_reading_the_cv_may_carry_them(tmp_path, monkeypatch):
     log = RunLog(tmp_path, site="cv", company="cv")
     log.private = private.values(PERSON)
     assert ai.ask(purpose="cv", system="s", prompt="Robin Zyxwell", schema={"type": "object"}, log=log) == {}
+
+
+@pytest.mark.parametrize("text, found", [
+    ("Will you need sponsorship?", False), ("Name. Will you relocate?", False), ("When will you start?", False),
+    ("References for Will Turner", True), ("we met Will last year", True), ("TURNER", True),
+])
+def test_a_name_that_is_also_a_word_does_not_stop_ordinary_questions(text, found):
+    person = SimpleNamespace(facts={"first_name": "Will", "last_name": "Turner"}, answer_book={})
+    assert bool(private.find(text, private.values(person))) is found

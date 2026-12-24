@@ -230,3 +230,32 @@ def test_a_required_field_that_would_not_fill_is_listed_for_the_person():
              {"event": "run_end", "outcome": "failed", "reason": "checks failed: ok, required_filled"}]
     shown = view.summary(lines)
     assert shown["state"] == "open" and [q["label"] for q in shown["open"]] == ["Where do you live?"]
+
+
+@pytest.mark.parametrize("name", ["runs", "cache", "pages"])
+def test_somebody_elses_folder_named_like_ours_is_refused(tmp_path, name):
+    (tmp_path / name).mkdir()
+    with pytest.raises(SystemExit):
+        home.resolve(str(tmp_path))
+    assert (tmp_path / name).exists()
+
+
+@pytest.mark.parametrize("first, second, saving", [
+    ("needs_person", "ready", None), ("ready", "needs_person", None), ("ready", "ready", 90.0),
+    ("ready", "ready-dearer", -50.0),
+])
+def test_a_saving_is_counted_only_when_both_runs_finished(tmp_path, first, second, saving):
+    from hireloop import store
+    from hireloop.runlog import RunLog
+
+    database = tmp_path / "db"
+    for n, outcome in enumerate((first, second)):
+        log = RunLog(tmp_path / "runs", site="greenhouse", company="acme")
+        log.write("run_start", agent="learn", url=f"u{n}", job={"site_type": "greenhouse"}, cache_version=0)
+        tokens = 100 if n == 0 else 150 if outcome == "ready-dearer" else 10
+        log.write("ai_call", input_tokens=tokens, cache_read_tokens=0, cache_write_tokens=0, output_tokens=0,
+                  tokens_known=True, list_cost_usd=0.0)
+        log.end(outcome="ready" if outcome.startswith("ready") else outcome)
+        store.record(database, log.path)
+        time.sleep(0.01)
+    assert store.applications(database)[-1]["saving"] == saving

@@ -190,15 +190,16 @@ function draw(job, card) {
     return el("div", { class: "row" }, el("div", { textContent: q.label }), el("div", {}, node),
       el("div", { class: "note", textContent: `${q.why}. ${where}.` }));
   });
-  card.body.replaceChildren(
+  const parts = [
     el("h2", { textContent: job.company ? `${job.company} (${job.host})` : job.host || job.link }),
     job.site ? el("span", { class: "badge", textContent: job.site === "known" ? "Known site: reusing" : "First time on this site: learning" }) : null,
     el("p", {}, el("b", { textContent: job.now })),
     el("p", { class: "numbers", textContent: `${job.tokens.toLocaleString()} tokens${job.tokens_known ? "" : " at least"} · ${money(job.cost_usd)} · ${job.ai_calls} AI calls · ${Math.round(job.seconds)} s` }),
-    job.saving ? el("p", { textContent: `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` }) : null,
+    job.saving ? el("p", { textContent: job.saving.percent >= 0 ? `${job.saving.percent}% fewer tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` : `${-job.saving.percent}% more tokens than the first time (${job.saving.first_tokens.toLocaleString()}).` })
+      : done && job.site === "known" ? el("p", { textContent: "Not finished: no saving counted." }) : null,
     job.filled.length ? el("details", { open: done }, el("summary", { textContent: `Filled: ${job.filled.length}` }),
-      el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value }),
-        el("td", { textContent: f.check ? "please check" : "" }))))) : null,
+      el("table", {}, ...job.filled.map(f => el("tr", {}, el("td", { textContent: f.label }), el("td", { textContent: f.value === "True" ? "Ticked" : f.value }),
+        el("td", { textContent: f.check ? "please check: the AI read this question" : "" }))))) : null,
     done && open.length ? el("div", {}, el("h2", { textContent: "Still needed from you" }), ...open,
       el("button", { class: "primary", textContent: "Save and fill again", onclick: async () => {
         const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
@@ -208,7 +209,8 @@ function draw(job, card) {
       } })) : null,
     done ? el("p", { textContent: "Nothing was submitted. Check the picture, then apply on the site yourself." }) : null,
     done ? el("button", { class: "plain", textContent: "Run again", onclick: () => api("POST", `jobs/${job.id}/again`) })
-      : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) }));
+      : el("button", { class: "plain", textContent: "Stop", onclick: () => api("POST", `jobs/${job.id}/stop`) })];
+  card.body.replaceChildren(...parts.filter(Boolean));
 }
 
 async function applyScreen() {
@@ -217,7 +219,7 @@ async function applyScreen() {
   const host = el("p", { class: "numbers" });
   links.addEventListener("input", () => {
     const hosts = links.value.split("\n").map(l => { try { return new URL(l.trim()).host; } catch { return ""; } }).filter(Boolean);
-    host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled.` : "";
+    host.textContent = hosts.length ? `Your details and your CV go to ${[...new Set(hosts)].join(", ")} while the form is filled. The application is never submitted. The portal can already receive the CV, and sometimes the answers, while the form is filled.` : "";
   });
   const list = el("div");
   main.append(el("section", {}, el("h1", { textContent: "Apply" }), links, host,
@@ -262,7 +264,7 @@ async function resultsScreen() {
         [four("This agent", results.agent), four("AI on every step", results.baseline)].filter(Boolean))),
     el("section", {}, el("h2", { textContent: "Every run" }),
       table(["Site", "Company", "Visit", "Result", "Tokens", "Cost", "Time", "Saved"],
-        results.runs.map(r => [r.portal, r.company, r.visit, word[r.result] || r.result, r.tokens, money(r.cost_usd), Math.round(r.seconds) + " s", r.saving === null ? "" : r.saving + "%"]))),
+        results.runs.map(r => [r.portal, r.company, r.visit, word[r.result] || r.result, r.tokens, money(r.cost_usd), Math.round(r.seconds) + " s", r.saving !== null ? r.saving + "%" : r.compared_with ? "not finished: no saving counted" : ""]))),
     ...portals.map(p => el("section", {}, el("h2", { textContent: `How we applied here: ${p.name}` }),
       el("p", { textContent: `Recognised by ${p.recognised_by}. To reach the form: ${p.form_reached}.` }),
       ...p.applications.map(a => { const into = el("div"); return el("div", {},

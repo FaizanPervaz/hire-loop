@@ -30,7 +30,8 @@ def resolve(chosen: str | None = None) -> Path:
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     mark = folder / MARK
     if not mark.exists():
-        if any(child.name not in OURS for child in folder.iterdir()):
+        # A folder called "runs" or "cache" may be anybody's: only our own profile says the folder is ours.
+        if any(folder.iterdir()) and not (folder / "profile.json").exists():
             raise SystemExit("That folder holds other files. Choose an empty one with --home.")
         mark.write_text("hireloop private folder\n", encoding="utf-8")
     return folder

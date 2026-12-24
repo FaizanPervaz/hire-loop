@@ -27,7 +27,7 @@ def keeps(label: str, key: str, understood: tuple | None) -> tuple[str, str | No
 
 def summary(lines: list[dict]) -> dict:
     """What the screen shows of one run: what it does now, the events, what was filled and what is open."""
-    out = {"company": None, "site": None, "host": None, "now": "Starting", "state": "working",
+    out = {"company": None, "site": None, "host": None, "now": "Opening the page", "state": "working",
            "filled": [], "open": [], "events": [], "saving": None}
     understood, questions = {}, {}
 

@@ -138,6 +138,8 @@ class Jobs:
         state = job["state"]
         if state == "waiting":
             summary["now"] = "Waiting for the job before it"
+        if state == "working" and not summary["events"] and after < 0:
+            summary["now"] = "Opening the page"
         if job["problem"]:
             summary["now"] = job["problem"]
         if state == "stopped":
