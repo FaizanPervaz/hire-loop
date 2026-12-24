@@ -3,6 +3,7 @@
 import pytest
 
 from hireloop.browser import open_page
+from hireloop import census, success
 from hireloop.reader import read_fields
 
 
@@ -53,3 +54,27 @@ def test_a_field_with_no_label_of_its_own_is_unknown_where_the_page_marks(page, 
 def test_on_a_form_with_no_sign_at_all_nothing_is_called_optional(page):
     fields = read(page, '<label for="a">Name</label><input id="a"><label for="b">City</label><input id="b">')
     assert [(f.required, f.unsure) for f in fields.values()] == [(True, True), (True, True)]
+
+
+@pytest.mark.parametrize("html", [
+    '<fieldset><legend>Status</legend><label><input type="radio" name="s">Visa Required</label>'
+    '<label><input type="radio" name="s">Not needed</label></fieldset>',
+    '<label for="a">Please say what visa support is required</label><input id="a">',
+    '<label for="a">Sponsorship required</label><input id="a">',
+])
+def test_the_word_in_an_option_or_a_sentence_is_no_mark(page, html):
+    page.set_content(f'<form><label for="m">Name *</label><input id="m">{html}</form>')
+    assert [f.required for f in read_fields(page, "acme")][1:] == [False]
+    assert success.unread_labels(page, ["Name *"]) == []
+    assert not [found for found in census.unlisted(page, read_fields(page, "acme")) if "required" in found.lower()]
+
+
+@pytest.mark.parametrize("html", [
+    '<label for="a">First name*Required</label><input id="a">', '<label for="a">First name (required)</label><input id="a">',
+    '<label for="a">First name <span>Required</span></label><input id="a">',
+    '<label for="a">First name [required]</label><input id="a">',
+])
+def test_the_word_on_its_own_or_in_brackets_is_a_mark(page, html):
+    page.set_content(f"<form>{html}</form>")
+    assert read_fields(page, "acme")[0].required
+    assert len(success.unread_labels(page, [])) == 1

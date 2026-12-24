@@ -271,6 +271,7 @@ class Run:
         self.controls = Controls(page)
         self.site_known, self.bought, self.read_through = False, False, False
         self.pages_dir: Path | None = None
+        self.uploaded: set[str] = set()  # file boxes that already have the file
         self.allowed_hosts: set[str] = set()  # other sites the person said the form may be on
         self.real_person = False  # only a real person's own run may post a page
         self.page_number, self.next_name = 0, None
@@ -605,6 +606,15 @@ class Run:
 
     # fill
 
+    def wait_for_upload(self, name: str) -> None:
+        """Until the page shows the file's name, at most 3 seconds: a page that never shows it gets them all."""
+        shown = self.controls.scope(self.frame).get_by_text(name)
+        for _ in range(30):
+            self.page.wait_for_timeout(100)
+            if shown.filter(visible=True).count():
+                self.page.wait_for_timeout(300)  # what the page does with a file starts just after naming it
+                return
+
     def fill(self, field, answer, option) -> tuple[bool, str, object, object]:
         """Fill one field and read it back: (ok, method, expected, actual)."""
         controls, spec, frame = self.controls, self.spec(field), self.frame
@@ -614,7 +624,9 @@ class Run:
         if control == "file":
             path = self.profile_path.resolve().parent.parent / answer.text
             controls.set_file(spec, path, frame)
-            self.page.wait_for_timeout(3000)
+            self.wait_for_upload(path.name)
+            if field.locators:
+                self.uploaded.add(field.locators[0].value)
             ok, actual = self.read_back(field, answer, None, path.name)
             return ok, "set_file", path.name, actual
         if control in ("radio", "checkbox_group"):
@@ -634,8 +646,7 @@ class Run:
                 expected = [expected]
         elif control == "typeahead":
             try:
-                expected = controls.type_then_pick(spec, answer.text, frame, query=answer.text.split(",")[0],
-                                                   place=True)
+                expected = controls.type_then_pick_place(spec, answer.text, frame)
             except Exception:
                 try:
                     controls.set_value(spec, "", frame)  # typed words with nothing picked are not an answer
@@ -687,13 +698,15 @@ class Run:
         keys: list[str] = []
         passes = 0
         while True:
-            fields = [f for f in self.read(job) if (f.key, f.occurrence) not in handled]
+            # A box that has the file may rename itself ("Replace file"): the same box is not a new question.
+            fields = [f for f in self.read(job) if (f.key, f.occurrence) not in handled
+                      and not (f.control == "file" and f.locators and f.locators[0].value in self.uploaded)]
             if not fields:
                 if self.person and self.waiting:
                     self.ask_person(job)
                     continue
                 if self.go_on(job):
-                    handled, passes = set(), 0
+                    handled, passes, self.uploaded = set(), 0, set()
                     continue
                 self.stop_if_open()
                 return keys
@@ -754,6 +767,7 @@ class Run:
                     m.meaning in WORK_STATUS and m.country == "JOB" and how != "ai" for m, how, _, _ in found):
                 job = self.ask_country(job)
             self.read_through = True  # the questions were read: the site may count as known
+            self.keep_questions(job, fields, [meaning for meaning, *_ in found])
             for field, (meaning, method, level, saved) in zip(fields, found):
                 self.one_field(job, field, meaning, method, level, saved)
             self.page.wait_for_timeout(500)
@@ -766,6 +780,16 @@ class Run:
         hosts = {urlsplit(address).hostname for address in (self.page.url, self.controls.scope(self.frame).url)}
         if not self.real_person and hosts != {"127.0.0.1"}:
             raise Stop("failed", f"several pages: tested up to page {self.page_number + 1}")
+
+    def picture_page(self) -> None:
+        """The whole page as filled, before it is left; the app shows these and never a live form."""
+        if self.helped:  # it would hold what the person typed
+            return
+        try:
+            self.page.screenshot(path=self.log.path.with_suffix("") / f"page-{self.page_number + 1}.png",
+                                 full_page=True)
+        except Exception as failure:  # the app says which page has none
+            self.log.write("error", message=f"no picture of page {self.page_number + 1}: {type(failure).__name__}")
 
     def go_on(self, job: Job) -> bool:
         """Press Next when this page is done. True only when another page really came."""
@@ -811,6 +835,7 @@ class Run:
             self.refused.add((request.method, request.url.split("?")[0]))
             route.abort("aborted")
         name = " ".join((button.inner_text() or button.get_attribute("value") or "next").split())
+        self.picture_page()
         try:
             self.page.context.route("**/*", watch)
             self.page.route("**/*", watch)
@@ -882,6 +907,18 @@ class Run:
             if not place.search(field.label) or place.search(label):
                 return (f"Above, on “{label.strip()[:90]}”, the form has: {text}",)
         return ()
+
+    def keep_questions(self, job: Job, fields: list, understood: list) -> None:
+        """What this portal asks on this page, for the app to put to the person before the next run."""
+        if self.pages_dir is None:
+            return
+        rows = [{"page": self.page_number, "label": field.label, "required": field.required,
+                 "options": [option.label for option in field.options][:MAX_OPTIONS], "meaning": meaning.meaning}
+                for field, meaning in zip(fields, understood) if field.label and self.may_learn(field)]
+        try:
+            pages.remember_questions(self.pages_dir / pages.portal_folder(job.site_type), rows)
+        except OSError as failure:  # the record is never worth a run
+            self.log.write("error", message=f"questions not kept: {type(failure).__name__}")
 
     def keep_structure(self, job: Job) -> str | None:
         """Save the cleaned structure of this page; the file's name, or None when nothing was saved."""

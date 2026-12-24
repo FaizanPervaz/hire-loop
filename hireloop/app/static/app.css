@@ -19,3 +19,4 @@ button.plain { border: 1px solid #c7ccd6; background: #fff; border-radius: 6px; 
 .badge { display: inline-block; padding: 0 .6rem; border-radius: 99px; background: #eef1f5; font-size: .85rem; }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #e3e6eb; }
 @media (max-width: 800px) { .row, .job { grid-template-columns: 1fr; } .row .note { grid-column: 1; } }
+.filled-form img { max-height: none; }

@@ -22,6 +22,13 @@ _AGREEMENT = re.compile(r"\b(?:i )?(?:consent|agree|acknowledge|accept|certify|c
 _PRIVACY = re.compile(r"\bprivacy\b|\bprocessing of my (?:personal )?data\b", re.I)
 
 
+def picked(lines: list) -> dict:
+    """Field key -> the suggestion this run picked and read back: the next round picks the same one."""
+    return {line["target"]: line["detail"]["actual"] for line in lines
+            if line.get("event") == "step" and line.get("kind") == "fill" and line.get("ok")
+            and line.get("method") == "type_then_pick" and line.get("detail", {}).get("actual")}
+
+
 def keeps(label: str, key: str, understood: tuple | None, options: list | None = None) -> tuple[str, str | None]:
     """Where an answer typed at the end goes: ``("profile", path)``, ``("company", None)`` or ``("nothing", None)``."""
     # A privacy notice offered as Yes and No is a consent too. Only one that says it is about privacy or
@@ -36,6 +43,23 @@ def keeps(label: str, key: str, understood: tuple | None, options: list | None =
     if _wording_may_be_saved(Field(key=key, label=label, control="text")):
         return "company", None
     return "nothing", None
+
+
+# What a failure of the browser or the site means, said without its own words.
+_FAILURES = (
+    (r"ERR_NAME_NOT_RESOLVED|ERR_ADDRESS|ERR_CONNECTION|ERR_INTERNET|invalid URL",
+     "this address could not be opened. Check the link."),
+    (r"ERR_CERT|ERR_SSL", "the site's secure connection failed, so nothing was filled."),
+    (r"Timeout", "the page did not answer in time. Try again later."),
+    (r"^no form|no form fields", "there is no application form at this link."),
+    (r"^checks failed", "something on the form could not be filled. Check the picture."),
+    (r"^ai not available", "the AI could not be reached. Try again later."),
+    (r"Error:|Exception", "something went wrong on this page."),
+)
+
+
+def plain_failure(reason: str) -> str:
+    return next((said for pattern, said in _FAILURES if re.search(pattern, reason)), reason[:200])
 
 
 def summary(lines: list[dict]) -> dict:
@@ -86,7 +110,7 @@ def summary(lines: list[dict]) -> dict:
             event(line, "done", {"ready": "Filled and ready for you to check",
                                  "open": "Filled, except for a short list"}.get(out["state"], "Could not finish"))
             if out["state"] == "could_not":
-                out["now"] = "Could not finish: " + reason[:200]
+                out["now"] = "Could not finish: " + plain_failure(reason)
     for number, ((key, _), (label, detail)) in enumerate(questions.items()):
         where, path = keeps(label, key, understood.get(key), detail.get("options"))
         why = detail.get("why") or "no answer"

@@ -42,3 +42,22 @@ def test_the_same_shape_keeps_its_file_and_another_is_the_next_version(shape, tm
 @pytest.mark.parametrize("personal", [["Full name*"], [], ["ab"]])
 def test_a_page_holding_a_personal_value_or_with_none_to_look_for_is_not_saved(shape, tmp_path, personal):
     assert pages.save(shape, tmp_path, 0, personal) is None and list(tmp_path.iterdir()) == []
+
+
+def test_the_questions_of_a_portal_are_kept_by_page_and_wording(tmp_path):
+    folder = tmp_path / "structures" / "greenhouse"
+    first = {"page": 0, "label": "Notice period*", "required": True, "options": ["2 weeks"], "meaning": "notice_period"}
+    second = {"page": 1, "label": "Start date", "required": False, "options": [], "meaning": "unknown"}
+    pages.remember_questions(folder, [second, first])
+    pages.remember_questions(folder, [first | {"options": ["2 weeks", "1 month"]}])
+    url = "https://boards.greenhouse.io/embed/job_app?for=acme&token=1"
+    assert pages.known_questions(tmp_path, url) == [first | {"options": ["2 weeks", "1 month"]}, second]
+    assert pages.known_questions(tmp_path, "https://jobs.lever.co/acme/1") == []
+    (folder / "questions.json").write_text("not json", encoding="utf-8")
+    assert pages.known_questions(tmp_path, url) == []
+
+
+def test_pages_and_agent_name_the_same_systems():
+    from hireloop import agent
+
+    assert pages._SYSTEMS == agent.SITE_HOSTS

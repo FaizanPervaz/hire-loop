@@ -200,5 +200,13 @@ class Jobs:
         return found[0] if found else None
 
 
+def page_pictures(folder: Path, run_id: str, lines: list[dict]) -> list[Path | None]:
+    """One entry per page of the run, in order: its picture, or None when there is none."""
+    left = sum(1 for x in lines if x.get("event") == "step" and x.get("kind") == "next_page" and x.get("ok"))
+    runs = folder / "runs" / run_id
+    wanted = [runs / f"page-{n}.png" for n in range(1, left + 1)] + [runs / "final.png"]
+    return [path if path.exists() else None for path in wanted]
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
