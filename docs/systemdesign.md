@@ -235,6 +235,10 @@ A yes or no from the profile passes `limits.judge()` last. It can only take a Ye
 - There is no list of risky wordings: a wording nobody thought of is left over, not let through.
 - Such an answer is kept for this company, never for all.
 
+### The lines of the CV
+
+`cvlines.py` cuts the text of `cv.pdf` into lines and bullets on this PC and takes out name, e-mail, phone, street, links and anything like an address or number. One AI call per CV says of each line what it is about (job, project, skills, education, other) and whether it is a wish or a denial; a line it says nothing about proves nothing. The result is `cv.lines.json` beside the profile, tied to the file's sha256: a new CV is read again. It is deleted and moved with the person's data and is never written to a log or to `shared/`. It is made the first time it is needed, from the CV already there.
+
 ## 5. Cache
 
 One snapshot file per version holds all four levels, so one number names everything the agent knew.
