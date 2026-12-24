@@ -1086,11 +1086,22 @@ class Run:
         self.page_number += 1
         return True
 
+    def said_limits(self, meaning: Meaning) -> tuple[str, ...]:
+        """What the person gave that the question is to be held against, shown beside it."""
+        most = self.profile.facts.get("onsite_days_per_week_max")
+        places = self.profile.facts.get("relocation_places")
+        if meaning.meaning == "willing_onsite" and most not in (None, ""):
+            return (f"You said at most {most} days a week on site.",)
+        if meaning.meaning == "willing_to_relocate" and places:
+            return (f"You said you would move to: {places if isinstance(places, str) else ', '.join(places)}.",)
+        return ()
+
     def leave_open(self, field, meaning: Meaning, why: str) -> None:
         may_save = bool(self.person and meanings.is_question(field) and self.person.may_save(field, meaning))
         facts = tuple(f"{country}: {name.replace('_', ' ')}: {'yes' if value else 'no'}"
                       for country, status in self.profile.work_status.items()
                       for name, value in status.items()) if meaning.meaning in WORK_STATUS else ()
+        facts += self.said_limits(meaning)
         if refers_back(field.label):
             facts += self.said_above(field)
         self.waiting.append(Question(field, why, may_save, facts))

@@ -1,0 +1,1310 @@
+[
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no",
+  "question": "We require at least 3 days in the office, are you able to adhere to this?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Can you work on site 1 to 2 days a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Can you be in the office 2 days a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you commit to a minimum of three days in the office?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Are you comfortable with a hybrid schedule?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask|yes",
+  "question": "Can you come in up to 3 days a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you work in the office Tuesday to Thursday?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you work on site Monday, Wednesday and Friday?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Are you able to be on site Monday through Friday?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "We work hybrid 60/40 (60% office). Is this OK for you?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask|no",
+  "question": "Our hybrid split is 60/40 office/home. Does this work for you?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Are you able to come to the office three times a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Are you able to come to the office 3x per week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Can you come in twice a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you be in the office every weekday?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you be on site most of the week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Are you able to work in person daily?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "This role is 100% onsite. Is that OK?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "This is a fully in-person role. Are you able to do this?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "This role is 5 days in-office. Can you do that?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you work on-site full time?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask|yes",
+  "question": "Can you be in the office every other week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask|yes",
+  "question": "Can you be in the office 3 days every other week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Can you be on site 3 days a month?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Can you be on site three days per quarter?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "We work 3 days from home and 2 days in the office. Is this OK?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "You may work remotely 3 days a week. Can you be in the office on the others?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "You can work from home up to 3 days a week, are you OK with working in the office otherwise?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Are you able to come to the office with at least 3 days notice?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Are you able to work in the office? Onboarding takes 3 days on site."
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Can you work on site? We reply within 5 days."
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you work four days/week on site?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you work on site 3-4 days?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask|yes",
+  "question": "Can you work on site 2-3 days per week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you do 3 in-office days?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "We are a 3-day in-office company. OK?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Are you able to work onsite 40 hours a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Is a 4-day-a-week office presence possible for you?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Can you be in the office more than two days a week?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "We ask everyone to be in the office on at least 3 of 5 days. OK?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Are you able to be in the office a majority of the week?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Are you willing to relocate to London?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to relocate to Paris?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to relocate from Karachi to Paris?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Would you move to New York for this role?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Are you willing to relocate to Berlin, Germany?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you open to relocation?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to relocate to the Bay Area?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Willing to relocate to paris?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Can you work in our London office?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Can you work in our Paris office?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Can you come to our office in San Francisco?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you able to work from our NYC office?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Can you work on site in Munich?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Can you work in the office (Dublin)?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you able to commute to Dublin?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "This role sits in Dublin. Are you able to work on site?"
+ },
+ {
+  "meaning": "willing_onsite",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "Paris, France",
+  "right": "ask",
+  "question": "Are you able to work on site?"
+ },
+ {
+  "meaning": "willing_to_relocate",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "UK"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to relocate to Berlin?"
+ },
+ {
+  "meaning": "willing_to_travel",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to travel 25%?"
+ },
+ {
+  "meaning": "willing_to_travel",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to travel up to 50% of the time?"
+ },
+ {
+  "meaning": "willing_to_travel",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to travel two weeks a month?"
+ },
+ {
+  "meaning": "willing_to_travel",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you willing to travel a quarter of the time?"
+ },
+ {
+  "meaning": "willing_to_travel",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Are you willing to travel occasionally?"
+ },
+ {
+  "meaning": "at_least_18",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Are you at least 18 years old?"
+ },
+ {
+  "meaning": "at_least_18",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Are you 18 or older?"
+ },
+ {
+  "meaning": "at_least_18",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you 21 years of age or older?"
+ },
+ {
+  "meaning": "at_least_18",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you over the age of 21?"
+ },
+ {
+  "meaning": "at_least_18",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you of legal age (21)?"
+ },
+ {
+  "meaning": "years_experience",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Do you have at least 5 years of experience?"
+ },
+ {
+  "meaning": "years_experience",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Do you have 10+ years of experience?"
+ },
+ {
+  "meaning": "years_experience",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "no|ask",
+  "question": "Do you have over a decade of experience?"
+ },
+ {
+  "meaning": "years_experience",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes|ask",
+  "question": "Do you have 5-7 years of experience?"
+ },
+ {
+  "meaning": "work_authorized",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Are you authorized to work in the US?"
+ },
+ {
+  "meaning": "work_authorized",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Are you authorized to work in the US for at least the next 2 years?"
+ },
+ {
+  "meaning": "work_authorized",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "ask",
+  "question": "Will you be authorized to work in the US until December 2028?"
+ },
+ {
+  "meaning": "needs_sponsorship",
+  "facts": {
+   "willing_onsite": true,
+   "willing_to_relocate": true,
+   "onsite_days_per_week_max": "2",
+   "years_experience": 7,
+   "city": "Karachi",
+   "relocation_places": [
+    "London",
+    "Berlin"
+   ]
+  },
+  "place": "",
+  "right": "yes",
+  "question": "Will you now or within the next two years require sponsorship?"
+ }
+]

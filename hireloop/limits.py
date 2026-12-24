@@ -1,18 +1,20 @@
-"""A yes or no from the person's details to a question that holds a number or a limit.
+"""A Yes to a question that holds a figure, a place or a condition is given only when it is proven.
 
-Safety, not reading: it can only take an answer back, or turn a Yes into a No where the person's own maximum
-shows it. It is given only when the figure can be compared with what the person gave; otherwise they are asked.
+Safety, not reading: it can only take a Yes back, and it never says No. Proven means that the whole question is
+accounted for: every figure and place in it is covered by something the person gave, and every other word is one
+that asks for nothing more. Anything left over, and the person is asked. No list of risky wordings is kept: a
+wording not thought of is left over, not let through.
 """
 
 import re
 
 _WORDS = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
 _NUM = r"(?:\d+(?:[.,]\d+)*|" + "|".join(_WORDS) + r"|fifteen|twenty)"
+_UNIT = r"(?:days?|hours?|years?|yrs?|months?|weeks?|percent|%|usd|eur|gbp|pkr|inr)"
 _MONTH = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
 _MORE = r"(?:at least|a minimum of|minimum(?: of)?|min\.?)"
 _CAP = r"(?:up to|a maximum of|maximum(?: of)?|max\.?|no more than|not more than|at most)"
 _OTHER = r"(?:more than|less than|fewer than|over|under|within|before|no later than)"
-_UNIT = r"(?:days?|hours?|years?|yrs?|months?|weeks?|percent|%|usd|eur|gbp|pkr|inr)"
 # A number that bounds something: with a unit, a word of comparison, a currency sign or a date. "H-1B", "401(k)" are
 # names.
 _FIGURE = re.compile(
@@ -20,23 +22,31 @@ _FIGURE = re.compile(
     rf"|\b(?:{_MORE}|{_CAP}|{_OTHER})\s+{_NUM}(?!\w)"
     rf"|[$€£₹]\s?\d|(?<![\w-])\d+\s*\+|\b{_NUM}\s+or\s+(?:more|older|above)\b"
     rf"|\b{_MONTH}\s+\d{{1,4}}\b|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}\b", re.I)
-_DAYS = re.compile(rf"(?:\b({_MORE}|{_CAP}|more than|less than|fewer than)\s+)?(?<![\w-])({_NUM})"
-                   rf"(?:\s*(?:-|–|to|or)\s*({_NUM}))?\s*(\+|or more)?\s*(?:full[\s-]+)?days?(?!\w)", re.I)
-_YEARS = re.compile(rf"(?:\b({_MORE})\s+)?(?<![\w-])({_NUM})\s*(\+|or more)?\s*(?:full\s+)?(?:years?|yrs?)(?!\w)", re.I)
-_NOT = re.compile(r"\b(?:not|unable|cannot|can't|never)\b", re.I)
-# A place a question names: after "relocate to", "based in", as "our London office" or "Berlin-based".
-_PLACE = re.compile(
-    r"\b(?i:relocat\w*|move|moving|based|located|living|live|commute|office|hub)\b[^.?!]{0,30}?"
-    r"\b(?i:to|in|at|near|into)\s+(?:(?i:the|our|a)\s+)?([A-Z][\w'-]{2,})"
-    r"|\b(?i:our|the)\s+([A-Z][\w'-]{2,})\s+(?i:office|hub|headquarters|hq|campus)\b"
-    r"|\b([A-Z][\w'-]{2,})[- ]based\b")
-_NO_PLACE = {"office", "our", "the", "this", "hybrid", "role", "team", "person", "you", "are", "monday", "friday"}
-_WORK_STATUS = ("work_authorized", "needs_sponsorship", "authorized_without_sponsorship")
-# The whole working week, said without a digit.
-_FULL_WEEK = re.compile(r"\b(?:fully[\s-]+(?:on[\s-]?site|in[\s-](?:the[\s-])?office)|full[\s-]?time (?:in|at|from) (?:the|our) "
-                        r"office|(?:on[\s-]?site|in[\s-](?:the[\s-])?office) (?:full[\s-]?time|every ?day|daily)|"
-                        r"(?:every day|daily) (?:in|at) (?:the|our) office|all week (?:in|at) (?:the|our) office)\b", re.I)
-_LONGER = re.compile(r"\b(?:a|per|each|every) (?:month|fortnight|quarter|year)\b|\bmonthly\b|\bbi-?weekly\b", re.I)
+# Any count at all, in digits or words.
+_ANY_NUMBER = re.compile(rf"(?<![\w-])(?:{_NUM}|thirteen|fourteen|sixteen|seventeen|eighteen|nineteen|thirty|forty|"
+                         r"fifty|hundred|decades?|dozen|half|quarter|once|twice|thrice)(?![a-z])|\d", re.I)
+_DAYS_A_WEEK = re.compile(rf"(?:\b({_CAP}|{_MORE}|more than|less than|fewer than)\s+)?(?<![\w/-])({_NUM})"
+                          rf"(?:\s*(?:-|–|to|or)\s*({_NUM}))?\s*days?\s*(?:a|per|each|/)\s*week\b", re.I)
+_AT_LEAST_YEARS = re.compile(rf"(?:\b{_MORE}\s+({_NUM})\s*\+?|(?<![\w-])({_NUM})\s*(?:\+|or more\b))\s*(?:years?|yrs?)\b",
+                             re.I)
+_ADULT = re.compile(r"(?<![\w-])18(?!\w)\+?")
+
+# The words that ask for nothing: whatever is not here, and is no covered figure or place, is left over.
+_PLAIN = frozenset("""a an the this that our your we you i it its is are am be do does can could would will please
+yes no ok okay required optional
+able willing happy comfortable open
+to in at on of for with from as and or
+work working come coming commute office offices site onsite on-site hybrid schedule model setup arrangement role
+position job team company
+located based live living currently
+relocate relocating relocation move moving""".split())
+_FOR = {
+    "willing_onsite": _PLAIN - {"from"},
+    "willing_to_relocate": _PLAIN - {"from"},
+    "at_least_18": _PLAIN | frozenset("at least years year old older age of or above have".split()),
+    "years_experience": _PLAIN | frozenset("have experience professional relevant of".split()),
+}
+_LETTERS = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*|\d+")
 
 
 def _number(text) -> float | None:
@@ -50,78 +60,91 @@ def _number(text) -> float | None:
 
 
 def _listed(value) -> list[str]:
-    """The places a list or a line names; a state's two letters alone say nothing."""
-    items = value if isinstance(value, list) else str(value or "").split(",")
-    return [name for item in items if len(name := str(item).split(",")[0].strip().casefold()) > 2]
+    """The places a list or a line names. In a list every entry counts, also "UK"."""
+    if isinstance(value, list):
+        return [name for item in value if len(name := str(item).split(",")[0].strip().casefold()) >= 2]
+    return [name for item in str(value or "").split(",") if len(name := item.strip().casefold()) > 2]
 
 
-def _elsewhere(name: str, text: str, place: str, facts: dict) -> bool:
-    """Whether a Yes to moving or working on site may mean a place the person did not say they would move to."""
+def _find(name: str):
+    """The name as whole words; a short one ("us", "uk") only in capitals, never the word "us"."""
+    if len(name) <= 3:
+        return re.compile(rf"(?<!\w){re.escape(name.upper())}(?!\w)")
+    return re.compile(rf"(?i)(?<!\w){re.escape(name)}(?!\w)")
+
+
+def _left_over(text: str, meaning: str) -> bool:
+    return any(word.casefold() not in _FOR[meaning] for word in _LETTERS.findall(text))
+
+
+def _proven(name: str, text: str, place: str, facts: dict) -> bool:
+    """Whether a Yes is proven for one of the four questions that carry figures or places."""
+    most = _number(facts.get("onsite_days_per_week_max"))
     wanted = _listed(facts.get("relocation_places"))
-    if not wanted:
-        return False  # no list: willing means willing
-    good = wanted + _listed(facts.get("city")) + _listed(facts.get("current_location"))[:1]
-    held = lambda words: any(re.search(rf"(?<!\w){re.escape(one)}(?!\w)", words.casefold()) for one in good)  # noqa: E731
-    if held(text):
-        return False
-    if any(word.casefold() not in _NO_PLACE for found in _PLACE.finditer(text) for word in found.groups() if word):
+    limited = name == "willing_onsite" and most is not None and most < 5
+    listed = name in ("willing_onsite", "willing_to_relocate") and bool(wanted)
+    if name in ("willing_onsite", "willing_to_relocate"):
+        compared = name == "willing_onsite" and most is not None and _DAYS_A_WEEK.search(text)
+        if not limited and not listed and not compared:
+            return not _FIGURE.search(text)  # no limit of the person's to hold the question against
+    elif name == "years_experience" and not _ANY_NUMBER.search(text):
         return True
-    if place:
-        return not held(place)
-    return name == "willing_to_relocate"  # where to is not said at all: only moving depends on it
+    rest = text
+    if name == "willing_onsite":
+        days = list(_DAYS_A_WEEK.finditer(rest))
+        if len(days) == 1 and most is not None:
+            word, low, high = (days[0][1] or "").casefold(), _number(days[0][2]), _number(days[0][3])
+            top = high if high is not None else low
+            if top <= most and not re.fullmatch(rf"{_MORE}|more than|less than|fewer than", word):
+                rest = rest[: days[0].start()] + " . " + rest[days[0].end():]
+        elif limited and not (re.search(r"(?i)\bhybrid\b", rest) and not _ANY_NUMBER.search(rest)):
+            return False  # below five days, "on site" alone says nothing about how often
+    if name == "at_least_18":
+        rest, found = _ADULT.subn(" . ", rest)
+        if not found:
+            return False
+    if name == "years_experience":
+        years, have = list(_AT_LEAST_YEARS.finditer(rest)), _number(facts.get("years_experience"))
+        if len(years) != 1 or have is None or have < _number(years[0][1] or years[0][2]):
+            return False
+        rest = rest[: years[0].start()] + " . " + rest[years[0].end():]
+    if listed:
+        goals = wanted if name == "willing_to_relocate" \
+            else wanted + _listed(facts.get("city")) + _listed(facts.get("current_location"))[:1]
+        named = False
+        for goal in goals:  # "London, United Kingdom" says London; a country beside it is left over
+            rest, found = _find(goal).subn(" . ", rest)
+            named = named or bool(found)
+        if not named and not any(_find(goal).search(place) for goal in goals):
+            return False  # no place of theirs, in the question or the job
+    return not _left_over(rest, name)
 
 
 def judge(meaning, text: str, answer: str, facts: dict, place: str = "") -> str | None:
-    """"yes" or "no" as it may be given, or None: the person is asked.
+    """``answer`` as it may be given, or None: the person is asked.
 
-    ``text`` is the question with its help and its options, ``place`` the job's. A box to agree to is the person's
-    when it holds a figure.
+    ``text`` is the question with its help and its options, ``place`` the job's.
     """
-    if answer == "yes" and meaning.meaning in ("willing_to_relocate", "willing_onsite") \
-            and _elsewhere(meaning.meaning, text, place, facts):
-        return None
-    if meaning.meaning in ("willing_onsite", "role_terms_ack"):
-        text = _FULL_WEEK.sub(" 5 days on site ", text)
-    figures = [found.group(0) for found in _FIGURE.finditer(text)]
-    if not figures:
+    name, negative = meaning.meaning, meaning.polarity == "negative"
+    specific = bool(_FIGURE.search(text))
+    if answer != "yes":
+        # A plain "No" from a fact stays; one that would answer a question turned round, with a figure, does not.
+        return None if negative and specific else answer
+    if name in _FOR:
+        if negative and (specific or name == "willing_onsite" or facts.get("relocation_places")):
+            return None
+        return answer if _proven(name, text, place, facts) else None
+    if name == "willing_to_travel":
+        return None if _ANY_NUMBER.search(text) else answer
+    if not specific:
         return answer
-    if meaning.meaning in _WORK_STATUS and all(re.search(r"year|month|week", f, re.I) for f in figures):
-        return answer  # "now or within two years": a time, which the reading of the question already weighs
-    if meaning.polarity == "negative":
-        return None
-    name = meaning.meaning
-    if name == "willing_onsite" and answer == "yes" and not _NOT.search(text):
-        return _on_site(text, _number(facts.get("onsite_days_per_week_max")))
-    if answer == "no":
-        return answer
-    if name == "at_least_18":  # the fact says 18 or older, and no more than that
-        ages = [_number(n) for f in figures for n in re.findall(r"\d+", f)]
-        return answer if ages and all(n is not None and n <= 18 for n in ages) else None
-    if name == "years_experience" and len(figures) == 1 and not _NOT.search(text):
-        wanted = _YEARS.search(text)
-        have = _number(facts.get("years_experience"))
-        if wanted and have is not None and not re.search(rf"(?:{_CAP}|less than|fewer than)\s", text, re.I):
-            return answer if have >= _number(wanted[2]) else None
+    if name == "needs_sponsorship" and all(re.search(r"year|month|week", f.group(0), re.I)
+                                           for f in _FIGURE.finditer(text)):
+        return answer  # "now or within two years": a time the person's need covers
     return None
 
 
-def _on_site(text: str, most: float | None) -> str | None:
-    days = list(_DAYS.finditer(text))
-    # One figure, in days: anything else beside it (a percent, a date) cannot be compared.
-    if most is None or len(days) != 1 or _FIGURE.search(_DAYS.sub(" ", text)) or _LONGER.search(text):
-        return None  # days a month are not days a week
-    word, low, high = (days[0][1] or "").casefold(), _number(days[0][2]), _number(days[0][3])
-    between = re.search(rf"\bbetween\s+({_NUM})\s+and\s+({_NUM})\s+days?", text, re.I)
-    if between:
-        low, high = _number(between[1]), _number(between[2])
-    top = high if high is not None else low
-    if re.fullmatch(_CAP, word):
-        return "yes" if top <= most else None
-    if word in ("less than", "fewer than"):
-        return None
-    if word == "more than":
-        low += 1
-        top = max(top, low)
-    if top <= most:
-        return "yes"
-    return "no" if low > most else None
+def is_particular(label: str) -> bool:
+    """Whether a question is about one figure or place, so an answer to it says nothing about the next one."""
+    words = _LETTERS.findall(label)
+    return bool(_ANY_NUMBER.search(label)) or any(w[0].isupper() and w.casefold() not in _PLAIN for w in words[1:])
