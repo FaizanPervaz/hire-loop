@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from hireloop import agent, ai
+from hireloop import agent, ai, cv
 from hireloop.app import home, view
 from hireloop.browser import open_page
 from hireloop.runlog import read_run
@@ -80,3 +80,41 @@ def test_a_failed_work_out_does_not_say_the_cv_was_searched(tmp_path, monkeypatc
     visit, calls = site(tmp_path, monkeypatch, {"essay"}, kind)
     _, _, card = visit("other", NEW)
     assert "essay" in calls and [q["why"] for q in card["open"]] == [said], calls
+
+
+LOST = "The AI did not answer, so I could not work this one out. Run it again later"
+
+
+def test_a_failed_work_out_switches_the_ai_off_for_the_run(tmp_path, monkeypatch):
+    """The next page must not wait for it again."""
+    visit, _ = site(tmp_path, monkeypatch, {"essay"}, "timeout")
+    seen, write = [], agent.Run.draft_written
+
+    def spy(run, job):
+        write(run, job)
+        seen.append(run.ai_down)
+
+    monkeypatch.setattr(agent.Run, "draft_written", spy)
+    visit("other", NEW)
+    assert seen == ["timeout"]
+
+
+def test_an_essay_question_does_not_say_not_in_your_profile_when_the_ai_was_down(tmp_path, monkeypatch):
+    visit, calls = site(tmp_path, monkeypatch, {"understand"}, "timeout")
+    monkeypatch.setattr(agent.cvlines, "stored", lambda folder: [])
+    why = '<label for="y">Why do you want to work here?*</label><textarea id="y" required></textarea>'
+    _, _, card = visit("other", NEW + why)
+    assert "essay" not in calls
+    assert sorted(q["why"] for q in card["open"]) == sorted([SAID, LOST]), card["open"]
+
+
+def test_a_broken_cv_is_not_the_ai_not_answering(tmp_path, monkeypatch):
+    visit, _ = site(tmp_path, monkeypatch, set(), "timeout")
+
+    def broken(folder, log):
+        raise cv.CvError("unreadable")
+
+    monkeypatch.setattr(agent.cvlines, "lines", broken)
+    _, _, card = visit("other", NEW)
+    assert [q["why"] for q in card["open"]] == [
+        "I could not read your CV, so I could not work this one out. Add your CV again, then run it again"]

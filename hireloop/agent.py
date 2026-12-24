@@ -1387,7 +1387,7 @@ class Run:
         except (ai.AIError, cv.CvError, OSError) as failure:
             self.log.write("error", message=f"no drafts: {type(failure).__name__}")
             lines = []
-            lost = getattr(failure, "kind", "cv")
+            lost = getattr(failure, "kind", "cv")  # a CV that is missing or broken is not the AI's failure
         for field in self.optional_written:  # free in the same call
             open_now[len(open_now)] = field
         self.optional_written = []
@@ -1415,11 +1415,11 @@ class Run:
             elif kept_answer:
                 found[entry["q"]] = kept_answer
         failed: list = []
+        wanted = list(new)  # what was to be worked out, whether or not a call is made for all of it
         # A call only about the company or role, of which nothing is known, could write nothing true: none is made.
         if not _SAYS_SOMETHING.search(self.job_text) and not details.get("looking_for") \
                 and all(entry["about_company"] for entry in new if entry["required"]):
             new = [entry for entry in new if not entry["about_company"]]
-        wanted = list(new)
         if self.ai_down:  # what was worked out before still stands; nothing new is bought
             new, lost = [], self.ai_down
         if any(entry["required"] for entry in new):
@@ -1431,6 +1431,8 @@ class Run:
                                 close.get(entry["q"]))
                 memory.save()
         lost = failed[-1] if failed else lost
+        if lost not in ("", "private", "cv", "check", "call"):
+            self.ai_down = lost  # the AI did not answer: the next page does not wait for it again
         if lost:  # nothing was looked for in the CV, so the card must not say it was
             self.say_not_worked_out([open_now[entry["q"]] for entry in wanted if entry["q"] not in found], lost)
         if found:  # "did you use AI" is then true, and code says so
@@ -1654,10 +1656,11 @@ class Run:
 
     def say_not_worked_out(self, fields: list, lost: str) -> None:
         """The open questions among ``fields`` that were to be worked out get the true reason."""
-        why = "work-out not sent" if lost == "private" \
+        why = "work-out not sent" if lost == "private" else "work-out without CV" if lost == "cv" \
             else "work-out not set up" if lost in _NOT_SET_UP else "work-out lost"
         for n, question in enumerate(self.waiting):
-            if question.field in fields and "not answered" in question.why:
+            # "not in your profile" would not be true of these either, an essay question among them.
+            if question.field in fields and question.why.startswith(("not answered", "no answer")):
                 self.waiting[n] = replace(question, why=why)
                 self.step("answer", question.field.key, "skip", ok=False, field=question.field,
                           detail={"why": why, "options": [o.label for o in question.field.options][:MAX_OPTIONS]})
