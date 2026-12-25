@@ -35,7 +35,10 @@ if os.environ.get("APP_GATE_COUNTRY"):
             if isinstance(sent, dict) and "questions" in sent:
                 reply = {"answers": [{"n": q["n"], "options": {}, "meaning": {
                     "meaning": os.environ["APP_GATE_COUNTRY"] if q["label"].startswith("Country")
-                    else "salary_expectation" if "compensation" in q["label"].lower() else "unknown",
+                    else "salary_expectation" if "compensation" in q["label"].lower()
+                    # a Yes/No place question as the operator's version F had it read: as where one lives
+                    else os.environ.get("APP_GATE_PLACE", "unknown") if q["label"].startswith("Are you located")
+                    else "unknown",
                     "country": None, "when": None, "polarity": None, "employer": None}} for q in sent["questions"]]}
             else:
                 reply = {"a": [0] * len(sent)}
