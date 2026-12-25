@@ -372,7 +372,7 @@ def _classify(status, text: str) -> str:
         if any(said in text for said in ("not logged in", "/login", "invalid api key", "failed to authenticate",
                                          "session expired", "could not be refreshed")):
             return "logged_out"
-        if "rate limit" in text or "usage limit" in text:
+        if any(said in text for said in ("rate limit", "usage limit", "hit your limit", "credit balance")):
             return "rate_limited"
     return "other"
 

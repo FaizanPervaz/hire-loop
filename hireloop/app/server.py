@@ -16,9 +16,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from hireloop import ai
 from hireloop import salary, countries, cvlines, fields, pages, store
-from hireloop.app import home, jobs, view, valid
+from hireloop import ai
+from hireloop.app import home, jobs, login, valid, view
 from hireloop.profile import LENT
 from hireloop.runlog import RunLog, read_run, totals
 from hireloop.text import normalise
@@ -45,7 +45,6 @@ class App:
     def __init__(self, folder: Path, test_person: bool, start=None):
         self.folder, self.test_person = folder, test_person
         self.jobs = jobs.Jobs(folder, start)
-        self.ai = {"state": "not checked", "message": ""}
         self.token = secrets.token_urlsafe(32)
         self.cv = {"state": "none", "message": "", "found": [], "dropped": 0, "tokens": 0, "cost_usd": 0}
         self.lock = self.jobs.lock
@@ -96,27 +95,11 @@ class App:
             raise Problem(400, "Choose your CV first (a PDF).")
         self.upload(path.read_bytes())
 
-    def check_ai(self, wait: bool = False) -> dict:
-        """One tiny call, so that an expired login is said before the CV and not after it."""
-        self.ai = {"state": "checking", "message": ""}
-
-        def work() -> None:
-            try:
-                log = RunLog(self.folder / "start-runs", site="start", company="start")
-                ai.ask(purpose="start_check", system='Reply with JSON only: {"ok": true}', prompt="ok",
-                       schema={"type": "object", "required": ["ok"]}, log=log, timeout_s=60)
-                self.ai = {"state": "ok", "message": ""}
-            except ai.AIError as failure:
-                self.ai = {"state": "down", "message": ai.plain(failure.kind)}
-            except Exception as failure:  # the check never stops the app
-                print(f"app: the AI was not checked: {type(failure).__name__}", file=sys.stderr)
-                self.ai = {"state": "not checked", "message": ""}
-
-        if wait:
-            work()
-        else:
-            threading.Thread(target=work, daemon=True).start()
-        return self.ai
+    def account(self, name=None) -> dict:
+        """Which Claude login and account the app uses; ``name`` chooses another login folder."""
+        if name is not None and not (isinstance(name, str) and login.choose(self.folder, name)):
+            raise Problem(400, "There is no such Claude login.")
+        return login.shown(self.folder)
 
     # profile
 
@@ -125,7 +108,7 @@ class App:
         has_cv = (self.folder / "cv.pdf").exists()
         step = "apply" if saved else "profile" if has_cv else "cv"
         return {"has_cv": has_cv, "has_profile": bool(saved), "missing": home.missing(self.profile()), "next": step,
-                "test_person": self.test_person, "ai": self.ai}
+                "test_person": self.test_person}
 
     def put_profile(self, changes: dict) -> dict:
         if not isinstance(changes, dict) or len(changes) > 500:
@@ -504,8 +487,10 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", "cv", "again"):
                 app.read_again()
                 return self._json(app.cv, 202)
-            case ("POST", "ai", "check"):
-                return self._json(app.check_ai(wait=True))
+            case ("GET", "account"):
+                return self._json(app.account())
+            case ("PUT", "account"):
+                return self._json(app.account(self._data().get("name")))
             case ("GET", "cv"):
                 return self._json(app.cv)
             case ("GET", "country"):  # one list of country names: the one that saving uses
@@ -576,12 +561,6 @@ def serve(app: App, port: int = 0) -> ThreadingHTTPServer:
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 
-def start_check(app: App) -> None:
-    """The check at the start; not where nothing may leave this PC (every test and gate run)."""
-    if not os.environ.get("HIRELOOP_NO_OUTSIDE"):
-        app.check_ai()
-
-
 def command(args) -> int:
     """`hireloop app`: serve until Ctrl+C."""
     folder = home.resolve(args.home)
@@ -592,7 +571,7 @@ def command(args) -> int:
               "Start it in your own terminal, or add --test-person.", file=sys.stderr)
         return 1
     app = App(folder, not real)
-    start_check(app)
+    login.apply(folder)
     server = serve(app, args.port)
     address = f"http://127.0.0.1:{server.server_address[1]}/#{app.token}"
     print(f"Open this address (it works only on this PC): {address}", flush=True)

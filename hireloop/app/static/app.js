@@ -40,16 +40,19 @@ async function api(method, path, body, raw) {
   return data;
 }
 
-// One line above every screen while the AI does not answer: what is wrong and what to do.
-async function aiLine(known) {
-  const line = document.getElementById("ai");
-  const found = known || (await api("GET", "state")).ai;
-  line.hidden = found.state !== "down";
-  line.replaceChildren(found.message + " ", el("button", { class: "plain", type: "button", textContent: "Try again", onclick: async () => {
-    line.replaceChildren("Asking the AI…");
-    aiLine(await api("POST", "ai/check"));
-  } }));
-  if (found.state === "checking") setTimeout(() => aiLine(), 1000);
+// Which Claude account is used, above every screen; signed out is said here, before the CV is sent.
+function accountLine(found) {
+  const line = document.getElementById("account");
+  const pick = found.choices.length || found.chosen ? el("label", {}, " Claude login ",
+    el("select", {}, el("option", { value: "", textContent: "normal" }),
+      ...[...new Set([...found.choices, found.chosen].filter(Boolean))].map(c => el("option", { value: c, textContent: c })))) : null;
+  if (pick) {
+    const select = pick.querySelector("select");
+    select.value = found.chosen;
+    select.addEventListener("change", async () => accountLine(await api("PUT", "account", { name: select.value })));
+  }
+  line.replaceChildren(...[found.message || (found.email ? `Claude account: ${found.email}` : ""), pick].filter(Boolean));
+  line.hidden = !found.message && !found.email && !pick;
 }
 
 async function show(name) {
@@ -660,4 +663,5 @@ async function resultsScreen() {
 
 const screens = { cv: cvScreen, profile: () => profileScreen(), apply: applyScreen, results: resultsScreen };
 for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => show(b.dataset.screen));
-api("GET", "state").then(state => { show(state.next); aiLine(state.ai); });
+api("GET", "state").then(state => show(state.next));
+api("GET", "account").then(accountLine);
