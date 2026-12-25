@@ -40,6 +40,18 @@ async function api(method, path, body, raw) {
   return data;
 }
 
+// One line above every screen while the AI does not answer: what is wrong and what to do.
+async function aiLine(known) {
+  const line = document.getElementById("ai");
+  const found = known || (await api("GET", "state")).ai;
+  line.hidden = found.state !== "down";
+  line.replaceChildren(found.message + " ", el("button", { class: "plain", type: "button", textContent: "Try again", onclick: async () => {
+    line.replaceChildren("Asking the AI…");
+    aiLine(await api("POST", "ai/check"));
+  } }));
+  if (found.state === "checking") setTimeout(() => aiLine(), 1000);
+}
+
 async function show(name) {
   screen = name; clearTimeout(timer); say("");
   for (const b of document.querySelectorAll("nav button")) b.classList.toggle("current", b.dataset.screen === name);
@@ -62,6 +74,9 @@ async function cvScreen() {
     catch (error) { if (screen === "cv") { missed(error); timer = setTimeout(watch, wait()); } return; }  // asked again
     if (screen !== "cv") return;
     result.replaceChildren(el("p", { textContent: cv.message }));
+    if (cv.state === "failed") result.append(el("button", { class: "primary", textContent: "Try again", onclick: async () => {
+      await api("POST", "cv/again"); watch();
+    } }));
     if (cv.state === "reading") { timer = setTimeout(watch, 1000); return; }
     if (cv.state === "done") result.append(
       el("p", { textContent: `${cv.found.length} details found. ${cv.tokens} tokens.` }),
@@ -645,4 +660,4 @@ async function resultsScreen() {
 
 const screens = { cv: cvScreen, profile: () => profileScreen(), apply: applyScreen, results: resultsScreen };
 for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => show(b.dataset.screen));
-api("GET", "state").then(state => show(state.next));
+api("GET", "state").then(state => { show(state.next); aiLine(state.ai); });

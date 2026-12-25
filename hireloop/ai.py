@@ -65,6 +65,25 @@ _MESSAGES = {
 }
 
 
+# What the person reads for each kind: what happened and what to do, never a name of the program.
+_PLAIN = {
+    "not_installed": "Claude is not installed on this computer, or the app cannot find it. Install Claude Code, "
+                     "then press {again}.",
+    "logged_out": "Your Claude login has expired. Open a terminal, type claude, sign in, then press {again}.",
+    "rate_limited": "Your Claude limit is reached, or Claude is busy. Wait a while, then press {again}.",
+    "timeout": "The AI did not answer in time. Check your internet connection, then press {again}.",
+    "bad_json": "The AI gave an answer that could not be read. Press {again}.",
+    "empty": "The AI gave an empty answer. Press {again}.",
+    "schema": "The AI gave an answer that could not be used. Press {again}.",
+    "other": "The AI did not answer. Check your internet connection, then press {again}.",
+    "private": "That text holds a personal detail of yours, so it was not sent. Press {again}.",
+}
+
+
+def plain(kind: str, again: str = "Try again") -> str:
+    return _PLAIN.get(kind, _PLAIN["other"]).format(again=again)
+
+
 class AIError(Exception):
     """A failed call. ``kind`` is one of the kinds of systemdesign 8."""
 
@@ -349,7 +368,9 @@ def _classify(status, text: str) -> str:
     if status in (429, 529):
         return "rate_limited"
     if status is None:
-        if "not logged in" in text or "/login" in text or "invalid api key" in text:
+        # The last three: an OAuth session that ran out, as the command line words it.
+        if any(said in text for said in ("not logged in", "/login", "invalid api key", "failed to authenticate",
+                                         "session expired", "could not be refreshed")):
             return "logged_out"
         if "rate limit" in text or "usage limit" in text:
             return "rate_limited"

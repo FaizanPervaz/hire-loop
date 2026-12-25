@@ -15,7 +15,7 @@ MARK = ".hireloop"
 # Everything the app and its runs make. Nothing else is ever deleted.
 OURS = (MARK, "profile.json", "profile.json.tmp", "profile.answers.json",
         "profile.answers.json.tmp", "cv.pdf", "cv.lines.json", "cv.lines.json.tmp", "worked.json", "worked.json.tmp", "hireloop.db", "hireloop.db-journal", "last-run.txt", "out",
-        "cache", "runs", "cv-runs", "pages", "structures")
+        "cache", "runs", "cv-runs", "start-runs", "pages", "structures")
 
 
 def resolve(chosen: str | None = None) -> Path:

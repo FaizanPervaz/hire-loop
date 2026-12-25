@@ -182,7 +182,8 @@ class Jobs:
         try:
             self._run(job)
         except Exception as failure:  # one job never ends the queue
-            job["state"], job["problem"] = "could_not", f"It could not be started ({type(failure).__name__})."
+            print(f"app: a job could not be started: {type(failure).__name__}", file=sys.stderr)
+            job["state"], job["problem"] = "could_not", "It could not be started. Press Run again."
         finally:
             self.processes.pop(job["id"], None)
             self.wake.set()

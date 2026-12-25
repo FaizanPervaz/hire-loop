@@ -2,6 +2,7 @@
 
 import re
 
+from hireloop import ai
 from hireloop import limits
 from hireloop import fields
 from hireloop.person import _wording_may_be_saved, plain_why
@@ -67,12 +68,13 @@ _FAILURES = (
     (r"Timeout", "the page did not answer in time. Try again later."),
     (r"^no form|no form fields", "there is no application form at this link."),
     (r"^checks failed", "something on the form could not be filled. Check the picture."),
-    (r"^ai not available", "the AI could not be reached. Try again later."),
     (r"Error:|Exception", "something went wrong on this page."),
 )
 
 
 def plain_failure(reason: str) -> str:
+    if found := re.match(r"ai not available: (\w+)", reason):
+        return ai.plain(found[1], again="Run again")
     return next((said for pattern, said in _FAILURES if re.search(pattern, reason)), reason[:200])
 
 
