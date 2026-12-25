@@ -169,7 +169,8 @@ def summary(lines: list[dict]) -> dict:
             questions.pop((line["target"], detail.get("occurrence", 0)), None)
             value = f"agreed by you on {detail['agreed']}" if detail.get("agreed") else str(detail.get("actual", ""))
             places.append((line["target"], detail.get("occurrence", 0)))
-            out["filled"].append({"label": label, "value": value, "check": detail.get("control") != "file"
+            out["filled"].append({"label": label, "value": value, "required": bool(detail.get("required")),
+                                  "check": detail.get("control") != "file"
                                   and understood.get(line["target"], ("", ""))[1] == "ai"}
                                  | ({"cv_lines": detail["cv_lines"]} if detail.get("cv_lines") else {})
                                  | ({"source": detail["because"]} if detail.get("because") else {}))
@@ -224,7 +225,7 @@ def summary(lines: list[dict]) -> dict:
         why = detail.get("why") or "no answer"
         out["open"].append({"question": f"q{number}", "key": key, "at": f"{key}|{occurrence}", "label": label, "help": "",
                             "options": detail.get("options", []), "why": plain_why(why), "keeps": where, "hint": hint,
-                            "path": path, "polarity": (understood.get(key) or (None,) * 4)[3]})
+                            "path": path, "polarity": (understood.get(key) or (None,) * 4)[3], "required": bool(detail.get("required"))})
     # One box stands in one list: what is still open is not also said to be filled, or left blank.
     for at in [place for place in places if place in questions]:
         index = places.index(at)

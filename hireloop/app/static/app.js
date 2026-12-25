@@ -253,14 +253,25 @@ const NONE_APPLY = { "facts.noncompete": false, "facts.government_official": fal
 const USUAL = { "consents.privacy_ack": true, "consents.role_terms_ack": true, "consents.marketing_opt_in": false,
   "consents.talent_pool_opt_in": false, "consents.message_opt_in": false };
 
+const OWN_TEXTS = ["facts.how_i_use_ai", "facts.proud_of", "facts.looking_for"];
+// The same rule as the server's (profile.junk): under ten letters, or one word repeated.
+const junk = text => { const words = text.toLowerCase().match(/\p{L}+/gu) || []; return words.join("").length < 10 || new Set(words).size < 2; };
+// What a CV gives and most forms require: shown open when the CV did not give it.
+const ESSENTIAL = ["facts.first_name", "facts.last_name", "facts.email", "facts.phone", "facts.city", "facts.country_of_residence"];
+
 async function profileScreen(countries) {
   const [entries, profile, state] = await Promise.all([api("GET", "fields"), api("GET", "profile"), api("GET", "state")]);
   const values = profile.values;
+  const held = { ...values };  // what is saved now, before anything is suggested
   setMoney(profile.money);
   followCountry = () => {};
   const proven = profile.proven || {};
-  countries = countries || [...new Set(["US", ...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1]),
+  // No country is put there for them: only those they answered about, and those their citizenship proves.
+  countries = countries || [...new Set([...Object.keys(values).filter(p => p.startsWith("work_status.")).map(p => p.split(".")[1]),
     ...Object.keys(proven)])];
+  // Preset, and only these two (arch): stored on Save, never over an answer of theirs.
+  if (!("facts.how_heard" in values)) values["facts.how_heard"] = ["Company website"];
+  if (!("facts.decline_voluntary" in values)) values["facts.decline_voluntary"] = true;
   const inputs = [];
   const declined = values["facts.decline_voluntary"] !== false;  // "No" shows each voluntary question after saving
   const all = entries.flatMap(e => e.path.includes("{country}")
@@ -299,6 +310,12 @@ async function profileScreen(countries) {
       because ? el("div", { class: "note", textContent: `Filled in because you are a citizen of ${proven[country]}. Change it if that is not so.` }) : null,
       entry.help ? el("div", { class: "note", textContent: help(entry) }) : null);
     line.dataset.path = entry.path;
+    if (OWN_TEXTS.includes(entry.path)) {  // written answers rest on these: a word or two is no text
+      const short = el("div", { class: "note refused", textContent: "Too short, not used.", hidden: true });
+      const look = () => { short.hidden = !node.value.trim() || !junk(node.value); };
+      node.addEventListener("input", look); look();
+      line.append(short);
+    }
     return rows[entry.path] = line;
   };
   const cv = (await api("GET", "cv"));
@@ -317,21 +334,32 @@ async function profileScreen(countries) {
   const help = entry => (entry.help || "").replace("{country}", sentence({ path: entry.path, label: "{country}" }));
   const salaryFirst = list => [...list].sort((a, b) => b.path.startsWith("facts.salary_") - a.path.startsWith("facts.salary_"));
   const block = (title, list) => list.length ? el("section", {}, el("h2", { textContent: title }), ...salaryFirst(list).map(row)) : null;
-  const sections = [...new Set(all.map(e => e.section))];
-
   const add = el("input", { type: "text", placeholder: "Another country, e.g. Pakistan or PK" });
-  const found = all.filter(answered);
-  // The one list asked at the start: what forms commonly ask, in the order of how often, nothing folded away.
-  const place = e => ASKED.indexOf(e.path.startsWith("work_status.") ? "work_status" : e.path);
-  const asked = all.filter(e => place(e) >= 0).sort((a, b) => place(a) - place(b));
-  const toAsk = asked.filter(e => !answered(e));
-  const bar = el("progress", { max: asked.length, value: asked.length - toAsk.length });
-  const count = el("span", { class: "note" });
+  const entryOf = path => all.find(e => e.path === path) || entries.find(e => e.path === path);
+  const now = path => { const found = inputs.filter(([p]) => p === path).pop(); return found ? found[1]() : null; };
+  const filled = value => value !== null && value !== undefined && !(Array.isArray(value) && !value.length);
+  const count = el("b");
+  const questions = [];
   const moved = () => {
-    const done = inputs.filter(([path, read]) => asked.some(e => e.path === path) && read() !== null).length;
-    bar.value = done;
-    count.textContent = ` ${done} of ${asked.length} answered. What you leave is left empty on forms; you are not asked in the middle.`;
+    let done = 0;
+    for (const q of questions) {
+      const yes = q.answered();
+      done += yes ? 1 : 0;
+      q.open.hidden = yes;
+    }
+    count.textContent = `${done} of ${questions.length} answered`;
   };
+  // One question: its heading carries the star, and while it is open it says what that means for forms.
+  const question = (id, title, answered, ...inside) => {
+    const open = el("div", { class: "note", textContent: "Forms often require this; the box will stay empty." });
+    questions.push({ answered, open });
+    const node = el("div", { class: "q" }, el("h3", { textContent: title }), ...inside, open);
+    node.dataset.q = id;
+    return node;
+  };
+  const rowsOf = (...paths) => paths.map(path => row(entryOf(path)));
+  const anyOf = (...paths) => () => paths.some(path => filled(now(path)));
+
   // A button fills only what is empty: never an answer given, now or saved earlier. It can be taken back.
   // What a button sets, in the fields' own sentences, before it is pressed: never a summary in other words.
   const whatIsSet = choices => el("ul", { class: "sets" }, ...Object.entries(choices).map(([path, value]) => {
@@ -360,22 +388,117 @@ async function profileScreen(countries) {
     } });
     return el("div", {}, press, told, " ", undo, said);
   };
-  const ask = el("section", { class: "ask" }, el("h2", { textContent: "What application forms often ask" }), el("p", {}, bar, count),
-    once("None of these are true for me", NONE_APPLY, whatIsSet(NONE_APPLY)),
-    once("Take the usual agreements", USUAL, whatIsSet(USUAL)),
-    ...toAsk.map(row),
+  // Row 2: one sentence for where they may work without any visa help; everywhere else is its own tick.
+  const free = code => held[`work_status.${code}.authorized`] === true && held[`work_status.${code}.needs_sponsorship_now`] === false;
+  const inRow = new Set(countries.filter(free));
+  const chips = el("div");
+  const told = el("div", { class: "note" });
+  const chip = code => {
+    inRow.add(code);
+    let gone = false;
+    const runsOut = el("input", { type: "checkbox", checked: held[`work_status.${code}.needs_sponsorship_future`] === true });
+    const of = (name, value) => {
+      const path = `work_status.${code}.${name}`;
+      const read = () => gone ? null : value();
+      inputs.push([path, read, path in held ? held[path] : undefined]);
+    };
+    of("authorized", () => true); of("needs_sponsorship_now", () => false); of("needs_sponsorship_future", () => runsOut.checked);
+    const line = el("div", { class: "country" }, el("span", { textContent: countryName(code) + " " }),
+      el("label", {}, runsOut, " permit that runs out"), " ",
+      el("button", { class: "plain", type: "button", textContent: "Remove", onclick: () => { gone = true; inRow.delete(code); line.remove(); moved(); } }));
+    chips.append(line);
+  };
+  inRow.forEach(chip);
+  const country = el("input", { type: "text", placeholder: "Country" });
+  const addCountry = el("button", { class: "plain", type: "button", textContent: "Add", onclick: async () => {
+    const { code } = await api("GET", "country?name=" + encodeURIComponent(country.value));
+    if (!code) return say("That is not a country we know. Write its name in English or its two letters.");
+    say(""); country.value = "";
+    if (inRow.has(code)) return;
+    if (held[`work_status.${code}.needs_sponsorship_now`] === true || held[`work_status.${code}.authorized`] === false) {
+      told.textContent = `${countryName(code)}: You answered before that you need help there. That answer counts; change it under Optional.`;
+      return;
+    }
+    chip(code); moved();
+  } });
+  const elsewhere = el("input", { type: "checkbox", checked: held["facts.sponsorship_elsewhere"] === true });
+  inputs.push(["facts.sponsorship_elsewhere", () => elsewhere.checked ? true : (held["facts.sponsorship_elsewhere"] === true ? null : held["facts.sponsorship_elsewhere"] ?? null), held["facts.sponsorship_elsewhere"]]);
+  const visa = question("visa", "Where you may work without a visa", () => inRow.size > 0 || elsewhere.checked || countries.some(c => `work_status.${c}.authorized` in held),
+    el("div", { class: "sentence", textContent: "I may work without any visa help, now and later, in:" }), chips,
+    el("p", {}, country, " ", addCountry), told,
+    el("label", {}, elsewhere, " Everywhere else I need an employer's help to get a work visa."));
+
+  // Row 11: a tick says it; no tick is no answer, and an old answer the ticks cannot say stays as it is.
+  const tick = (label, sets) => {
+    const paths = Object.keys(sets);
+    const box = el("input", { type: "checkbox", checked: paths.every(path => held[path] === sets[path]) });
+    const was = box.checked;
+    for (const path of paths) {
+      inputs.push([path, () => box.checked ? sets[path] : (was ? null : held[path] ?? null), held[path]]);
+    }
+    const other = !was && paths.some(path => path in held && held[path] !== sets[path]);
+    return [box, el("div", {}, el("label", {}, box, " " + label),
+      other ? el("span", { class: "note", textContent: " You answered this differently before; it stays unless you tick." }) : null)];
+  };
+  const relatives = values["facts.relative_companies"] || [];
+  const ticks = [tick("I am 18 or older.", { "facts.at_least_18": true }),
+    tick("I have signed no agreement that stops me from working for another company (no non-compete).", { "facts.noncompete": false }),
+    tick("I have never been a government official, and never worked for a government body.", { "facts.government_official": false, "facts.government_employment": false }),
+    tick(relatives.length ? `I have no relative or close friend at any company except: ${relatives.join(", ")}.` : "I have no relative or close friend at any company I apply to.", { "facts.relative_companies_complete": true })];
+
+  const home_ = el("button", { class: "plain", type: "button", textContent: "The same as where I live", onclick: () => {
+    const value = now("facts.salary_expectation");
+    if (!value) return say("Give the salary where you live first.");
+    values["facts.salary_abroad"] = value;
+    const at = inputs.findIndex(([p]) => p === "facts.salary_abroad");
+    const old = rows["facts.salary_abroad"];
+    inputs.splice(at, 1);
+    old.replaceWith(row(entryOf("facts.salary_abroad")));
+    moved();
+  } });
+  const agreements = ["consents.privacy_ack", "consents.role_terms_ack", "consents.truth_certification"];
+  const agreeRows = rowsOf(...agreements);
+  const ask = el("section", { class: "ask" }, el("h2", { textContent: "What application forms require" }), el("p", {}, count),
+    question("citizenship", "Citizenship", anyOf("facts.citizenship"), ...rowsOf("facts.citizenship")),
+    visa,
+    question("work", "How you want to work", anyOf("facts.work_modes"), ...rowsOf("facts.work_modes", "facts.onsite_days_per_week_max")),
+    question("move", "Willing to move", anyOf("facts.willing_to_relocate"), ...rowsOf("facts.willing_to_relocate")),
+    question("salary", "Salary where you live", anyOf("facts.salary_expectation"), ...rowsOf("facts.salary_expectation")),
+    question("abroad", "Salary for jobs abroad", anyOf("facts.salary_abroad"), home_, ...rowsOf("facts.salary_abroad")),
+    question("start", "Earliest start, or notice period", anyOf("facts.start_date", "facts.notice_period"), ...rowsOf("facts.start_date", "facts.notice_period")),
+    question("employers", "Companies you have worked for", () => now("facts.prior_employers_complete") === "yes" || now("facts.prior_employers_complete") === true,
+      ...rowsOf("facts.prior_employers", "facts.prior_employers_complete")),
+    question("cv", "Your CV", anyOf("facts.cv_is_complete"), ...rowsOf("facts.cv_is_complete")),
+    question("agree", "Agreements", () => agreements.every(path => filled(now(path))),
+      once("Agree to all three", Object.fromEntries(agreements.map(path => [path, true])), ""), ...agreeRows),
+    question("true", "Tick what is true for you", () => ticks.some(([box]) => box.checked), ...ticks.map(([, line]) => line)),
+    question("heard", "How you usually hear about jobs", anyOf("facts.how_heard"), ...rowsOf("facts.how_heard")),
+    el("p", { class: "note", textContent: "Voluntary questions (gender, origin, disability, military service): the app picks “I do not wish to answer”. Change it under Optional." }),
     el("p", { class: "note", textContent: "A form of several pages sends what is written to the site when Next is pressed, before you have read it. It is not an application until you submit it yourself." }));
-  ask.addEventListener("input", moved); ask.addEventListener("change", moved);
-  const optional = sections.map(s => block(s, all.filter(e => e.section === s && !answered(e) && place(e) < 0)));
+  main.oninput = moved; main.onchange = moved;
+  // What the CV gave, to check: folded by section. What it did not give and forms require stands open.
+  const asked = new Set(inputs.map(([path]) => path));
+  const rest = all.filter(e => !asked.has(e.path) && !(e.path.startsWith("work_status.") && inRow.has(e.path.split(".")[1])));
+  const fromCv = rest.filter(e => profile.origin[e.path]?.from === "cv" && e.path in values);
+  const lacking = rest.filter(e => ESSENTIAL.includes(e.path) && !(e.path in values));
+  const sections = list => [...new Set(list.map(e => e.section))];
+  const checkCv = fromCv.length || lacking.length ? el("section", { class: "from-cv" }, el("h2", { textContent: "From your CV, please check" }),
+    ...lacking.map(row),
+    ...sections(fromCv).map(s => el("details", {}, el("summary", { textContent: `${s} (${fromCv.filter(e => e.section === s).length})` }),
+      ...salaryFirst(fromCv.filter(e => e.section === s)).map(row)))) : null;
+  // The place for the own texts written from the CV (part C): shown, marked and changeable.
+  const texts = rest.filter(e => OWN_TEXTS.includes(e.path) && profile.origin[e.path]?.from === "written");
+  const ownTexts = texts.length ? el("section", {}, el("h2", { textContent: "Written from your CV" }), ...texts.map(row)) : null;
+  const others = rest.filter(e => !fromCv.includes(e) && !lacking.includes(e) && !texts.includes(e));
+  const optional = el("details", { class: "optional" }, el("summary", { textContent: "Optional" }),
+    ...sections(others).map(s => block(s, others.filter(e => e.section === s))).filter(Boolean));
   const parts = [el("h1", { textContent: "Your details" }),
-    el("p", { textContent: "Check what we have, then answer what is missing. Anything left as “Not answered” is never sent as “no”." }),
-    found.length ? el("h2", { textContent: `What we have (${found.length})` }) : null,
-    ...sections.map(s => block(s, found.filter(e => e.section === s))),
-    ask,
-    el("details", {}, el("summary", { textContent: "More you can add (optional)" }), ...optional.filter(Boolean))];
-  setTimeout(moved);
-  main.append(...parts.filter(Boolean),
-    el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
+    el("p", { textContent: "These are what forms require and your CV does not say. Anything left unanswered is never sent as “no”." }),
+    ask, checkCv, ownTexts, optional];
+  // What every control read before anyone touched it: Save sends what differs, so nothing old is lost unseen.
+  const first = new Map();  // by the input itself: a row built again is a new one
+  setTimeout(() => { inputs.forEach(input => first.set(input, input[1]())); moved(); });
+  optional.append(el("p", {}, add, " ", el("button", { class: "plain", textContent: "Add right to work for this country", onclick: async () => {
       const { code } = await api("GET", "country?name=" + encodeURIComponent(add.value));
       if (!code) return say("That is not a country we know. Write its name in English, a nationality or its two letters, for example Pakistan.");
       if (countries.includes(code)) return say("That country is already on the screen.");
@@ -386,20 +509,25 @@ async function profileScreen(countries) {
         .map(e => ({ ...e, path: e.path.replace("{country}", code) }));
       add.closest("p").before(block(`Right to work (${code})`, added));
       add.value = "";
-    } })),
+    } })));
+  main.append(...parts.filter(Boolean),
     el("button", { class: "primary", textContent: "Save", onclick: async () => {
       const changes = {};
-      for (const [path, read] of inputs) {
-        const now = read();
-        const saved = state.has_profile && profile.origin[path] ? values[path] : undefined;
-        if (now !== null && !(Array.isArray(now) && !now.length)) changes[path] = now;
-        else if (saved !== undefined) changes[path] = null;
-      }
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      inputs.forEach(input => {
+        const [path, read] = input, value = read();
+        const empty = value === null || (Array.isArray(value) && !value.length);
+        if (!(path in held)) { if (!empty) changes[path] = value; }  // new: from the CV, a preset, or typed now
+        else if (!first.has(input) || !same(value, first.get(input))) changes[path] = empty ? null : value;  // only what they changed
+      });
       const saved = await api("PUT", "profile", { changes });
       // What was good is saved. A refused field is marked where it stands and keeps what was typed.
       main.querySelectorAll(".refused").forEach(e => e.remove());
       const wrong = Object.entries(saved.refused);
-      for (const [path, message] of wrong) rows[path]?.append(el("div", { class: "note refused", textContent: message }));
+      for (const [path, message] of wrong) {
+        rows[path]?.append(el("div", { class: "note refused", textContent: message }));
+        for (let box = rows[path]?.closest("details"); box; box = box.parentElement.closest("details")) box.open = true;  // seen
+      }
       if (wrong.length) {
         rows[wrong[0][0]]?.scrollIntoView({ block: "center" });
         return say(`Saved, except ${wrong.length === 1 ? "one field" : wrong.length + " fields"}, marked in red.`);
@@ -477,7 +605,8 @@ function draw(job, card) {
   // At the end nothing is asked. What was worked out stands on top, then what is empty and why, then the rest.
   const unsure = done ? job.filled.filter(f => f.check) : [];  // read by the AI, filled from the details
   const plain = done ? job.filled.filter(f => !f.check) : job.filled;
-  const rows = list => el("table", {}, ...list.map(f => el("tr", {}, el("td", { textContent: f.label }),
+  const named = item => el("td", {}, item.label, item.required ? el("span", { class: "star", textContent: " *" }) : null);
+  const rows = list => el("table", {}, ...list.map(f => el("tr", {}, named(f),
     el("td", { textContent: f.value === "True" ? "Ticked" : f.value }), el("td", { class: "note", textContent: f.source || "" }))));
   const blank = done ? (job.blank || []) : [];
   const changes = (done ? job.filled.filter(f => f.question) : []).map(f => {
@@ -497,7 +626,7 @@ function draw(job, card) {
     unsure.length ? el("div", {}, el("h2", { textContent: "Please read: the AI read these questions" }),
       el("p", { class: "note", textContent: "The AI read what these questions ask; the values come from your details and CV." }), rows(unsure)) : null,
     done && job.open.length ? el("div", {}, el("h2", { textContent: "Left empty" }),
-      el("table", {}, ...job.open.map(q => el("tr", {}, el("td", { textContent: q.label }), el("td", { textContent: q.why }))))) : null,
+      el("table", {}, ...job.open.map(q => el("tr", {}, named(q), el("td", { textContent: q.why }))))) : null,
     // One quiet line: nothing waits for it.
     done && job.open.length ? el("p", { class: "note" }, `You could fill these for next time: ${job.open.map(q => q.label).join("; ")}. `,
       el("a", { href: "#", textContent: "Your details", onclick: e => { e.preventDefault(); show("profile"); } })) : null,

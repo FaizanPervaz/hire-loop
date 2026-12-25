@@ -518,8 +518,25 @@ def load_real(path: Path | str) -> Profile:
         facts |= {name: "decline" for name in _VOLUNTARY if not facts.get(name)}
     if not facts.get("full_name") and facts.get("first_name") and facts.get("last_name"):
         facts["full_name"] = f"{facts['first_name']} {facts['last_name']}"
+    for name in OWN_TEXTS:  # "xx" is no text: it stays in the box and never reaches a form
+        if name in facts and junk(facts[name]):
+            del facts[name]
+    if not facts.get("preferred_name") and facts.get("first_name"):
+        facts["preferred_name"] = facts["first_name"]
+    if "willing_onsite" not in facts and facts.get("work_modes"):
+        modes = facts["work_modes"].split(", ") if isinstance(facts["work_modes"], str) else facts["work_modes"]
+        facts["willing_onsite"] = any(mode != "Remote" for mode in modes)
     return Profile(data["id"], facts, data.get("work_status", {}), data.get("consents", {}),
                    data.get("answer_book", {}), tuple(data.get("skills", ())), dict(data.get("agreed", {})))
+
+
+OWN_TEXTS = ("how_i_use_ai", "proud_of", "looking_for")
+
+
+def junk(text) -> bool:
+    """Under ten letters, or one word repeated (the screen says the same: app.js)."""
+    words = re.findall(r"[^\W\d_]+", str(text).lower())
+    return sum(map(len, words)) < 10 or len(set(words)) < 2
 
 
 def load(path: Path | str) -> Profile:
