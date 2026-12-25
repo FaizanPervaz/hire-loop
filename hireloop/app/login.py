@@ -47,9 +47,21 @@ def apply(folder: Path) -> None:
         given = Path(os.environ.get(VARIABLE) or "")
         if given.name in choices() and given.resolve() == (INSTANCES / given.name).resolve():
             (folder / FILE).write_text(given.name, encoding="utf-8")
+    if not (folder / FILE).exists():
+        return
     if name := chosen(folder):
-        # A folder that is gone stays named: signed out is better than quietly another account.
+        # A folder that is gone stays named: nothing is called then (`gone`), never quietly another account.
         os.environ[VARIABLE] = str(INSTANCES / name)
+    else:  # "normal" was chosen: it decides, whatever the app was started with
+        os.environ.pop(VARIABLE, None)
+
+
+def gone(folder: Path) -> str:
+    """What to say when the chosen login folder is not there; "" when all is well."""
+    name = chosen(folder)
+    if not name or name in choices():
+        return ""
+    return f'The Claude login "{name}" is not there any more. Choose another login on this screen.'
 
 
 def status() -> dict:
@@ -69,8 +81,8 @@ def status() -> dict:
 
 def shown(folder: Path) -> dict:
     """For the first screen. A session that ran out may still read as signed in: the first call says it then."""
-    found, name = status(), chosen(folder)
-    message = ""
+    name, message = chosen(folder), gone(folder)
+    found = {} if message else status()
     if found.get("loggedIn") is False:
         message = ai.plain("logged_out")
         if name:

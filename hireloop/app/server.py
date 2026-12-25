@@ -56,6 +56,8 @@ class App:
     # CV
 
     def upload(self, data: bytes) -> None:
+        if said := login.gone(self.folder):
+            raise Problem(409, said)
         if not data.startswith(b"%PDF"):
             raise Problem(400, "That file is not a PDF.")
         if self.cv["state"] == "reading":
@@ -135,6 +137,8 @@ class App:
     # jobs
 
     def add_jobs(self, links) -> dict:
+        if said := login.gone(self.folder):
+            raise Problem(409, said)
         if not isinstance(links, list) or not 0 < len(links) <= 20 \
                 or not all(isinstance(x, str) and len(x) < 2000 for x in links):
             raise Problem(400, "Give between 1 and 20 links.")

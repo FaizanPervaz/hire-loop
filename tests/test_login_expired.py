@@ -130,3 +130,28 @@ def test_no_status_is_asked_where_nothing_may_leave_this_pc(monkeypatch):
 def test_a_limit_or_an_empty_balance_is_not_blamed_on_the_internet(text):
     """arch G1."""
     assert ai._classify(None, text) == "rate_limited"
+
+
+def test_normal_chosen_stays_normal_though_the_start_file_names_a_login(tmp_path, monkeypatch):
+    """arch H1: the screen said normal, and work was used."""
+    (tmp_path / "instances" / "work").mkdir(parents=True)
+    monkeypatch.setattr(login, "INSTANCES", tmp_path / "instances")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "instances" / "work"))
+    login.apply(tmp_path)
+    assert login.choose(tmp_path, "") is True
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "instances" / "work"))  # the start file again
+    login.apply(tmp_path)
+    assert "CLAUDE_CONFIG_DIR" not in os.environ and login.chosen(tmp_path) == ""
+
+
+def test_a_login_folder_that_is_gone_is_said_and_nothing_is_called(app, monkeypatch, tmp_path):
+    """arch H2."""
+    monkeypatch.setattr(login, "INSTANCES", tmp_path / "instances")
+    (app.folder / "claude-login.txt").write_text("work", encoding="utf-8")
+    monkeypatch.setattr(login, "status", lambda: pytest.fail("a call was made"))
+    said = login.shown(app.folder)["message"]
+    assert said == 'The Claude login "work" is not there any more. Choose another login on this screen.'
+    with pytest.raises(server.Problem, match="not there any more"):
+        app.upload(b"%PDF invented")
+    with pytest.raises(server.Problem, match="not there any more"):
+        app.add_jobs(["https://jobs.example.test/1"])
