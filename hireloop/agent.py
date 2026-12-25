@@ -229,6 +229,7 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
+_OWN_TEXTS = ("how_i_use_ai", "proud_of", "looking_for", "about_you", "why_company")
 # A sentence about the job: five words and a full stop. A title and a place have none.
 _SAYS_SOMETHING = re.compile(r"(?:\b[^\W\d_]+\b[ ,;:'\u2019-]+){4}[^\W\d_]+[.!?]")
 _ONE_OF = ("select", "radio", "combobox")
@@ -239,6 +240,37 @@ _TOLD = ("years_experience", "skills", "languages", "current_title", "current_co
          "work_modes", "onsite_days_per_week_max", "willing_onsite", "willing_to_relocate", "relocation_places",
          "job_kinds", "preferred_office", "coding_language", "how_heard", "about_you", "why_company",
          "how_i_use_ai", "proud_of", "looking_for", "cv_is_complete")
+
+
+# What a question IS, beyond the words of law and the person, that bars writing or working out an answer: an
+# acknowledgement in the person's name, leave to write to them, and a nationality that only the choices say.
+_IN_THEIR_NAME = re.compile(r"(?i)^\s*(?:i (?:understand|acknowledge|have read|am aware)|by (?:selecting|checking|"
+                            r"submitting|clicking))\b|\b(?:e-?mail|text|notify|contact|send) me\b|"
+                            r"\bfuture (?:job )?(?:openings|opportunities|vacancies)\b")
+_NATION = re.compile(r"(?i)\bnationals?\b")
+# How the person uses AI in their work: their own words on that answer it. A thing they built does not.
+_AI_WORD = r"(?:ai|a\.i\.|llms?|artificial intelligence|generative ai|chatgpt)\b"
+_HOW_AI = re.compile(r"(?i)\bhow (?:do|are|have) you\b[^?.]{0,40}?\b(?:us(?:e|ed|ing)|utili[sz]\w*|leverag\w*|"
+                     r"incorporat\w*|integrat\w*|apply\w*|work(?:ed|ing)? with)\b[^?.]{0,30}?\b" + _AI_WORD
+                     + r"|\bhow has " + _AI_WORD + r"[^?.]{0,20}?\b(?:changed|affected|shaped|influenced)\b[^?.]{0,20}?"
+                     r"\b(?:you|your)\b"
+                     r"|\b(?:describe|tell us about) your (?:use|usage) of " + _AI_WORD)
+
+
+def asks_how_ai(label: str) -> bool:
+    return bool(_HOW_AI.search(decode(label)))
+
+
+def too_short(text: str) -> bool:
+    """A word or two letters typed to get past a list is no text of theirs: it is put into no form."""
+    return len(re.findall(r"[^\W\d_]{2,}", str(text))) < 2
+
+
+def writable(label: str, help_text: str = "") -> bool:
+    """Whether what the question is allows an answer to be written: never law, consent or the person, and never
+    one that leans on another. A word that merely stands in it (AI, role, office, previously) bars nothing."""
+    said = decode(f"{label}\n{help_text}")
+    return not (LEGAL_OR_PERSONAL.search(said) or _IN_THEIR_NAME.search(said) or refers_back(label))
 
 
 def job_of(url: str) -> Job:
@@ -553,6 +585,7 @@ class Run:
         self.drafting: Path | None = None  # the person's folder, in the app's own runs only: drafts are written
         self.job_text = ""  # what the job page says, for a draft
         self.not_read: set = set()  # places of required questions that no call read
+        self.short_texts: set = set()  # places their own text would answer, were it more than a word
         self.ai_down = ""  # the kind of a failed reading: this run makes no further AI call
         self.unanswered: set = set()  # places of questions left unread because the AI did not answer
         self.optional_written: list = []  # optional written boxes of this page: drafted if a call is made anyway
@@ -988,13 +1021,35 @@ class Run:
             kept = None  # refused twice: the details, or nothing, decide from now on
         return (self.lent and self.profile.book_answer(field.key, profiles.LENT)) or kept
 
+    def typed_choice(self, job: Job, field) -> str | None:
+        """What the person themselves answered to this question, on a card, when the box offers it. It goes in
+        before any rule about places, and also after the box did not take it before."""
+        if field.control not in (*_ONE_OF, "checkbox_group", "multiselect", "typeahead", "yes_no"):
+            return None
+        kept = (self.lent and self.profile.book_answer(field.key, profiles.LENT)) \
+            or (job.answer_key and self.profile.book_answer(field.key, job.answer_key))
+        if not kept:
+            return None
+        said = normalise(kept.text, "")
+        offered = [o.label for o in field.options if normalise(o.label, "") == said]
+        return offered[0] if offered else kept.text if said in ("yes", "no") else None
+
     def answer(self, job: Job, field, meaning: Meaning):
         """(answer or None, how). A missing fact is never guessed."""
         if not meanings.is_question(field):
             return None, "skip"
         if self.agreed_on(job, field):  # the person's own yes to exactly this text
             return Answer("yes", "Yes"), "agreed"
+        if choice := self.typed_choice(job, field):
+            return Answer(choice, choice), "answer_book"  # their word to this question, whatever it was read as
         booked = self.booked(job, field)
+        if not booked and field.control in ("text", "textarea") and asks_how_ai(field.label) \
+                and writable(field.label, field.help) and drafts.may_draft(field.label, field.help):
+            own = str(self.profile.facts.get("how_i_use_ai") or "").strip()
+            if own and too_short(own):
+                self.short_texts.add((field.key, field.occurrence))
+            elif own and len(own) <= (self.room_in(field) or len(own)):
+                return Answer(own, own), "profile"
         if meaning.meaning == "current_location" and field.control in ("text", "typeahead", "combobox"):
             # The newest word of the person first (the card of this application), then the details; an old saved
             # text only when the details say nothing: it may name no country, or a place left long ago.
@@ -1419,7 +1474,8 @@ class Run:
         about = {"company": job.company_name, "text": self.job_text}
         kept = {}
         told = self.profile.facts | ({"skills": list(self.profile.skills)} if self.profile.skills else {})  # kept apart
-        details = {name: told[name] for name in _TOLD if told.get(name) not in (None, "", [])}
+        details = {name: told[name] for name in _TOLD if told.get(name) not in (None, "", [])
+                   and not (name in _OWN_TEXTS and too_short(told[name]))}
         # What was worked out before is not asked again: the second visit of a form costs nothing (arch W1).
         here = f"page:{job.url.split('?')[0]}"
         memory = worked.Memory(self.drafting, lines, details, job.answer_key or here, here, self.job_text)
@@ -1445,7 +1501,9 @@ class Run:
             found |= fresh
             if lines and not failed:  # without the CV's lines, silence says nothing about the person
                 for entry in new:
-                    memory.keep(entry["question"], entry["options"], entry["about_company"], fresh.get(entry["q"]),
+                    # Saving stays strict: what names this company's office or team is not used at another.
+                    memory.keep(entry["question"], entry["options"],
+                                entry["about_company"] or not wording_may_be_saved(entry["question"]), fresh.get(entry["q"]),
                                 close.get(entry["q"]))
                 memory.save()
         lost = failed[-1] if failed else lost
@@ -1529,7 +1587,8 @@ class Run:
 
         A salary worked out would be a conversion by another name."""
         said = decode(f"{field.label} {field.help}")
-        if SENSITIVE.search(decode(" ; ".join(o.label for o in field.options))):
+        choices = decode(" ; ".join(o.label for o in field.options))
+        if LEGAL_OR_PERSONAL.search(choices) or _NATION.search(choices):
             return False  # "Which group describes you?": only the choices say what is asked
         if meaning == "salary_expectation" or _PAY.search(said) or field.control != "textarea" and _PAY_ALONE.search(said):
             return False
@@ -1541,8 +1600,7 @@ class Run:
                 and (field.control in ("text", "textarea")
                      or field.control in _ONE_OF and bool(field.options)
                      and (field.control != "combobox" or field.options_complete))
-                and wording_may_be_saved(label, help_text) and drafts.may_draft(field.label, field.help)
-                and not SENSITIVE.search(decode(label)))
+                and writable(label, help_text) and drafts.may_draft(field.label, field.help))
 
     def room_in(self, field) -> int | None:
         """How many characters the box takes, when it says."""
@@ -2570,7 +2628,7 @@ class Run:
         if answer is None or (self.needs_options(field) and option is None):
             self.untouched[(field.key, field.occurrence)] = (field, meaning)
             if not field.required and field.control == "textarea" and meaning.meaning in (*_ESSAYS, "custom", "unknown") \
-                    and wording_may_be_saved(field.label, field.help) and drafts.may_draft(field.label, field.help):
+                    and writable(field.label, field.help) and drafts.may_draft(field.label, field.help):
                 self.optional_written.append(field)
             offered = f"; the site suggests: {suggested[:80]}" if suggested else ""
             if not meanings.is_question(field):  # the person reads what we could not
@@ -2588,6 +2646,8 @@ class Run:
                     why = "sensitive question"  # read or not understood, it is never "not in your profile"
                 elif kind in ("unknown", "open") and not answer:
                     why = "not answered"  # nor one the work-out call could not answer from the CV
+                if (field.key, field.occurrence) in self.short_texts:
+                    why = "own text too short"
                 if meaning.meaning in WORK_STATUS and meaning.country == "JOB" and not job.country and not answer:
                     # The true reason, in arch's words: it is the page that does not say, or the countries differ.
                     silent = [code for code in job.countries if self.profile.status_in(code) is None]

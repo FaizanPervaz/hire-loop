@@ -534,6 +534,16 @@ def is_question(field: Field) -> bool:
     return text_is_question(field.label, [o.label for o in field.options])
 
 
+_WHETHER_THERE = re.compile(r"(?i)^\s*(?:are|do|is|will) (?:you )?.{0,30}?\b(?:located|based|live|living|reside|"
+                            r"residing)\b.{0,10}?\b(?:in|near|within)\b")
+
+
+def not_where_they_live(field: Field) -> bool:
+    """A question of yes or no about a place asks whether they are there, not where they live."""
+    offered = {normalise(o.label, "") for o in field.options}
+    return bool(offered) and offered <= {"yes", "no"} or bool(_WHETHER_THERE.search(decode(field.label)))
+
+
 def guard(field: Field, proposed: Meaning) -> Meaning:
     """The proposal if it is safe to use for this field, else `UNKNOWN`. For cache, rule and AI alike."""
     if proposed.meaning == "human_check":  # it only ever stops a fill, so nothing can make it unsafe
@@ -542,6 +552,8 @@ def guard(field: Field, proposed: Meaning) -> Meaning:
         return UNKNOWN
     kind = KINDS.get(proposed.meaning)
     if kind is None or not field.label.strip():
+        return UNKNOWN
+    if proposed.meaning == "current_location" and not_where_they_live(field):
         return UNKNOWN
     text = decode(f"{field.label}\n{field.help}" if kind == "legal" else field.label)
     # A skill or a place is proven from the CV and the details: never an answer about law, consent or the person.

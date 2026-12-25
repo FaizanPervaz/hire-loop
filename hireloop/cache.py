@@ -329,7 +329,7 @@ class Snapshot:
         fingerprint = _options_fingerprint(field)
         return any(e["learned_by"] == "ai" and e["meaning"]["meaning"] == "unknown"
                    and e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)
-                   and e["meanings_id"] not in (None, self._meanings_version)
+                   and e["meanings_id"] != self._meanings_version
                    for e in self._data["questions"].get(field.key, []))
 
     def question(self, field: Field) -> Entry | None:
@@ -339,9 +339,12 @@ class Snapshot:
         fingerprint = _options_fingerprint(field)
         matches = [e for e in self._data["questions"].get(field.key, [])
                    if e["context"] == field.context and e["options_fingerprint"] in (None, fingerprint)]
-        # A saved `unknown` stands only until the list, rules or guard change.
-        matches = [e for e in matches if e["meanings_id"] in (None, self._meanings_version)
-                   and not (e["learned_by"] == "ai" and e["meaning"]["meaning"] in AI_UNTRUSTED)]
+        # A saved `unknown` stands only until the list, rules or guard change. A reading of the AI saved without
+        # the version that made it (older releases) is read once more.
+        matches = [e for e in matches if (e["meaning"]["meaning"] != "unknown"
+                                          or e["meanings_id"] in (None, self._meanings_version))
+                   and not (e["learned_by"] == "ai" and (e["meaning"]["meaning"] in AI_UNTRUSTED
+                                                         or e["meanings_id"] is None))]
         if not matches:
             return None
         best = max(matches, key=lambda e: e["options_fingerprint"] is not None)
@@ -395,7 +398,7 @@ class Snapshot:
         entry = {"context": field.context,
                  "options_fingerprint": _options_fingerprint(field) if options_settle else None,
                  "meaning": meaning_dict(meaning), "options": dict(options), "learned_by": learned_by,
-                 "meanings_id": self._meanings_version if unknown else None}
+                 "meanings_id": self._meanings_version if unknown or learned_by == "ai" else None}
         _check(entry, _QUESTION, "questions")
         _expect(all(_canonical_ok(k, v) for k, v in options.items()), "options")
         self._learned.append(("questions", field.key, entry))

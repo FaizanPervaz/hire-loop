@@ -17,9 +17,13 @@ from hireloop import ai
 _PROVES = ("job", "project", "skills")
 _MIN_CHARS = 25  # less than one short sentence left is no answer
 _JOB_CHARS = 3000
-_NOT_FOR_US = re.compile(r"in your own words|without (?:the )?(?:use of |using )?(?:ai|artificial)|"
-                         r"(?:did|have) you used? (?:an? )?(?:ai|llm|chatgpt)|wrote this (?:myself|yourself)|"
-                         r"do not use (?:ai|chatgpt)|no ai(?:-generated)?\b", re.I)
+_AN_AI = r"(?:ai\b|a\.i\.|llms?\b|chatgpt|artificial intelligence|generative)"
+_THIS_FORM = r"(?:this|your) (?:application|answer|response|question|form)s?\b"
+_NOT_FOR_US = re.compile(
+    rf"in your own words|without (?:the )?(?:(?:use|help|assistance) of |using )?(?:any )?{_AN_AI}|"
+    rf"(?:did|have) you used? (?:an? )?(?:ai|llm|chatgpt)|wrote this (?:myself|yourself)|no ai(?:-generated)?\b|"
+    rf"(?:do not|don't|refrain from|avoid|not to)\b[^.?!]{{0,40}}?\b{_AN_AI}|"
+    rf"\b{_AN_AI}[^.?!]{{0,60}}?\b{_THIS_FORM}|\b{_THIS_FORM}[^.?!]{{0,60}}?\b{_AN_AI}", re.I)
 # Words that start a sentence with a capital and name nothing.
 _PLAIN = set("i a an the at in on as my we your our with for this that these it also because when while since and "
              "but before after there here what why how most one over during from to is are was so by of".split())

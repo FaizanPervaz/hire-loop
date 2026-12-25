@@ -30,6 +30,8 @@ def _wording_may_be_saved(field: Field) -> bool:
 
 # The agent's reasons, said plainly. First match wins.
 _PLAIN_WHY = (
+    ("own text too short", "What you wrote about this in your details is only a word or so, so I did not put it in. "
+                           "Write a sentence there, or answer here"),
     ("ai did not answer", "The AI did not answer, so I did not read this question. Run it again later"),
     ("ai not set up, unread", "The AI is not set up or is signed out, so I did not read this question. "
                               "Sign in, then run it again"),
