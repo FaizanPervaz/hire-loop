@@ -93,14 +93,16 @@ class App:
                     if item["path"].startswith("facts.")}
             self.make_lines(seen, log, wait=True)
 
-    def make_lines(self, seen: dict | None = None, log=None, wait: bool = False) -> None:
+    def make_lines(self, seen: dict | None = None, log=None, wait: bool = False, starting: bool = False) -> None:
         """The CV lines and their sentences, once. Only with the person's name known: it is taken out of them.
 
         Without a name they wait until the list is saved (arch N1).
         """
         facts = (home.load_profile(self.folder) or {}).get("facts", {}) | (seen or {})
         with self.lock:
-            if self.making or not (self.folder / "cv.pdf").exists() or cvlines.stored(self.folder) \
+            # Lines without sentences (an older folder, a call that failed) are worded once, when the app starts.
+            backfill = starting and cvlines.unworded(self.folder)
+            if self.making or not (self.folder / "cv.pdf").exists() or cvlines.stored(self.folder) and not backfill \
                     or not (facts.get("full_name") or facts.get("first_name") and facts.get("last_name")):  # half is none
                 return
             self.making = True
@@ -109,7 +111,8 @@ class App:
             record = log
             try:
                 record = record or RunLog(self.folder / "cv-runs", site="cv", company="cv")
-                cvlines.lines(self.folder, record, {"facts": facts})
+                make = cvlines.word if backfill else cvlines.lines
+                make(self.folder, record, {"facts": facts})
             except Exception as failure:  # the CV is read all the same; the first run tries again
                 record.write("error", message=f"no CV lines: {type(failure).__name__}")
             finally:
@@ -642,6 +645,7 @@ def command(args) -> int:
         return 1
     app = App(folder, not real)
     server = serve(app, args.port)
+    app.make_lines(starting=True)
     address = f"http://127.0.0.1:{server.server_address[1]}/#{app.token}"
     print(f"Open this address (it works only on this PC): {address}", flush=True)
     if not args.no_browser:

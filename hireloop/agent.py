@@ -229,6 +229,8 @@ def frame_of_a_system(frames, allowed: set) -> str | None:
 
 
 _ESSAYS = ("why_company", "why_role", "experience_story")
+_OWN_TEXTS = ("looking_for", "proud_of", "how_i_use_ai")
+MAX_OWN = 400
 # A sentence about the job: five words and a full stop. A title and a place have none.
 _SAYS_SOMETHING = re.compile(r"(?:\b[^\W\d_]+\b[ ,;:'\u2019-]+){4}[^\W\d_]+[.!?]")
 _ONE_OF = ("select", "radio", "combobox")
@@ -2474,8 +2476,14 @@ class Run:
         """The sentences about the person that may go into a box; only in the app's own runs."""
         if not self.drafting:
             return []
+        said = sentences.sentences(self.drafting)
+        # Their own texts are sentences of theirs. One too long to quote whole: written the long way, which reads it.
+        own = [" ".join(str(self.profile.facts.get(name) or "").split()) for name in _OWN_TEXTS]
+        if not said or any(len(text) > MAX_OWN for text in own):
+            return []
+        said += [{"line": None, "text": text, "yours": True} for text in own if text]
         held = getattr(self.log, "private", None) or []  # a typed one with a detail in it would stop every call
-        return [s for s in sentences.sentences(self.drafting) if not private.find(s["text"], held)]
+        return [s for s in said if not private.find(s["text"], held)]
 
     def pickable(self, job: Job, field, meaning: str | None) -> bool:
         """A required long box that may be worked out and whose words may go to the AI unread."""

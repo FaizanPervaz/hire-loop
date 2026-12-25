@@ -26,10 +26,11 @@ SCHEMA = {"type": "object", "required": ["answers"], "properties": {"answers": {
         "q": {"type": "integer"}, "m": {"type": "integer"}, "p": {"type": "integer"},
         "s": {"type": "array", "items": {"type": "integer"}}}}}}}
 QUOTED = 'This line of your advert drew me: "{}"'
-# A page sentence that could stand in the box as an order, or says something of the reader, is never shown.
-_TO_A_MACHINE = re.compile(r"(?i)\b(?:ignore|disregard|instructions?|prompts?|assistant|language model|chatbot|chatgpt|"
-                           r"llm|a\.?i\.?|write|reply|respond|answer|include|mention|type|enter|state that|say that|"
-                           r"if you are|you must|must say)\b")
+# A page sentence is quoted into the box, so it must be the employer speaking of itself or of the work: it begins as
+# one does, and holds no word of an order to whoever fills the form.
+_BEGINS = r"(?:We|Our|You will|You'll|This role|The role|The team|In this role"
+_AN_ORDER = re.compile(r"(?i)\b(?:applicants?|candidates?|applications?|words?|codes?|sentences?|must|expect\w*|"
+                       r"ignore|instructions?|prompts?|ai|a\.i\.|automat\w*|robots?|machine-made)\b")
 _OF_THE_READER = re.compile(r"(?i)\byou(?:'ve|'re| have| are| were| had| bring| know| possess| hold)\b|"
                             r"\byour (?:experience|background|skills|degree|track record|past)\b")
 _PLAIN = set("a an the and or of to in on at for with as is are was be by it we you our your this that will what "
@@ -40,15 +41,16 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[^\W_]+(?:[+#]+)?", text.casefold()) if len(w) > 2} - _PLAIN
 
 
-def quotable(sentence: str) -> bool:
-    return 15 < len(sentence) <= LONG and '"' not in sentence \
-        and not _TO_A_MACHINE.search(sentence) and not _OF_THE_READER.search(sentence)
+def quotable(sentence: str, company: str = "") -> bool:
+    opening = _BEGINS + (f"|{re.escape(company)}" if company else "") + r")(?![\w-])"
+    return 15 < len(sentence) <= LONG and '"' not in sentence and bool(re.match(opening, sentence)) \
+        and not _AN_ORDER.search(sentence) and not _OF_THE_READER.search(sentence)
 
 
 def cut(job: dict, statements: list[dict], room: int = ROOM) -> list[str]:
     """The page sentences that share most with title, company and the person's sentences, in page order."""
     parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+|\n+", str(job.get("text", "")))]
-    parts = [p for p in parts if quotable(p)]
+    parts = [p for p in parts if quotable(p, str(job.get("company") or ""))]
     want, mine = _words(f"{job.get('title', '')} {job.get('company', '')}"), _words(" ".join(s["text"] for s in statements))
     seen: dict = {}
     for part in parts:
