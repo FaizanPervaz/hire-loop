@@ -76,6 +76,7 @@ def test_the_screen_marks_the_bad_field_keeps_the_text_and_saves_the_rest(app):
             page.goto(f"http://127.0.0.1:{running.server_port}/#{app.token}")
             page.get_by_role("button", name="2. Your details").click()
             page.get_by_role("heading", name="Your details").wait_for()
+            page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
 
             def box(label):
                 return page.locator(".row").filter(has=page.get_by_text(label, exact=True)).locator("input, textarea")
@@ -109,6 +110,7 @@ def test_adding_a_country_uses_the_servers_list_and_keeps_what_was_typed(app, ty
             page.goto(f"http://127.0.0.1:{running.server_port}/#{app.token}")
             page.get_by_role("button", name="2. Your details").click()
             page.get_by_role("heading", name="Your details").wait_for()
+            page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
             city = page.locator(".row").filter(has=page.get_by_text("City", exact=True)).locator("input")
             city.fill("Lahore")
             page.get_by_placeholder("Another country, e.g. Pakistan or PK").fill(typed)

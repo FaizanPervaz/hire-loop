@@ -233,26 +233,6 @@ function control(entry, value) {
   return [box, () => box.value.trim() || null];
 }
 
-// The order of the list at the start (qa2's count of 340 required questions: right to work first, then earlier
-// employment and relatives, voluntary ones, agreements, how heard, place, moving, pay and dates, links, texts).
-const ASKED = ["work_status", "facts.citizenship", "facts.sponsorship_elsewhere",
-  "facts.prior_employers", "facts.prior_employers_complete", "facts.interviewed_companies", "facts.interviewed_companies_complete",
-  "facts.relative_companies", "facts.relative_companies_complete", "facts.noncompete", "facts.government_official",
-  "facts.government_official_relative", "facts.security_clearance", "facts.at_least_18", "facts.legal_name",
-  "facts.decline_voluntary", "consents.privacy_ack", "consents.role_terms_ack", "consents.truth_certification",
-  "consents.marketing_opt_in", "consents.talent_pool_opt_in", "consents.message_opt_in", "facts.how_heard",
-  "facts.country_of_residence", "facts.city", "facts.state", "facts.willing_to_relocate", "facts.relocation_places",
-  "facts.willing_onsite", "facts.onsite_days_per_week_max", "facts.work_modes", "facts.salary_expectation",
-  "facts.salary_abroad", "facts.salary_other",
-  "facts.start_date", "facts.notice_period", "facts.first_name", "facts.last_name", "facts.email", "facts.phone",
-  "facts.linkedin", "facts.github", "facts.website", "facts.how_i_use_ai", "facts.proud_of", "facts.looking_for",
-  "facts.cv_is_complete"];
-// The two statements that close a list are not "none of these": each has its own row.
-const NONE_APPLY = { "facts.noncompete": false, "facts.government_official": false, "facts.government_official_relative": false,
-  "facts.security_clearance": false };
-const USUAL = { "consents.privacy_ack": true, "consents.role_terms_ack": true, "consents.marketing_opt_in": false,
-  "consents.talent_pool_opt_in": false, "consents.message_opt_in": false };
-
 const OWN_TEXTS = ["facts.how_i_use_ai", "facts.proud_of", "facts.looking_for"];
 // The same rule as the server's (profile.junk): under ten letters, or one word repeated.
 const junk = text => { const words = text.toLowerCase().match(/\p{L}+/gu) || []; return words.join("").length < 10 || new Set(words).size < 2; };
@@ -361,11 +341,6 @@ async function profileScreen(countries) {
   const anyOf = (...paths) => () => paths.some(path => filled(now(path)));
 
   // A button fills only what is empty: never an answer given, now or saved earlier. It can be taken back.
-  // What a button sets, in the fields' own sentences, before it is pressed: never a summary in other words.
-  const whatIsSet = choices => el("ul", { class: "sets" }, ...Object.entries(choices).map(([path, value]) => {
-    const entry = all.find(e => e.path === path);
-    return entry ? el("li", { textContent: `${value ? "Yes" : "No"}: ${sentence(entry)}` }) : null;
-  }).filter(Boolean));
   const once = (label, choices, said) => {
     const told = el("span", { class: "note" });
     let set = [];

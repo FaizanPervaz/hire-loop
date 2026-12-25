@@ -123,6 +123,8 @@ def test_from_cv_to_a_filled_form_in_the_browser(app, monkeypatch, tmp_path):
         page.locator("input[type=file]").set_input_files(pdf)
         page.get_by_role("button", name="Read my CV").click()
         page.get_by_role("button", name="Next: check your details").click()
+        page.locator("section.ask").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
         page.get_by_text("From your CV: “Robin Example”").wait_for()
         screen = page.locator("main").inner_text()
         assert "null" not in screen and "undefined" not in screen

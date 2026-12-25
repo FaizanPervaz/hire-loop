@@ -60,6 +60,8 @@ def test_the_screen_asks_what_you_want_and_takes_what_is_typed(app):
     with open_page() as page:
         page.goto(f"{app.url}/#{app.token}")
         page.get_by_role("button", name="2. Your details").click()
+        page.locator("section.ask").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
         money = page.locator(".money").first
         money.wait_for()
         assert money.is_visible(), "not inside the closed fold"
@@ -78,6 +80,8 @@ def test_the_screen_asks_what_you_want_and_takes_what_is_typed(app):
         app.put_profile({"facts.salary_expectation": {"min": 1_234_567, "max": 900_000_000, "currency": "PKR",
                                                       "period": "year"}})
         page.get_by_role("button", name="2. Your details").click()
+        page.locator("section.ask").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
         money.wait_for()
         page.get_by_role("button", name="Save", exact=True).click()
         page.get_by_text("Saved.").wait_for()
@@ -90,6 +94,8 @@ def test_on_the_screen_a_refused_skill_line_is_said_and_stays_typed(app):
     with open_page() as page:
         page.goto(f"{app.url}/#{app.token}")
         page.get_by_role("button", name="2. Your details").click()
+        page.locator("section.ask").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
         box = page.locator(".row").filter(has_text="Skills, with years").locator("textarea")
         box.fill("AWS (S3, EC2, Lambda)\nRatio 1:2\nPython: five")
         page.get_by_role("button", name="Save", exact=True).click()
@@ -131,6 +137,8 @@ def test_the_screen_reads_as_the_server_does_and_says_what_it_understood(app):
     with open_page() as page:
         page.goto(f"{app.url}/#{app.token}")
         page.get_by_role("button", name="2. Your details").click()
+        page.locator("section.ask").wait_for()
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")  # rows in closed parts
         money = page.locator(".money").first
         money.wait_for()
         for typed, currency, figure in AMOUNTS:
