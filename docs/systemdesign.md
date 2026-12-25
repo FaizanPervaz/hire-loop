@@ -706,7 +706,7 @@ An answer is never put into the running page: the job is run again and reuses wh
 
 Tests use the fictional applicant and an invented CV; no test starts with a real profile. One test in a browser walks the whole way on a local portal that looks like no real one, with two roles: upload, questions, first link, live view, result, second link with 0 AI calls.
 
-**Who is chosen.** Every screen names the person in the header (with the start screen's mark when two share a name), read from the list each time; the tab title holds the first name only. The Apply button and each application card say for whom. Deleting says whose data, the kinds and the number of applications and who stays, and the server deletes only when the request's person id and typed name fit the chosen folder. "Switch person" refuses while a job runs or something typed is not saved, then ends the process with exit code 75, on which `start-app.cmd` starts the app anew: nothing of the person before stays in memory and the old window's token is dead.
+**Who is chosen.** Every screen names the person in the header (with the start screen's mark when two share a name), read from the list each time; the tab title holds the first name only. The Apply button and each application card say for whom. Deleting says whose data, the kinds and the number of application runs and who stays, and the server deletes only when the request's person id and typed name fit the chosen folder. "Switch person" refuses while a job runs or something typed is not saved, then ends the process with exit code 75, on which `start-app.cmd` starts the app anew: nothing of the person before stays in memory and the old window's token is dead.
 
 ## 15. Accounts, codes and checks for humans
 

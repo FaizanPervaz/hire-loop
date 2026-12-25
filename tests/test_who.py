@@ -79,6 +79,29 @@ def test_the_server_deletes_only_for_the_chosen_persons_own_id_and_name(door, ro
     assert people.folder(root, mine).exists() and door.app is not None
 
 
+@pytest.mark.parametrize("second", ["Pat", "Sam"])
+def test_the_other_persons_own_id_and_name_delete_nobody(door, root, second):
+    mine, other = person(root, "Sam"), person(root, second)
+    door.choose(mine)
+    body = {"confirm": "delete", "id": other, "name": second}
+    assert call(door, "/api/everything", "DELETE", body, person=mine)[0] == 400
+    assert people.folder(root, mine).exists() and people.folder(root, other).exists() and door.app is not None
+
+
+def test_a_request_that_saves_nothing_typed_does_not_count_as_saved(door, root):
+    mine = person(root, "Sam")
+    door.choose(mine)
+    door.app.upload = lambda body: None
+    with open_page() as page:
+        page.goto(f"{door.url}/#{door.token}")
+        page.locator("#who").get_by_text("Sam", exact=True).wait_for()
+        page.get_by_placeholder("Paste job links, one per line").fill("https://jobs.example.test/1")
+        page.evaluate("() => api('POST', 'cv', new Blob(['%PDF-1.4']), true)")
+        page.get_by_role("button", name="Switch person").click()
+        page.get_by_text("not saved").wait_for()
+        assert door.app is not None
+
+
 def test_case_and_spaces_do_not_matter_and_a_person_without_a_name_types_delete(door, root):
     mine = person(root, "Sam")
     listed = people.load(root)

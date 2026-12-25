@@ -39,7 +39,6 @@ async function api(method, path, body, raw) {
     signal: method === "GET" ? AbortSignal.timeout(10000) : undefined });
   const data = await reply.json();
   if (!reply.ok) { say(data.error); throw Object.assign(new Error(data.error), { answered: true }); }
-  if (method !== "GET") dirty = false;
   return data;
 }
 
@@ -413,7 +412,7 @@ async function profileScreen(countries) {
         rows[wrong[0][0]]?.scrollIntoView({ block: "center" });
         return say(`Saved, except ${wrong.length === 1 ? "one field" : wrong.length + " fields"}, marked in red.`);
       }
-      await show("apply");
+      await show("apply");  // a change of screen: nothing typed is left to lose
       say(`Saved. ${saved.missing.length} details are not answered: such boxes stay empty on forms, and you are told which.`);
     } }),
     deletion());
@@ -433,7 +432,7 @@ function deletion() {
     if (confirm("Delete your details, CV, answers, learned sites and history?")) await gone();
   } }));
   const kinds = [whose.has_details && "the details", whose.has_cv && "the CV", "kept answers", "learned sites",
-    `${whose.applications} ${whose.applications === 1 ? "application" : "applications"}`].filter(Boolean);
+    `${whose.applications} application ${whose.applications === 1 ? "run" : "runs"}`].filter(Boolean);
   return el("div", {},
     el("p", { textContent: `This deletes the data of ${label}: ${kinds.join(", ")}.` }),
     whose.others.length ? el("p", { textContent: `${whose.others.join(", ")} ${whose.others.length === 1 ? "stays" : "stay"}.` }) : null,
@@ -540,7 +539,7 @@ function draw(job, card) {
         const answers = changes.map(([f, , read]) => ({ question: f.question, value: read(), old: f.value }))
           .filter(a => a.value && String(a.value) !== a.old).map(({ question, value }) => ({ question, value }));
         if (!answers.length) return say("Change at least one value first.");
-        await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
+        await api("POST", `jobs/${job.id}/answers`, { answers }); say(""); dirty = false;
       } })) : null,
     done && job.other_site ? el("div", {}, el("p", { textContent: `The form is on ${job.other_site}, not the site of your link. Your details and your CV would go there. Go on?` }),
       el("button", { class: "primary", textContent: "Yes, go on", onclick: () => api("POST", `jobs/${job.id}/allow`) })) : null,
@@ -551,7 +550,7 @@ function draw(job, card) {
       el("button", { class: "primary", textContent: "Save and run again", onclick: async () => {
         const answers = inputs.map(([question, read]) => ({ question, value: read() })).filter(a => a.value);
         if (!answers.length) return say("Answer at least one question first.");
-        await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
+        await api("POST", `jobs/${job.id}/answers`, { answers }); say(""); dirty = false;
       } })) : null,
     chosen ? el("p", { class: "numbers", textContent: `For ${chosen.name}${chosen.mark ? ` (${chosen.mark})` : ""}` }) : null,
     done ? el("p", { textContent: `${reached(job.contact)}${job.contact === "none" ? "" : " Check the picture, then apply on the site yourself."}` }) : null,
@@ -587,7 +586,7 @@ function writtenPart(job) {
       const answers = boxes.filter(([w, box]) => box.value.trim() && box.value !== w.text)
         .map(([w, box]) => ({ question: w.question, value: box.value.trim() }));
       if (!answers.length) return say("Change a text first.");
-      await api("POST", `jobs/${job.id}/answers`, { answers }); say("");
+      await api("POST", `jobs/${job.id}/answers`, { answers }); say(""); dirty = false;
     } }));
 }
 
@@ -604,7 +603,7 @@ async function applyScreen() {
   });
   const list = el("div");
   const start = async all => {
-    const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = "";
+    const reply = await api("POST", "jobs", { links: all }); links.value = ""; host.textContent = ""; dirty = false;
     say(reply.jobs.filter(j => j.id === null).map(j => `${j.problem} (${j.link}) Use “Run again” on its card.`).join(" "));
   };
   main.append(el("section", {}, el("h1", { textContent: "Apply" }), links, host,
